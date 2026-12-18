@@ -15,7 +15,7 @@ Nazwy, adresy i osoby na zrzutach są zamazane.
 
 ## Instalacja
 
-**Wymagania:** `git` i Docker z pluginem `docker compose` (v2), dostęp do internetu. Na Linuksie użytkownik musi móc używać Dockera (grupa `docker` albo `sudo`).
+**Wymagania:** `git`, dostęp do internetu, a na Linuksie konto z `sudo` (albo root). Dockera nie trzeba instalować wcześniej – jeśli go brakuje, zrobi to skrypt.
 
 ```bash
 git clone https://github.com/marekurbanski/SysMon.git sysmon
@@ -23,20 +23,32 @@ cd sysmon
 ./install.sh
 ```
 
-1. Skrypt pyta, **na jakim porcie ma działać strona** (Enter = 8080). Zajęty port odrzuca i pyta ponownie.
-2. Tworzy `.env` z losowymi hasłami, pustą bazę i kontenery. Za pierwszym razem trwa to kilka minut.
-3. Na końcu pokazuje adres, login i hasło administratora. **Hasło widać tylko raz.**
-4. Otwórz adres w przeglądarce. Przy pierwszym logowaniu zeskanuj kod QR aplikacją, np. Microsoft Authenticator (logowanie dwuetapowe).
+1. Skrypt sprawdza Dockera. Gdy go nie ma, instaluje i uruchamia: na Linuksie z pakietów Dockera lub systemu, na macOS jako Docker Desktop (wymaga Homebrew). W Windows zainstaluj Docker Desktop samodzielnie. Na Linuksie w razie potrzeby dodaje też użytkownika do grupy `docker`, co daje mu pełną kontrolę nad hostem.
+2. Pyta, **na jakim porcie ma działać strona** (Enter = 8080). Zajęty port odrzuca i pyta ponownie.
+3. Na Linuksie pyta, czy portal ma działać **w sieci hosta** (Enter = tak, najlepsze do skanowania).
+4. Tworzy `.env` z losowymi hasłami, pustą bazę i kontenery. Za pierwszym razem trwa to kilka minut.
+5. Na końcu pokazuje adres, login i hasło administratora. **Hasło widać tylko raz.**
+6. Otwórz adres w przeglądarce. Przy pierwszym logowaniu zeskanuj kod QR aplikacją, np. Microsoft Authenticator (logowanie dwuetapowe).
 
 Bez pytań, np. w skrypcie:
 
 ```bash
-./install.sh --port 9090 --admin-email ktos@firma.pl
+./install.sh --port 9090 --network host --admin-email ktos@firma.pl
 ```
 
 Bez `--admin-email` login to `admin@example.com`. Skrypt można uruchamiać ponownie – haseł, danych i kont nie zmienia.
 
 Portal działa po zwykłym HTTP i jest widoczny w sieci lokalnej. Do internetu wystawiaj go tylko za serwerem pośredniczącym (reverse proxy) z HTTPS.
+
+### Sieć hosta czy sieć Dockera
+
+| | `--network host` | `--network bridge` |
+|---|---|---|
+| Gdzie działa | tylko zwykły Docker na Linuksie | wszędzie, także Docker Desktop (macOS, Windows) |
+| Skanowanie | jak z samego hosta: adresy MAC, trasy i VPN-y hosta, brak kolizji z adresami Dockera | przez translację adresów: bez adresów MAC sąsiadów, mniej dokładne rozpoznawanie systemu |
+| Zapora hosta | trzeba otworzyć port strony, np. `sudo ufw allow 8080/tcp` | port otwiera Docker |
+
+Na nowej instalacji na Linuksie domyślna jest sieć hosta. Działającą instalację przełącza `./install.sh --network host` (i z powrotem `bridge`); dane zostają. Baza ma zawsze osobną sieć, a konsola SSH w sieci hosta słucha tylko lokalnie.
 
 ## Uruchamianie na co dzień
 

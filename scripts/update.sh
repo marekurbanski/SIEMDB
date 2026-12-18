@@ -82,7 +82,7 @@ migrate() {
 healthy() {
     i=0
     while [ "$i" -lt 15 ]; do
-        code=$(docker exec "${P}_app" curl -s -o /dev/null -w '%{http_code}' 'http://127.0.0.1/index.php?page=login&health=1' 2>/dev/null)
+        code=$(docker exec "${P}_app" curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$(app_inner_port)/index.php?page=login&health=1" 2>/dev/null)
         [ "$code" = 200 ] && return 0
         i=$((i + 1)); sleep 2
     done
@@ -90,7 +90,7 @@ healthy() {
     return 1
 }
 
-images_changed() { ! g diff --quiet "$1" "$2" -- docker term docker-compose.yml; }
+images_changed() { ! g diff --quiet "$1" "$2" -- docker term docker-compose.yml docker-compose.host.yml; }
 
 # Powrót do poprzedniej wersji plików i bazy. Dane z przerwy technicznej nie giną, bo portal i skany wtedy nie zapisują.
 rollback() {

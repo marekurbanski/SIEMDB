@@ -42,10 +42,14 @@ valid_port() {
     [ "$1" -ge 1 ] && [ "$1" -le 65535 ]
 }
 
-# Czy port jest zajęty przez coś innego niż ten portal. Bez curl nie da się sprawdzić - wtedy zgłosi to dopiero Docker.
+# Czy port jest zajęty przez coś innego niż ten portal. Bez ss i curl nie da się sprawdzić - wtedy zgłosi to dopiero Docker.
 port_taken() {
     docker port "$(prefix)_app" 80/tcp 2>/dev/null | grep -q ":$1\$" && return 1
     docker ps --format '{{.Ports}}' | grep -q ":$1->" && return 0
+    if command -v ss >/dev/null 2>&1; then
+        ss -ltnH 2>/dev/null | awk '{print $4}' | grep -q ":$1\$"
+        return
+    fi
     command -v curl >/dev/null 2>&1 || return 1
     code=0
     curl -s -o /dev/null --max-time 2 "http://127.0.0.1:$1/" || code=$?
@@ -53,7 +57,28 @@ port_taken() {
 }
 
 compose_db() { docker compose -f docker-compose.db.yml "$@"; }
-compose_app() { docker compose -f docker-compose.yml "$@"; }
+# Portal: w sieci Dockera (domyślnie) albo wprost w sieci hosta (SYSMON_NETWORK=host).
+compose_app() {
+    if [ "$(env_get SYSMON_NETWORK)" = host ]; then
+        docker compose -f docker-compose.yml -f docker-compose.host.yml "$@"
+    else
+        docker compose -f docker-compose.yml "$@"
+    fi
+}
+
+# Port, na którym Apache słucha wewnątrz kontenera.
+app_inner_port() {
+    p=80
+    [ "$(env_get SYSMON_NETWORK)" != host ] || p=$(env_get SYSMON_HTTP_PORT)
+    echo "${p:-8080}"
+}
+
+# Sieć hosta ma sens tylko w zwykłym Dockerze na Linuksie. Docker Desktop i tryb rootless mają własną, odciętą sieć.
+host_network_ok() {
+    [ "$(uname -s)" = Linux ] || return 1
+    case "$(docker info --format '{{.OperatingSystem}} {{.SecurityOptions}}' 2>/dev/null)" in *"Docker Desktop"*|*rootless*) return 1 ;; esac
+    docker compose -f docker-compose.yml -f docker-compose.host.yml config -q >/dev/null 2>&1
+}
 
 wait_for_db() {
     i=0

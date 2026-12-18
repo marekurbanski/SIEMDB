@@ -3,8 +3,10 @@
 #
 #   git clone https://github.com/marekurbanski/SysMon.git sysmon && cd sysmon && ./install.sh
 #
-#   ./install.sh [--port 8080] [--admin-email ktos@firma.pl]
+#   ./install.sh [--port 8080] [--network host|bridge] [--admin-email ktos@firma.pl]
 #
+# Jeśli na hoście nie ma Dockera, skrypt go instaluje (Linux: pakiety Dockera, macOS: Docker Desktop przez Homebrew).
+# --network host: portal i skany działają wprost w sieci hosta - najlepsze do skanowania (tylko Linux, tam domyślne).
 # Bez --port pierwsza instalacja pyta o port strony WWW (Enter = 8080). Zmiana portu później: ./install.sh --port 9090
 #
 # Można uruchamiać wielokrotnie: istniejących haseł, bazy ani kont nie zmienia, tylko doprowadza instalację do porządku.
@@ -12,19 +14,23 @@
 set -eu
 cd "$(dirname "$0")"
 . scripts/lib.sh
+. scripts/docker-install.sh
 
-port=""
-admin_email=""
+port="${INSTALL_PORT:-}"
+admin_email="${INSTALL_EMAIL:-}"
+network="${INSTALL_NETWORK:-}"
 while [ $# -gt 0 ]; do
     case "$1" in
         --port) port="${2:?podaj numer portu}"; shift 2 ;;
+        --network) network="${2:?podaj host albo bridge}"; shift 2 ;;
         --admin-email) admin_email="${2:?podaj adres e-mail}"; shift 2 ;;
-        *) echo "Użycie: ./install.sh [--port 8080] [--admin-email ktos@firma.pl]" >&2; exit 2 ;;
+        *) echo "Użycie: ./install.sh [--port 8080] [--network host|bridge] [--admin-email ktos@firma.pl]" >&2; exit 2 ;;
     esac
 done
 [ -z "$port" ] || valid_port "$port" || { echo "Port musi być liczbą od 1 do 65535." >&2; exit 2; }
+case "$network" in ''|host|bridge) ;; *) echo "Sieć: host albo bridge." >&2; exit 2 ;; esac
 
-need_docker
+ensure_docker
 
 # ---------- Port strony WWW: z parametru, z .env albo z pytania przy pierwszej instalacji ----------
 current_port=$(env_get SYSMON_HTTP_PORT)
@@ -46,6 +52,8 @@ if [ -z "$port" ] && [ -z "$current_port" ]; then
         port=8080
     fi
 fi
+new_install=0
+[ -n "$current_port" ] || [ -n "$(env_get DB_PASS)" ] || new_install=1
 if [ -n "$port" ] && [ "$port" != "$current_port" ] && port_taken "$port"; then
     echo "Port $port jest już zajęty na tym komputerze. Podaj inny, np.: ./install.sh --port 9090" >&2
     exit 1
@@ -95,6 +103,27 @@ env_default SYSMON_UPDATE_BRANCH main
 env_default SYSMON_GIT_TOKEN ""
 [ -z "$port" ] || env_set SYSMON_HTTP_PORT "$port"
 env_set SYSMON_DIR "$(pwd)"
+
+# ---------- Sieć portalu: pytanie tylko przy nowej instalacji na Linuksie; istniejącej nie przełączamy bez --network ----------
+if [ "$network" = host ] && ! host_network_ok; then
+    echo "Sieć hosta nie jest tu dostępna: działa tylko w zwykłym Dockerze na Linuksie (nie w Docker Desktop ani rootless) i wymaga Docker Compose 2.24 lub nowszego." >&2
+    exit 1
+fi
+if [ -z "$network" ] && [ "$new_install" = 1 ] && host_network_ok; then
+    network=host
+    if [ -t 0 ]; then
+        printf "Uruchomić portal i skany wprost w sieci tego hosta? Najlepsze do skanowania. [T/n]: "
+        read -r answer || answer=""
+        case "$answer" in [nN]*) network=bridge ;; esac
+    fi
+fi
+[ -z "$network" ] || env_set SYSMON_NETWORK "$network"
+env_default SYSMON_NETWORK bridge
+if [ "$(env_get SYSMON_NETWORK)" = host ] && [ -z "$(env_get SYSMON_TERM_PORT)" ]; then
+    t=7681
+    while port_taken "$t" || [ "$t" = "$(env_get SYSMON_HTTP_PORT)" ]; do t=$((t + 1)); done
+    env_set SYSMON_TERM_PORT "$t"
+fi
 
 P=$(prefix)
 mkdir -p app/storage update/in update/out backups
@@ -153,5 +182,11 @@ if [ "$created" = 1 ]; then
     echo "  Hasło:  $password"
     echo ""
     echo "Zapisz hasło - nie zostanie pokazane ponownie. Przy pierwszym logowaniu zeskanujesz kod QR (logowanie dwuetapowe)."
+fi
+if [ "$(env_get SYSMON_NETWORK)" = host ]; then
+    echo "Portal i skany działają w sieci tego hosta. Jeśli host ma zaporę (ufw, firewalld), otwórz w niej port $(env_get SYSMON_HTTP_PORT)."
+fi
+if [ "${SYSMON_IN_GROUP:-}" = 1 ]; then
+    echo "Wyloguj się i zaloguj ponownie, zanim użyjesz ./run.sh (nowa grupa docker)."
 fi
 echo "Zrób kopię plików .env i app/storage/scan_secret.key - bez nich nie odczytasz zapisanych haseł urządzeń."

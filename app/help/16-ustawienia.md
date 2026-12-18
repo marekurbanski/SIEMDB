@@ -53,7 +53,7 @@ Karta ustawia [skan głęboki](help:otoczenie) wykrytych hostów:
 
 Zmiany działają od najbliższego skanu, bez restartu. Wskaźniki nad formularzem pokazują, ile hostów ma włączony skan, ile czeka i czy nmap jest zainstalowany.
 
-> Na Docker Desktop (macOS, Windows) kontener widzi sieć przez translację adresów: rozpoznawanie wersji usług działa, ale odcisk systemu (`-O`) opisuje wtedy pośrednika, nie host. Na serwerze z Linuksem tego ograniczenia nie ma.
+> Na Docker Desktop (macOS, Windows) kontener widzi sieć przez translację adresów: rozpoznawanie wersji usług działa, ale odcisk systemu (`-O`) opisuje wtedy pośrednika, nie host. Na serwerze z Linuksem tego ograniczenia nie ma, gdy portal działa w sieci hosta: `./install.sh --network host` (w nowych instalacjach na Linuksie domyślnie).
 
 ## Porządek po usuniętych elementach
 

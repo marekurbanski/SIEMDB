@@ -34,6 +34,7 @@ from urllib.parse import urlparse, parse_qs
 
 KEY = os.environ.get("SYSMON_TERM_KEY", "")
 PORT = int(os.environ.get("TERM_PORT", "7681"))
+BIND = os.environ.get("TERM_BIND", "0.0.0.0")
 IDLE_SECONDS = 900          # sesja bez aktywności zamykana po 15 minutach
 MAX_SESSIONS = 8
 MAX_BUFFER = 512 * 1024     # bufor wyjścia na sesję (starsze bajty odrzucane)
@@ -288,7 +289,7 @@ def main():
     if not KEY:
         print("Ustaw SYSMON_TERM_KEY (ten sam klucz widzi portal). Bez niego usługa nie przyjmuje żądań.", flush=True)
     threading.Thread(target=janitor, daemon=True).start()
-    server = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
+    server = ThreadingHTTPServer((BIND, PORT), Handler)
     server.daemon_threads = True
     print(f"sysmon-term słucha na porcie {PORT}", flush=True)
     server.serve_forever()

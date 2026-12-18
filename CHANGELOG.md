@@ -1,5 +1,10 @@
 # Zmiany
 
+## 1.0.2
+
+- Instalator sam instaluje i uruchamia Dockera, gdy go nie ma.
+- Nowy tryb sieci hosta (Linux): portal, skany i konsola działają wprost w sieci hosta, więc skany widzą adresy MAC, trasy i VPN-y. Nowe instalacje na Linuksie używają go domyślnie; istniejącą przełącza `./install.sh --network host`.
+
 ## 1.0.1
 
 - Instalator pyta o port strony WWW i sprawdza, czy jest wolny; port można zmienić później (`./install.sh --port 9090`).
