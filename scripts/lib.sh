@@ -37,6 +37,21 @@ need_docker() {
     docker compose version >/dev/null 2>&1 || { echo "Brak pluginu 'docker compose' (wymagany Docker Compose v2)." >&2; exit 1; }
 }
 
+valid_port() {
+    case "$1" in ''|*[!0-9]*|??????*) return 1 ;; esac
+    [ "$1" -ge 1 ] && [ "$1" -le 65535 ]
+}
+
+# Czy port jest zajęty przez coś innego niż ten portal. Bez curl nie da się sprawdzić - wtedy zgłosi to dopiero Docker.
+port_taken() {
+    docker port "$(prefix)_app" 80/tcp 2>/dev/null | grep -q ":$1\$" && return 1
+    docker ps --format '{{.Ports}}' | grep -q ":$1->" && return 0
+    command -v curl >/dev/null 2>&1 || return 1
+    code=0
+    curl -s -o /dev/null --max-time 2 "http://127.0.0.1:$1/" || code=$?
+    [ "$code" != 7 ]
+}
+
 compose_db() { docker compose -f docker-compose.db.yml "$@"; }
 compose_app() { docker compose -f docker-compose.yml "$@"; }
 

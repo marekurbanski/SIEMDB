@@ -160,7 +160,8 @@ stop_docker_service() {
 
 case "${1:-start}" in
     start)
-        exec ./install.sh
+        [ $# -eq 0 ] || shift
+        exec ./install.sh "$@"
         ;;
     update)
         need_docker

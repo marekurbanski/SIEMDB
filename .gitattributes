@@ -6,3 +6,4 @@
 *.woff* binary
 *.zip binary
 *.bat text eol=crlf
+*.webp binary

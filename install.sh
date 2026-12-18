@@ -5,6 +5,8 @@
 #
 #   ./install.sh [--port 8080] [--admin-email ktos@firma.pl]
 #
+# Bez --port pierwsza instalacja pyta o port strony WWW (Enter = 8080). Zmiana portu później: ./install.sh --port 9090
+#
 # Można uruchamiać wielokrotnie: istniejących haseł, bazy ani kont nie zmienia, tylko doprowadza instalację do porządku.
 # Powstają dwa zestawy kontenerów: baza (docker-compose.db.yml) i portal (docker-compose.yml).
 set -eu
@@ -20,9 +22,34 @@ while [ $# -gt 0 ]; do
         *) echo "Użycie: ./install.sh [--port 8080] [--admin-email ktos@firma.pl]" >&2; exit 2 ;;
     esac
 done
-case "$port" in *[!0-9]*) echo "Port musi być liczbą." >&2; exit 2 ;; esac
+[ -z "$port" ] || valid_port "$port" || { echo "Port musi być liczbą od 1 do 65535." >&2; exit 2; }
 
 need_docker
+
+# ---------- Port strony WWW: z parametru, z .env albo z pytania przy pierwszej instalacji ----------
+current_port=$(env_get SYSMON_HTTP_PORT)
+if [ -z "$port" ] && [ -z "$current_port" ]; then
+    if [ -t 0 ]; then
+        while :; do
+            printf "Na jakim porcie ma działać strona WWW? [8080]: "
+            read -r port || port=""
+            port=${port:-8080}
+            if ! valid_port "$port"; then
+                echo "Podaj liczbę od 1 do 65535."
+            elif port_taken "$port"; then
+                echo "Port $port jest już zajęty na tym komputerze - podaj inny."
+            else
+                break
+            fi
+        done
+    else
+        port=8080
+    fi
+fi
+if [ -n "$port" ] && [ "$port" != "$current_port" ] && port_taken "$port"; then
+    echo "Port $port jest już zajęty na tym komputerze. Podaj inny, np.: ./install.sh --port 9090" >&2
+    exit 1
+fi
 
 # ---------- .env: hasła i ustawienia tej instalacji (nigdy nie trafia do repozytorium) ----------
 if [ ! -f .env ]; then
@@ -119,7 +146,7 @@ else
 fi
 
 echo ""
-echo "Portal działa: http://localhost:$(env_get SYSMON_HTTP_PORT)"
+echo "Portal działa: http://localhost:$(env_get SYSMON_HTTP_PORT)  (z innych komputerów: http://<adres tego hosta>:$(env_get SYSMON_HTTP_PORT))"
 if [ "$created" = 1 ]; then
     echo ""
     echo "  Login:  ${admin_email:-admin@example.com}"

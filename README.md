@@ -1,27 +1,68 @@
 # SysMon CMDB
 
-Lokalny system PHP + MySQL + jQuery/AdminLTE do ewidencji infrastruktury i systemów wewnętrznych.
+Portal do ewidencji infrastruktury: serwery, wirtualizatory, maszyny VM, sieci i VLAN-y, projekty, zadania i dokumentacja. Sam skanuje urządzenia (SSH, WinRM, API, SNMP, Telnet), łączy dane ze sobą, rysuje mapy i wykresy oraz pokazuje znane podatności (CVE). PHP + MySQL, całość w Dockerze.
 
-## Instalacja na nowym hoście
+![Dashboard](docs/screenshots/dashboard.webp)
 
-Potrzebne są `git` i Docker z pluginem `docker compose` (v2). Host musi mieć dostęp do internetu (obrazy Dockera).
+| | |
+|---|---|
+| ![Monitor](docs/screenshots/monitor.webp) **Monitor** – stan urządzeń, CVE, sieci | ![Wirtualizatory](docs/screenshots/wirtualizatory.webp) **Wirtualizatory** – dostępność, wersje, CVE |
+| ![Ścieżki dostępu](docs/screenshots/sciezki.webp) **Ścieżki dostępu** – droga między urządzeniami | ![Mapa](docs/screenshots/mapa.webp) **Mapy infrastruktury** |
+
+![Wykres Gantta](docs/screenshots/gantt.webp)
+
+Nazwy, adresy i osoby na zrzutach są zamazane.
+
+## Instalacja
+
+**Wymagania:** `git` i Docker z pluginem `docker compose` (v2), dostęp do internetu. Na Linuksie użytkownik musi móc używać Dockera (grupa `docker` albo `sudo`).
 
 ```bash
 git clone https://github.com/marekurbanski/SysMon.git sysmon
 cd sysmon
-./install.sh --admin-email ktos@firma.pl
+./install.sh
 ```
 
-Na końcu skrypt pokazuje adres, login i losowe hasło administratora (tylko raz). Inny port: `./install.sh --port 9090`. Skrypt można uruchamiać ponownie – haseł, danych i kont nie zmienia.
+1. Skrypt pyta, **na jakim porcie ma działać strona** (Enter = 8080). Zajęty port odrzuca i pyta ponownie.
+2. Tworzy `.env` z losowymi hasłami, pustą bazę i kontenery. Za pierwszym razem trwa to kilka minut.
+3. Na końcu pokazuje adres, login i hasło administratora. **Hasło widać tylko raz.**
+4. Otwórz adres w przeglądarce. Przy pierwszym logowaniu zeskanuj kod QR aplikacją, np. Microsoft Authenticator (logowanie dwuetapowe).
 
-Powstają dwa niezależne zestawy kontenerów:
+Bez pytań, np. w skrypcie:
+
+```bash
+./install.sh --port 9090 --admin-email ktos@firma.pl
+```
+
+Bez `--admin-email` login to `admin@example.com`. Skrypt można uruchamiać ponownie – haseł, danych i kont nie zmienia.
+
+Portal działa po zwykłym HTTP i jest widoczny w sieci lokalnej. Do internetu wystawiaj go tylko za serwerem pośredniczącym (reverse proxy) z HTTPS.
+
+## Uruchamianie na co dzień
+
+Polecenia wydawaj w katalogu `sysmon`. Po restarcie komputera kontenery wstają same razem z Dockerem, chyba że wcześniej je zatrzymano.
+
+| Polecenie | Co robi |
+|---|---|
+| `./run.sh` | uruchamia portal (także po `stop`) |
+| `./run.sh stop` | zatrzymuje wszystko; dane zostają |
+| `./run.sh status` | stan kontenerów |
+| `./run.sh logs` | logi na żywo (wyjście: Ctrl+C) |
+| `./run.sh update` | aktualizacja, to samo co przycisk w `Ustawienia → Aktualizacja` |
+| `./run.sh export` | kopia zapasowa do `backups/` (zawiera hasła i klucz – trzymaj ją bezpiecznie) |
+| `./run.sh import <plik>` | przywraca kopię; nadpisuje obecną bazę |
+| `./install.sh --port 9090` | zmienia port strony |
+
+Gdy strona się nie otwiera: `./run.sh status`, potem `docker logs sysmon_app`.
+
+## Kontenery
+
+Powstają dwa niezależne zestawy:
 
 | Zestaw | Plik | Kontenery |
 |---|---|---|
-| baza | `docker-compose.db.yml` | `sysmon_db` (port 3307 tylko na tym hoście) |
+| baza | `docker-compose.db.yml` | `sysmon_db` (port 3307 tylko na tym hoście; zmiana: `SYSMON_DB_PORT` w `.env`) |
 | portal | `docker-compose.yml` | `sysmon_app`, `sysmon_scheduler` (skany), `sysmon_term` (konsola), `sysmon_updater` (aktualizacje) |
-
-Na co dzień: `./run.sh` (start), `./run.sh stop`, `status`, `logs`, `update`, `export` (kopia), `import <plik>`.
 
 Instalacja sprzed tego podziału: `./run.sh` sam robi kopię bazy i przenosi ją do osobnego zestawu; dane zostają w tym samym wolumenie.
 
