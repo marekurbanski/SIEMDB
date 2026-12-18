@@ -1,0 +1,130 @@
+#!/bin/sh
+# SysMon - instalacja na nowym hoście. Jedno polecenie stawia całość w Dockerze:
+#
+#   git clone https://github.com/marekurbanski/SysMon.git sysmon && cd sysmon && ./install.sh
+#
+#   ./install.sh [--port 8080] [--admin-email ktos@firma.pl]
+#
+# Można uruchamiać wielokrotnie: istniejących haseł, bazy ani kont nie zmienia, tylko doprowadza instalację do porządku.
+# Powstają dwa zestawy kontenerów: baza (docker-compose.db.yml) i portal (docker-compose.yml).
+set -eu
+cd "$(dirname "$0")"
+. scripts/lib.sh
+
+port=""
+admin_email=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --port) port="${2:?podaj numer portu}"; shift 2 ;;
+        --admin-email) admin_email="${2:?podaj adres e-mail}"; shift 2 ;;
+        *) echo "Użycie: ./install.sh [--port 8080] [--admin-email ktos@firma.pl]" >&2; exit 2 ;;
+    esac
+done
+case "$port" in *[!0-9]*) echo "Port musi być liczbą." >&2; exit 2 ;; esac
+
+need_docker
+
+# ---------- .env: hasła i ustawienia tej instalacji (nigdy nie trafia do repozytorium) ----------
+if [ ! -f .env ]; then
+    (umask 077; printf '# Konfiguracja tej instalacji SysMon. Zawiera hasła - nie udostępniaj i nie commituj.\n' > .env)
+    echo "Tworzę .env z losowymi hasłami."
+fi
+chmod 600 .env 2>/dev/null || true
+[ -z "$(tail -c 1 .env)" ] || echo >> .env
+
+legacy=0
+if [ -z "$(env_get DB_PASS)" ]; then
+    if docker volume inspect sysmon_sysmon_mysql_data >/dev/null 2>&1 && [ "$(prefix)" = "sysmon" ]; then
+        # Instalacja sprzed rozdzielenia bazy i portalu: ta sama baza, te same hasła, te same wolumeny.
+        legacy=1
+        env_set DB_PASS sysmon_pass
+        env_set DB_ROOT_PASS root_pass
+        env_default SYSMON_DB_VOLUME sysmon_sysmon_mysql_data
+        env_default SYSMON_SESSIONS_VOLUME sysmon_sysmon_sessions
+        env_default SYSMON_DB_BIND 0.0.0.0
+    else
+        volume=$(env_get SYSMON_DB_VOLUME)
+        if docker volume inspect "${volume:-$(prefix)_mysql_data}" >/dev/null 2>&1; then
+            echo "Wolumen bazy ${volume:-$(prefix)_mysql_data} już istnieje, a w .env nie ma jego hasła (DB_PASS, DB_ROOT_PASS)." >&2
+            echo "Przywróć plik .env z tamtej instalacji - nowe hasło nie otworzyłoby starej bazy." >&2
+            exit 1
+        fi
+        env_set DB_PASS "$(random_hex 20)"
+        env_set DB_ROOT_PASS "$(random_hex 20)"
+    fi
+fi
+env_default DB_NAME sysmon
+env_default DB_USER sysmon
+env_default SYSMON_PREFIX sysmon
+env_default SYSMON_DB_VOLUME "$(prefix)_mysql_data"
+env_default SYSMON_SESSIONS_VOLUME "$(prefix)_sessions"
+env_default SYSMON_HTTP_PORT 8080
+env_default SYSMON_DB_BIND 127.0.0.1
+env_default SYSMON_DB_PORT 3307
+env_default SYSMON_RELAY_SECRET "$(random_hex 32)"
+env_default SYSMON_TERM_KEY "$(random_hex 32)"
+env_default SYSMON_UPDATE_BRANCH main
+# Token tylko do odczytu, potrzebny wyłącznie przy prywatnym repozytorium (przycisk Aktualizuj).
+env_default SYSMON_GIT_TOKEN ""
+[ -z "$port" ] || env_set SYSMON_HTTP_PORT "$port"
+env_set SYSMON_DIR "$(pwd)"
+
+P=$(prefix)
+mkdir -p app/storage update/in update/out backups
+chmod 700 backups 2>/dev/null || true
+# Apache w kontenerze musi móc czytać pliki, nawet gdy klonowano z restrykcyjnym umask.
+chmod -R a+rX agent db docker sysmon-relay VERSION 2>/dev/null || true
+chmod a+rX app public update update/out 2>/dev/null || true
+find app public -path app/storage -prune -o -exec chmod a+rX {} + 2>/dev/null || true
+
+# ---------- Stary układ: baza w jednym zestawie z portalem ----------
+if [ "$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project"}}' "${P}_db" 2>/dev/null || true)" = "$P" ]; then
+    echo "Baza działa jeszcze w starym układzie. Robię kopię i przenoszę ją do osobnego zestawu (dane zostają w tym samym wolumenie)."
+    copy="backups/przed-rozdzieleniem-$(date +%Y%m%d-%H%M%S).sql.gz"
+    db_dump "$copy" || { echo "Nie udało się zrobić kopii bazy - przerywam, nic nie zmieniono." >&2; exit 1; }
+    echo "Kopia: $copy"
+    for c in scheduler app term db; do
+        docker stop -t "$([ "$c" = db ] && echo 60 || echo 10)" "${P}_$c" >/dev/null 2>&1 || true
+        docker rm "${P}_$c" >/dev/null 2>&1 || true
+    done
+elif [ "$legacy" = 1 ]; then
+    echo "Znaleziono bazę z wcześniejszej instalacji - zostanie użyta."
+fi
+
+# ---------- Sieć i wolumeny (zewnętrzne, żeby żadne "down -v" ich nie skasowało) ----------
+docker network inspect "${P}_data" >/dev/null 2>&1 || docker network create "${P}_data" >/dev/null
+for v in "$(env_get SYSMON_DB_VOLUME)" "$(env_get SYSMON_SESSIONS_VOLUME)"; do
+    docker volume inspect "$v" >/dev/null 2>&1 || docker volume create "$v" >/dev/null
+done
+
+echo "1/4 Baza danych..."
+compose_db up -d
+wait_for_db
+echo "2/4 Budowanie obrazów (za pierwszym razem kilka minut)..."
+compose_app build
+# Portal działa jako www-data (uid 33): do zapisu tylko app/storage i skrzynka próśb o aktualizację.
+docker run --rm -v "$(pwd)/app/storage:/storage" -v "$(pwd)/update/in:/in" "${P}-app" \
+    sh -c 'chown -R 33:33 /storage /in && chmod 750 /storage && { [ ! -f /storage/scan_secret.key ] || chmod 600 /storage/scan_secret.key; }' \
+    || echo "UWAGA: nie udało się ustawić właściciela app/storage (ma być uid 33)." >&2
+echo "3/4 Portal..."
+compose_app up -d
+echo "4/4 Struktura bazy..."
+docker exec -u www-data "${P}_app" php /var/www/app/cli/migrate.php
+
+password=$(random_hex 8)
+if SYSMON_ADMIN_PASSWORD="$password" docker exec -u www-data -e SYSMON_ADMIN_PASSWORD "${P}_app" php /var/www/app/cli/create-admin.php "${admin_email:-admin@example.com}"; then
+    created=1
+else
+    created=0
+fi
+
+echo ""
+echo "Portal działa: http://localhost:$(env_get SYSMON_HTTP_PORT)"
+if [ "$created" = 1 ]; then
+    echo ""
+    echo "  Login:  ${admin_email:-admin@example.com}"
+    echo "  Hasło:  $password"
+    echo ""
+    echo "Zapisz hasło - nie zostanie pokazane ponownie. Przy pierwszym logowaniu zeskanujesz kod QR (logowanie dwuetapowe)."
+fi
+echo "Zrób kopię plików .env i app/storage/scan_secret.key - bez nich nie odczytasz zapisanych haseł urządzeń."

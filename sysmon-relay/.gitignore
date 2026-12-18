@@ -1,0 +1,4 @@
+config/agent.json
+config/tls/
+data/
+.env

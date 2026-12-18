@@ -1,0 +1,22 @@
+/* IPAM sieci: siatka adresów. Czerwony zajęty, niebieski rezerwacja, zielony wolny, szary sieć/rozgłoszeniowy. */
+.ipam { position: relative; }
+.ipam-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(32px, 1fr));
+    gap: 3px;
+}
+.ipam-cell {
+    height: 26px; line-height: 26px; text-align: center;
+    color: #fff; font-size: 9px; border-radius: 3px; cursor: default; user-select: none;
+}
+.ipam-free { background: #28a745; }
+.ipam-busy { background: #dc3545; }
+.ipam-reserved { background: #007bff; }
+.ipam-edge { background: #8a8f96; }
+.ipam-chip { display: inline-block; width: 12px; height: 12px; border-radius: 2px; vertical-align: middle; margin-right: 4px; }
+.ipam-badge-reserved { background: #007bff; color: #fff; }
+.ipam-tip {
+    position: absolute; z-index: 50; width: 280px;
+    background: #fff; border: 1px solid #bbb; border-radius: 4px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, .25); padding: 8px 10px; font-size: 13px;
+}

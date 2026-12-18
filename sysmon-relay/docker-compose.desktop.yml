@@ -1,0 +1,9 @@
+# Nakładka dla Windows i macOS (Docker Desktop): kontener w sieci mostkowej, port publikowany na hoście.
+# Uwaga: Docker Desktop działa w maszynie wirtualnej - agent widzi wtedy sieć tej maszyny, a nie Twoją LAN.
+services:
+  relay:
+    network_mode: bridge
+    environment:
+      RELAY_PORT: "8443"
+    ports:
+      - "${RELAY_PORT:-8443}:8443"

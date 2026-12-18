@@ -1,0 +1,103 @@
+# Portal SysMon (wszystko poza bazą). Baza ma osobny plik: docker-compose.db.yml.
+# Pierwsze uruchomienie: ./install.sh (tworzy .env, sieć, wolumeny i konto administratora). Potem wystarczy ./run.sh.
+name: ${SYSMON_PREFIX:-sysmon}
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: docker/php-apache.Dockerfile
+    image: ${SYSMON_PREFIX:-sysmon}-app
+    container_name: ${SYSMON_PREFIX:-sysmon}_app
+    restart: unless-stopped
+    ports:
+      - "${SYSMON_HTTP_PORT:-8080}:80"
+    environment: &portal-env
+      APP_NAME: "${APP_NAME:-SysMon CMDB}"
+      APP_TZ: "${APP_TZ:-Europe/Warsaw}"
+      TZ: "${APP_TZ:-Europe/Warsaw}"
+      DB_HOST: "${DB_HOST:-db}"
+      DB_NAME: "${DB_NAME:-sysmon}"
+      DB_USER: "${DB_USER:-sysmon}"
+      DB_PASS: "${DB_PASS:?brak hasla bazy w .env - uruchom ./install.sh}"
+      SYSMON_DEMO_DATA: "${SYSMON_DEMO_DATA:-0}"
+      # Wspólny sekret agentów łańcucha (relay); ten sam wpisz w agent.json każdego agenta.
+      SYSMON_RELAY_SECRET: "${SYSMON_RELAY_SECRET:-}"
+      # Konsola SSH/Telnet (diagTerm): klucz wspólny z usługą term; adres usługi w sieci Dockera.
+      SYSMON_TERM_KEY: "${SYSMON_TERM_KEY:-}"
+      SYSMON_TERM_URL: "http://term:7681"
+      # 1 = akcje zasilania naprawdę wykonują polecenia (bez tego tylko tryb próbny)
+      SYSMON_POWER_ENABLED: "${SYSMON_POWER_ENABLED:-}"
+      SCAN_INTERVAL_SECONDS: "${SCAN_INTERVAL_SECONDS:-900}"
+    volumes: &portal-volumes
+      - ./app:/var/www/app
+      - ./public:/var/www/html
+      - ./agent:/var/www/agent:ro
+      # Kit agenta relay (Dockerfile, sysmon_relay.py) do paczek ZIP pobieranych z portalu.
+      - ./sysmon-relay:/var/www/sysmon-relay:ro
+      - ./VERSION:/var/www/VERSION:ro
+      # Aktualizacje: portal zostawia prośbę w "in", a stan z "out" tylko czyta.
+      - ./update/in:/var/www/update/in
+      - ./update/out:/var/www/update/out:ro
+      # Sesje logowania w trwałym wolumenie - przebudowa kontenera nie wylogowuje.
+      - sessions:/var/lib/php/sessions
+    networks: [default, data]
+
+  # Skan cykliczny wszystkich urządzeń z "Agenty skanujące" - z jego próbek powstają wykresy.
+  # Odstęp: SCAN_INTERVAL_SECONDS w .env (900 = co 15 minut, równo o :00/:15/:30/:45). Log: docker logs sysmon_scheduler
+  scheduler:
+    build:
+      context: .
+      dockerfile: docker/php-apache.Dockerfile
+    image: ${SYSMON_PREFIX:-sysmon}-app
+    container_name: ${SYSMON_PREFIX:-sysmon}_scheduler
+    restart: unless-stopped
+    user: www-data
+    environment: *portal-env
+    volumes: *portal-volumes
+    # Jeden proces: pełny skan co SCAN_INTERVAL_SECONDS + skany zlecone z panelu wykonywane w tle w ciągu kilku sekund.
+    command: ["php", "/var/www/app/cli/scheduler.php"]
+    networks: [default, data]
+    depends_on:
+      - app
+
+  # Konsola SSH/Telnet (diagTerm). Bez publikacji portu: dostęp tylko z portalu, z kluczem SYSMON_TERM_KEY.
+  term:
+    build:
+      context: ./term
+    image: ${SYSMON_PREFIX:-sysmon}-term
+    container_name: ${SYSMON_PREFIX:-sysmon}_term
+    restart: unless-stopped
+    environment:
+      SYSMON_TERM_KEY: "${SYSMON_TERM_KEY:-}"
+
+  # Przycisk "Aktualizuj" w Ustawieniach. Jedyny kontener z dostępem do Dockera; nie ma żadnego portu i nie przyjmuje
+  # od portalu nic poza słowami "check" i "update" (pliki w update/in). Pobiera kod wyłącznie z repozytorium z .git/config.
+  updater:
+    build:
+      context: .
+      dockerfile: docker/updater.Dockerfile
+    image: ${SYSMON_PREFIX:-sysmon}-updater
+    container_name: ${SYSMON_PREFIX:-sysmon}_updater
+    restart: unless-stopped
+    working_dir: ${SYSMON_DIR:?brak SYSMON_DIR w .env - uruchom ./install.sh}
+    environment:
+      SYSMON_DIR: "${SYSMON_DIR}"
+      SYSMON_GIT_TOKEN: "${SYSMON_GIT_TOKEN:-}"
+      TZ: "${APP_TZ:-Europe/Warsaw}"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      # Ta sama ścieżka co na hoście, żeby "./app" z tego pliku wskazywało właściwy katalog.
+      - ${SYSMON_DIR}:${SYSMON_DIR}
+    command: ["sh", "scripts/updater.sh"]
+
+networks:
+  default:
+  data:
+    name: ${SYSMON_PREFIX:-sysmon}_data
+    external: true
+
+volumes:
+  sessions:
+    name: ${SYSMON_SESSIONS_VOLUME:-sysmon_sessions}
+    external: true

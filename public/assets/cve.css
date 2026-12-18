@@ -1,0 +1,31 @@
+/* Podatności (CVE) */
+.cve-badge { font-size: .8rem; font-weight: 600; padding: .3em .55em; }
+.cve-badge.badge-light { font-weight: 400; }
+.cve-level { font-size: 1rem; padding: .4em .7em; }
+.cve-component { margin: 1.1rem 0 .5rem; padding-top: .6rem; border-top: 1px solid #e3e8ee; font-weight: 600; }
+.cve-item { border: 1px solid #d9e0e7; border-left-width: 4px; border-radius: 4px; margin-bottom: .4rem; background: #fff; }
+.cve-item > summary { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem; padding: .45rem .7rem; cursor: pointer; list-style: none; }
+.cve-item > summary::-webkit-details-marker { display: none; }
+.cve-item[open] > summary { border-bottom: 1px solid #e9edf1; }
+.cve-item-alert { border-left-color: #dc3545; }
+.cve-item-warning { border-left-color: #e0a800; }
+.cve-item-reviewed { border-left-color: #adb5bd; opacity: .8; }
+.cve-id { white-space: nowrap; }
+.cve-short { flex: 1 1 14rem; min-width: 0; font-size: .85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cve-item-body { padding: .8rem .9rem; }
+.cve-item-body h6 { margin: 0 0 .35rem; font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: #5c6b7a; }
+.cve-item-body .col-lg-6 h6:not(:first-child) { margin-top: .9rem; }
+.cve-description { white-space: pre-line; }
+.cve-threat, .cve-fix { padding-left: 1.2rem; }
+.cve-fix li { word-break: break-word; }
+.cve-review { padding-top: .6rem; border-top: 1px dashed #d9e0e7; }
+.cve-summary .inner h3 { font-size: 1.9rem; }
+.cve-summary.bg-light { border: 1px solid #d9e0e7; }
+.text-warning-dark { color: #9a6200; }
+#cve-modal .modal-body { max-height: calc(100vh - 170px); overflow: auto; }
+
+/* System bez wsparcia producenta - informacja nad listą podatności */
+.cve-eol { border: 1px solid #d9e0e7; border-left: 4px solid #e0a800; border-radius: 4px; background: #fffaf0; padding: .7rem .9rem; margin-bottom: 1rem; }
+.cve-eol-soon { border-left-color: #6c8ebf; background: #f6f9fc; }
+.cve-eol-reviewed { border-left-color: #adb5bd; background: #fff; }
+.cve-badge .fa-hourglass-end { opacity: .75; font-size: .85em; }

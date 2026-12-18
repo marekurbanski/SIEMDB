@@ -1,0 +1,87 @@
+/* Historia dostępności: pasek w komórce "Stan" na listach + oś czasu w szczegółach.
+   Kolory stanów są zarezerwowane (zielony = działa, czerwony = nie odpowiada, żółty = wstrzymana, szary = brak sprawdzenia)
+   i zawsze idą w parze z ikoną i etykietą - sam kolor nigdy nie niesie znaczenia. Tekst zostaje w kolorach tekstu. */
+:root {
+    --avail-up: #0ca30c;
+    --avail-down: #d03b3b;
+    --avail-paused: #fab219;
+    --avail-none: #e1e0d9;
+    --avail-ink: #212529;
+    --avail-muted: #6c757d;
+    --avail-surface: #fcfcfb;
+}
+
+.avail-seg-up { fill: var(--avail-up); background-color: var(--avail-up); }
+.avail-seg-down { fill: var(--avail-down); background-color: var(--avail-down); }
+.avail-seg-paused { fill: var(--avail-paused); background-color: var(--avail-paused); }
+.avail-seg-none { fill: var(--avail-none); background-color: var(--avail-none); }
+.avail-icon-up, .avail-now-up > i { color: var(--avail-up); }
+.avail-icon-down, .avail-now-down > i { color: var(--avail-down); }
+.avail-icon-paused, .avail-now-paused > i { color: #c98a00; }
+.avail-icon-none, .avail-now-none > i { color: #898781; }
+
+/* --- komórka listy --- */
+.avail-cell { display: inline-flex; align-items: center; gap: .45rem; white-space: nowrap; vertical-align: middle; }
+.avail-now { display: inline-flex; align-items: center; color: var(--avail-ink); }
+.avail-now > i { margin-right: .3rem; font-size: .95em; }
+.avail-now-none { color: var(--avail-muted); }
+.avail-stale { display: inline-flex; align-items: center; color: var(--avail-muted); font-size: .8rem; }
+.avail-stale > i { margin-right: .2rem; }
+.avail-strip-wrap { display: inline-flex; line-height: 0; }
+.avail-strip { display: block; border-radius: 3px; overflow: hidden; }
+.avail-pct { color: var(--avail-muted); font-size: .8rem; font-variant-numeric: tabular-nums; min-width: 2.6em; }
+
+/* --- pasek w zakładce "Przegląd" --- */
+.avail-summary { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .8rem; padding: .5rem .75rem; margin-bottom: .75rem; background: #fff; border: 1px solid #dee2e6; border-radius: 6px; }
+.avail-summary-label { font-weight: 600; color: var(--avail-ink); }
+.avail-summary-text { color: var(--avail-muted); font-size: .875rem; }
+.avail-summary-text strong { color: var(--avail-ink); font-variant-numeric: tabular-nums; }
+.avail-summary-link { margin-left: auto; font-size: .875rem; }
+
+/* --- panel szczegółów --- */
+.avail-panel { position: relative; }
+.avail-panel.is-loading { opacity: .55; pointer-events: none; }
+.avail-panel-head { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .9rem; margin-bottom: .9rem; }
+.avail-panel-note { color: var(--avail-muted); font-size: .8rem; }
+.avail-empty { padding: .9rem 1rem; background: #f8f9fa; border: 1px dashed #ced4da; border-radius: 6px; color: #495057; }
+
+.avail-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: .75rem; margin-bottom: 1.1rem; }
+.avail-tile { padding: .65rem .8rem; background: #fff; border: 1px solid #dee2e6; border-radius: 6px; }
+.avail-tile-label { color: var(--avail-muted); font-size: .78rem; text-transform: uppercase; letter-spacing: .03em; }
+.avail-tile-value { margin: .15rem 0; font-size: 1.05rem; font-weight: 600; color: var(--avail-ink); }
+.avail-tile-number { font-size: 1.45rem; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.avail-tile-sub { color: var(--avail-muted); font-size: .8rem; }
+
+.avail-timeline { margin-bottom: .6rem; padding: 0 .25rem; }
+.avail-track { position: relative; height: 36px; border-radius: 4px; background: var(--avail-none); overflow: hidden; cursor: crosshair; outline: none; }
+.avail-track:focus-visible { box-shadow: 0 0 0 2px #80bdff; }
+.avail-seg { position: absolute; top: 0; bottom: 0; min-width: 3px; box-shadow: 1px 0 0 var(--avail-surface), -1px 0 0 var(--avail-surface); }
+.avail-seg.is-hover { filter: brightness(1.08); box-shadow: inset 0 0 0 2px rgba(11, 11, 11, .35); }
+.avail-cursor { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(11, 11, 11, .55); pointer-events: none; display: none; }
+.avail-axis { position: relative; height: 1.5rem; margin-top: 3px; border-top: 1px solid #c3c2b7; }
+.avail-tick { position: absolute; top: 0; padding-top: 5px; transform: translateX(-50%); color: #6c757d; font-size: .72rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.avail-tick::before { content: ''; position: absolute; left: 50%; top: 0; height: 4px; border-left: 1px solid #c3c2b7; }
+.avail-tick-edge { display: none; }
+.avail-tick-now { transform: translateX(-100%); }
+.avail-tick-now::before { left: 100%; }
+
+.avail-legend { display: flex; flex-wrap: wrap; gap: .3rem 1.1rem; margin-bottom: 1.1rem; font-size: .82rem; color: #495057; }
+.avail-legend-item { display: inline-flex; align-items: center; }
+.avail-legend-item > i { margin-right: .3rem; }
+.avail-swatch { display: inline-block; width: 14px; height: 10px; margin-right: .35rem; border-radius: 2px; }
+.avail-legend-time { margin-left: .35rem; color: var(--avail-muted); font-variant-numeric: tabular-nums; }
+
+.avail-heading { font-weight: 600; margin: 0 0 .5rem; }
+.avail-table { margin-bottom: 0; }
+.avail-table th { font-weight: 600; color: #495057; border-top: 0; white-space: nowrap; }
+.avail-table td { vertical-align: middle; font-variant-numeric: tabular-nums; }
+.avail-all > summary { cursor: pointer; color: #495057; font-size: .875rem; }
+
+.avail-tip { position: fixed; z-index: 1800; max-width: 320px; padding: .45rem .6rem; background: #fff; border: 1px solid rgba(11, 11, 11, .15); border-radius: 6px; box-shadow: 0 4px 14px rgba(0, 0, 0, .14); font-size: .8rem; color: var(--avail-ink); pointer-events: none; display: none; }
+.avail-tip-time { color: var(--avail-muted); font-variant-numeric: tabular-nums; }
+.avail-tip-state { display: flex; align-items: center; font-weight: 600; margin: .1rem 0; }
+.avail-tip-state .avail-swatch { flex: none; }
+.avail-tip-extra { color: var(--avail-muted); }
+
+/* wybrany zakres czasu - wyraźnie odróżniony od pozostałych */
+.avail-ranges .btn.active { background: #343a40; border-color: #343a40; color: #fff; font-weight: 600; box-shadow: none; }

@@ -1,0 +1,58 @@
+<?php
+
+require_once __DIR__ . '/../app/bootstrap.php';
+
+// Pobranie skryptu agenta (bez logowania - skrypt nie zawiera żadnych danych ani haseł).
+if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['download'])) {
+    // ?download = agent dla Linuksa / ESXi / Proxmoksa (sh), ?download=windows = agent dla Windows (PowerShell)
+    $windows = $_GET['download'] === 'windows';
+    $script = $windows ? scan_windows_agent_path() : scan_agent_script_path();
+    header('Content-Type: ' . ($windows ? 'text/plain' : 'text/x-shellscript') . '; charset=utf-8');
+    header('Content-Disposition: attachment; filename="' . ($windows ? 'sysmon-agent.ps1' : 'sysmon-agent.sh') . '"');
+    header('Content-Length: ' . filesize($script));
+    readfile($script);
+    exit;
+}
+
+header('Content-Type: application/json; charset=utf-8');
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    http_response_code(405);
+    echo json_encode(['ok' => false, 'error' => 'method_not_allowed']);
+    exit;
+}
+
+$raw = (string) file_get_contents('php://input');
+
+// Dane przyjmujemy tylko od nadawcy z ważnym tokenem API (zakres "wysyłanie skanów"): nagłówek Authorization: Bearer
+// albo - dla starszych agentów - token wpisany w raport (SYS_MON_TOKEN). Bez tego każdy, kto dosięgnie adresu, mógłby dopisać dane.
+$apiToken = null;
+if (api_agent_token_required()) {
+    try {
+        $apiToken = api_authenticate('ingest', api_token_from_body($raw));
+    } catch (ApiError $e) {
+        api_log_write(null, 'POST', '/agent.php', $e->status, $e->errorCode . ': ' . $e->getMessage());
+        http_response_code($e->status);
+        echo json_encode(['ok' => false, 'error' => $e->errorCode, 'message' => $e->getMessage()], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    api_token_touch($apiToken);
+}
+
+try {
+    $payload = normalize_agent_payload($raw);
+    if ($apiToken) {
+        $payload['token'] = 'manual-import';     // token uwierzytelnia nadawcę; nie identyfikuje hosta i nie trafia do bazy z raportem
+    }
+    $result = import_agent_payload($payload);
+    if ($apiToken) {
+        api_log_write($apiToken, 'POST', '/agent.php', 200, 'raport agenta ' . (string) ($payload['hostname'] ?? ''));
+    }
+    echo json_encode(['ok' => true] + $result, JSON_UNESCAPED_UNICODE);
+} catch (AgentBlockedException $e) {
+    http_response_code(403);
+    echo json_encode(['ok' => false, 'error' => 'agent_blocked', 'message' => $e->getMessage()], JSON_UNESCAPED_UNICODE);
+} catch (Throwable $e) {
+    http_response_code(400);
+    echo json_encode(['ok' => false, 'error' => $e->getMessage()], JSON_UNESCAPED_UNICODE);
+}

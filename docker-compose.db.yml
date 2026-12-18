@@ -1,0 +1,36 @@
+# Baza danych SysMon - osobny zestaw kontenerów. Aktualizacja i przebudowa portalu go nie dotykają.
+# Wolumen jest zewnętrzny (tworzy go ./install.sh), więc nawet "docker compose down -v" nie skasuje danych.
+name: ${SYSMON_PREFIX:-sysmon}-db
+
+services:
+  db:
+    image: mysql:8.0
+    container_name: ${SYSMON_PREFIX:-sysmon}_db
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: "${DB_NAME:-sysmon}"
+      MYSQL_USER: "${DB_USER:-sysmon}"
+      MYSQL_PASSWORD: "${DB_PASS:?brak hasla bazy w .env - uruchom ./install.sh}"
+      MYSQL_ROOT_PASSWORD: "${DB_ROOT_PASS:?brak hasla bazy w .env - uruchom ./install.sh}"
+    ports:
+      - "${SYSMON_DB_BIND:-127.0.0.1}:${SYSMON_DB_PORT:-3307}:3306"
+    volumes:
+      - data:/var/lib/mysql
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    networks: [data]
+    healthcheck:
+      # Przez TCP: podczas pierwszego startu działa tylko gniazdo, więc "zdrowa" znaczy naprawdę gotowa.
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_ROOT_PASSWORD\" mysqladmin ping -h 127.0.0.1 -uroot --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+
+networks:
+  data:
+    name: ${SYSMON_PREFIX:-sysmon}_data
+    external: true
+
+volumes:
+  data:
+    name: ${SYSMON_DB_VOLUME:-sysmon_mysql_data}
+    external: true

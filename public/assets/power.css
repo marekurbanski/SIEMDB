@@ -1,0 +1,10 @@
+/* Akcje zasilania: przyciski w nagłówku elementu, okno potwierdzenia, dziennik */
+.power-buttons { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 2px; }
+.power-buttons .btn-group .btn { white-space: nowrap; }
+.power-buttons .power-log-link { color: #6c757d; padding: 0 .35rem; }
+.power-modal .modal-body dl { font-size: .95rem; }
+.power-modal .modal-body dt { color: #6c757d; font-weight: 400; }
+.power-modal .js-power-command { word-break: break-word; }
+.power-log code { word-break: break-word; }
+.power-log-current { background: #fff3cd; }
+.power-log-current td:first-child { box-shadow: inset 4px 0 0 #ffc107; }

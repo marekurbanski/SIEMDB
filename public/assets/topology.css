@@ -1,0 +1,44 @@
+/* Mapa warstwowa infrastruktury */
+.topo-filters { margin-bottom: .75rem; }
+.topo-filters label { color: #6c757d; display: block; }
+.topo-filters select, .topo-filters input[type="search"] { min-width: 150px; }
+
+.topo-layers { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .75rem; }
+.topo-layer {
+    display: inline-flex; align-items: center; flex-wrap: wrap; gap: .35rem;
+    border: 1px solid #dee2e6; border-radius: 6px; padding: .3rem .55rem; margin: 0;
+    font-weight: 400 !important; cursor: pointer; background: #fff; user-select: none;
+}
+.topo-layer input { margin: 0; }
+.topo-layer.is-off { background: #f8f9fa; }
+.topo-layer.is-off .topo-layer-name, .topo-layer.is-off .topo-kind { color: #868e96; }
+.topo-layer-name { font-weight: 600; color: #212529; }
+.topo-layer-count { font-size: .75rem; color: #6c757d; border: 1px solid #dee2e6; border-radius: 10px; padding: 0 .4rem; }
+.topo-layer-kinds { display: inline-flex; flex-wrap: wrap; gap: .5rem; font-size: .78rem; color: #52514e; }
+.topo-kind { white-space: nowrap; }
+.topo-glyph { font-family: "Font Awesome 5 Free"; font-weight: 900; font-style: normal; margin-right: .25rem; }
+.topo-swatch { width: 12px; height: 12px; border-radius: 3px; background: var(--c); display: inline-block; }
+.topo-swatch-line { height: 3px; width: 18px; border-radius: 0; }
+.topo-swatch-dashed { height: 0; width: 18px; border-radius: 0; background: none; border-top: 3px dashed var(--c); }
+
+.topo-canvas {
+    height: calc(100vh - 300px); min-height: 600px;
+    border: 1px solid #dee2e6; border-radius: 6px; background: #fcfcfb;
+}
+.topo-panel {
+    border: 1px solid #dee2e6; border-radius: 6px; padding: .8rem .9rem; margin-left: .75rem;
+    height: calc(100vh - 300px); min-height: 600px; overflow: auto; background: #fff;
+}
+@media (max-width: 991px) {
+    .topo-panel { margin: .75rem 0 0; height: auto; min-height: 0; }
+}
+.topo-panel-kind { color: #6c757d; font-size: .8rem; text-transform: uppercase; letter-spacing: .03em; }
+.topo-panel-name { font-size: 1.15rem; font-weight: 600; color: #212529; word-break: break-word; margin-bottom: .5rem; }
+.topo-panel dl { margin-bottom: .6rem; }
+.topo-panel dt { color: #6c757d; font-weight: 400; font-size: .8rem; }
+.topo-panel dd { margin-bottom: .35rem; word-break: break-word; }
+.topo-panel h6 { margin-top: .9rem; font-size: .85rem; color: #6c757d; text-transform: uppercase; letter-spacing: .03em; }
+.topo-neighbours { list-style: none; padding: 0; margin: 0; }
+.topo-neighbours li { padding: .2rem 0; border-top: 1px solid #f1f3f5; font-size: .9rem; }
+.topo-neighbours a { cursor: pointer; }
+.topo-neighbours small { color: #6c757d; display: block; }

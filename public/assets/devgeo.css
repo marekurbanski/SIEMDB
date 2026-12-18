@@ -1,0 +1,30 @@
+/* Ikony urządzeń na mapie: kolor = stan (zielony aktywne, czerwony nieaktywne, szary brak danych). */
+.geo-pin { background: transparent; border: 0; }
+.geo-pin i {
+    display: flex; align-items: center; justify-content: center;
+    width: 28px; height: 28px; border-radius: 50%;
+    color: #fff; font-size: 13px; border: 2px solid #fff;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, .4);
+}
+.geo-pin-up i { background: #28a745; }
+.geo-pin-down i { background: #dc3545; }
+.geo-pin-none i { background: #8a8f96; }
+.geo-dot {
+    display: inline-block; width: 11px; height: 11px; border-radius: 50%;
+    margin-right: 4px; vertical-align: middle;
+}
+.geo-dot-up { background: #28a745; }
+.geo-dot-down { background: #dc3545; }
+.geo-dot-none { background: #8a8f96; }
+
+/* Panel maszyn wirtualizatora na mapie */
+.geo-vm-panel {
+    position: absolute; top: 10px; right: 10px; z-index: 1000;
+    background: #fff; border: 1px solid #bbb; border-radius: 4px;
+    padding: 8px 10px; min-width: 230px; max-height: 60%; overflow: auto;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, .25);
+}
+.geo-vm-head { font-weight: 600; margin-bottom: 4px; }
+.geo-vm-row { display: block; color: #333; padding: 2px 0; }
+.geo-vm-row:hover { text-decoration: none; background: #f2f4f7; }
+.geo-vm-row .geo-dot { margin-right: 6px; }

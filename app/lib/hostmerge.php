@@ -1,0 +1,451 @@
+<?php
+
+/**
+ * Scalanie wykrytych hostów: kilka wpisów tego samego urządzenia (różne adresy IP) → jeden wpis.
+ *
+ *  - grupy do scalenia: ten sam adres MAC, ten sam element ewidencji albo ta sama nazwa hosta,
+ *  - zostaje wpis główny; pozostałe adresy IP stają się jego "adresami dodatkowymi" (discovered_host_aliases),
+ *    dzięki czemu kolejne skany nie odtwarzają usuniętych dubli,
+ *  - dane są łączone: puste pola uzupełniane z pozostałych wpisów, a tam, gdzie wpisy się różnią,
+ *    wygrywa informacja ze skanu (pewna > skan głęboki > potwierdzona ręcznie > przypuszczenie) i ta pełniejsza,
+ *  - porty, obserwacje, przypisania i połączenia przechodzą na wpis główny.
+ */
+
+function migrate_hostmerge(PDO $pdo): void
+{
+    $pdo->exec("CREATE TABLE IF NOT EXISTS discovered_host_aliases (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        discovered_host_id INT NOT NULL,
+        ip VARCHAR(45) NOT NULL,
+        mac VARCHAR(20) NULL,
+        hostname VARCHAR(190) NULL,
+        merged_at DATETIME NULL,
+        merged_by INT NULL,
+        UNIQUE KEY uq_host_alias_ip (ip),
+        INDEX idx_host_alias_host (discovered_host_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+}
+
+/** [adres dodatkowy => id wpisu głównego]. $reset = true po zmianie (scalenie / rozdzielenie). */
+function hostmerge_alias_map(bool $reset = false): array
+{
+    static $map = null;
+    if ($reset) {
+        $map = null;
+    }
+    if ($map === null) {
+        $map = [];
+        try {
+            foreach (db()->query('SELECT ip, discovered_host_id FROM discovered_host_aliases') as $row) {
+                $map[(string) $row['ip']] = (int) $row['discovered_host_id'];
+            }
+        } catch (Throwable $e) {
+            // tabeli jeszcze nie ma
+        }
+    }
+    return $map;
+}
+
+/** Wpis główny dla adresu dodatkowego albo null. */
+function hostmerge_main_for_ip(string $ip): ?array
+{
+    $id = hostmerge_alias_map()[$ip] ?? null;
+    if (!$id) {
+        return null;
+    }
+    $stmt = db()->prepare('SELECT * FROM discovered_hosts WHERE id = ?');
+    $stmt->execute([$id]);
+    return $stmt->fetch() ?: null;
+}
+
+/** Adresy dodatkowe wpisu: wiersze discovered_host_aliases. */
+function hostmerge_aliases(PDO $pdo, int $hostId): array
+{
+    $stmt = $pdo->prepare('SELECT * FROM discovered_host_aliases WHERE discovered_host_id = ? ORDER BY INET_ATON(ip)');
+    $stmt->execute([$hostId]);
+    return $stmt->fetchAll();
+}
+
+/** Nazwy, które nic nie mówią o tożsamości hosta. */
+function hostmerge_generic_name(string $name): bool
+{
+    $name = strtolower(trim($name));
+    return $name === '' || filter_var($name, FILTER_VALIDATE_IP) !== false
+        || preg_match('/^(localhost(\.localdomain)?|unknown|android(-[0-9a-f]+)?|iphone|ipad|espressif|esp[-_]?[0-9a-f]*|host|debian|ubuntu|raspberrypi|mikrotik|router|switch|none|n\/a|\*|-)$/', $name) === 1;
+}
+
+/** Jak bardzo "skanowe" i pełne są dane o systemie we wpisie: wyższa liczba wygrywa przy scalaniu. */
+function hostmerge_os_rank(array $row): int
+{
+    $reason = (string) ($row['guess_reason'] ?? '');
+    $has = trim((string) ($row['os_guess'] ?? '')) !== '' || trim((string) ($row['device_kind'] ?? '')) !== '';
+    if (!$has) {
+        return 0;
+    }
+    $base = match (true) {
+        ($row['os_confidence'] ?? '') === 'confirmed' && str_starts_with($reason, 'pewne:') => 400,   // skan elementu
+        str_starts_with($reason, 'skan głęboki') => 300,
+        ($row['os_confidence'] ?? '') === 'confirmed' => 200,                                           // potwierdzone ręcznie
+        default => 100,
+    };
+    return $base + min(99, mb_strlen(trim((string) ($row['os_guess'] ?? ''))));
+}
+
+/** Ocena wpisu jako kandydata na główny: powiązany z elementem, odpowiadający, z portami, najświeższy. */
+function hostmerge_row_score(array $row, int $openPorts): float
+{
+    $filled = 0;
+    foreach (['mac', 'hostname', 'description', 'vendor', 'device_vendor', 'device_model', 'os_guess', 'device_kind', 'notes', 'deep_scanned_at'] as $field) {
+        $filled += trim((string) ($row[$field] ?? '')) !== '' ? 1 : 0;
+    }
+    return (!empty($row['entity_type']) ? 1000 : 0) + ((int) ($row['last_ping_ok'] ?? 0) === 1 ? 200 : 0) + hostmerge_os_rank($row) / 2 + min(50, $openPorts) * 4 + $filled * 10
+        + (strtotime((string) ($row['last_seen_at'] ?? '')) ?: 0) / 1e9;
+}
+
+/**
+ * Grupy wpisów, które wyglądają na ten sam host. Każda grupa:
+ * ['rows' => [...], 'reasons' => [...], 'certain' => bool, 'conflict' => ?string, 'primary' => id, 'ports' => [id => liczba otwartych portów]].
+ */
+function hostmerge_groups(PDO $pdo): array
+{
+    $rows = [];
+    foreach ($pdo->query('SELECT * FROM discovered_hosts ORDER BY INET_ATON(ip)') as $row) {
+        $rows[(int) $row['id']] = $row;
+    }
+    $parent = array_combine(array_keys($rows), array_keys($rows)) ?: [];
+    $find = function (int $x) use (&$parent, &$find): int {
+        return $parent[$x] === $x ? $x : ($parent[$x] = $find($parent[$x]));
+    };
+    $why = [];        // "a-b" => powód
+    $strong = [];     // korzeń → czy połączenie jest pewne
+    $link = function (array $ids, string $reason, bool $certain) use (&$parent, $find, &$why, &$strong): void {
+        $first = array_shift($ids);
+        foreach ($ids as $id) {
+            $a = $find($first);
+            $b = $find($id);
+            $why[] = [min($first, $id), max($first, $id), $reason, $certain];
+            if ($a !== $b) {
+                $parent[$b] = $a;
+            }
+        }
+    };
+
+    $byMac = [];
+    $byEntity = [];
+    $byName = [];
+    foreach ($rows as $id => $row) {
+        $mac = strtolower(trim((string) $row['mac']));
+        if ($mac !== '' && discovery_mac_usable($mac)) {
+            $byMac[$mac][] = $id;
+        }
+        if ($row['entity_type'] && $row['entity_id']) {
+            $byEntity[$row['entity_type'] . ':' . (int) $row['entity_id']][] = $id;
+        }
+        $name = strtolower(trim((string) $row['hostname']));
+        if (!hostmerge_generic_name($name)) {
+            $byName[$name][] = $id;
+        }
+    }
+    foreach ($byMac as $mac => $ids) {
+        if (count($ids) >= 2 && count($ids) <= DISCOVERY_MAC_MAX_SIBLINGS) {
+            $link($ids, 'ten sam adres MAC (' . $mac . ')', true);
+        }
+    }
+    foreach ($byEntity as $ids) {
+        if (count($ids) >= 2 && count($ids) <= 64) {
+            $link($ids, 'ten sam element ewidencji', true);
+        }
+    }
+    foreach ($byName as $name => $ids) {
+        if (count($ids) >= 2 && count($ids) <= 8) {
+            $link($ids, 'ta sama nazwa hosta („' . $name . '”)', false);
+        }
+    }
+
+    $members = [];
+    foreach (array_keys($rows) as $id) {
+        $members[$find($id)][] = $id;
+    }
+    $portCount = [];
+    foreach ($pdo->query("SELECT discovered_host_id AS id, COUNT(DISTINCT port) AS c FROM discovered_ports WHERE source = 'scan' AND state = 'open' AND discovered_host_id IS NOT NULL GROUP BY discovered_host_id") as $r) {
+        $portCount[(int) $r['id']] = (int) $r['c'];
+    }
+
+    $groups = [];
+    foreach ($members as $ids) {
+        if (count($ids) < 2) {
+            continue;
+        }
+        $reasons = [];
+        $certain = true;
+        foreach ($why as [$a, $b, $reason, $isCertain]) {
+            if (in_array($a, $ids, true) && in_array($b, $ids, true)) {
+                $reasons[$reason] = true;
+                // grupa jest pewna, gdy każdy wpis da się dołączyć pewnym połączeniem - sprawdzamy niżej
+            }
+        }
+        // Pewność: wpisy muszą być spójne także po odrzuceniu połączeń "po nazwie".
+        $sub = array_combine($ids, $ids);
+        $subFind = function (int $x) use (&$sub, &$subFind): int {
+            return $sub[$x] === $x ? $x : ($sub[$x] = $subFind($sub[$x]));
+        };
+        foreach ($why as [$a, $b, $reason, $isCertain]) {
+            if ($isCertain && isset($sub[$a], $sub[$b])) {
+                $sub[$subFind($b)] = $subFind($a);
+            }
+        }
+        $certain = count(array_unique(array_map($subFind, $ids))) === 1;
+
+        $entities = [];
+        $macs = [];
+        $groupRows = [];
+        $ports = [];
+        foreach ($ids as $id) {
+            $row = $rows[$id];
+            $groupRows[] = $row;
+            $ports[$id] = $portCount[$id] ?? 0;
+            if ($row['entity_type']) {
+                $entities[$row['entity_type'] . ':' . (int) $row['entity_id']] = true;
+            }
+            if (trim((string) $row['mac']) !== '') {
+                $macs[strtolower((string) $row['mac'])] = true;
+            }
+        }
+        $conflict = count($entities) > 1 ? 'wpisy należą do różnych elementów ewidencji - najpierw popraw powiązania' : null;
+        usort($groupRows, fn ($a, $b) => hostmerge_row_score($b, $ports[(int) $b['id']]) <=> hostmerge_row_score($a, $ports[(int) $a['id']]));
+        $groups[] = [
+            'rows' => $groupRows, 'reasons' => array_keys($reasons), 'certain' => $certain && !$conflict, 'conflict' => $conflict,
+            'primary' => (int) $groupRows[0]['id'], 'ports' => $ports, 'macs' => count($macs),
+        ];
+    }
+    usort($groups, fn ($a, $b) => [$b['certain'], count($b['rows'])] <=> [$a['certain'], count($a['rows'])]);
+    return $groups;
+}
+
+/**
+ * Wylicza pola wpisu po scaleniu (bez zapisu). $primary - wpis główny, $others - wpisy dołączane.
+ * Zwraca [pole => wartość] tylko dla pól, które się zmienią, oraz listę opisów "co skąd".
+ */
+function hostmerge_plan(array $primary, array $others): array
+{
+    $all = array_merge([$primary], $others);
+    $set = [];
+    $notes = [];
+    $from = fn (array $row) => (string) $row['ip'];
+
+    // Pola proste: zostaje wartość wpisu głównego, puste uzupełniamy najdłuższą z pozostałych.
+    foreach (['mac' => 'MAC', 'description' => 'opis', 'vendor' => 'producent karty', 'device_vendor' => 'producent', 'device_model' => 'model', 'company_id' => 'firma', 'ttl' => 'TTL'] as $field => $label) {
+        if (trim((string) ($primary[$field] ?? '')) !== '') {
+            continue;
+        }
+        $best = null;
+        foreach ($others as $row) {
+            $value = trim((string) ($row[$field] ?? ''));
+            if ($value !== '' && ($best === null || mb_strlen($value) > mb_strlen((string) $best[$field]))) {
+                $best = $row;
+            }
+        }
+        if ($best) {
+            $set[$field] = $best[$field];
+            $notes[] = $label . ' z ' . $from($best);
+        }
+    }
+
+    // Nazwa hosta: nic niemówiące nazwy (localhost, adres IP) ustępują prawdziwym.
+    $primaryName = trim((string) $primary['hostname']);
+    if (hostmerge_generic_name($primaryName)) {
+        foreach ($others as $row) {
+            if (!hostmerge_generic_name((string) $row['hostname'])) {
+                $set['hostname'] = $row['hostname'];
+                $set['hostname_source'] = $row['hostname_source'];
+                $notes[] = 'nazwa z ' . $from($row);
+                break;
+            }
+        }
+    }
+
+    // System i rodzaj: komplet (system, rodzaj, pewność, uzasadnienie) bierzemy z wpisu, który wie najwięcej ze skanu.
+    $bestOs = $primary;
+    foreach ($others as $row) {
+        if (hostmerge_os_rank($row) > hostmerge_os_rank($bestOs)) {
+            $bestOs = $row;
+        }
+    }
+    if ((int) $bestOs['id'] !== (int) $primary['id']) {
+        foreach (['os_guess', 'device_kind', 'os_confidence', 'guess_reason', 'confirmed_by', 'confirmed_at'] as $field) {
+            $set[$field] = $bestOs[$field];
+        }
+        $notes[] = 'system i rodzaj z ' . $from($bestOs) . ' (' . ((string) $bestOs['guess_reason'] !== '' ? mb_strimwidth((string) $bestOs['guess_reason'], 0, 60, '…') : 'pełniejsze dane') . ')';
+    }
+    // Rodzaj bez systemu albo odwrotnie: brakującą połowę dobieramy z pozostałych.
+    foreach (['os_guess' => 'system', 'device_kind' => 'rodzaj'] as $field => $label) {
+        if (trim((string) ($set[$field] ?? $bestOs[$field] ?? '')) === '') {
+            foreach ($all as $row) {
+                if (trim((string) ($row[$field] ?? '')) !== '') {
+                    $set[$field] = $row[$field];
+                    $notes[] = $label . ' z ' . $from($row);
+                    break;
+                }
+            }
+        }
+    }
+
+    // Skan głęboki: komplet z najświeższego.
+    $bestDeep = $primary;
+    foreach ($others as $row) {
+        if ((string) ($row['deep_scanned_at'] ?? '') > (string) ($bestDeep['deep_scanned_at'] ?? '')) {
+            $bestDeep = $row;
+        }
+    }
+    if ((int) $bestDeep['id'] !== (int) $primary['id']) {
+        foreach (['deep_scanned_at', 'deep_status', 'deep_summary', 'deep_os', 'deep_kind', 'deep_reason', 'deep_json'] as $field) {
+            $set[$field] = $bestDeep[$field] ?? null;
+        }
+        $notes[] = 'wynik skanu głębokiego z ' . $from($bestDeep);
+    }
+
+    // Element ewidencji: jeśli wpis główny go nie ma, a któryś z pozostałych tak.
+    if (empty($primary['entity_type'])) {
+        foreach ($others as $row) {
+            if (!empty($row['entity_type'])) {
+                $set['entity_type'] = $row['entity_type'];
+                $set['entity_id'] = $row['entity_id'];
+                $notes[] = 'powiązanie z elementem z ' . $from($row);
+                break;
+            }
+        }
+    }
+
+    // Znaczniki i daty.
+    $deepScan = max(array_map(fn ($r) => (int) ($r['deep_scan'] ?? 0), $all));
+    if ($deepScan !== (int) ($primary['deep_scan'] ?? 0)) {
+        $set['deep_scan'] = $deepScan;
+    }
+    $firstSeen = min(array_filter(array_map(fn ($r) => (string) ($r['first_seen_at'] ?? ''), $all)) ?: ['']);
+    if ($firstSeen !== '' && $firstSeen !== (string) $primary['first_seen_at']) {
+        $set['first_seen_at'] = $firstSeen;
+    }
+    $lastSeen = max(array_map(fn ($r) => (string) ($r['last_seen_at'] ?? ''), $all));
+    if ($lastSeen !== '' && $lastSeen !== (string) $primary['last_seen_at']) {
+        $set['last_seen_at'] = $lastSeen;
+    }
+    $statuses = array_map(fn ($r) => (string) $r['status'], $all);
+    $entity = $set['entity_type'] ?? $primary['entity_type'];
+    $status = $entity ? 'known' : (in_array('known', $statuses, true) ? 'known' : (count(array_unique($statuses)) === 1 ? $statuses[0] : 'new'));
+    if ($status !== (string) $primary['status']) {
+        $set['status'] = $status;
+    }
+    // Notatki: wszystkie różne, jedna pod drugą.
+    $texts = [];
+    foreach ($all as $row) {
+        $text = trim((string) ($row['notes'] ?? ''));
+        if ($text !== '' && !in_array($text, $texts, true)) {
+            $texts[] = $text;
+        }
+    }
+    if (implode("\n", $texts) !== trim((string) ($primary['notes'] ?? ''))) {
+        $set['notes'] = implode("\n", $texts);
+        $notes[] = 'połączone notatki';
+    }
+    return [$set, $notes];
+}
+
+/**
+ * Scala wpisy $otherIds do wpisu $primaryId. Zwraca ['merged' => liczba usuniętych dubli, 'notes' => [...], 'ip' => adres główny].
+ * Rzuca wyjątek, gdy wpisy należą do różnych elementów ewidencji.
+ */
+function hostmerge_merge(PDO $pdo, int $primaryId, array $otherIds): array
+{
+    $otherIds = array_values(array_unique(array_filter(array_map('intval', $otherIds), fn ($id) => $id > 0 && $id !== $primaryId)));
+    if (!$otherIds) {
+        throw new RuntimeException('Nie ma czego scalać.');
+    }
+    $load = $pdo->prepare('SELECT * FROM discovered_hosts WHERE id = ?');
+    $load->execute([$primaryId]);
+    $primary = $load->fetch();
+    $others = [];
+    foreach ($otherIds as $id) {
+        $load->execute([$id]);
+        if ($row = $load->fetch()) {
+            $others[] = $row;
+        }
+    }
+    if (!$primary || !$others) {
+        throw new RuntimeException('Wpisy do scalenia już nie istnieją - odśwież stronę.');
+    }
+    $entities = [];
+    foreach (array_merge([$primary], $others) as $row) {
+        if ($row['entity_type']) {
+            $entities[$row['entity_type'] . ':' . (int) $row['entity_id']] = true;
+        }
+    }
+    if (count($entities) > 1) {
+        throw new RuntimeException('Wpisy należą do różnych elementów ewidencji - nie można ich scalić.');
+    }
+    [$set, $notes] = hostmerge_plan($primary, $others);
+    $now = date('Y-m-d H:i:s');
+    $userId = function_exists('current_user') ? (int) (current_user()['id'] ?? 0) : 0;
+
+    $pdo->beginTransaction();
+    try {
+        if ($set) {
+            $pdo->prepare('UPDATE discovered_hosts SET ' . implode(', ', array_map(fn ($f) => "{$f} = ?", array_keys($set))) . ' WHERE id = ?')
+                ->execute(array_merge(array_values($set), [$primaryId]));
+        }
+        $merged = array_merge($primary, $set);
+        $cols = discovery_element_columns(!empty($merged['entity_type']) ? ['type' => $merged['entity_type'], 'id' => (int) $merged['entity_id']] : null);
+        $alias = $pdo->prepare('INSERT INTO discovered_host_aliases (discovered_host_id, ip, mac, hostname, merged_at, merged_by) VALUES (?, ?, ?, ?, ?, ?)
+            ON DUPLICATE KEY UPDATE discovered_host_id = VALUES(discovered_host_id), mac = VALUES(mac), hostname = VALUES(hostname), merged_at = VALUES(merged_at), merged_by = VALUES(merged_by)');
+        foreach ($others as $row) {
+            $id = (int) $row['id'];
+            // porty: zostają przy swoim adresie IP, ale należą do wpisu głównego (i jego elementu)
+            $pdo->prepare('UPDATE discovered_ports SET discovered_host_id = ?, virtual_machine_id = COALESCE(?, virtual_machine_id), physical_server_id = COALESCE(?, physical_server_id), hypervisor_id = COALESCE(?, hypervisor_id), network_device_id = COALESCE(?, network_device_id) WHERE discovered_host_id = ? OR (source = "scan" AND ip_address = ?)')
+                ->execute([$primaryId, $cols['virtual_machine_id'], $cols['physical_server_id'], $cols['hypervisor_id'], $cols['network_device_id'], $id, $row['ip']]);
+            // obserwacje z urządzeń: te same punkty widzenia zostają przy wpisie głównym, pozostałe przechodzą
+            $pdo->prepare('UPDATE IGNORE discovered_host_observations SET discovered_host_id = ? WHERE discovered_host_id = ?')->execute([$primaryId, $id]);
+            $pdo->prepare('DELETE FROM discovered_host_observations WHERE discovered_host_id = ?')->execute([$id]);
+            // przypisania trzymane "na zapas" (projekt, system, tagi)
+            $pdo->prepare('INSERT IGNORE INTO discovered_host_assignments (discovered_host_id, kind, target_id) SELECT ?, kind, target_id FROM discovered_host_assignments WHERE discovered_host_id = ?')->execute([$primaryId, $id]);
+            $pdo->prepare('DELETE FROM discovered_host_assignments WHERE discovered_host_id = ?')->execute([$id]);
+            try {
+                $pdo->prepare('UPDATE l2_links SET discovered_host_id = ? WHERE discovered_host_id = ?')->execute([$primaryId, $id]);
+            } catch (Throwable $e) {
+                // tabela połączeń może nie istnieć w starszej bazie
+            }
+            try {
+                $pdo->prepare("DELETE FROM availability_spans WHERE entity_type = 'discovered_hosts' AND entity_id = ?")->execute([$id]);
+            } catch (Throwable $e) {
+                // historia dostępności dubla znika razem z nim (nazwa tabeli zależy od wersji) - porządki dobowe usuną resztę
+            }
+            // adresy dodatkowe dubla (z wcześniejszych scaleń) i jego własny adres
+            $pdo->prepare('UPDATE discovered_host_aliases SET discovered_host_id = ? WHERE discovered_host_id = ?')->execute([$primaryId, $id]);
+            $alias->execute([$primaryId, $row['ip'], $row['mac'] ?: null, $row['hostname'] ?: null, $now, $userId ?: null]);
+            $pdo->prepare('DELETE FROM discovered_hosts WHERE id = ?')->execute([$id]);
+        }
+        if (!empty($merged['entity_type']) && function_exists('discovery_assign_transfer')) {
+            discovery_assign_transfer($pdo, $primaryId, (string) $merged['entity_type'], (int) $merged['entity_id']);
+        }
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $e;
+    }
+    hostmerge_alias_map(true);
+    return ['merged' => count($others), 'notes' => $notes, 'ip' => (string) $primary['ip'], 'aliases' => array_map(fn ($r) => (string) $r['ip'], $others)];
+}
+
+/** Odłącza adres dodatkowy: przy następnym skanie pojawi się znowu jako osobny wpis. */
+function hostmerge_split(PDO $pdo, int $aliasId): ?string
+{
+    $stmt = $pdo->prepare('SELECT ip FROM discovered_host_aliases WHERE id = ?');
+    $stmt->execute([$aliasId]);
+    $ip = $stmt->fetchColumn();
+    if ($ip === false) {
+        return null;
+    }
+    $pdo->prepare('DELETE FROM discovered_host_aliases WHERE id = ?')->execute([$aliasId]);
+    hostmerge_alias_map(true);
+    return (string) $ip;
+}

@@ -1,0 +1,132 @@
+# Skan otoczenia i wykryte hosty
+<!-- grupa: Skanowanie | strony: discovery, hostmerge, discovered_ports | opis: Hosty, które skanowane urządzenia widzą w sieci – co o nich wiadomo i jak zamienić je w elementy ewidencji. -->
+
+Każde skanowane urządzenie zna swoje otoczenie: tablicę ARP, dzierżawy DHCP, tablicę MAC, sąsiadów LLDP/CDP. Skan otoczenia sprawdza te hosty i zbiera je na liście `Sieć → Wykryte hosty`.
+
+## Jak działa
+
+Urządzenie z zaznaczonym „Użyj tego urządzenia do skanowania otoczenia” (domyślnie włączone) po każdym skanie:
+
+- **wysyła ping na adres rozgłoszeniowy** swoich sieci i ponownie czyta tablicę ARP – tak wychodzą na jaw hosty, z którymi urządzenie dawno nie rozmawiało (Linux, Proxmox, ESXi, MikroTik, Cisco, FortiGate – każde swoim poleceniem; Windows tylko odczyt `arp -a`). Dotyczy sieci prywatnych o wielkości od /30 do /16, najwyżej 8 sieci na urządzenie; można to wyłączyć w [Ustawieniach](help:ustawienia),
+- **pinguje ze swojej strony** hosty, które samo widzi (MikroTik, Linux, Proxmox, ESXi, FortiGate po SSH albo Telnecie),
+- portal – albo sonda – **sprawdza typowe porty TCP** (36 portów, najwyżej 40 hostów na przebieg, każdy adres nie częściej niż raz na 12 godzin),
+- system **zgaduje rodzaj i system** hosta z TTL, otwartych portów, banerów, nazwy i producenta karty sieciowej.
+
+> Zwykły skan jest celowo łagodny: nie przegląda całych podsieci, dotyka tylko adresów prywatnych, nie używa UDP i nie loguje się nigdzie. Dokładniejsze rozpoznanie daje skan głęboki – włączany osobno dla wybranych hostów.
+
+Otwarty port **902 (vmware-auth)** oznacza wirtualizator VMware ESXi, nawet gdy reszta przesłanek (SSH, TTL 64) wskazuje na Linuksa. Wyjątek: host z portami Windows – tam 902 to VMware Workstation.
+
+## Skan głęboki
+
+Skan głęboki dokładnie bada jeden host z sieci. Każdy host ma znacznik **Skanuj głęboko** – domyślnie „Nie”.
+
+| Co robi | Skąd wiedza |
+|---|---|
+| sprawdza ok. 200 portów TCP i czyta powitania usług | sonda wbudowana – działa zawsze |
+| pobiera stronę główną usług WWW: serwer, tytuł, certyfikat | sonda wbudowana |
+| pyta interfejs VMware o dokładną wersję i numer kompilacji ESXi / vCenter | sonda wbudowana (informacja dostępna bez logowania) |
+| sprawdza SNMP: wersje v1 / v2c / v3 i opis urządzenia | sonda wbudowana; *community* do sprawdzenia podajesz w Ustawieniach |
+| rozpoznaje wersje usług na 1000 najczęstszych portów (`nmap -sV`) i system po odpowiedziach na pakiety (`-O --osscan-guess`) | program nmap – tylko jeśli jest w obrazie aplikacji |
+
+Jak go używać:
+
+- **Kolumna „Skan głęboki”** na liście: pole wyboru włącza albo wyłącza powtarzanie dla hosta, obok widać stan (w kolejce, trwa, data ostatniego skanu).
+- **Hurtem**: zaznacz wiersze → „Zmień hurtem” → „Skan głęboki – włącz / wyłącz / wykonaj teraz”.
+- **Skanuj głęboko teraz**: przycisk w wierszu, w karcie hosta oraz w karcie elementu ewidencji na zakładce **Porty** – jednorazowy skan, niezależnie od znacznika.
+- Wynik (porty z wersjami programów, strony WWW, SNMP, rozpoznany system z uzasadnieniem) jest w karcie hosta i na zakładce Porty elementu. Porty trafiają też na listę portów z punktem widzenia „skan głęboki (portal SysMon)”.
+
+Rozpoznany system zastępuje zwykłe przypuszczenie, chyba że sam je potwierdziłeś albo host jest już zeskanowanym elementem ewidencji. Najbardziej liczy się to, co urządzenie mówi o sobie (VMware, SNMP), potem rozpoznane usługi, na końcu odcisk stosu sieciowego – ten bywa mylący (ESXi wygląda jak FreeBSD).
+
+**Wykryte SNMP.** Jeśli host odpowiedział na SNMP v1 / v2c z jednym ze sprawdzanych *community* (domyślnie `public`; listę ustawiasz w Ustawieniach) i nie jest jeszcze skanowany, na liście pojawia się znaczek **SNMP?**, a w karcie hosta pytanie, czy dodać go do `Agenty skanujące`. Po kliknięciu „Tak, dodaj” powstaje urządzenie skanowane przez SNMP (typ dobrany z opisu: Cisco, MikroTik, FortiGate albo inne urządzenie sieciowe) i od razu rusza pierwszy skan. Bez kliknięcia nic się nie dodaje. Dla hostów, które są w ewidencji serwerem albo maszyną wirtualną, portal tego nie proponuje – skaner SNMP opisuje urządzenia sieciowe.
+
+**Rozpoznanie z certyfikatu i SNMP.** Skan głęboki czyta nazwę produktu z certyfikatu TLS (np. `OU = FortiAnalyzer`) i z opisu SNMP, więc urządzenie takie jak FortiAnalyzer dostaje system i rodzaj bez ręcznej poprawki. Sam producent (np. „Fortinet”) bez nazwy produktu ustawia tylko system, nie rodzaj. Maszyna wirtualna, której dane pochodzą tylko z wirtualizatora (bez skanu agentem), ustępuje wynikowi skanu głębokiego; ręczne potwierdzenie nadal wygrywa.
+
+**Nadpisz danymi ze skanu głębokiego.** Gdy host ma element w ewidencji, a chcesz, żeby system i rodzaj pochodziły ze skanu, w karcie hosta jest przycisk „Nadpisz danymi ze skanu głębokiego” (wymaga wyniku skanu). Otwiera okno, w którym widzisz tylko pola różniące się od obecnych (System, Rodzaj, Producent z SNMP, Nazwa hosta z SNMP) – obecna wartość obok wartości ze skanu. Producent (z SNMP albo z pola O= w certyfikacie TLS) uzupełnia się sam, gdy wpisu jeszcze nie ma; karta hosta pokazuje osobno Producenta i Model. Zaznaczone pola dostaną wartość ze skanu, niezaznaczone zostają bez zmian; ewidencja nie cofa już tych danych. Przycisk „Wróć do danych z ewidencji” przywraca dane z ewidencji. Nadpisanie dotyczy tylko wpisu na liście wykrytych hostów - sam element w ewidencji (np. maszyna wirtualna) nie jest zmieniany.
+
+Skan głęboki działa w osobnych procesach, równolegle do zwykłych skanów. Liczbę procesów, odstęp powtarzania i limit czasu na host ustawia się w [Ustawieniach](help:ustawienia). Hosty z „Tak” są skanowane ponownie co ustawioną liczbę dni; ignorowane – wcale.
+
+> Skan głęboki jest wyraźnie widoczny w sieci i w logach skanowanych urządzeń (setki połączeń w krótkim czasie). Włączaj go dla urządzeń, którymi zarządzasz. Działa wyłącznie pod prywatne adresy IPv4 i niczego nie zmienia ani nie próbuje się logować.
+
+## Lista wykrytych hostów
+
+Lista otwiera się na zakładce **Wszystkie**; pozostałe zakładki zawężają ją do nowych (nieznanych), będących w ewidencji i ignorowanych.
+
+Kolumny pokazują adres, MAC i producenta, nazwę (z DHCP, DNS, opisów ARP), przypuszczany rodzaj i system, wynik pingu, otwarte porty, z jakiego urządzenia host jest widziany oraz przypisanie do firmy, projektu, systemu i tagów.
+
+Z hostem można:
+
+| Akcja | Skutek |
+|---|---|
+| Potwierdź przypuszczenie | rodzaj i system zostają zapamiętane – kolejne skany ich nie nadpiszą |
+| Utwórz element | powstaje urządzenie sieciowe, serwer albo maszyna VM z danymi hosta |
+| Powiąż z istniejącym | host zostaje podpięty pod element, który już jest w ewidencji |
+| Ignoruj | host znika z listy „nowych” i nie jest dalej sprawdzany |
+| Skanuj głęboko teraz | jednorazowy dokładny skan hosta – patrz „Skan głęboki” |
+| Dodaj do skanowania | po podaniu loginu i hasła host trafia do „Agenty skanujące” – typ i połączenie są podpowiadane |
+
+- Dwuklik na „przypuszczenie” otwiera okno szybkiego potwierdzenia albo poprawienia rodzaju i systemu.
+- Kilka hostów naraz: zaznacz wiersze i użyj „Zmień hurtem”.
+
+### Po dodaniu do skanowania
+
+- Gdy skan się powiedzie, host od razu wskazuje element, który z niego powstał (maszynę, serwer, urządzenie), i przechodzi do zakładki „W ewidencji”. Porty i przypisania nadane wcześniej przechodzą na ten element.
+- Karta „Skanowanie tego hosta” w szczegółach pokazuje stan ostatniego skanu. Przy statusie **„ostatni skan z uwagami”** pod spodem jest treść uwag (np. skan bez uprawnień roota), a przycisk **Log ostatniego skanu** otwiera pełny przebieg w „Agenty skanujące”.
+- Kolumna **CVE** na liście i wiersz „Podatności (CVE)” w szczegółach pokazują status elementu, do którego host należy – patrz [Podatności (CVE)](help:podatnosci). Sam skan otoczenia nie zna wersji oprogramowania, więc host bez elementu nie ma statusu.
+
+## Host, który jest już w ewidencji
+
+Gdy wykryty host należy do elementu, który został zeskanowany (SSH, Telnet, API, SNMP albo agent), przypuszczenia nie są potrzebne:
+
+- system, rodzaj, **producent i model** pochodzą z elementu i mają znacznik „pewne” ze źródłem (np. „skan urządzenia”),
+- takie dane zastępują także ręczne potwierdzenie – to odpowiedź samego urządzenia, aktualizowana przy każdym skanie,
+- host bez nazwy dostaje nazwę elementu.
+
+Producent i model widać pod rodzajem i systemem na liście oraz w karcie hosta. Producent karty sieciowej (z adresu MAC) pozostaje przy adresie MAC.
+
+## Ten sam adres MAC = ten sam host
+
+Wpisy z jednakowym adresem MAC to jedno urządzenie pod kilkoma adresami IP: router lub serwer w kilku sieciach albo host, który dostał nowy adres z DHCP. Lista oznacza je „ten sam host ×N”, a karta hosta podaje pozostałe adresy.
+
+- Jeśli jeden z takich wpisów jest powiązany z elementem ewidencji, pozostałe są wiązane z nim automatycznie.
+- Jeśli żaden nie jest powiązany, a jeden ma ręcznie potwierdzony rodzaj i system, pozostałe go dziedziczą.
+
+Adres MAC nie jest brany pod uwagę, gdy niczego nie dowodzi: adresy wirtualnych bram (VRRP, HSRP, GLBP), adresy grupowe oraz MAC, pod którym widać więcej niż 8 adresów (router odpowiadający za cudze adresy). Dopasowanie po MAC działa w obrębie jednej sieci – zza routera widać MAC routera, nie hosta.
+
+## Scalanie hostów
+
+`Sieć → Scalanie hostów` zbiera wpisy, które są tym samym urządzeniem, i łączy je w jeden.
+
+| Grupa | Kiedy powstaje | Ocena |
+|---|---|---|
+| ten sam adres MAC | dwa lub więcej wpisów z jednym MAC | pewne |
+| ten sam element ewidencji | wpisy powiązane z jednym elementem (router w kilku sieciach, serwer z kilkoma kartami) | pewne |
+| ta sama nazwa hosta | jednakowa nazwa przy różnych MAC | do sprawdzenia – np. kilka jednakowo nazwanych punktów dostępowych to różne urządzenia |
+
+Jak scalać:
+
+1. W grupie zaznacz wpisy do scalenia i wskaż **główny** – jego adres IP zostaje adresem hosta. System proponuje wpis powiązany z elementem, odpowiadający na ping i z największą liczbą danych.
+2. **Scal zaznaczone** łączy grupę; **Scal wszystkie pewne** robi to dla wszystkich grup ocenionych jako pewne.
+
+Co się dzieje z danymi:
+
+- puste pola wpisu głównego (MAC, nazwa, opis, producent, model, firma) uzupełniają się z pozostałych wpisów; nazwa typu „localhost” ustępuje prawdziwej,
+- system i rodzaj pochodzą z wpisu, który wie najwięcej ze skanu: pewne dane ze skanu elementu → skan głęboki → potwierdzenie ręczne → przypuszczenie; przy równej randze wygrywa pełniejszy opis,
+- wynik skanu głębokiego zostaje najświeższy, notatki są łączone, znacznik „Skanuj głęboko” zostaje włączony, jeśli miał go którykolwiek wpis,
+- porty (przy swoich adresach), obserwacje z urządzeń, przypisania i wykryte połączenia przechodzą na wpis główny,
+- pod każdą grupą widać z góry, co zostanie uzupełnione i z którego wpisu.
+
+Adresy usuniętych dubli stają się **adresami dodatkowymi** wpisu głównego: widać je na liście pod adresem IP i w karcie hosta, a kolejne skany nie tworzą dla nich nowych wpisów. Tabela „Już scalone” pozwala adres **odłączyć** – wróci jako osobny wpis, gdy urządzenie znów go zobaczy. Scalenia jako takiego nie da się cofnąć: połączone dane zostają przy wpisie głównym.
+
+Grupa z wpisami należącymi do **różnych** elementów ewidencji jest oznaczona jako konflikt i nie da się jej scalić, dopóki nie poprawisz powiązań.
+
+## Przypisanie do firmy i projektu
+
+Host nieznany zapamiętuje przypisanie; gdy utworzysz z niego element albo skan dopasuje go do istniejącego, przypisanie przechodzi na ten element. Host będący już w ewidencji pokazuje przypisania swojego elementu.
+
+## Porty i punkty widzenia
+
+Zakładka **Porty** w karcie elementu oraz lista `Aplikacje → Wykryte porty i usługi` pokazują porty z informacją „widziany z”: z portalu, z nazwanej sondy albo zgłoszony przez agenta na samym hoście. Ten sam port może być otwarty z jednej sieci i niewidoczny z innej.
+
+## Połączenia wykryte
+
+Gdy urządzenie sieciowe widzi adres MAC hosta, system zapisuje, przez który port i VLAN host jest podłączony. Dzięki temu znane elementy trafiają do właściwych VLAN-ów, powstają automatyczne wpisy w „Połączenia (kable)”, a mapa warstwowa rysuje te połączenia.

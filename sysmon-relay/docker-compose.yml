@@ -1,0 +1,16 @@
+# Uruchomienie: ./run.sh (Linux) albo run.bat (Windows). Ręcznie: docker compose up -d --build
+# Linux: agent działa w sieci hosta (network_mode: host), więc widzi Twoją LAN (ping, ARP, trasa do 1.1.1.1).
+# Windows/macOS: Docker Desktop - run.sh/run.bat dokładają docker-compose.desktop.yml (tryb mostkowy + port).
+services:
+  relay:
+    build: .
+    image: sysmon-relay
+    container_name: sysmon-relay
+    restart: unless-stopped
+    network_mode: host
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - ./config:/config
+      - ./data:/data

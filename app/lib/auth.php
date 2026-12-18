@@ -1,0 +1,56 @@
+<?php
+
+function current_user(): ?array
+{
+    return $_SESSION['user'] ?? null;
+}
+
+function require_login(): void
+{
+    if (!current_user()) {
+        redirect('index.php?page=login');
+    }
+}
+
+function login(string $email, string $password): bool
+{
+    $stmt = db()->prepare('SELECT * FROM users WHERE email = ? AND active = 1 LIMIT 1');
+    $stmt->execute([$email]);
+    $user = $stmt->fetch();
+
+    if (!$user || !password_verify($password, $user['password_hash'])) {
+        return false;
+    }
+
+    // Hasło poprawne - 2FA jest obowiązkowe dla wszystkich kont, więc zalogowanie dopiero po kodzie (login_2fa).
+    $_SESSION['pending_2fa'] = ['id' => (int) $user['id'], 'tries' => 0];
+    log_event('auth', 'login_2fa_wait', 'Hasło poprawne - czeka na kod 2FA', 'info', ['email' => $user['email']]);
+
+    return true;
+}
+
+/** Ustawia sesję zalogowanego użytkownika (po haśle, a przy 2FA po poprawnym kodzie). */
+function complete_login(array $user): void
+{
+    unset($_SESSION['pending_2fa']);
+    $_SESSION['user'] = [
+        'id' => (int) $user['id'],
+        'name' => $user['name'],
+        'email' => $user['email'],
+        'role' => $user['role'],
+    ];
+    log_event('auth', 'login', 'Zalogowano', 'info', ['email' => $user['email']]);
+}
+
+function logout(): void
+{
+    log_event('auth', 'logout', 'Wylogowanie');
+    $_SESSION = [];
+    session_destroy();
+}
+
+function is_admin(): bool
+{
+    return (current_user()['role'] ?? '') === 'admin';
+}
+

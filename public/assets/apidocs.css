@@ -1,0 +1,32 @@
+/* Dokumentacja API - lista operacji w stylu Swaggera */
+.apidoc-group { margin-top: 1.6rem; padding-top: .4rem; border-top: 1px solid rgba(0, 0, 0, .1); scroll-margin-top: 70px; }
+.apidoc-op { background: #fff; border: 1px solid #d4dbe3; border-left-width: 4px; border-radius: 4px; margin-bottom: .5rem; scroll-margin-top: 70px; }
+.apidoc-op > summary { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; padding: .5rem .75rem; cursor: pointer; list-style: none; }
+.apidoc-op > summary::-webkit-details-marker { display: none; }
+.apidoc-op[open] > summary { border-bottom: 1px solid #e3e8ee; }
+.apidoc-method { display: inline-block; min-width: 4.4rem; padding: .2rem .5rem; border-radius: 3px; color: #fff; font-weight: 700; font-size: .8rem; text-align: center; letter-spacing: .03em; }
+.apidoc-path { font-size: .95rem; font-weight: 600; color: #1f2d3d; background: none; }
+.apidoc-summary { color: #5c6b7a; }
+.apidoc-body { padding: .9rem 1rem 1rem; }
+.apidoc-body h6 { margin: 1rem 0 .4rem; font-weight: 700; text-transform: uppercase; font-size: .75rem; letter-spacing: .05em; color: #5c6b7a; }
+.apidoc-body pre.code-box { max-height: 26rem; overflow: auto; margin-bottom: 0; white-space: pre; }
+.apidoc-sample { position: relative; }
+.apidoc-copy { position: absolute; top: .4rem; right: .4rem; z-index: 1; }
+.apidoc-params td:first-child, .apidoc-fields td:first-child { white-space: nowrap; }
+.apidoc-errors { list-style: none; padding-left: 0; margin-bottom: 0; }
+.apidoc-errors li { margin-bottom: .2rem; }
+.apidoc-try { margin-top: 1rem; padding: .75rem; border: 1px dashed #c3ccd6; border-radius: 4px; background: #f8fafc; }
+.apidoc-try h6 { margin-top: 0; }
+.apidoc-try textarea, .apidoc-try .js-try-url { font-family: SFMono-Regular, Menlo, Consolas, monospace; font-size: .8rem; }
+.apidoc-get { border-left-color: #2f7fd1; } .apidoc-get .apidoc-method, .apidoc-toc-method.apidoc-get { background: #2f7fd1; }
+.apidoc-post { border-left-color: #2e9a5f; } .apidoc-post .apidoc-method, .apidoc-toc-method.apidoc-post { background: #2e9a5f; }
+.apidoc-patch { border-left-color: #c9822b; } .apidoc-patch .apidoc-method, .apidoc-toc-method.apidoc-patch { background: #c9822b; }
+.apidoc-toc { position: sticky; top: 70px; max-height: calc(100vh - 90px); overflow: auto; }
+.apidoc-toc-group { margin: .5rem 0 .2rem; font-weight: 700; font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; }
+.apidoc-toc-group a { color: #5c6b7a; }
+.apidoc-toc-item { display: block; padding: .15rem 0; font-size: .85rem; color: #1f2d3d; }
+.apidoc-toc-method { display: inline-block; min-width: 3.1rem; padding: 0 .3rem; border-radius: 3px; color: #fff; font-size: .68rem; font-weight: 700; text-align: center; border-left: 0; }
+.apidoc-langs .btn { min-width: 2.6rem; }
+.text-warning-dark { color: #9a6200; }
+@media (max-width: 1199px) { .apidoc-toc { position: static; max-height: none; } }
+@media print { .apidoc-try, .apidoc-copy, .apidoc-toc { display: none; } .apidoc-op { break-inside: avoid; } }

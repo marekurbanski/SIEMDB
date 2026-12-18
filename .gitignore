@@ -1,0 +1,22 @@
+# Dane i sekrety tej instalacji - nigdy do repozytorium
+.env
+.env.*
+!.env.example
+app/storage/
+backups/
+update/
+probe-secrets.json
+*.sql.gz
+
+# Kopie kodu robione dla agenta relay (portal i tak składa paczkę z głównych plików)
+sysmon-relay/app/
+sysmon-relay/agent/
+sysmon-relay/README.md
+public/downloads/
+
+# Pliki lokalne: system, IDE, prywatna konfiguracja narzędzi
+.aider*
+.DS_Store
+.idea/
+config.toml
+__pycache__/

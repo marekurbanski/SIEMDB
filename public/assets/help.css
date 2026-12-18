@@ -1,0 +1,24 @@
+/* Pomoc */
+.help-nav { position: sticky; top: 70px; max-height: calc(100vh - 90px); overflow: auto; }
+.help-nav-group { margin: .6rem .4rem .2rem; font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: #6b7785; }
+.help-nav-item { display: block; padding: .28rem .6rem; border-radius: 4px; color: #1f2d3d; font-size: .92rem; }
+.help-nav-item:hover { background: #eef2f6; text-decoration: none; }
+.help-nav-item.active { background: #007bff; color: #fff; }
+.help-content { max-width: 60rem; line-height: 1.6; }
+.help-title { font-size: 1.6rem; font-weight: 600; margin-bottom: .3rem; }
+.help-content h4 { margin-top: 1.7rem; padding-top: .5rem; border-top: 1px solid #e3e8ee; font-size: 1.2rem; font-weight: 600; scroll-margin-top: 70px; }
+.help-content h5 { margin-top: 1.2rem; font-size: 1rem; font-weight: 700; scroll-margin-top: 70px; }
+.help-content ul, .help-content ol { padding-left: 1.3rem; }
+.help-content li { margin-bottom: .25rem; }
+.help-content pre.code-box { white-space: pre-wrap; word-break: break-word; }
+.help-toc { padding: .5rem .75rem; margin-bottom: .5rem; background: #f4f6f9; border-radius: 4px; font-size: .9rem; }
+.help-note { display: flex; align-items: flex-start; padding: .6rem .8rem; margin: .8rem 0; background: #eef6ff; border-left: 3px solid #2f7fd1; border-radius: 3px; }
+.help-note i { margin-top: .3rem; color: #2f7fd1; }
+.help-table th { background: #f4f6f9; white-space: nowrap; }
+.help-hit { padding: .55rem 0; border-bottom: 1px solid #edf0f3; }
+.help-hit:last-child { border-bottom: 0; }
+.help-card { display: block; height: 100%; padding: .65rem .8rem; border: 1px solid #d9e0e7; border-radius: 4px; color: #1f2d3d; }
+.help-card:hover { border-color: #007bff; text-decoration: none; }
+.help-card span { display: block; color: #6b7785; font-size: .88rem; }
+@media (max-width: 991px) { .help-nav { position: static; max-height: none; } }
+@media print { .help-nav, .help-open { display: none; } }

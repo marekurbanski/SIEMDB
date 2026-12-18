@@ -1,0 +1,66 @@
+# Ustawienia, historia i porządki
+<!-- grupa: Administracja | strony: settings | opis: Jak długo trzymać historię, co dzieje się przy usuwaniu i jak utrzymać bazę w ryzach. -->
+
+## Aktualizacja
+
+Karta na górze `Ustawień` pokazuje wersję i dostępne zmiany (sprawdzane same co 12 godzin albo przyciskiem „Sprawdź aktualizacje”). **Aktualizuj** pobiera nową wersję z repozytorium:
+
+- przez chwilę zamiast portalu widać stronę „Trwa aktualizacja”, a skany czekają,
+- przed zmianą powstaje kopia bazy, dane, załączniki i hasła zostają,
+- gdy coś się nie uda, wraca poprzednia wersja razem z bazą, a powód jest w tej karcie.
+
+Nie ma znaczenia, ile wersji zostało pominiętych. To samo z serwera: `./run.sh update`.
+
+## Przechowywanie historii
+
+`Ustawienia` (tylko administrator):
+
+- **Wartości domyślne** w dniach (0 = bez limitu) dla wykresów zużycia, historii dostępności i dziennika akcji.
+- **Wyjątki dla projektów i tagów** – np. projekt „Produkcja” 730 dni, tag „test” 14 dni. Wyjątek zastępuje wartość domyślną; gdy pasuje kilka, obowiązuje najdłuższy okres.
+- **Przerzedzanie wykresów** – po zadanej liczbie dni zostaje jedna próbka na godzinę.
+- **Liczba przebiegów skanów** (z logiem) przechowywanych na urządzenie.
+- **Zajętość** – liczba wierszy, rozmiar, przyrost na dobę; przycisk „Uporządkuj teraz”.
+
+Porządkowanie uruchamia się samo raz na dobę.
+
+## Usuwanie elementów
+
+Usunięcie elementu usuwa wszystko, co należało wyłącznie do niego – także w elementach podrzędnych usuwanych razem z nim (serwer → wirtualizatory → maszyny → aplikacje; urządzenie sieciowe → interfejsy i sieci WiFi):
+
+- wykresy zużycia, historię dostępności, wykryte oprogramowanie i historię wersji,
+- zdjęcia, dostępy do zarządzania, własne nazwy,
+- przypisania do projektów, tagów, osób i VLAN-ów.
+
+**Zostają** zasoby wspólne (VLAN-y, sieci, projekty, tagi, osoby, licencje), wpisy dziennika akcji oraz – jako opis – kroki ścieżek dostępu. Dostęp skanujący usuwanego elementu jest **wyłączany**, żeby następny skan go nie odtworzył.
+
+### Firma i projekt
+
+Przed usunięciem pokazuje się podgląd: co zniknie razem z wpisem, a co zostanie i dlaczego. Razem z nimi usuwane są elementy należące **wyłącznie** do usuwanych projektów; element przypisany także gdzie indziej zostaje i traci tylko to przypisanie. Dla projektu jest wariant „usuń tylko wpis, elementy zostaw”.
+
+## Skanowanie otoczenia i skan głęboki
+
+Karta ustawia [skan głęboki](help:otoczenie) wykrytych hostów:
+
+| Ustawienie | Znaczenie |
+|---|---|
+| Procesów naraz | ile hostów jest skanowanych równocześnie (1–16, domyślnie 3) |
+| Powtarzaj co (dni) | jak często wracać do hostów z „Skanuj głęboko: Tak” (domyślnie 7; 0 = tylko raz i na żądanie) |
+| Limit czasu na host | po tylu sekundach zapisywany jest wynik częściowy (domyślnie 180) |
+| SNMP community do sprawdzenia | najwyżej 5 nazw; puste pole = wykrywany jest tylko SNMP v3 |
+| Używaj programu nmap | rozpoznawanie wersji usług, jeśli nmap jest w obrazie; bez niego działają sondy wbudowane |
+| Próbuj rozpoznać system (`-O`) | wymaga uprawnień do surowych pakietów; gdy ich brak, krok jest pomijany |
+| Ping rozgłoszeniowy | czy zwykły skan otoczenia ma wysyłać ping na adres rozgłoszeniowy przed odczytem ARP |
+
+Zmiany działają od najbliższego skanu, bez restartu. Wskaźniki nad formularzem pokazują, ile hostów ma włączony skan, ile czeka i czy nmap jest zainstalowany.
+
+> Na Docker Desktop (macOS, Windows) kontener widzi sieć przez translację adresów: rozpoznawanie wersji usług działa, ale odcisk systemu (`-O`) opisuje wtedy pośrednika, nie host. Na serwerze z Linuksem tego ograniczenia nie ma.
+
+## Porządek po usuniętych elementach
+
+W `Ustawienia` można sprawdzić (na próbę) i usunąć wpisy osierocone – wskazujące na elementy, których już nie ma. To samo wykonuje się automatycznie raz na dobę.
+
+## Kopie zapasowe
+
+- Baza danych ma osobny kontener `sysmon_db` i zewnętrzny wolumen – restart, przebudowa i aktualizacja portalu ich nie dotykają. Kopia całości: `./run.sh export`.
+- **Klucz szyfrujący hasła** to plik `app/storage/scan_secret.key`. Bez niego zapisanych haseł nie da się odczytać – trzymaj jego kopię razem z kopią bazy.
+- Zdjęcia sprzętu są w `app/storage/uploads`.

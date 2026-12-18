@@ -1,0 +1,26 @@
+# Sonda SysMon: skanuje urządzenia w sieci, której portal nie widzi, i odsyła wyniki przez API.
+# Uruchomienie na maszynie widzącej obie sieci:   docker compose -f docker-compose.probe.yml up -d --build
+# Log:                                            docker logs -f sysmon_probe
+# Sonda nie potrzebuje bazy ani otwartych portów - łączy się tylko wychodząco z portalem.
+services:
+  probe:
+    build:
+      context: .
+      dockerfile: docker/php-apache.Dockerfile
+    container_name: sysmon_probe
+    restart: unless-stopped
+    user: www-data
+    # Linux: sieć hosta, żeby sonda widziała te same sieci co maszyna, na której stoi.
+    network_mode: host
+    environment:
+      TZ: "Europe/Warsaw"
+      APP_TZ: "Europe/Warsaw"
+      SYSMON_URL: "https://adres-portalu"            # adres portalu, bez /api.php
+      SYSMON_PROBE_TOKEN: "WKLEJ_TOKEN_SONDY"        # z panelu: Agenty skanujące → Sondy → Dodaj sondę
+      # SYSMON_INSECURE_TLS: "1"                     # tylko gdy portal ma certyfikat samopodpisany
+      # SYSMON_PROBE_SECRETS: "/var/www/probe-secrets.json"   # hasła trzymane tylko na sondzie
+    volumes:
+      - ./app:/var/www/app:ro
+      - ./agent:/var/www/agent:ro
+      # - ./probe-secrets.json:/var/www/probe-secrets.json:ro
+    command: ["php", "/var/www/app/cli/probe.php"]
