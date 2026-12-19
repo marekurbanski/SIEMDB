@@ -6,11 +6,11 @@ if (!current_user()) {
 }
 
 $canManage = user_has('manage_inventory');
-$csrf = (string) ($_SESSION['csrf'] ?? '');
+$csrf = sysmon_csrf();
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && (string) ($_POST['action'] ?? '') === 'save_cred') {
     if (!$canManage) {
         $_SESSION['relay_flash'] = ['class' => 'warning', 'text' => 'Nie masz uprawnienia do zmiany danych dostępowych.'];
-    } elseif (!hash_equals($csrf, (string) ($_POST['csrf'] ?? ''))) {
+    } elseif (!sysmon_csrf_ok($_POST['csrf'] ?? null)) {
         $_SESSION['relay_flash'] = ['class' => 'danger', 'text' => 'Formularz wygasł - odśwież stronę i spróbuj ponownie.'];
     } else {
         try {
@@ -39,6 +39,14 @@ $credByHost = [];
 foreach (db()->query('SELECT * FROM relay_credentials')->fetchAll(PDO::FETCH_ASSOC) as $cred) {
     $credByHost[$cred['agent_id'] . '|' . $cred['ip']] = $cred;
 }
+// Konsola: tylko hosty z otwartym SSH/Telnet widzianym przez agenta albo z zapisanym loginem SSH.
+$consoleHosts = [];
+foreach (db()->query('SELECT ip_address, seen_from FROM discovered_ports WHERE state = "open" AND port IN (22, 23) AND seen_from LIKE "agent %"')->fetchAll(PDO::FETCH_ASSOC) as $p) {
+    $consoleHosts[substr((string) $p['seen_from'], 6) . '|' . $p['ip_address']] = true;
+}
+layout_add_style('assets/vendor/xterm/xterm.css');
+layout_add_script('assets/vendor/xterm/xterm.js');
+layout_add_script('assets/term.js?v=2');
 ob_start();
 ?>
 <?php if ($flash): ?>
@@ -52,7 +60,7 @@ ob_start();
         <?php else: ?>
             <div class="table-responsive">
                 <table class="table table-sm mb-0">
-                    <thead><tr><th>Agent</th><th>Adres IP</th><th>MAC</th><th>Nazwa / system</th><th>Ping</th><th>Ostatnio widziany</th><th>Dane dostępowe</th></tr></thead>
+                    <thead><tr><th>Agent</th><th>Adres IP</th><th>MAC</th><th>Nazwa / system</th><th>Ping</th><th>Ostatnio widziany</th><th>Konsola</th><th>Dane dostępowe</th></tr></thead>
                     <tbody>
                     <?php foreach ($hostRows as $n => $row):
                         $cred = $credByHost[$row['agent_id'] . '|' . $row['ip']] ?? null;
@@ -70,6 +78,7 @@ ob_start();
                             <td><?= e($nameText !== '' ? $nameText : '-') ?></td>
                             <td><?= e($pingText) ?></td>
                             <td><?= e((string) $row['checked_at']) ?></td>
+                            <td class="text-nowrap"><?= isset($consoleHosts[$row['agent_id'] . '|' . $row['ip']]) || ($cred['connection_type'] ?? '') === 'ssh' ? term_console_html((string) $row['ip'], $csrf, 'sysmonTermOpen', (string) $row['agent_id']) : '<span class="text-muted small">-</span>' ?></td>
                             <td>
                                 <?php if ($cred): ?>
                                     <span class="badge badge-success"><?= e($cred['device_type']) ?> / <?= e($cred['connection_type']) ?>:<?= (int) $cred['port'] ?></span>
@@ -84,8 +93,8 @@ ob_start();
                         </tr>
                         <?php if ($canManage): ?>
                         <tr class="collapse" id="<?= e($collapseId) ?>">
-                            <td colspan="7">
-                                <form method="post" action="index.php?page=relay" class="form-row align-items-end">
+                            <td colspan="8">
+                                <form method="post" action="index.php?page=relay_hosts" class="form-row align-items-end">
                                     <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
                                     <input type="hidden" name="action" value="save_cred">
                                     <input type="hidden" name="agent_id" value="<?= e($row['agent_id']) ?>">

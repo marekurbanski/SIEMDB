@@ -35,6 +35,8 @@ services:
       - ./agent:/var/www/agent:ro
       # Kit agenta relay (Dockerfile, sysmon_relay.py) do paczek ZIP pobieranych z portalu.
       - ./sysmon-relay:/var/www/sysmon-relay:ro
+      # Kod konsoli wchodzi też do paczki agenta relay.
+      - ./term:/var/www/term:ro
       - ./VERSION:/var/www/VERSION:ro
       # Aktualizacje: portal zostawia prośbę w "in", a stan z "out" tylko czyta.
       - ./update/in:/var/www/update/in

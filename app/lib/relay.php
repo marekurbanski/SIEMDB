@@ -166,12 +166,39 @@ function relay_api_route(string $method, array $segments, array $query, array &$
         }
         $sender = relay_clean_id((string) ($_SERVER['HTTP_X_SYSMON_AGENT'] ?? ''));
         relay_verify($sender, api_request_token());
+        relay_note_version($sender, relay_version_header());
+        db()->prepare('UPDATE relay_agents SET last_seen_at = NOW() WHERE agent_id = ?')->execute([$sender]);
         $list = rce_jobs_for_agents($sender);
         $ctx['summary'] = 'zlecenia RCE dla agenta „' . $sender . '”: ' . count($list);
-        return [200, ['status' => 'ok', 'jobs' => $list, 'time' => date('c')]];
+        $reply = ['status' => 'ok', 'jobs' => $list, 'time' => date('c')];
+        if (relay_update_due((array) relay_agent_row($sender))) {
+            $reply['update'] = relay_package_info();
+        }
+        return [200, $reply];
+    }
+    if (($segments[1] ?? '') === 'package' && count($segments) === 2) {
+        if ($method !== 'GET') {
+            throw new ApiError(405, 'method_not_allowed', 'Paczka agenta: tylko GET.');
+        }
+        $sender = relay_clean_id((string) ($_SERVER['HTTP_X_SYSMON_AGENT'] ?? ''));
+        relay_verify($sender, api_request_token());
+        $package = relay_update_package($sender, (string) relay_agent_secret(relay_agent_row($sender)));
+        relay_mark_update_sent($sender);
+        $ctx['summary'] = 'paczka agenta „' . $sender . '”: wersja ' . $package['version'] . ' (' . $package['build'] . ')';
+        log_event('relay', 'version', 'Agent „' . $sender . '” pobrał wersję ' . $package['version'] . ' (' . $package['build'] . ')');
+        return [200, $package];
+    }
+    if (in_array($segments[1] ?? '', ['term-poll', 'term-reply'], true) && count($segments) === 2) {
+        if ($method !== 'POST') {
+            throw new ApiError(405, 'method_not_allowed', 'Konsola przez agenta: tylko POST.');
+        }
+        $sender = relay_clean_id((string) ($_SERVER['HTTP_X_SYSMON_AGENT'] ?? ''));
+        relay_verify($sender, api_request_token());
+        $ctx['skip_log'] = true;      // czekające zapytanie powtarza się co kilkanaście sekund
+        return [200, relay_term_mailbox($sender, $segments[1], api_json_body())];
     }
     if (($segments[1] ?? '') !== 'ingest' || count($segments) !== 2) {
-        throw new ApiError(404, 'not_found', 'Dostępne: POST /v1/relay/ingest, GET /v1/relay/credentials, GET /v1/relay/jobs.');
+        throw new ApiError(404, 'not_found', 'Dostępne: POST /v1/relay/ingest, GET /v1/relay/credentials, GET /v1/relay/jobs, GET /v1/relay/package, POST /v1/relay/term-poll, POST /v1/relay/term-reply.');
     }
     if ($method !== 'POST') {
         throw new ApiError(405, 'method_not_allowed', 'Relay przyjmuje tylko POST.');

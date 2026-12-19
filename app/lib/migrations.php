@@ -266,6 +266,7 @@ function run_migration_steps(PDO $pdo): void
     migrate_probe($pdo);
     migrate_relay($pdo);
     migrate_term($pdo);
+    migrate_relay_versions($pdo);
     migrate_rce($pdo);
     migrate_rce_variables($pdo);
     migrate_totp($pdo);

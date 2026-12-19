@@ -48,7 +48,7 @@ na mapowanie portu (`ports: ["PORT:PORT"]`, PORT z `.env`), a dla trybu klient s
 
 ## Zarządzanie agentami (w portalu)
 
-Tabela **Agenty relay** pokazuje każdego agenta: tryb, adres, stan, ostatni kontakt, wymianę z portalem i liczbę hostów.
+Tabela **Agenty relay** pokazuje każdego agenta: wersję, tryb, adres, stan, ostatni kontakt, wymianę z portalem i liczbę hostów.
 
 - **Odetnij** - agent zostaje w portalu, ale portal **nie przyjmuje od niego danych** i **nie wysyła mu zleceń ani danych dostępowych**.
   Agent dostaje odmowę. **Włącz** przywraca go.
@@ -63,7 +63,20 @@ Tabela **Agenty relay** pokazuje każdego agenta: tryb, adres, stan, ostatni kon
 - **Wykonuje zlecenia RCE** dla urządzeń, do których ma dostęp, i odsyła wynik.
 - Wyniki trafiają do tych samych tabel co skan portalu: wykryte hosty, porty, urządzenia.
 
-Połączenia bezpośrednie SSH/Telnet przez agenta (konsola w portalu) nie są jeszcze obsługiwane.
+- **Otwiera konsole SSH/Telnet** do urządzeń swojej sieci - patrz niżej.
+
+## Konsola SSH/Telnet przez agenta
+
+Na karcie hosta (**Wykryte hosty**), w zakładce **Konsola** urządzenia i na liście **Wykryte hosty przez agenty** jest osobny
+przycisk na każdą drogę: `SSH 22` łączy portal, `SSH 22 · nazwa-agenta` łączy agent.
+
+- **Nie trzeba drugiego portu.** Tryb serwer: portal używa tego samego portu agenta co do danych. Tryb klient: agent sam trzyma
+  połączenie z portalem i odbiera nim polecenia, więc nie ma żadnego otwartego portu.
+- Przycisk pojawia się, gdy agent widzi otwarty port 22 lub 23 albo masz dla niego zapisany login SSH. Dowolnego adresu nie da się wpisać.
+- Potrzebne jest uprawnienie do zarządzania ewidencją. Hasło wpisujesz w terminalu; portal go nie zapisuje.
+- Treść konsoli jest zaszyfrowana kluczem agenta. W **Logach** zostaje, kto, kiedy i przez którego agenta się łączył - bez treści.
+- Najwyżej 8 konsol naraz na agenta; bezczynna zamyka się po 15 minutach. Odcięcie agenta od razu blokuje jego konsole.
+- Wyłączenie na danym agencie: `SYSMON_TERM=0` w jego `.env` i `./start.sh`.
 
 ## Dane dostępowe i wykryte hosty
 
@@ -80,6 +93,7 @@ Portal wysyła agentowi tylko jego wpisy.
 | `RELAY_PORT` | port nasłuchu (tryb serwer) |
 | `SYSMON_UPSTREAM_URL` | adres portalu (tryb klient) |
 | `SYSMON_INSECURE_TLS` | `1` przy certyfikacie samopodpisanym portalu |
+| `SYSMON_TERM` | `0` wyłącza konsolę SSH/Telnet przez tego agenta |
 
 ## Porty i sieć
 
@@ -97,6 +111,24 @@ Portal wysyła agentowi tylko jego wpisy.
 - **„Agent jest odcięty”** - włącz go w tabeli agentów.
 - **Portal nie łączy się z agentem (tryb serwer)** - sprawdź adres i port w tabeli, zaporę i czy kontener działa (`docker compose logs -f`).
 
-## Aktualizacja
+## Wersje i aktualizacja
 
-Pobierz nową paczkę dla tego samego agenta (wymieni klucz), rozpakuj ją w tym samym katalogu i uruchom `./start.sh`.
+Agent ma **własny numer wersji**, niezależny od wersji portalu. Obok numeru jest skrót zawartości (np. `1.1.0 c6d119`) - zmienia się przy
+każdej zmianie kodu agenta, a zmiana samego portalu go nie rusza. Kolumna **Wersja** pokazuje, co ma agent, a nagłówek tabeli - co ma portal.
+
+Nowa wersja instaluje się sama, zwykle w ciągu 1-2 minut:
+
+- tryb klient: agent pobiera paczkę ZIP z portalu,
+- tryb serwer: portal wysyła paczkę ZIP agentowi.
+
+Paczka jest podpisana kluczem agenta. Agent sprawdza ją, rozpakowuje do `data/code` i uruchamia się ponownie, gdy skończą się skany,
+zlecenia i otwarte konsole. Klucz, ustawienia i kolejka zostają. Jeśli nowa wersja nie wstanie albo przez 15 minut nie połączy się
+z portalem, agent **wraca do poprzedniej**, a w tabeli widać powód i przycisk **Spróbuj ponownie**.
+
+**auto: włączone / wyłączone** pod wersją przełącza automat. Przy wyłączonym nową wersję instaluje przycisk **Aktualizuj**.
+
+Ręcznie trzeba zaktualizować tylko w dwóch przypadkach - pobierz paczkę dla tego samego agenta (wymieni klucz), rozpakuj w tym samym
+katalogu i uruchom `./start.sh`:
+
+- wersja **nieznana** - agent sprzed 1.1.0 nie umie się aktualizować,
+- napis **pobierz nową paczkę** - zmienił się obraz Dockera agenta.

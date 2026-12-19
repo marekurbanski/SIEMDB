@@ -1,5 +1,12 @@
 # Zmiany
 
+## 1.1.0
+
+- Portal zapisuje wersję każdego agenta relay i sam go aktualizuje podpisaną paczką ZIP: agent-klient ją pobiera, agent-serwer ją dostaje. Nieudana aktualizacja cofa się do poprzedniej wersji.
+- Konsola SSH/Telnet do urządzeń za agentem relay - tym samym portem, bez dodatkowej konfiguracji.
+- Poprawione zapisywanie danych dostępowych na stronie „Wykryte hosty przez agenty” (formularz niczego nie zapisywał).
+- Agenty relay sprzed tej wersji trzeba raz zaktualizować ręcznie: pobrać nową paczkę i uruchomić `./start.sh`.
+
 ## 1.0.2
 
 - Instalator sam instaluje i uruchamia Dockera, gdy go nie ma.

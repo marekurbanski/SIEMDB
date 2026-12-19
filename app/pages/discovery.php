@@ -523,7 +523,7 @@ if ($selected && user_has('manage_inventory')) {
     // diagTerm: konsola SSH/Telnet (xterm.js lokalnie, bez CDN)
     layout_add_style('assets/vendor/xterm/xterm.css');
     layout_add_script('assets/vendor/xterm/xterm.js');
-    layout_add_script('assets/term.js');
+    layout_add_script('assets/term.js?v=2');
 }
 $baseUrl = 'index.php?page=discovery&status=' . rawurlencode($status) . ($sourceId ? '&source=' . $sourceId : '');
 

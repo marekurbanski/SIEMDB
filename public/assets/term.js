@@ -67,6 +67,10 @@
         });
     }
 
+    function via(s) {
+        return s.agent ? ' przez agenta ' + s.agent : '';
+    }
+
     function connect(s) {
         if (s.id || s.closed) return;
         var login = s.loginEl ? s.loginEl.value.trim() : '';
@@ -75,8 +79,8 @@
             return;
         }
         s.connectBtn && (s.connectBtn.disabled = true);
-        setStatus(s, 'Łączenie z ' + s.ip + ':' + s.port + '…', 'text-muted');
-        post(s, { action: 'open', ip: s.ip, proto: s.proto, port: s.port, login: login }).then(function (j) {
+        setStatus(s, 'Łączenie z ' + s.ip + ':' + s.port + via(s) + '…', 'text-muted');
+        post(s, { action: 'open', ip: s.ip, proto: s.proto, port: s.port, login: login, agent: s.agent }).then(function (j) {
             if (s.closed) return;
             s.id = j.id;
             s.term = new Terminal({ cursorBlink: true, convertEol: true, fontSize: 13, cols: 110, rows: 30,
@@ -89,7 +93,7 @@
                 }).catch(function (err) { setStatus(s, 'Błąd wysyłania: ' + err.message, 'text-danger'); });
             });
             s.term.focus();
-            setStatus(s, 'Połączono z ' + s.ip + ':' + s.port + ' (' + s.proto + ').', 'text-success');
+            setStatus(s, 'Połączono z ' + s.ip + ':' + s.port + ' (' + s.proto + ')' + via(s) + '.', 'text-success');
             s.polling = true;
             poll(s);
         }).catch(function (err) {
@@ -119,6 +123,7 @@
             proto: btn.getAttribute('data-term-proto'),
             ip: btn.getAttribute('data-term-ip'),
             port: parseInt(btn.getAttribute('data-term-port'), 10),
+            agent: btn.getAttribute('data-term-agent') || '',
             csrf: btn.getAttribute('data-term-csrf'),
             since: 0, id: null, term: null, polling: false, closed: false, queue: null
         };
@@ -151,7 +156,7 @@
         }
         var container = btn.closest('.sysmon-term-inline');
         var panel = container.querySelector('.sysmon-term-panel') || buildPanel(container);
-        var key = btn.getAttribute('data-term-proto') + '|' + btn.getAttribute('data-term-port');
+        var key = btn.getAttribute('data-term-proto') + '|' + btn.getAttribute('data-term-port') + '|' + (btn.getAttribute('data-term-agent') || '');
 
         // Ta sama konsola już działa: tylko pokazujemy ją (sesja przeżyła zmianę zakładki).
         if (panel._sess && !panel._sess.closed && panel._key === key) {
@@ -230,7 +235,7 @@
         s.connectBtn.disabled = false;
         s.statusEl.textContent = 'Podaj login i połącz. Hasło wpiszesz w terminalu (nie jest zapisywane).';
         s.statusEl.className = 'small text-muted';
-        document.getElementById('diagterm-title').textContent = s.proto.toUpperCase() + ' ' + s.ip + ':' + s.port;
+        document.getElementById('diagterm-title').textContent = s.proto.toUpperCase() + ' ' + s.ip + ':' + s.port + via(s);
         s.connectBtn.onclick = function () { connect(s); };
         s.loginEl.onkeydown = function (e) { if (e.key === 'Enter') connect(s); };
         var modal = $('#diagterm-modal');

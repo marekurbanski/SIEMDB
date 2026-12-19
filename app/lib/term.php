@@ -6,9 +6,9 @@
  *
  * Zasady:
  *  - tylko użytkownicy z uprawnieniem manage_inventory, z tokenem CSRF przy każdej akcji,
- *  - tylko urządzenia, do których PORTAL ma bezpośrednie połączenie: port otwarty w skanie portalu
- *    (discovered_ports, seen_from = „portal SysMon”) albo cel skanu portalu (bez sondy) z tym portem.
- *    Hosty widziane tylko przez agenta łańcucha są poza zasięgiem portalu - konsola ich nie otworzy.
+ *  - tylko urządzenia z ewidencji skanów: port otwarty w skanie portalu (discovered_ports, seen_from = „portal SysMon”)
+ *    albo cel skanu portalu z tym portem - połączenie bezpośrednie; port widziany przez agenta relay albo urządzenie
+ *    z danymi dostępowymi tego agenta - połączenie przez agenta (relay_term.php). Dowolnego adresu nie da się wpisać.
  *  - hasło wpisuje użytkownik w terminalu (prompt ssh/telnet); nic nie jest zapisywane, poza wpisem w dzienniku
  *    (kto, dokąd, kiedy - bez treści sesji).
  */
@@ -29,11 +29,29 @@ function migrate_term(PDO $pdo): void
         closed_at DATETIME NULL,
         INDEX idx_term_sessions_term (term_id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    if (!$pdo->query("SHOW COLUMNS FROM term_sessions LIKE 'via_agent'")->fetch()) {
+        $pdo->exec('ALTER TABLE term_sessions ADD COLUMN via_agent VARCHAR(64) NULL');
+    }
 }
 
 function term_enabled(): bool
 {
     return trim((string) getenv('SYSMON_TERM_KEY')) !== '';
+}
+
+function term_error_message(string $error, int $code = 0): string
+{
+    return [
+        'too_many_sessions' => 'Za dużo otwartych sesji konsoli - zamknij którąś.',
+        'bad_request' => 'Nieprawidłowe dane połączenia.',
+        'bad_port' => 'Nieprawidłowy port.',
+        'term_disabled' => 'Konsola nie ma klucza SYSMON_TERM_KEY.',
+        'no_session' => 'Sesja konsoli wygasła.',
+        'agent_offline' => 'Agent nie jest teraz połączony z portalem. Sprawdź, czy działa (docker compose logs).',
+        'agent_timeout' => 'Agent nie odpowiedział na czas.',
+        'agent_busy' => 'Agent ma za dużo poleceń w kolejce - spróbuj za chwilę.',
+        'agent_term_disabled' => 'Konsola jest wyłączona na agencie (SYSMON_TERM=0 w jego .env).',
+    ][$error] ?? 'Konsola zwróciła błąd (' . ($error !== '' ? $error : $code) . ').';
 }
 
 /** Wywołanie usługi sysmon_term. Rzuca wyjątek z czytelnym komunikatem, gdy usługi nie ma albo odmawia. */
@@ -61,77 +79,87 @@ function term_call(string $method, string $path, ?array $body = null, int $waitS
     }
     $data = json_decode((string) $raw, true);
     if ($code >= 400 || !is_array($data)) {
-        $messages = [
-            'too_many_sessions' => 'Za dużo otwartych sesji konsoli - zamknij którąś.',
-            'bad_request' => 'Nieprawidłowe dane połączenia.',
-            'term_disabled' => 'Konsola nie ma klucza SYSMON_TERM_KEY.',
-            'no_session' => 'Sesja konsoli wygasła.',
-        ];
-        $error = (string) ($data['error'] ?? '');
-        throw new RuntimeException($messages[$error] ?? 'Konsola zwróciła błąd (' . $code . ').');
+        throw new RuntimeException(term_error_message((string) ($data['error'] ?? ''), $code));
     }
     return $data;
 }
 
-/** Porty SSH/Telnet widziane jako otwarte (z dowolnego źródła) - na ich podstawie pokazujemy ikonę konsoli. */
-function term_open_ports(string $ip): array
-{
-    $stmt = db()->prepare('SELECT DISTINCT port FROM discovered_ports WHERE ip_address = ? AND state = "open" AND port IN (22, 23)');
-    $stmt->execute([$ip]);
-    return array_map('intval', array_column($stmt->fetchAll(PDO::FETCH_ASSOC), 'port'));
-}
-
-/** Czy portal łączy się z tym adresem na tym porcie (sam skan portalu - bez agenta). */
-function term_reachable(string $ip, string $proto, int $port): bool
-{
-    if (!filter_var($ip, FILTER_VALIDATE_IP) || !isset(TERM_PROTOCOLS[$proto])) {
-        return false;
-    }
-    $pdo = db();
-    $stmt = $pdo->prepare('SELECT 1 FROM discovered_ports WHERE ip_address = ? AND port = ? AND state = "open" AND seen_from = ? LIMIT 1');
-    $stmt->execute([$ip, $port, DISCOVERY_PORTAL_LABEL]);
-    if ($stmt->fetchColumn()) {
-        return true;
-    }
-    $stmt = $pdo->prepare('SELECT 1 FROM scan_targets WHERE host = ? AND probe_id IS NULL AND connection_type = ? AND port = ? AND enabled = 1 LIMIT 1');
-    $stmt->execute([$ip, $proto, $port]);
-    return (bool) $stmt->fetchColumn();
-}
-
 /**
- * Opisy połączeń konsoli dla adresu: [proto => ['port' => n, 'reachable' => bool]].
- * Źródła: otwarte porty SSH/Telnet z wykrywania oraz cele skanu z tym adresem (ssh/telnet, włączone).
- * Cel skanu bez sondy = portal łączy się sam; cel przypisany do agenta = poza zasięgiem portalu.
+ * Drogi konsoli do adresu: lista ['proto', 'port', 'agent' (null = wprost z portalu), 'reachable'].
+ * Droga nieosiągalna (port widziany tylko z urządzenia albo przez starego agenta) zostaje na liście tylko wtedy,
+ * gdy do tego portu nie ma żadnej innej - przycisk jest wtedy nieaktywny i mówi dlaczego.
  */
 function term_console_options(string $ip): array
 {
+    if (!filter_var($ip, FILTER_VALIDATE_IP)) {
+        return [];
+    }
+    $pdo = db();
+    $agents = relay_term_agents();
     $options = [];
-    foreach (term_open_ports($ip) as $port) {
-        foreach (TERM_PROTOCOLS as $proto => $defaultPort) {
-            if ($port === $defaultPort) {
-                $options[$proto] = ['port' => $port, 'reachable' => term_reachable($ip, $proto, $port)];
-            }
+    $add = function (string $proto, int $port, ?string $agent, bool $reachable) use (&$options): void {
+        if (isset(TERM_PROTOCOLS[$proto]) && $port >= 1 && $port <= 65535) {
+            $options[$proto . '|' . $port . '|' . ($reachable ? (string) $agent : '?')] = ['proto' => $proto, 'port' => $port, 'agent' => $agent, 'reachable' => $reachable];
         }
-    }
-    $stmt = db()->prepare('SELECT connection_type, port FROM scan_targets WHERE host = ? AND enabled = 1 AND connection_type IN ("ssh", "telnet") ORDER BY probe_id IS NULL DESC, id');
+    };
+    $viaAgent = fn (string $agent, string $proto, int $port) => $add($proto, $port, $agent, in_array($agent, $agents, true));
+
+    $stmt = $pdo->prepare('SELECT DISTINCT port, seen_from FROM discovered_ports WHERE ip_address = ? AND state = "open" AND protocol = "tcp" AND port IN (22, 23)');
     $stmt->execute([$ip]);
-    foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $target) {
-        $proto = (string) $target['connection_type'];
-        $port = (int) $target['port'];
-        $reachable = term_reachable($ip, $proto, $port);
-        $current = $options[$proto] ?? null;
-        if ($current === null || (!$current['reachable'] && $reachable)) {
-            $options[$proto] = ['port' => $port, 'reachable' => $reachable];
+    foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        $proto = (string) array_search((int) $row['port'], TERM_PROTOCOLS, true);
+        $from = (string) $row['seen_from'];
+        if (str_starts_with($from, 'agent ')) {
+            $viaAgent(substr($from, 6), $proto, (int) $row['port']);
+        } else {
+            $add($proto, (int) $row['port'], null, $from === DISCOVERY_PORTAL_LABEL);
         }
     }
+    $stmt = $pdo->prepare('SELECT t.connection_type, t.port, t.probe_id, p.relay_agent_id FROM scan_targets t LEFT JOIN scan_probes p ON p.id = t.probe_id
+        WHERE t.host = ? AND t.enabled = 1 AND t.connection_type IN ("ssh", "telnet")');
+    $stmt->execute([$ip]);
+    foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        if (!empty($row['relay_agent_id'])) {
+            $viaAgent((string) $row['relay_agent_id'], (string) $row['connection_type'], (int) $row['port']);
+        } else {
+            $add((string) $row['connection_type'], (int) $row['port'], null, $row['probe_id'] === null);
+        }
+    }
+    $stmt = $pdo->prepare('SELECT agent_id, port FROM relay_credentials WHERE ip = ? AND connection_type = "ssh"');
+    $stmt->execute([$ip]);
+    foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        $viaAgent((string) $row['agent_id'], 'ssh', (int) $row['port']);
+    }
+
+    $open = [];
+    foreach ($options as $o) {
+        if ($o['reachable']) {
+            $open[$o['proto'] . $o['port']] = true;
+        }
+    }
+    $options = array_values(array_filter($options, fn ($o) => $o['reachable'] || !isset($open[$o['proto'] . $o['port']])));
+    // Najpierw połączenie wprost, potem przez agentów.
+    usort($options, fn ($a, $b) => [$a['proto'], $a['port'], (string) $a['agent']] <=> [$b['proto'], $b['port'], (string) $b['agent']]);
     return $options;
 }
 
-function term_log_open(string $termId, string $ip, string $proto, int $port, string $login): void
+/** Czy ta droga (wprost albo przez wskazanego agenta) jest dozwolona dla adresu i portu. */
+function term_reachable(string $ip, string $proto, int $port, ?string $agent = null): bool
+{
+    foreach (term_console_options($ip) as $o) {
+        if ($o['reachable'] && $o['proto'] === $proto && $o['port'] === $port && $o['agent'] === $agent) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function term_log_open(string $termId, string $ip, string $proto, int $port, string $login, ?string $agent = null): void
 {
     $user = (string) (current_user()['name'] ?? '');
-    db()->prepare('INSERT INTO term_sessions (term_id, username, ip, port, proto, login, opened_at) VALUES (?, ?, ?, ?, ?, ?, NOW())')
-        ->execute([$termId, mb_substr($user, 0, 190), $ip, $port, $proto, mb_substr($login, 0, 64)]);
+    db()->prepare('INSERT INTO term_sessions (term_id, username, ip, port, proto, login, via_agent, opened_at) VALUES (?, ?, ?, ?, ?, ?, ?, NOW())')
+        ->execute([$termId, mb_substr($user, 0, 190), $ip, $port, $proto, mb_substr($login, 0, 64), $agent]);
+    log_event('relay', 'console', 'Konsola ' . $proto . ' ' . $ip . ':' . $port . ($agent !== null ? ' przez agenta „' . $agent . '”' : ''));
 }
 
 function term_log_close(string $termId): void
@@ -140,15 +168,18 @@ function term_log_close(string $termId): void
 }
 
 /**
- * Ikony konsoli dla hosta (karta hosta / lista). Pokazuje tylko protokoły z wykrytym portem; dla hostów,
- * do których portal nie ma połączenia, przycisk jest wyłączony z wyjaśnieniem.
+ * Ikony konsoli dla hosta (karta hosta / lista): osobny przycisk na każdą drogę (wprost, przez agenta).
+ * $onlyAgent zawęża do jednego agenta (lista hostów agenta).
  */
-function term_console_html(string $ip, string $csrf, string $handler = 'sysmonTermOpen'): string
+function term_console_html(string $ip, string $csrf, string $handler = 'sysmonTermOpen', ?string $onlyAgent = null): string
 {
     if (!user_has('manage_inventory')) {
         return '';
     }
     $options = term_console_options($ip);
+    if ($onlyAgent !== null) {
+        $options = array_filter($options, fn ($o) => $o['agent'] === $onlyAgent);
+    }
     if (!$options) {
         return '<span class="text-muted small">brak otwartego SSH ani Telnet</span>';
     }
@@ -156,16 +187,19 @@ function term_console_html(string $ip, string $csrf, string $handler = 'sysmonTe
         return '<span class="text-muted small">konsola wyłączona (brak SYSMON_TERM_KEY w .env)</span>';
     }
     $buttons = [];
-    foreach ($options as $proto => $opt) {
-        $label = strtoupper($proto) . ' ' . $opt['port'];
+    foreach ($options as $opt) {
+        $proto = $opt['proto'];
+        $agent = (string) $opt['agent'];
+        $label = strtoupper($proto) . ' ' . $opt['port'] . ($agent !== '' && $onlyAgent === null ? ' · ' . $agent : '');
         if ($opt['reachable']) {
             $buttons[] = '<button type="button" class="btn btn-sm btn-outline-dark mr-1 mb-1" onclick="' . e($handler) . '(this)"'
                 . ' data-term-proto="' . e($proto) . '" data-term-ip="' . e($ip) . '" data-term-port="' . (int) $opt['port'] . '"'
-                . ' data-term-csrf="' . e($csrf) . '" title="Otwórz konsolę ' . e($label) . ' w przeglądarce">'
+                . ' data-term-agent="' . e($agent) . '"'
+                . ' data-term-csrf="' . e($csrf) . '" title="Otwórz konsolę w przeglądarce' . ($agent !== '' ? ' - połączy się agent ' . e($agent) : ' - połączy się portal') . '">'
                 . '<i class="fas fa-terminal mr-1"></i>' . e($label) . '</button>';
         } else {
             $buttons[] = '<button type="button" class="btn btn-sm btn-outline-secondary mr-1 mb-1" disabled'
-                . ' title="Portal nie ma bezpośredniego połączenia z tym hostem (widziany tylko przez agenta)">'
+                . ' title="' . e($agent !== '' ? 'Agent ' . $agent . ' jest odcięty, nie ma adresu albo jest sprzed wersji 1.1.0 - pobierz jego nową paczkę' : 'Port widać tylko z innego urządzenia - ani portal, ani agent relay nie łączy się z tym hostem') . '">'
                 . '<i class="fas fa-terminal mr-1"></i>' . e($label) . '</button>';
         }
     }
@@ -186,10 +220,10 @@ function render_network_device_console(int $id): string
     }
     layout_add_style('assets/vendor/xterm/xterm.css');
     layout_add_script('assets/vendor/xterm/xterm.js');
-    layout_add_script('assets/term.js');
+    layout_add_script('assets/term.js?v=2');
     $buttons = term_console_html($ip, sysmon_csrf(), 'sysmonTermInline');
     // Terminal rysuje się w tym samym miejscu (pod przyciskami); sesja żyje, dopóki strona jest otwarta.
     return '<div class="card"><div class="card-header font-weight-bold"><i class="fas fa-terminal mr-1"></i>Konsola urządzenia</div>'
-        . '<div class="card-body sysmon-term-inline"><p class="small text-muted mb-2">Adres zarządzający: <code>' . e($ip) . '</code>. Konsola działa, gdy portal sam łączy się z urządzeniem (cel skanu z portalu albo port widziany z portalu). Hasło wpisujesz w terminalu.</p>'
+        . '<div class="card-body sysmon-term-inline"><p class="small text-muted mb-2">Adres zarządzający: <code>' . e($ip) . '</code>. Połączy się portal albo agent relay, który widzi to urządzenie - zależnie od przycisku. Hasło wpisujesz w terminalu.</p>'
         . $buttons . '</div></div>';
 }

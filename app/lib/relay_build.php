@@ -65,7 +65,8 @@ function relay_build_zip(array $agent): string
     }
     $root = dirname(__DIR__, 2);
     $kit = $root . '/sysmon-relay';
-    foreach ([$kit . '/Dockerfile', $kit . '/sysmon_relay.py', $root . '/app/probe_bootstrap.php', $root . '/agent/sysmon-agent.sh', $root . '/app/help/05b-relay.md'] as $req) {
+    $info = relay_package_info();
+    foreach ([$kit . '/Dockerfile', $kit . '/launcher.py', $root . '/app/help/05b-relay.md'] as $req) {
         if (!is_file($req)) {
             throw new RuntimeException('Brak pliku w paczce: ' . basename($req));
         }
@@ -76,17 +77,11 @@ function relay_build_zip(array $agent): string
         throw new RuntimeException('Nie udało się utworzyć paczki zip.');
     }
     $zip->addFile($kit . '/Dockerfile', 'Dockerfile');
-    $zip->addFile($kit . '/sysmon_relay.py', 'sysmon_relay.py');
-    $zip->addFile($root . '/app/probe_bootstrap.php', 'app/probe_bootstrap.php');
-    $zip->addFile($root . '/app/cli/relay_scan.php', 'app/cli/relay_scan.php');
-    $zip->addFile($root . '/app/cli/relay_rce.php', 'app/cli/relay_rce.php');
-    foreach (glob($root . '/app/lib/*.php') ?: [] as $file) {
-        $zip->addFile($file, 'app/lib/' . basename($file));
+    $zip->addFile($kit . '/launcher.py', 'launcher.py');
+    foreach (relay_package_files() as $name => $path) {
+        $zip->addFile($path, $name);
     }
-    foreach (glob($root . '/app/config/*.php') ?: [] as $file) {
-        $zip->addFile($file, 'app/config/' . basename($file));
-    }
-    $zip->addFile($root . '/agent/sysmon-agent.sh', 'agent/sysmon-agent.sh');
+    $zip->addFromString('package.json', json_encode($info));
     $zip->addFile($root . '/app/help/05b-relay.md', 'README.md');
 
     $compose = "services:\n  relay:\n    build: .\n    image: sysmon-relay\n    container_name: sysmon-relay\n    restart: unless-stopped\n"

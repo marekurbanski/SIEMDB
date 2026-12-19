@@ -41,6 +41,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         }
         db()->prepare('UPDATE relay_agents SET address = ? WHERE agent_id = ? AND mode = \'listen\'')->execute([$address ?: null, $agentId]);
         $_SESSION['relay_flash'] = ['class' => 'success', 'text' => 'Zapisano adres agenta „' . $agentId . '”.'];
+    } elseif ($action === 'set_auto_update') {
+        $auto = !empty($_POST['auto_update']) ? 1 : 0;
+        db()->prepare('UPDATE relay_agents SET auto_update = ? WHERE agent_id = ?')->execute([$auto, $agentId]);
+        $_SESSION['relay_flash'] = ['class' => 'success', 'text' => 'Agent „' . $agentId . '”: ' . ($auto ? 'nowe wersje instaluje sam.' : 'nowe wersje tylko po kliknięciu „Aktualizuj”.')];
+    } elseif ($action === 'update_agent') {
+        db()->prepare('UPDATE relay_agents SET update_requested = 1, update_sent_at = NULL WHERE agent_id = ?')->execute([$agentId]);
+        $_SESSION['relay_flash'] = ['class' => 'success', 'text' => 'Agent „' . $agentId . '” dostanie nową wersję przy najbliższym kontakcie (do około minuty).'];
     } elseif ($action === 'delete_agent') {
         db()->prepare('DELETE FROM relay_credentials WHERE agent_id = ?')->execute([$agentId]);
         db()->prepare('DELETE FROM relay_agents WHERE agent_id = ?')->execute([$agentId]);
@@ -57,6 +64,16 @@ unset($_SESSION['relay_last_download']);
 $agents = db()->query('SELECT a.*, (SELECT COUNT(*) FROM discovered_host_observations o
         WHERE o.source_label = CONCAT(\'agent \', a.agent_id) COLLATE utf8mb4_unicode_ci) AS hosts
     FROM relay_agents a WHERE a.secret_enc IS NOT NULL OR a.mode = \'listen\' ORDER BY a.mode, a.agent_id')->fetchAll(PDO::FETCH_ASSOC);
+
+try {
+    $latest = relay_package_info();
+    $latestVersion = $latest['version'] . ' (' . substr($latest['build'], 0, 6) . ')';
+} catch (RuntimeException $e) {
+    // Najczęściej kontenery sprzed tej wersji (brak podłączonego katalogu term) - strona ma działać mimo to.
+    $agents = array_map(fn ($a) => ['build' => null] + $a, $agents);
+    $latestVersion = 'niedostępna';
+    $flash ??= ['class' => 'warning', 'text' => $e->getMessage()];
+}
 
 $portalUrl = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost');
 $suggestedId = 'relay-' . bin2hex(random_bytes(2));
@@ -75,18 +92,38 @@ ob_start();
 <?php endif; ?>
 
 <div class="card">
-    <div class="card-header font-weight-bold"><i class="fas fa-project-diagram mr-1"></i>Agenty relay (<?= count($agents) ?>)</div>
+    <div class="card-header font-weight-bold"><i class="fas fa-project-diagram mr-1"></i>Agenty relay (<?= count($agents) ?>)<span class="float-right small text-muted font-weight-normal">Wersja agenta w tym portalu: <?= e($latestVersion) ?></span></div>
     <div class="card-body p-0">
         <?php if (!$agents): ?>
             <div class="p-3 text-muted">Brak agentów. Pobierz pierwszego poniżej.</div>
         <?php else: ?>
         <div class="table-responsive">
             <table class="table table-sm table-hover mb-0">
-                <thead><tr><th>Agent</th><th>Tryb</th><th>Adres / port</th><th>Stan</th><th>Ostatni kontakt</th><th>Wymiana z portalem</th><th>Hosty</th><th></th></tr></thead>
+                <thead><tr><th>Agent</th><th>Wersja</th><th>Tryb</th><th>Adres / port</th><th>Stan</th><th>Ostatni kontakt</th><th>Wymiana z portalem</th><th>Hosty</th><th></th></tr></thead>
                 <tbody>
                 <?php foreach ($agents as $a): ?>
                     <tr<?= empty($a['active']) ? ' class="text-muted"' : '' ?>>
                         <td><strong><?= e($a['agent_id']) ?></strong></td>
+                        <td>
+                            <?= relay_version_html($a) ?>
+                            <?php if ($canManage && !empty($a['build'])): ?><br>
+                            <?php if (!empty($a['active']) && in_array(relay_version_state($a), ['outdated', 'failed'], true) && empty($a['update_requested']) && (empty($a['auto_update']) || relay_version_state($a) === 'failed')): ?>
+                            <form method="post" action="index.php?page=relay" class="d-inline">
+                                <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
+                                <input type="hidden" name="agent_id" value="<?= e($a['agent_id']) ?>">
+                                <input type="hidden" name="action" value="update_agent">
+                                <button class="btn btn-xs btn-outline-primary" type="submit"><?= relay_version_state($a) === 'failed' ? 'Spróbuj ponownie' : 'Aktualizuj' ?></button>
+                            </form>
+                            <?php endif; ?>
+                            <form method="post" action="index.php?page=relay" class="d-inline">
+                                <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
+                                <input type="hidden" name="agent_id" value="<?= e($a['agent_id']) ?>">
+                                <input type="hidden" name="action" value="set_auto_update">
+                                <input type="hidden" name="auto_update" value="<?= empty($a['auto_update']) ? 1 : 0 ?>">
+                                <button class="btn btn-xs btn-link p-0 small" type="submit" title="Czy agent sam instaluje nowe wersje - kliknij, żeby zmienić">auto: <?= empty($a['auto_update']) ? 'wyłączone' : 'włączone' ?></button>
+                            </form>
+                            <?php endif; ?>
+                        </td>
                         <td><?= $a['mode'] === 'listen' ? 'serwer (portal pobiera)' : 'klient (wysyła do portalu)' ?></td>
                         <td>
                             <?php if ($a['mode'] === 'listen'): ?>
