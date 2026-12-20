@@ -84,12 +84,12 @@ function reach_ignored_subnet(array $cidr): bool
 function reach_node_types(): array
 {
     return [
-        'network_devices' => ['Urządzenie sieciowe', 'fas fa-network-wired', 'netdev'],
-        'virtual_machines' => ['Maszyna wirtualna', 'fas fa-desktop', 'vm'],
-        'physical_servers' => ['Serwer fizyczny', 'fas fa-server', 'server'],
-        'hypervisors' => ['Wirtualizator', 'fas fa-layer-group', 'hv'],
-        'discovered_hosts' => ['Wykryty host', 'fas fa-satellite-dish', 'free'],
-        'ip' => ['Adres IP', 'fas fa-map-marker-alt', 'free'],
+        'network_devices' => [t('Urządzenie sieciowe'), 'fas fa-network-wired', 'netdev'],
+        'virtual_machines' => [t('Maszyna wirtualna'), 'fas fa-desktop', 'vm'],
+        'physical_servers' => [t('Serwer fizyczny'), 'fas fa-server', 'server'],
+        'hypervisors' => [t('Wirtualizator'), 'fas fa-layer-group', 'hv'],
+        'discovered_hosts' => [t('Wykryty host'), 'fas fa-satellite-dish', 'free'],
+        'ip' => [t('Adres IP'), 'fas fa-map-marker-alt', 'free'],
     ];
 }
 
@@ -150,7 +150,7 @@ function reach_model(bool $refresh = false): array
     foreach ($pdo->query('SELECT id, name, type, management_ip, inventory_json FROM network_devices') as $row) {
         $key = $add('network_devices', (int) $row['id'], (string) $row['name'], in_array($row['type'], ['router', 'firewall'], true));
         foreach ($split($row['management_ip']) as $ip) {
-            $raw[] = [$key, $ip, 'zarządzanie', null];
+            $raw[] = [$key, $ip, t('zarządzanie'), null];
         }
         $inv = json_decode((string) $row['inventory_json'], true);
         if (is_array($inv) && array_key_exists('routes', $inv)) {
@@ -162,7 +162,7 @@ function reach_model(bool $refresh = false): array
                 }
                 $routes[] = ['net' => $dst['net'], 'len' => $dst['len'], 'dst' => $dst['key'], 'gateway' => (string) ($route['gateway'] ?? ''), 'interface' => (string) ($route['interface'] ?? ''),
                     'distance' => (int) ($route['distance'] ?? 0), 'table' => (string) ($route['table'] ?? 'main'), 'comment' => (string) ($route['comment'] ?? ''), 'protocol' => (string) ($route['protocol'] ?? '')];
-                // "11.0.1.1%l2tp-Orange": druga strona tunelu punkt-punkt wynika z samej trasy.
+                // "192.0.2.1%l2tp-out1": druga strona tunelu punkt-punkt wynika z samej trasy.
                 if (preg_match('/^(\d+\.\d+\.\d+\.\d+)%(.+)$/', (string) ($route['interface'] ?? ''), $m)) {
                     $nodes[$key]['p2p_hint'][$m[2]] = $m[1];
                 }
@@ -193,7 +193,7 @@ function reach_model(bool $refresh = false): array
     foreach ($pdo->query('SELECT id, hostname, management_ip FROM physical_servers') as $row) {
         $key = $add('physical_servers', (int) $row['id'], (string) $row['hostname']);
         foreach ($split($row['management_ip']) as $ip) {
-            $raw[] = [$key, $ip, 'zarządzanie', null];
+            $raw[] = [$key, $ip, t('zarządzanie'), null];
         }
     }
     foreach ($pdo->query("SELECT physical_server_id, network_id, interface_name, ip_address FROM physical_server_networks WHERE ip_address IS NOT NULL AND ip_address <> ''") as $row) {
@@ -204,11 +204,12 @@ function reach_model(bool $refresh = false): array
     foreach ($pdo->query('SELECT id, name, management_ip FROM hypervisors') as $row) {
         $key = $add('hypervisors', (int) $row['id'], (string) $row['name']);
         foreach ($split($row['management_ip']) as $ip) {
-            $raw[] = [$key, $ip, 'zarządzanie', null];
+            $raw[] = [$key, $ip, t('zarządzanie'), null];
         }
     }
     // Wykryte hosty, które nie są jeszcze elementem ewidencji (dołączone mają swój element powyżej).
-    foreach ($pdo->query("SELECT id, ip, hostname, description FROM discovered_hosts WHERE status <> 'ignored' AND entity_type IS NULL") as $row) {
+    foreach ($pdo->query("SELECT id, ip, hostname, description FROM discovered_hosts h WHERE status <> 'ignored' AND entity_type IS NULL
+        AND (net = '' OR NOT EXISTS (SELECT 1 FROM discovered_hosts o WHERE o.ip = h.ip AND o.id <> h.id))") as $row) {
         $name = trim((string) $row['hostname']) !== '' ? (string) $row['hostname'] : (trim((string) $row['description']) !== '' ? (string) $row['description'] : (string) $row['ip']);
         $raw[] = [$add('discovered_hosts', (int) $row['id'], $name), (string) $row['ip'], '', null];
     }
@@ -228,7 +229,7 @@ function reach_model(bool $refresh = false): array
     foreach ($pdo->query('SELECT id, vlan_id FROM virtual_machines WHERE vlan_id IS NOT NULL') as $row) {
         $vlan = $vlans[(int) $row['vlan_id']] ?? null;
         if ($vlan) {
-            $nodes['virtual_machines:' . (int) $row['id']]['vlans'][$vlan['tag']][] = 'sieć maszyny';
+            $nodes['virtual_machines:' . (int) $row['id']]['vlans'][$vlan['tag']][] = t('sieć maszyny');
         }
     }
 
@@ -296,7 +297,7 @@ function reach_model(bool $refresh = false): array
             sort($pair);
             $linkKey = 'p2p:' . long2ip($pair[0]) . '-' . long2ip($pair[1]);
             $links[$linkKey] ??= ['key' => $linkKey, 'kind' => 'p2p', 'cidr' => long2ip($pair[0]) . ' ↔ ' . long2ip($pair[1]), 'net' => 0, 'len' => 32,
-                'network_id' => null, 'name' => 'tunel ' . $addr['iface'], 'vlan_tag' => null, 'vlan_name' => '', 'gateway' => '', 'members' => []];
+                'network_id' => null, 'name' => t('tunel') . ' ' . $addr['iface'], 'vlan_tag' => null, 'vlan_name' => '', 'gateway' => '', 'members' => []];
             $links[$linkKey]['members'][$key] = [$addr['ip']];
             $nodes[$key]['p2p'][$addr['iface']] = long2ip($peerIpn);
             $peerKey = $owners[$peerIpn] ?? null;
@@ -379,7 +380,7 @@ function reach_resolve(string $input, array &$model): array|string
 {
     $input = trim($input);
     if ($input === '') {
-        return 'Wskaż urządzenie albo wpisz adres IP.';
+        return t('Wskaż urządzenie albo wpisz adres IP.');
     }
     $labels = reach_endpoint_labels();
     $key = $labels[$input] ?? (isset($model['nodes'][$input]) ? $input : null);
@@ -419,9 +420,9 @@ function reach_resolve(string $input, array &$model): array|string
         if (count($hits) === 1) {
             $key = array_key_first($hits);
         } elseif (!$hits) {
-            return 'Nie znalazłem urządzenia „' . $input . '”. Wybierz pozycję z podpowiedzi albo wpisz adres IP.';
+            return t('Nie znalazłem urządzenia „{input}”. Wybierz pozycję z podpowiedzi albo wpisz adres IP.', ['input' => $input]);
         } else {
-            return '„' . $input . '” pasuje do ' . count($hits) . ' urządzeń (np. ' . implode('; ', array_slice(array_values($hits), 0, 3)) . '). Wybierz jedno z podpowiedzi.';
+            return t('„{input}” pasuje do {n} urządzeń (np. {hits}). Wybierz jedno z podpowiedzi.', ['input' => $input, 'n' => count($hits), 'hits' => implode('; ', array_slice(array_values($hits), 0, 3))]);
         }
     }
     return $model['nodes'][$key];
@@ -494,7 +495,7 @@ function reach_rule_what(array $rule): string
 {
     $proto = trim((string) $rule['protocol']);
     $port = trim((string) $rule['port']);
-    return ($proto !== '' ? $proto : 'dowolny protokół') . ($port !== '' ? ' ' . $port : '');
+    return ($proto !== '' ? $proto : t('dowolny protokół')) . ($port !== '' ? ' ' . $port : '');
 }
 
 function reach_rule_save(PDO $pdo, array $post): int
@@ -502,7 +503,7 @@ function reach_rule_save(PDO $pdo, array $post): int
     $model = reach_model();
     $device = (string) ($post['device'] ?? '');
     if (!isset($model['nodes'][$device]) || in_array($model['nodes'][$device]['type'], ['discovered_hosts', 'ip'], true)) {
-        throw new RuntimeException('Wybierz urządzenie, na którym sieci się stykają.');
+        throw new RuntimeException(t('Wybierz urządzenie, na którym sieci się stykają.'));
     }
     $network = function (mixed $value) use ($pdo): ?int {
         $id = (int) $value;
@@ -512,18 +513,18 @@ function reach_rule_save(PDO $pdo, array $post): int
         $stmt = $pdo->prepare('SELECT id FROM networks WHERE id = ?');
         $stmt->execute([$id]);
         if (!$stmt->fetchColumn()) {
-            throw new RuntimeException('Wybrana sieć już nie istnieje.');
+            throw new RuntimeException(t('Wybrana sieć już nie istnieje.'));
         }
         return $id;
     };
     $from = $network($post['from_network_id'] ?? 0);
     $to = $network($post['to_network_id'] ?? 0);
     if ($from !== null && $from === $to) {
-        throw new RuntimeException('Sieć źródłowa i docelowa muszą być różne.');
+        throw new RuntimeException(t('Sieć źródłowa i docelowa muszą być różne.'));
     }
     $port = trim((string) ($post['port'] ?? ''));
     if ($port !== '' && !preg_match('/^[0-9,\- ]{1,60}$/', $port)) {
-        throw new RuntimeException('Port podaj jako numer, zakres albo listę, np. 443, 8000-8100.');
+        throw new RuntimeException(t('Port podaj jako numer, zakres albo listę, np. 443, 8000-8100.'));
     }
     $node = $model['nodes'][$device];
     $pdo->prepare('INSERT INTO network_access_rules (device_type, device_id, from_network_id, to_network_id, direction, action, protocol, port, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
@@ -597,18 +598,18 @@ function reach_lookup(array $model, array $node, int $dst): array
 function reach_other_table_text(array $lookup): string
 {
     $other = $lookup['other'] ?? null;
-    return $other ? ' (pasuje ' . ($other['dst'] === '0.0.0.0/0' ? 'trasa domyślna' : 'trasa ' . $other['dst']) . ' w tablicy „' . $other['table'] . '” przez ' . $other['gateway'] . ' – routing warunkowy)' : '';
+    return $other ? ' (' . t('pasuje {dst} w tablicy „{table}” przez {gateway} – routing warunkowy', ['dst' => ($other['dst'] === '0.0.0.0/0' ? t('trasa domyślna') : t('trasa') . ' ' . $other['dst']), 'table' => $other['table'], 'gateway' => $other['gateway']]) . ')' : '';
 }
 
 function reach_route_text(array $lookup, array $model): string
 {
     $route = $lookup['route'];
-    $via = $lookup['gateway_ip'] ?? ($lookup['iface'] !== '' ? 'interfejs ' . $lookup['iface'] : $route['gateway']);
+    $via = $lookup['gateway_ip'] ?? ($lookup['iface'] !== '' ? t('interfejs') . ' ' . $lookup['iface'] : $route['gateway']);
     if ($lookup['gateway_ip'] !== null && $lookup['iface'] !== '' && $lookup['iface'] !== $lookup['gateway_ip']) {
         $via .= ' (' . $lookup['iface'] . ')';
     }
     $who = $lookup['next'] !== null ? ' – ' . $model['nodes'][$lookup['next']]['name'] : '';
-    return ($route['dst'] === '0.0.0.0/0' ? 'trasa domyślna' : 'trasa ' . $route['dst']) . ' przez ' . $via . $who . ($route['comment'] !== '' ? ' („' . $route['comment'] . '”)' : '');
+    return ($route['dst'] === '0.0.0.0/0' ? t('trasa domyślna') : t('trasa') . ' ' . $route['dst']) . ' ' . t('przez') . ' ' . $via . $who . ($route['comment'] !== '' ? ' (' . t('„') . $route['comment'] . t('”') . ')' : '');
 }
 
 /* ====================== Przeszukiwanie i ocena dróg ====================== */
@@ -670,32 +671,32 @@ function reach_check(array $model, array $steps, array $rules): array
 
         if ($lookup['kind'] === 'connected') {
             $hop += $lookup['link'] === $out['key']
-                ? ['status' => 'ok', 'text' => 'sieć celu jest podłączona bezpośrednio do tego urządzenia']
-                : ['status' => 'mismatch', 'text' => 'urządzenie ma cel w innej podłączonej sieci (' . $model['links'][$lookup['link']]['cidr'] . ') – nie wyśle ruchu tędy'];
+                ? ['status' => 'ok', 'text' => t('sieć celu jest podłączona bezpośrednio do tego urządzenia')]
+                : ['status' => 'mismatch', 'text' => t('urządzenie ma cel w innej podłączonej sieci ({cidr}) – nie wyśle ruchu tędy', ['cidr' => $model['links'][$lookup['link']]['cidr']])];
         } elseif ($lookup['kind'] === 'route') {
             $text = reach_route_text($lookup, $model);
             if ($lookup['next'] === $next && ($lookup['link'] === null || $lookup['link'] === $out['key'])) {
                 $hop += ['status' => 'ok', 'text' => $text];
             } else {
-                $hop += ['status' => 'mismatch', 'text' => 'tablica routingu kieruje inaczej: ' . $text . ($lookup['next'] === null && $lookup['gateway_ip'] !== null ? ' (urządzenia o tym adresie nie ma w ewidencji)' : '')];
+                $hop += ['status' => 'mismatch', 'text' => t('tablica routingu kieruje inaczej') . ': ' . $text . ($lookup['next'] === null && $lookup['gateway_ip'] !== null ? ' (' . t('urządzenia o tym adresie nie ma w ewidencji') . ')' : '')];
             }
         } elseif ($lookup['kind'] === 'none') {
-            $hop += ['status' => 'noroute', 'text' => 'brak trasy do ' . long2ip((int) $dstIpn) . ' w głównej tablicy routingu' . reach_other_table_text($lookup)];
+            $hop += ['status' => 'noroute', 'text' => t('brak trasy do {dst_ipn} w głównej tablicy routingu', ['dst_ipn' => long2ip((int) $dstIpn)]) . reach_other_table_text($lookup)];
         } else {
             $hop += $node['type'] === 'network_devices'
-                ? ['status' => 'unknown', 'text' => 'brak danych o routingu (urządzenie nie było skanowane)']
-                : ['status' => 'unknown', 'text' => 'host ma adresy w obu sieciach, ale nie wiadomo, czy przekazuje ruch między nimi'];
+                ? ['status' => 'unknown', 'text' => t('brak danych o routingu (urządzenie nie było skanowane)')]
+                : ['status' => 'unknown', 'text' => t('host ma adresy w obu sieciach, ale nie wiadomo, czy przekazuje ruch między nimi')];
         }
 
         // Host (serwer, maszyna) z adresami w obu sieciach: sam adres nie dowodzi, że przekazuje ruch.
         // Dowodem jest trasa poprzedniego urządzenia wskazująca ten host jako bramę albo wpis ręczny.
         if (!$node['router'] && in_array($hop['status'], ['ok'], true)) {
             if ($sentHere) {
-                $hop['text'] .= ' (poprzednie urządzenie kieruje ruch przez ten host)';
+                $hop['text'] .= ' (' . t('poprzednie urządzenie kieruje ruch przez ten host') . ')';
             } else {
                 $hop['routing'] = $hop['text'];
                 $hop['status'] = 'unknown';
-                $hop['text'] = 'host ma adresy w obu sieciach, ale nie wiadomo, czy przekazuje ruch między nimi';
+                $hop['text'] = t('host ma adresy w obu sieciach, ale nie wiadomo, czy przekazuje ruch między nimi');
             }
         }
         $sentHere = $lookup['kind'] === 'route' && ($lookup['next'] ?? null) === $next && $hop['status'] === 'ok';
@@ -711,11 +712,11 @@ function reach_check(array $model, array $steps, array $rules): array
         if ($deny) {
             $hop['routing'] ??= $hop['text'];
             $hop['status'] = 'blocked';
-            $hop['text'] = 'ręcznie oznaczono brak dostępu' . (($note = trim((string) reset($deny)['notes'])) !== '' ? ': ' . $note : '');
+            $hop['text'] = t('ręcznie oznaczono brak dostępu') . (($note = trim((string) reset($deny)['notes'])) !== '' ? ': ' . $note : '');
         } elseif ($allow) {
             $hop['routing'] ??= $hop['text'];
             $hop['status'] = 'manual';
-            $hop['text'] = 'dostęp oznaczony ręcznie: ' . implode('; ', array_map('reach_rule_what', $allow));
+            $hop['text'] = t('dostęp oznaczony ręcznie') . ': ' . implode('; ', array_map('reach_rule_what', $allow));
         }
         $hops[] = $hop;
     }
@@ -753,16 +754,16 @@ function reach_find(array $model, array $src, array $dst): array
                 $dstIpn = reach_ip(reach_ip_on($model, $dst['key'], $steps[count($steps) - 2]));
                 $viaGateway = $gatewayKey !== null && $dstIpn !== null ? reach_lookup($model, $model['nodes'][$gatewayKey], $dstIpn) : null;
                 if ($viaGateway && $viaGateway['kind'] === 'route' && $viaGateway['next'] === $forward['hops'][0]['node'] && $viaGateway['link'] === $steps[1]) {
-                    $notes[] = 'Brama sieci ' . $first['cidr'] . ' (' . $model['nodes'][$gatewayKey]['name'] . ', ' . $first['gateway'] . ') ma do celu ' . reach_route_text($viaGateway, $model) . ' – ruch zawraca na bramie do ' . $firstHopIp . '.';
+                    $notes[] = t('Brama sieci {cidr} ({name}, {gateway}) ma do celu {model} – ruch zawraca na bramie do', ['cidr' => $first['cidr'], 'name' => $model['nodes'][$gatewayKey]['name'], 'gateway' => $first['gateway'], 'model' => reach_route_text($viaGateway, $model)]) . ' ' . $firstHopIp . '.';
                     if ($forward['hops'][0]['status'] === 'unknown') {
                         $forward['hops'][0]['status'] = 'ok';
-                        $forward['hops'][0]['text'] = ($forward['hops'][0]['routing'] ?? $forward['hops'][0]['text']) . ' (brama sieci kieruje ruch przez ten host)';
+                        $forward['hops'][0]['text'] = ($forward['hops'][0]['routing'] ?? $forward['hops'][0]['text']) . ' (' . t('brama sieci kieruje ruch przez ten host') . ')';
                         unset($forward['hops'][0]['routing']);
                         $status = reach_status_of($forward['hops']);
                     }
                 } else {
-                    $notes[] = 'Bramą sieci ' . $first['cidr'] . ' jest ' . $first['gateway'] . ', a ta droga zaczyna się od ' . $firstHopIp . ' – źródło musi mieć osobną trasę przez ten adres.'
-                        . (reach_ip($firstHopIp) === $first['net'] ? ' Uwaga: ' . $firstHopIp . ' to adres samej sieci (tak jest ustawiony na urządzeniu) – zwykle nie da się go użyć jako bramy.' : '');
+                    $notes[] = t('Bramą sieci {cidr} jest {gateway}, a ta droga zaczyna się od {first_hop_ip} – źródło musi mieć osobną trasę przez ten adres.', ['cidr' => $first['cidr'], 'gateway' => $first['gateway'], 'first_hop_ip' => $firstHopIp])
+                         . (reach_ip($firstHopIp) === $first['net'] ? ' ' . t('Uwaga: {first_hop_ip} to adres samej sieci (tak jest ustawiony na urządzeniu) – zwykle nie da się go użyć jako bramy.', ['first_hop_ip' => $firstHopIp]) : '');
                     if ($status === 'verified') {
                         $status = 'possible';
                     }
@@ -784,9 +785,9 @@ function reach_find(array $model, array $src, array $dst): array
     // Gdy nie ma żadnej drogi: co wiadomo o obu końcach i co mówią routery przy źródle.
     $explain = [];
     if (!$paths) {
-        foreach ([['Źródło', $src], ['Cel', $dst]] as [$label, $node]) {
+        foreach ([[t('Źródło'), $src], [t('Cel'), $dst]] as [$label, $node]) {
             $nets = array_map(fn ($k) => $model['links'][$k]['cidr'], $node['links']);
-            $explain[] = $label . ' ' . $node['name'] . ': ' . ($node['addrs'] ? 'adresy ' . implode(', ', array_column($node['addrs'], 'ip')) . ($nets ? ' w sieciach ' . implode(', ', $nets) : ' – żaden nie należy do sieci znanej w ewidencji') : 'brak adresu IP w ewidencji') . '.';
+            $explain[] = $label . ' ' . $node['name'] . ': ' . ($node['addrs'] ? t('adresy') . ' ' . implode(', ', array_column($node['addrs'], 'ip')) . ($nets ? ' ' . t('w sieciach') . ' ' . implode(', ', $nets) : ' – ' . t('żaden nie należy do sieci znanej w ewidencji')) : t('brak adresu IP w ewidencji')) . '.';
         }
         $dstIpn = $dst['addrs'][0]['ipn'] ?? null;
         foreach ($src['links'] as $linkKey) {
@@ -796,11 +797,11 @@ function reach_find(array $model, array $src, array $dst): array
                     continue;
                 }
                 $lookup = reach_lookup($model, $node, $dstIpn);
-                $explain[] = $node['name'] . ' (w sieci źródła ' . $model['links'][$linkKey]['cidr'] . '): ' . match ($lookup['kind']) {
-                    'connected' => 'ma sieć celu podłączoną (' . $model['links'][$lookup['link']]['cidr'] . '), ale celu nie ma w niej w ewidencji',
-                    'route' => reach_route_text($lookup, $model) . ($lookup['next'] === null ? ' – dalej ślad się urywa, bo tego urządzenia nie ma w ewidencji' : ''),
-                    'none' => 'nie ma trasy do ' . long2ip($dstIpn) . ' w głównej tablicy routingu' . reach_other_table_text($lookup),
-                    default => 'brak danych o routingu',
+                $explain[] = $node['name'] . ' (' . t('w sieci źródła') . ' ' . $model['links'][$linkKey]['cidr'] . '): ' . match ($lookup['kind']) {
+                    'connected' => t('ma sieć celu podłączoną ({cidr}), ale celu nie ma w niej w ewidencji', ['cidr' => $model['links'][$lookup['link']]['cidr']]),
+                    'route' => reach_route_text($lookup, $model) . ($lookup['next'] === null ? ' – ' . t('dalej ślad się urywa, bo tego urządzenia nie ma w ewidencji') : ''),
+                    'none' => t('nie ma trasy do {dst_ipn} w głównej tablicy routingu', ['dst_ipn' => long2ip($dstIpn)]) . reach_other_table_text($lookup),
+                    default => t('brak danych o routingu'),
                 } . '.';
             }
         }
@@ -832,23 +833,23 @@ function reach_seen_on(array $node): array
 function reach_status_labels(): array
 {
     return [
-        'direct' => ['bezpośrednio', 'success', 'Oba urządzenia mają adresy w tej samej sieci.'],
-        'verified' => ['zgodna z routingiem', 'success', 'Każde urządzenie po drodze ma trasę albo sieć podłączoną, która prowadzi dokładnie tędy.'],
-        'possible' => ['możliwa – do potwierdzenia', 'info', 'Sieci stykają się na urządzeniach po drodze, ale dla części z nich nie ma danych o routingu.'],
-        'unlikely' => ['niezgodna z routingiem', 'warning', 'Sieci się stykają, ale tablica routingu któregoś urządzenia kieruje ruch inaczej albo nie ma trasy.'],
-        'blocked' => ['zablokowana ręcznie', 'danger', 'Na urządzeniu po drodze ręcznie oznaczono brak dostępu między tymi sieciami.'],
+        'direct' => [t('bezpośrednio'), 'success', t('Oba urządzenia mają adresy w tej samej sieci.')],
+        'verified' => [t('zgodna z routingiem'), 'success', t('Każde urządzenie po drodze ma trasę albo sieć podłączoną, która prowadzi dokładnie tędy.')],
+        'possible' => [t('możliwa – do potwierdzenia'), 'info', t('Sieci stykają się na urządzeniach po drodze, ale dla części z nich nie ma danych o routingu.')],
+        'unlikely' => [t('niezgodna z routingiem'), 'warning', t('Sieci się stykają, ale tablica routingu któregoś urządzenia kieruje ruch inaczej albo nie ma trasy.')],
+        'blocked' => [t('zablokowana ręcznie'), 'danger', t('Na urządzeniu po drodze ręcznie oznaczono brak dostępu między tymi sieciami.')],
     ];
 }
 
 function reach_hop_icons(): array
 {
     return [
-        'ok' => ['fas fa-check-circle text-success', 'routing prowadzi tędy'],
-        'manual' => ['fas fa-user-check text-primary', 'oznaczone ręcznie'],
-        'unknown' => ['fas fa-question-circle text-info', 'brak danych'],
-        'mismatch' => ['fas fa-random text-warning', 'routing kieruje inaczej'],
-        'noroute' => ['fas fa-ban text-warning', 'brak trasy'],
-        'blocked' => ['fas fa-ban text-danger', 'brak dostępu'],
+        'ok' => ['fas fa-check-circle text-success', t('routing prowadzi tędy')],
+        'manual' => ['fas fa-user-check text-primary', t('oznaczone ręcznie')],
+        'unknown' => ['fas fa-question-circle text-info', t('brak danych')],
+        'mismatch' => ['fas fa-random text-warning', t('routing kieruje inaczej')],
+        'noroute' => ['fas fa-ban text-warning', t('brak trasy')],
+        'blocked' => ['fas fa-ban text-danger', t('brak dostępu')],
     ];
 }
 
@@ -859,7 +860,7 @@ function reach_link_text(array $link): string
 
 function render_reach_tabs(string $active): string
 {
-    $tabs = ['' => ['Opisane ścieżki', 'fas fa-route'], 'route' => ['Droga między urządzeniami', 'fas fa-directions'], 'rules' => ['Dostęp między sieciami', 'fas fa-exchange-alt']];
+    $tabs = ['' => [t('Opisane ścieżki'), 'fas fa-route'], 'route' => [t('Droga między urządzeniami'), 'fas fa-directions'], 'rules' => [t('Dostęp między sieciami'), 'fas fa-exchange-alt']];
     $html = '<ul class="nav nav-pills mb-3 reach-tabs">';
     foreach ($tabs as $view => [$label, $icon]) {
         $html .= '<li class="nav-item"><a class="nav-link' . ($active === $view ? ' active' : '') . '" href="index.php?page=paths' . ($view !== '' ? '&amp;view=' . $view : '') . '"><i class="' . $icon . ' mr-1"></i>' . e($label) . '</a></li>';
@@ -882,7 +883,7 @@ function render_reach_link(array $link): string
 {
     return '<div class="ap-link"><div class="ap-link-method"><span class="badge badge-dark">' . e($link['kind'] === 'p2p' ? $link['name'] : $link['cidr']) . '</span></div>'
         . '<div class="ap-link-line"><i class="fas fa-chevron-right"></i></div>'
-        . '<div class="ap-link-proto">' . ($link['vlan_tag'] !== null ? '<code>VLAN ' . (int) $link['vlan_tag'] . '</code>' : ($link['kind'] === 'p2p' ? '<code>punkt–punkt</code>' : '&nbsp;')) . '</div></div>';
+        . '<div class="ap-link-proto">' . ($link['vlan_tag'] !== null ? '<code>VLAN ' . (int) $link['vlan_tag'] . '</code>' : ($link['kind'] === 'p2p' ? '<code>' . te('punkt–punkt') . '</code>' : '&nbsp;')) . '</div></div>';
 }
 
 /** Jedna znaleziona droga: łańcuch węzłów, opis kroków, droga powrotna. */
@@ -894,21 +895,21 @@ function render_reach_path(array $model, array $path, int $number, bool $isAdmin
     $hopByNode = array_column($path['hops'], null, 'node');
     $icons = reach_hop_icons();
     $via = array_map(fn ($hop) => $model['nodes'][$hop['node']]['name'], $path['hops']);
-    $title = $via ? 'Przez: ' . implode(' → ', $via) : 'W tej samej sieci ' . reach_link_text($model['links'][$steps[1]]);
+    $title = $via ? t('Przez') . ': ' . implode(' → ', $via) : t('W tej samej sieci') . ' ' . reach_link_text($model['links'][$steps[1]]);
 
     ob_start();
     ?>
     <div class="card ap-path-card reach-path reach-path-<?= e($path['status']) ?>">
         <div class="card-header">
-            <h3 class="card-title"><span class="text-muted mr-2">Droga <?= $number ?></span><?= e($title) ?></h3>
+            <h3 class="card-title"><span class="text-muted mr-2"><?= te('Droga') ?> <?= $number ?></span><?= e($title) ?></h3>
             <span class="badge badge-<?= e($statusClass) ?> ml-2" title="<?= e($statusHelp) ?>"><?= e($statusLabel) ?></span>
             <div class="card-tools">
-                <span class="text-muted small mr-2"><?= $via ? count($via) . ' ' . (count($via) === 1 ? 'urządzenie pośrednie' : 'urządzenia pośrednie') : 'bez pośredników' ?></span>
+                <span class="text-muted small mr-2"><?= $via ? count($via) . ' ' . (count($via) === 1 ? te('urządzenie pośrednie') : te('urządzenia pośrednie')) : te('bez pośredników') ?></span>
                 <?php if ($isAdmin): ?>
                     <form method="post" action="index.php?page=paths&amp;view=route" class="d-inline">
                         <input type="hidden" name="csrf" value="<?= e($csrf) ?>"><input type="hidden" name="action" value="save_route">
                         <input type="hidden" name="a" value="<?= e($a) ?>"><input type="hidden" name="b" value="<?= e($b) ?>"><input type="hidden" name="sig" value="<?= e($path['sig']) ?>">
-                        <button class="btn btn-xs btn-default" title="Tworzy opisaną ścieżkę dostępu z tych hopów – można ją potem uzupełnić o protokoły i uwagi"><i class="fas fa-save mr-1"></i>Zapisz jako ścieżkę</button>
+                        <button class="btn btn-xs btn-default" title="<?= te('Tworzy opisaną ścieżkę dostępu z tych hopów – można ją potem uzupełnić o protokoły i uwagi') ?>"><i class="fas fa-save mr-1"></i><?= te('Zapisz jako ścieżkę') ?></button>
                     </form>
                 <?php endif; ?>
             </div>
@@ -941,9 +942,9 @@ function render_reach_path(array $model, array $path, int $number, bool $isAdmin
                         <li>
                             <i class="<?= e($icons[$hop['status']][0]) ?> mr-1"></i><strong><?= e($model['nodes'][$hop['node']]['name']) ?></strong>
                             <span class="text-muted">(<?= e(reach_link_text($in)) ?> → <?= e(reach_link_text($out)) ?>)</span>: <?= e($hop['text']) ?>
-                            <?php if (!empty($hop['routing'])): ?><span class="text-muted"> · routing: <?= e($hop['routing']) ?></span><?php endif; ?>
+                            <?php if (!empty($hop['routing'])): ?><span class="text-muted"> · <?= te('routing:') ?> <?= e($hop['routing']) ?></span><?php endif; ?>
                             <?php if ($isAdmin && !in_array($model['nodes'][$hop['node']]['type'], ['discovered_hosts', 'ip'], true)): ?>
-                                <a class="small ml-1" href="index.php?page=paths&amp;view=rules&amp;device=<?= e(urlencode($hop['node'])) ?><?= $in['network_id'] ? '&amp;from=' . (int) $in['network_id'] : '' ?><?= $out['network_id'] ? '&amp;to=' . (int) $out['network_id'] : '' ?>#rule-form">oznacz dostęp ręcznie</a>
+                                <a class="small ml-1" href="index.php?page=paths&amp;view=rules&amp;device=<?= e(urlencode($hop['node'])) ?><?= $in['network_id'] ? '&amp;from=' . (int) $in['network_id'] : '' ?><?= $out['network_id'] ? '&amp;to=' . (int) $out['network_id'] : '' ?>#rule-form"><?= te('oznacz dostęp ręcznie') ?></a>
                             <?php endif; ?>
                         </li>
                     <?php endforeach; ?>
@@ -953,8 +954,10 @@ function render_reach_path(array $model, array $path, int $number, bool $isAdmin
                 $backBad = array_values(array_filter($back['hops'], fn ($hop) => !in_array($hop['status'], ['ok', 'manual'], true)));
                 ?>
                 <div class="reach-back small <?= $backBad ? 'text-warning-dark' : 'text-muted' ?>">
-                    <i class="fas fa-undo-alt mr-1"></i>Droga powrotna tą samą trasą:
-                    <?php if (!$backBad): ?>zgodna z routingiem.
+                    <i class="fas fa-undo-alt mr-1"></i><?= te('Droga powrotna tą samą trasą:') ?>
+
+                    <?php if (!$backBad): ?><?= te('zgodna z routingiem.') ?>
+
                     <?php else: ?><?= e(reach_status_labels()[$back['status']][0]) ?> – <?= e(implode('; ', array_map(fn ($hop) => $model['nodes'][$hop['node']]['name'] . ': ' . $hop['text'], $backBad))) ?>.
                     <?php endif; ?>
                 </div>
@@ -977,9 +980,9 @@ function render_reach_page(string $csrf, bool $isAdmin): string
     $labels = reach_endpoint_labels();
     $src = $a !== '' ? reach_resolve($a, $model) : null;
     $dst = $b !== '' ? reach_resolve($b, $model) : null;
-    $error = is_string($src) ? 'Od: ' . $src : (is_string($dst) ? 'Do: ' . $dst : '');
+    $error = is_string($src) ? t('Od') . ': ' . $src : (is_string($dst) ? t('Do') . ': ' . $dst : '');
     if (is_array($src) && is_array($dst) && $src['key'] === $dst['key']) {
-        $error = 'Początek i koniec to to samo urządzenie.';
+        $error = t('Początek i koniec to to samo urządzenie.');
     }
     // Po rozpoznaniu pola pokazują pełną etykietę (ten sam wpis działa też w linku i po zamianie kierunku).
     $aShown = is_array($src) ? reach_label_for($src) : $a;
@@ -993,29 +996,29 @@ function render_reach_page(string $csrf, bool $isAdmin): string
                 <input type="hidden" name="page" value="paths"><input type="hidden" name="view" value="route">
                 <div class="form-row align-items-end">
                     <div class="col-lg-4 col-md-6 mb-2">
-                        <label class="small mb-1" for="reach-a">Od urządzenia</label>
-                        <input class="form-control" name="a" id="reach-a" list="reach-endpoints" value="<?= e($aShown) ?>" placeholder="nazwa albo adres IP">
+                        <label class="small mb-1" for="reach-a"><?= te('Od urządzenia') ?></label>
+                        <input class="form-control" name="a" id="reach-a" list="reach-endpoints" value="<?= e($aShown) ?>" placeholder="<?= te('nazwa albo adres IP') ?>">
                     </div>
                     <div class="col-auto mb-2">
                         <?php if ($a !== '' || $b !== ''): ?>
-                            <a class="btn btn-default" href="index.php?page=paths&amp;view=route&amp;a=<?= e(urlencode($bShown)) ?>&amp;b=<?= e(urlencode($aShown)) ?>" title="Zamień kierunek"><i class="fas fa-exchange-alt"></i></a>
+                            <a class="btn btn-default" href="index.php?page=paths&amp;view=route&amp;a=<?= e(urlencode($bShown)) ?>&amp;b=<?= e(urlencode($aShown)) ?>" title="<?= te('Zamień kierunek') ?>"><i class="fas fa-exchange-alt"></i></a>
                         <?php else: ?>
                             <i class="fas fa-long-arrow-alt-right fa-lg text-muted mb-2 d-none d-lg-inline"></i>
                         <?php endif; ?>
                     </div>
                     <div class="col-lg-4 col-md-6 mb-2">
-                        <label class="small mb-1" for="reach-b">Do urządzenia</label>
-                        <input class="form-control" name="b" id="reach-b" list="reach-endpoints" value="<?= e($bShown) ?>" placeholder="nazwa albo adres IP">
+                        <label class="small mb-1" for="reach-b"><?= te('Do urządzenia') ?></label>
+                        <input class="form-control" name="b" id="reach-b" list="reach-endpoints" value="<?= e($bShown) ?>" placeholder="<?= te('nazwa albo adres IP') ?>">
                     </div>
                     <div class="col-auto mb-2">
-                        <button class="btn btn-primary"><i class="fas fa-directions mr-1"></i>Znajdź drogę</button>
-                        <?php if ($a !== '' || $b !== ''): ?><a class="btn btn-default" href="index.php?page=paths&amp;view=route">Wyczyść</a><?php endif; ?>
+                        <button class="btn btn-primary"><i class="fas fa-directions mr-1"></i><?= te('Znajdź drogę') ?></button>
+                        <?php if ($a !== '' || $b !== ''): ?><a class="btn btn-default" href="index.php?page=paths&amp;view=route"><?= te('Wyczyść') ?></a><?php endif; ?>
                     </div>
                 </div>
                 <datalist id="reach-endpoints">
                     <?php foreach ($labels as $label => $key): ?><option value="<?= e($label) ?>"></option><?php endforeach; ?>
                 </datalist>
-                <small class="form-help d-block">Wpisz kawałek nazwy albo adres IP i wybierz z podpowiedzi (<?= count($labels) ?> urządzeń z adresem). Można też wpisać adres spoza ewidencji. Droga wynika z adresacji, VLAN-ów i tablic routingu zebranych przy skanach – nic nie jest sprawdzane na żywo.</small>
+                <small class="form-help d-block"><?= te('Wpisz kawałek nazwy albo adres IP i wybierz z podpowiedzi') ?> (<?= count($labels) ?> <?= te('urządzeń z adresem). Można też wpisać adres spoza ewidencji. Droga wynika z adresacji, VLAN-ów i tablic routingu zebranych przy skanach – nic nie jest sprawdzane na żywo.') ?></small>
             </form>
         </div>
     </div>
@@ -1030,13 +1033,13 @@ function render_reach_page(string $csrf, bool $isAdmin): string
         $statuses = reach_status_labels();
         ?>
         <div class="reach-summary mb-3">
-            <?php foreach ([['Od', $src], ['Do', $dst]] as [$label, $node]): ?>
+            <?php foreach ([[t('Od'), $src], [t('Do'), $dst]] as [$label, $node]): ?>
                 <div class="reach-endpoint">
                     <span class="text-muted small"><?= $label ?></span>
                     <strong><?php $url = reach_node_url($node); ?><?= $url ? '<a href="' . e($url) . '">' . e($node['name']) . '</a>' : e($node['name']) ?></strong>
                     <span class="text-muted small"><?= e(implode(', ', array_map(fn ($addr) => $addr['ip'] . ($addr['link'] ? ' (' . reach_link_text($model['links'][$addr['link']]) . ')' : ''), array_slice($node['addrs'], 0, 4)))) ?><?= count($node['addrs']) > 4 ? ' +' . (count($node['addrs']) - 4) : '' ?></span>
                     <?php foreach (reach_seen_on($node) as $seen): ?>
-                        <span class="badge badge-light border" title="Gdzie przełącznik widzi ten adres"><i class="fas fa-ethernet mr-1"></i><?= e($seen['name']) ?> · <?= e($seen['port']) ?><?= $seen['vlan'] !== null ? ' · VLAN ' . $seen['vlan'] : '' ?></span>
+                        <span class="badge badge-light border" title="<?= te('Gdzie przełącznik widzi ten adres') ?>"><i class="fas fa-ethernet mr-1"></i><?= e($seen['name']) ?> · <?= e($seen['port']) ?><?= $seen['vlan'] !== null ? ' · VLAN ' . $seen['vlan'] : '' ?></span>
                     <?php endforeach; ?>
                 </div>
             <?php endforeach; ?>
@@ -1044,32 +1047,32 @@ function render_reach_page(string $csrf, bool $isAdmin): string
 
         <?php if ($result['shared_vlans']): ?>
             <div class="alert alert-light border py-2">
-                <i class="fas fa-project-diagram mr-1 text-info"></i><strong>Wspólny VLAN (warstwa 2):</strong>
+                <i class="fas fa-project-diagram mr-1 text-info"></i><strong><?= te('Wspólny VLAN (warstwa 2):') ?></strong>
                 <?php foreach ($result['shared_vlans'] as $tag => $ports): ?>
                     <span class="badge badge-info ml-1">VLAN <?= (int) $tag ?></span>
                     <?php $detail = array_filter([implode(', ', $ports['src']), implode(', ', $ports['dst'])]); ?>
                     <?php if ($detail): ?><span class="small text-muted"><?= e(implode(' ↔ ', $detail)) ?></span><?php endif; ?>
                 <?php endforeach; ?>
-                <?php if ($best !== 'direct'): ?><span class="small text-muted ml-1">– oba urządzenia są w tym samym VLAN-ie, ale mają adresy z różnych sieci.</span><?php endif; ?>
+                <?php if ($best !== 'direct'): ?><span class="small text-muted ml-1">– <?= te('oba urządzenia są w tym samym VLAN-ie, ale mają adresy z różnych sieci.') ?></span><?php endif; ?>
             </div>
         <?php endif; ?>
 
         <?php if (!$result['paths']): ?>
             <div class="alert alert-light border">
-                <i class="fas fa-info-circle mr-1 text-info"></i><strong>Nie znalazłem drogi po sieciach znanych w ewidencji.</strong>
+                <i class="fas fa-info-circle mr-1 text-info"></i><strong><?= te('Nie znalazłem drogi po sieciach znanych w ewidencji.') ?></strong>
                 <ul class="mb-0 mt-2 small"><?php foreach ($result['explain'] as $line): ?><li><?= e($line) ?></li><?php endforeach; ?></ul>
             </div>
         <?php else: ?>
             <p class="text-muted small mb-2">
-                Znalezione drogi: <?= (int) $result['total'] ?><?= $result['total'] > count($result['paths']) ? ' (pokazuję ' . count($result['paths']) . ' najlepszych)' : '' ?>.
-                Najlepsza: <span class="badge badge-<?= e($statuses[$best][1]) ?>"><?= e($statuses[$best][0]) ?></span> <?= e($statuses[$best][2]) ?>
+                <?= te('Znalezione drogi:') ?> <?= (int) $result['total'] ?><?= $result['total'] > count($result['paths']) ? ' (' . tf('pokazuję {n} najlepszych', ['n' => count($result['paths'])]) . ')' : '' ?>.
+                <?= te('Najlepsza:') ?> <span class="badge badge-<?= e($statuses[$best][1]) ?>"><?= e($statuses[$best][0]) ?></span> <?= e($statuses[$best][2]) ?>
             </p>
             <?php foreach ($result['paths'] as $index => $path): ?>
                 <?= render_reach_path($model, $path, $index + 1, $isAdmin, $csrf, $aShown, $bShown) ?>
             <?php endforeach; ?>
         <?php endif; ?>
     <?php else: ?>
-        <div class="alert alert-light border"><i class="fas fa-info-circle mr-1 text-info"></i>Wskaż dwa urządzenia. Jeśli mają adresy w tej samej sieci albo VLAN-ie, zobaczysz połączenie bezpośrednie; jeśli nie – drogi przez routery i inne urządzenia, na których sieci się stykają, razem z tym, co mówi ich tablica routingu.</div>
+        <div class="alert alert-light border"><i class="fas fa-info-circle mr-1 text-info"></i><?= te('Wskaż dwa urządzenia. Jeśli mają adresy w tej samej sieci albo VLAN-ie, zobaczysz połączenie bezpośrednie; jeśli nie – drogi przez routery i inne urządzenia, na których sieci się stykają, razem z tym, co mówi ich tablica routingu.') ?></div>
     <?php endif; ?>
     <?php
     return (string) ob_get_clean();
@@ -1082,7 +1085,7 @@ function reach_save_as_path(PDO $pdo, string $a, string $b, string $sig): int
     $src = reach_resolve($a, $model);
     $dst = reach_resolve($b, $model);
     if (!is_array($src) || !is_array($dst)) {
-        throw new RuntimeException('Nie rozpoznano urządzeń tej drogi – wyszukaj ją ponownie.');
+        throw new RuntimeException(t('Nie rozpoznano urządzeń tej drogi – wyszukaj ją ponownie.'));
     }
     $result = reach_find($model, $model['nodes'][$src['key']], $model['nodes'][$dst['key']]);
     $path = null;
@@ -1092,7 +1095,7 @@ function reach_save_as_path(PDO $pdo, string $a, string $b, string $sig): int
         }
     }
     if (!$path) {
-        throw new RuntimeException('Ta droga już nie wynika z danych – wyszukaj ją ponownie.');
+        throw new RuntimeException(t('Ta droga już nie wynika z danych – wyszukaj ją ponownie.'));
     }
     $steps = $path['steps'];
     $hopByNode = array_column($path['hops'], null, 'node');
@@ -1129,7 +1132,7 @@ function render_reach_rules_page(string $csrf, bool $isAdmin): string
     $devices = [];
     foreach ($model['nodes'] as $key => $node) {
         if (!in_array($node['type'], ['discovered_hosts', 'ip'], true) && (reach_can_transit($node) || isset($rules[$key]))) {
-            $devices[$key] = $node['name'] . ' · ' . mb_strtolower($types[$node['type']][0]) . ' · ' . count($node['links']) . ' ' . (count($node['links']) === 1 ? 'sieć' : 'sieci');
+            $devices[$key] = $node['name'] . ' · ' . mb_strtolower($types[$node['type']][0]) . ' · ' . count($node['links']) . ' ' . (count($node['links']) === 1 ? t('sieć') : t('sieci'));
         }
     }
     asort($devices, SORT_NATURAL | SORT_FLAG_CASE);
@@ -1144,31 +1147,30 @@ function render_reach_rules_page(string $csrf, bool $isAdmin): string
     $from = (int) ($_GET['from'] ?? 0);
     $to = (int) ($_GET['to'] ?? 0);
     $netOptions = function (int $selected) use ($networks): string {
-        $html = '<option value="0">dowolna sieć</option>';
+        $html = '<option value="0">' . te('dowolna sieć') . '</option>';
         foreach ($networks as $id => $label) {
             $html .= '<option value="' . (int) $id . '"' . ($id === $selected ? ' selected' : '') . '>' . e($label) . '</option>';
         }
         return $html;
     };
-    $netLabel = fn (array $rule, string $side): string => $rule[$side . '_network_id'] === null ? '<span class="text-muted">dowolna sieć</span>'
-        : ($rule[$side . '_cidr'] !== null ? '<a href="' . e(entity_url('networks', (int) $rule[$side . '_network_id'])) . '">' . e((string) $rule[$side . '_cidr']) . '</a>' : '<span class="text-muted">usunięta sieć</span>');
+    $netLabel = fn (array $rule, string $side): string => $rule[$side . '_network_id'] === null ? '<span class="text-muted">' . te('dowolna sieć') . '</span>'
+        : ($rule[$side . '_cidr'] !== null ? '<a href="' . e(entity_url('networks', (int) $rule[$side . '_network_id'])) . '">' . e((string) $rule[$side . '_cidr']) . '</a>' : '<span class="text-muted">' . te('usunięta sieć') . '</span>');
 
     ob_start();
     ?>
     <div class="callout callout-info py-2">
-        <p class="mb-0 small">Tu zapisujesz to, czego nie widać w skanach: czy na urządzeniu jest przejście między dwiema sieciami, w którą stronę i jakim protokołem (np. reguła zapory, NAT, serwer z dwiema kartami przekazujący ruch).
-        Wyszukiwarka dróg bierze te wpisy pod uwagę: „dostęp jest” potwierdza przejście, „brak dostępu” zamyka drogę przez to urządzenie.</p>
+        <p class="mb-0 small"><?= te('Tu zapisujesz to, czego nie widać w skanach: czy na urządzeniu jest przejście między dwiema sieciami, w którą stronę i jakim protokołem (np. reguła zapory, NAT, serwer z dwiema kartami przekazujący ruch). Wyszukiwarka dróg bierze te wpisy pod uwagę: „dostęp jest” potwierdza przejście, „brak dostępu” zamyka drogę przez to urządzenie.') ?></p>
     </div>
     <div class="row">
         <div class="col-xl-7">
             <div class="card">
                 <div class="card-header">
-                    <h3 class="card-title"><i class="fas fa-exchange-alt mr-1"></i>Zapisane przejścia<?= $device !== '' ? ': ' . e($model['nodes'][$device]['name']) : '' ?></h3>
-                    <?php if ($device !== ''): ?><div class="card-tools"><a class="btn btn-xs btn-default" href="index.php?page=paths&amp;view=rules">pokaż wszystkie urządzenia</a></div><?php endif; ?>
+                    <h3 class="card-title"><i class="fas fa-exchange-alt mr-1"></i><?= te('Zapisane przejścia') ?><?= $device !== '' ? ': ' . e($model['nodes'][$device]['name']) : '' ?></h3>
+                    <?php if ($device !== ''): ?><div class="card-tools"><a class="btn btn-xs btn-default" href="index.php?page=paths&amp;view=rules"><?= te('pokaż wszystkie urządzenia') ?></a></div><?php endif; ?>
                 </div>
                 <div class="card-body p-0">
                     <table class="table table-sm table-hover mb-0 reach-rules">
-                        <thead><tr><th>Urządzenie</th><th>Z sieci</th><th></th><th>Do sieci</th><th>Dostęp</th><th>Protokół / port</th><th>Uwagi</th><th></th></tr></thead>
+                        <thead><tr><th><?= te('Urządzenie') ?></th><th><?= te('Z sieci') ?></th><th></th><th><?= te('Do sieci') ?></th><th><?= te('Dostęp') ?></th><th><?= te('Protokół / port') ?></th><th><?= te('Uwagi') ?></th><th></th></tr></thead>
                         <tbody>
                         <?php $shown = 0; ?>
                         <?php foreach ($rules as $key => $list): ?>
@@ -1176,25 +1178,25 @@ function render_reach_rules_page(string $csrf, bool $isAdmin): string
                             <?php foreach ($list as $rule): ?>
                                 <?php $shown++; $node = $model['nodes'][$key] ?? null; ?>
                                 <tr data-rule-id="<?= (int) $rule['id'] ?>">
-                                    <td><?= $node ? '<a href="' . e((string) reach_node_url($node)) . '">' . e($node['name']) . '</a>' : '<span class="text-muted">usunięte urządzenie</span>' ?></td>
+                                    <td><?= $node ? '<a href="' . e((string) reach_node_url($node)) . '">' . e($node['name']) . '</a>' : '<span class="text-muted">' . te('usunięte urządzenie') . '</span>' ?></td>
                                     <td><?= $netLabel($rule, 'from') ?></td>
-                                    <td class="text-center"><i class="fas fa-<?= $rule['direction'] === 'both' ? 'arrows-alt-h' : 'long-arrow-alt-right' ?>" title="<?= $rule['direction'] === 'both' ? 'w obie strony' : 'w jedną stronę' ?>"></i></td>
+                                    <td class="text-center"><i class="fas fa-<?= $rule['direction'] === 'both' ? 'arrows-alt-h' : 'long-arrow-alt-right' ?>" title="<?= $rule['direction'] === 'both' ? 'w obie strony' : te('w jedną stronę') ?>"></i></td>
                                     <td><?= $netLabel($rule, 'to') ?></td>
-                                    <td><?= $rule['action'] === 'deny' ? badge('brak dostępu', 'danger') : badge('dostęp jest', 'success') ?></td>
+                                    <td><?= $rule['action'] === 'deny' ? badge(t('brak dostępu'), 'danger') : badge(t('dostęp jest'), 'success') ?></td>
                                     <td><?= e(reach_rule_what($rule)) ?></td>
                                     <td class="small text-muted"><?= e((string) $rule['notes']) ?></td>
                                     <td class="text-right">
                                         <?php if ($isAdmin): ?>
-                                            <form method="post" action="index.php?page=paths&amp;view=rules<?= $device !== '' ? '&amp;device=' . e(urlencode($device)) : '' ?>" onsubmit="return confirm('Usunąć ten wpis?')">
+                                            <form method="post" action="index.php?page=paths&amp;view=rules<?= $device !== '' ? '&amp;device=' . e(urlencode($device)) : '' ?>" onsubmit="return confirm(<?= tj('Usunąć ten wpis?') ?>)">
                                                 <input type="hidden" name="csrf" value="<?= e($csrf) ?>"><input type="hidden" name="action" value="rule_delete"><input type="hidden" name="rule_id" value="<?= (int) $rule['id'] ?>">
-                                                <button class="btn btn-xs btn-outline-danger" title="Usuń wpis"><i class="fas fa-trash"></i></button>
+                                                <button class="btn btn-xs btn-outline-danger" title="<?= te('Usuń wpis') ?>"><i class="fas fa-trash"></i></button>
                                             </form>
                                         <?php endif; ?>
                                     </td>
                                 </tr>
                             <?php endforeach; ?>
                         <?php endforeach; ?>
-                        <?php if (!$shown): ?><tr><td colspan="8" class="text-muted">Nie ma jeszcze żadnego wpisu<?= $device !== '' ? ' dla tego urządzenia' : '' ?>.</td></tr><?php endif; ?>
+                        <?php if (!$shown): ?><tr><td colspan="8" class="text-muted"><?= te('Nie ma jeszcze żadnego wpisu') ?><?= $device !== '' ? ' ' . te('dla tego urządzenia') : '' ?>.</td></tr><?php endif; ?>
                         </tbody>
                     </table>
                 </div>
@@ -1203,18 +1205,18 @@ function render_reach_rules_page(string $csrf, bool $isAdmin): string
         <div class="col-xl-5">
             <?php if ($isAdmin): ?>
             <div class="card card-primary card-outline" id="rule-form">
-                <div class="card-header"><h3 class="card-title">Nowy wpis</h3></div>
+                <div class="card-header"><h3 class="card-title"><?= te('Nowy wpis') ?></h3></div>
                 <div class="card-body pb-0">
                     <form method="get" action="index.php">
                         <input type="hidden" name="page" value="paths"><input type="hidden" name="view" value="rules">
                         <div class="form-group">
-                            <label for="rule-device">Urządzenie, na którym sieci się stykają</label>
+                            <label for="rule-device"><?= te('Urządzenie, na którym sieci się stykają') ?></label>
                             <select class="form-control" name="device" id="rule-device" onchange="this.form.submit()">
-                                <option value="">— wybierz —</option>
+                                <option value="">— <?= te('wybierz') ?> —</option>
                                 <?php foreach ($devices as $key => $label): ?><option value="<?= e($key) ?>" <?= $key === $device ? 'selected' : '' ?>><?= e($label) ?></option><?php endforeach; ?>
                             </select>
-                            <small class="form-help">Na liście są urządzenia z adresami w co najmniej dwóch sieciach. Po wyborze lista sieci zawęża się do sieci tego urządzenia.</small>
-                            <noscript><button class="btn btn-sm btn-default mt-1">Wybierz</button></noscript>
+                            <small class="form-help"><?= te('Na liście są urządzenia z adresami w co najmniej dwóch sieciach. Po wyborze lista sieci zawęża się do sieci tego urządzenia.') ?></small>
+                            <noscript><button class="btn btn-sm btn-default mt-1"><?= te('Wybierz') ?></button></noscript>
                         </div>
                     </form>
                 </div>
@@ -1222,34 +1224,34 @@ function render_reach_rules_page(string $csrf, bool $isAdmin): string
                     <input type="hidden" name="csrf" value="<?= e($csrf) ?>"><input type="hidden" name="action" value="rule_save"><input type="hidden" name="device" value="<?= e($device) ?>">
                     <div class="card-body pt-0">
                         <div class="form-row">
-                            <div class="form-group col-md-6"><label for="rule-from">Z sieci</label><select class="form-control" name="from_network_id" id="rule-from" <?= $device === '' ? 'disabled' : '' ?>><?= $netOptions($from) ?></select></div>
-                            <div class="form-group col-md-6"><label for="rule-to">Do sieci</label><select class="form-control" name="to_network_id" id="rule-to" <?= $device === '' ? 'disabled' : '' ?>><?= $netOptions($to) ?></select></div>
+                            <div class="form-group col-md-6"><label for="rule-from"><?= te('Z sieci') ?></label><select class="form-control" name="from_network_id" id="rule-from" <?= $device === '' ? 'disabled' : '' ?>><?= $netOptions($from) ?></select></div>
+                            <div class="form-group col-md-6"><label for="rule-to"><?= te('Do sieci') ?></label><select class="form-control" name="to_network_id" id="rule-to" <?= $device === '' ? 'disabled' : '' ?>><?= $netOptions($to) ?></select></div>
                         </div>
                         <div class="form-row">
                             <div class="form-group col-md-6">
-                                <label for="rule-direction">Kierunek</label>
-                                <select class="form-control" name="direction" id="rule-direction"><option value="one_way">tylko z → do</option><option value="both">w obie strony</option></select>
+                                <label for="rule-direction"><?= te('Kierunek') ?></label>
+                                <select class="form-control" name="direction" id="rule-direction"><option value="one_way"><?= te('tylko z → do') ?></option><option value="both"><?= te('w obie strony') ?></option></select>
                             </div>
                             <div class="form-group col-md-6">
-                                <label for="rule-action">Dostęp</label>
-                                <select class="form-control" name="action_kind" id="rule-action"><option value="allow">dostęp jest</option><option value="deny">brak dostępu (zablokowane)</option></select>
+                                <label for="rule-action"><?= te('Dostęp') ?></label>
+                                <select class="form-control" name="action_kind" id="rule-action"><option value="allow"><?= te('dostęp jest') ?></option><option value="deny"><?= te('brak dostępu (zablokowane)') ?></option></select>
                             </div>
                         </div>
                         <div class="form-row">
                             <div class="form-group col-md-6">
-                                <label for="rule-protocol">Protokół</label>
-                                <input class="form-control" name="protocol" id="rule-protocol" list="rule-protocols" maxlength="40" placeholder="puste = dowolny">
+                                <label for="rule-protocol"><?= te('Protokół') ?></label>
+                                <input class="form-control" name="protocol" id="rule-protocol" list="rule-protocols" maxlength="40" placeholder="<?= te('puste = dowolny') ?>">
                                 <datalist id="rule-protocols"><?php foreach (['TCP', 'UDP', 'ICMP', 'SSH', 'HTTPS', 'HTTP', 'RDP', 'DNS', 'SMB', 'MSSQL', 'MySQL', 'PostgreSQL', 'SNMP', 'IPsec'] as $proto): ?><option value="<?= $proto ?>"></option><?php endforeach; ?></datalist>
                             </div>
-                            <div class="form-group col-md-6"><label for="rule-port">Port</label><input class="form-control" name="port" id="rule-port" maxlength="60" placeholder="np. 443 albo 8000-8100"></div>
+                            <div class="form-group col-md-6"><label for="rule-port"><?= te('Port') ?></label><input class="form-control" name="port" id="rule-port" maxlength="60" placeholder="<?= te('np. 443 albo 8000-8100') ?>"></div>
                         </div>
-                        <div class="form-group mb-0"><label for="rule-notes">Uwagi</label><input class="form-control" name="notes" id="rule-notes" maxlength="255" placeholder="np. reguła zapory nr 12, NAT, tylko z VPN"></div>
+                        <div class="form-group mb-0"><label for="rule-notes"><?= te('Uwagi') ?></label><input class="form-control" name="notes" id="rule-notes" maxlength="255" placeholder="<?= te('np. reguła zapory nr 12, NAT, tylko z VPN') ?>"></div>
                     </div>
-                    <div class="card-footer"><button class="btn btn-primary" <?= $device === '' ? 'disabled' : '' ?>><i class="fas fa-plus mr-1"></i>Dodaj wpis</button></div>
+                    <div class="card-footer"><button class="btn btn-primary" <?= $device === '' ? 'disabled' : '' ?>><i class="fas fa-plus mr-1"></i><?= te('Dodaj wpis') ?></button></div>
                 </form>
             </div>
             <?php else: ?>
-                <div class="alert alert-light border">Wpisy może dodawać administrator.</div>
+                <div class="alert alert-light border"><?= te('Wpisy może dodawać administrator.') ?></div>
             <?php endif; ?>
         </div>
     </div>
@@ -1262,18 +1264,18 @@ function render_reach_rules_summary(string $type, int $id): string
 {
     $key = $type . ':' . $id;
     $list = reach_rules()[$key] ?? [];
-    $html = '<div class="reach-device-rules mt-3"><h6 class="mb-2"><i class="fas fa-exchange-alt mr-1 text-muted"></i>Dostęp między sieciami (wpisy ręczne)</h6>';
+    $html = '<div class="reach-device-rules mt-3"><h6 class="mb-2"><i class="fas fa-exchange-alt mr-1 text-muted"></i>' . te('Dostęp między sieciami (wpisy ręczne)') . '</h6>';
     if ($list) {
         $html .= '<ul class="small mb-2">';
         foreach ($list as $rule) {
-            $html .= '<li>' . e((string) ($rule['from_cidr'] ?? 'dowolna sieć')) . ' <i class="fas fa-' . ($rule['direction'] === 'both' ? 'arrows-alt-h' : 'long-arrow-alt-right') . ' mx-1"></i> ' . e((string) ($rule['to_cidr'] ?? 'dowolna sieć'))
-                . ': ' . ($rule['action'] === 'deny' ? badge('brak dostępu', 'danger') : badge('dostęp jest', 'success')) . ' ' . e(reach_rule_what($rule))
+            $html .= '<li>' . e((string) ($rule['from_cidr'] ?? t('dowolna sieć'))) . ' <i class="fas fa-' . ($rule['direction'] === 'both' ? 'arrows-alt-h' : 'long-arrow-alt-right') . ' mx-1"></i> ' . e((string) ($rule['to_cidr'] ?? t('dowolna sieć')))
+                . ': ' . ($rule['action'] === 'deny' ? badge(t('brak dostępu'), 'danger') : badge(t('dostęp jest'), 'success')) . ' ' . e(reach_rule_what($rule))
                 . (trim((string) $rule['notes']) !== '' ? ' <span class="text-muted">– ' . e((string) $rule['notes']) . '</span>' : '') . '</li>';
         }
         $html .= '</ul>';
     } else {
-        $html .= '<p class="small text-muted mb-2">Brak wpisów. Tu można zaznaczyć, między którymi sieciami to urządzenie przepuszcza ruch, jakim protokołem i w którą stronę.</p>';
+        $html .= '<p class="small text-muted mb-2">' . te('Brak wpisów. Tu można zaznaczyć, między którymi sieciami to urządzenie przepuszcza ruch, jakim protokołem i w którą stronę.') . '</p>';
     }
-    return $html . '<a class="btn btn-xs btn-default" href="index.php?page=paths&amp;view=rules&amp;device=' . e(urlencode($key)) . '#rule-form"><i class="fas fa-pen mr-1"></i>Zarządzaj wpisami</a>'
-        . ' <a class="btn btn-xs btn-default" href="index.php?page=paths&amp;view=route&amp;a=' . e(urlencode($key)) . '"><i class="fas fa-directions mr-1"></i>Znajdź drogę z tego urządzenia</a></div>';
+    return $html . '<a class="btn btn-xs btn-default" href="index.php?page=paths&amp;view=rules&amp;device=' . e(urlencode($key)) . '#rule-form"><i class="fas fa-pen mr-1"></i>' . te('Zarządzaj wpisami') . '</a>'
+         . ' <a class="btn btn-xs btn-default" href="index.php?page=paths&amp;view=route&amp;a=' . e(urlencode($key)) . '"><i class="fas fa-directions mr-1"></i>' . te('Znajdź drogę z tego urządzenia') . '</a></div>';
 }

@@ -38,7 +38,7 @@ Element dopisuje się do projektu z karty projektu (zakładka „Elementy”), z
 Zakładka **Uczestnicy** w karcie projektu zbiera w jednej tabeli ludzi z kont na serwerach, wirtualizatorach, maszynach, urządzeniach i aplikacjach projektu, z kont samego projektu, z osób kontaktowych oraz z przypisań do zadań. Przy każdej osobie widać jej funkcję i miejsca, z których się wzięła.
 
 - **Funkcja** (np. administrator, programista, kierownik projektu) jest polem konta, osoby kontaktowej i użytkownika portalu.
-- Listę funkcji prowadzi się w `Słowniki → Funkcje osób`. Usunięcie funkcji zostawia osoby, tylko bez niej.
+- Listę funkcji prowadzi się w `Ustawienia → Słowniki → Funkcje osób`. Usunięcie funkcji zostawia osoby, tylko bez niej.
 
 ## Zadania
 
@@ -72,7 +72,7 @@ Zakładka **Uczestnicy** w karcie projektu zbiera w jednej tabeli ludzi z kont n
 
 - **Treść** pisze się w edytorze z nagłówkami, listami, tabelami, linkami i zdjęciami. Zdjęcie można wstawić przyciskiem albo wkleić ze schowka.
 - **Załączniki** to dowolne pliki do 100 MB każdy. Zdjęcia mają miniatury i podgląd po kliknięciu, pozostałe pliki się pobiera.
-- **Rodzaj dokumentu** wybiera się z listy, którą prowadzi się w `Słowniki → Rodzaje dokumentów`.
+- **Rodzaj dokumentu** wybiera się z listy, którą prowadzi się w `Ustawienia → Słowniki → Rodzaje dokumentów`.
 - Dokument można przypisać do projektów, do konkretnych urządzeń albo do **każdego urządzenia danego typu i modelu** – np. manual do modelu przełącznika pokaże się w zakładce „Dokumentacja” każdego takiego przełącznika. Serwer fizyczny i wirtualizator, który na nim stoi, pokazują te same dokumenty.
 
 ## Karty SIM
@@ -87,7 +87,7 @@ Zakładka **Uczestnicy** w karcie projektu zbiera w jednej tabeli ludzi z kont n
 
 - **Osoby kontaktowe** przypisuje się do elementów z rolą (właściciel biznesowy, administrator techniczny, support…). Osobno jest pole **Osoba odpowiedzialna** za utrzymanie urządzenia – patrz [Wersje i oprogramowanie](help:wersje).
 - **Licencje** mają termin ważności i kontakt do wsparcia; lista pokazuje, które wkrótce wygasają.
-- **Tagi** definiuje się w `Słowniki → Tagi`, a przypina na górze zakładki „Dane” albo hurtem. Służą do filtrowania, uprawnień i wyjątków w przechowywaniu historii.
+- **Tagi** definiuje się w `Ustawienia → Słowniki → Tagi`, a przypina na górze zakładki „Dane” albo hurtem. Służą do filtrowania, uprawnień i wyjątków w przechowywaniu historii.
 
 ## Szafy i serwerownie
 

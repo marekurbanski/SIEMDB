@@ -8,7 +8,7 @@
 if (!current_user()) {
     redirect('index.php?page=login');
 }
-if (permission_block_restricted('Wykryte hosty', 'discovery')) {
+if (permission_block_restricted(t('Wykryte hosty'), 'discovery')) {
     return;
 }
 
@@ -20,10 +20,10 @@ $pdo = db();
 $canManage = user_has('manage_inventory');
 $kinds = discovery_kinds();
 $elementTypes = [
-    'virtual_machines' => ['Maszyna VM', 'name'],
-    'physical_servers' => ['Serwer fizyczny', 'hostname'],
-    'network_devices' => ['Urządzenie sieciowe', 'name'],
-    'hypervisors' => ['Wirtualizator', 'name'],
+    'virtual_machines' => [t('Maszyna VM'), 'name'],
+    'physical_servers' => [t('Serwer fizyczny'), 'hostname'],
+    'network_devices' => [t('Urządzenie sieciowe'), 'name'],
+    'hypervisors' => [t('Wirtualizator'), 'name'],
 ];
 
 function discovery_flash(string $class, string $text): void
@@ -39,10 +39,10 @@ function discovery_release_fields(array $host): array
     $facts = json_decode((string) ($host['deep_json'] ?? ''), true) ?: [];
     $kinds = discovery_kinds();
     $candidates = [
-        'os' => ['System', (string) $host['os_guess'], trim((string) ($host['deep_os'] ?? ''))],
-        'kind' => ['Rodzaj', $kinds[(string) $host['device_kind']] ?? '', trim((string) ($host['deep_kind'] ?? '')) === '' ? '' : ($kinds[(string) $host['deep_kind']] ?? (string) $host['deep_kind'])],
-        'vendor' => ['Producent', (string) ($host['device_vendor'] ?? ''), deepscan_vendor_guess($facts)],
-        'hostname' => ['Nazwa hosta (SNMP)', (string) $host['hostname'], trim((string) ($facts['snmp']['sys_name'] ?? ''))],
+        'os' => [t('System'), (string) $host['os_guess'], trim((string) ($host['deep_os'] ?? ''))],
+        'kind' => [t('Rodzaj'), $kinds[(string) $host['device_kind']] ?? '', trim((string) ($host['deep_kind'] ?? '')) === '' ? '' : ($kinds[(string) $host['deep_kind']] ?? (string) $host['deep_kind'])],
+        'vendor' => [t('Producent'), (string) ($host['device_vendor'] ?? ''), deepscan_vendor_guess($facts)],
+        'hostname' => [t('Nazwa hosta (SNMP)'), (string) $host['hostname'], trim((string) ($facts['snmp']['sys_name'] ?? ''))],
     ];
     $out = [];
     foreach ($candidates as $key => [$label, $now, $scan]) {
@@ -74,7 +74,7 @@ function discovery_host_hypervisor_html(PDO $pdo, array $host): string
             $rows = $stmt->fetchAll();
             if (count($rows) === 1) {
                 $vm = $rows[0];
-                $how = 'po adresie MAC karty';
+                $how = t('po adresie MAC karty');
             }
         }
         if (!$vm) {
@@ -83,7 +83,7 @@ function discovery_host_hypervisor_html(PDO $pdo, array $host): string
             $rows = $stmt->fetchAll();
             if (count($rows) === 1) {
                 $vm = $rows[0];
-                $how = 'po adresie IP';
+                $how = t('po adresie IP');
             }
         }
     }
@@ -92,7 +92,7 @@ function discovery_host_hypervisor_html(PDO $pdo, array $host): string
     }
     $html = entity_link('hypervisors', (int) $vm['hypervisor_id']);
     if ($how !== '') {
-        $html .= ' <span class="text-muted small">– maszyna ' . entity_link('virtual_machines', (int) $vm['id']) . ' rozpoznana ' . $how . ' (host nie jest jeszcze z nią powiązany)</span>';
+        $html .= ' <span class="text-muted small">– ' . tf('maszyna {id} rozpoznana {how} (host nie jest jeszcze z nią powiązany)', ['id' => entity_link('virtual_machines', (int) $vm['id']), 'how' => $how]) . '</span>';
     }
     return $html;
 }
@@ -118,9 +118,9 @@ function discovery_attach_element(PDO $pdo, array $host, string $type, int $id):
 /** Tworzy element ewidencji z wykrytego hosta i zwraca jego id. */
 function discovery_create_element(PDO $pdo, array $host, string $type, string $name): int
 {
-    $note = 'Utworzone z wykrytego hosta ' . $host['ip'] . ' (' . date('Y-m-d') . ').'
-        . ($host['os_guess'] ? ' System: ' . $host['os_guess'] . ($host['os_confidence'] === 'confirmed' ? '' : ' (przypuszczenie)') . '.' : '')
-        . ($host['description'] ? ' Opis w routerze: ' . $host['description'] . '.' : '');
+    $note = t('Utworzone z wykrytego hosta') . ' ' . $host['ip'] . ' (' . date('Y-m-d') . ').'
+         . ($host['os_guess'] ? ' System: ' . $host['os_guess'] . ($host['os_confidence'] === 'confirmed' ? '' : ' (' . t('przypuszczenie') . ')') . '.' : '')
+         . ($host['description'] ? ' ' . t('Opis w routerze') . ': ' . $host['description'] . '.' : '');
     $network = network_for_ip($host['ip']);
 
     if ($type === 'network_devices') {
@@ -150,7 +150,7 @@ function discovery_create_element(PDO $pdo, array $host, string $type, string $n
         }
         return $id;
     }
-    throw new RuntimeException('Nie można utworzyć elementu tego rodzaju.');
+    throw new RuntimeException(t('Nie można utworzyć elementu tego rodzaju.'));
 }
 
 /* ---------- Akcje ---------- */
@@ -162,11 +162,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $backHost = $back . (str_contains($back, '?') ? '&' : '?') . 'host=' . $hostId . '#host-form';
 
     if (!$canManage) {
-        discovery_flash('warning', 'Nie masz uprawnienia do zarządzania wykrytymi hostami.');
+        discovery_flash('warning', t('Nie masz uprawnienia do zarządzania wykrytymi hostami.'));
         redirect($back);
     }
     if (!hash_equals($csrf, (string) ($_POST['csrf'] ?? ''))) {
-        discovery_flash('danger', 'Formularz wygasł - odśwież stronę i spróbuj ponownie.');
+        discovery_flash('danger', t('Formularz wygasł - odśwież stronę i spróbuj ponownie.'));
         redirect($back);
     }
 
@@ -176,9 +176,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($result['error'] !== null) {
             discovery_flash('danger', $result['error']);
         } else {
-            discovery_flash('success', 'Zmiana hurtowa: ' . $result['what'] . '. Zmienione hosty: ' . $result['changed']
-                . ($result['unchanged'] > 0 ? ', bez zmian (już tak miały): ' . $result['unchanged'] : '')
-                . ($result['skipped'] > 0 ? ', pominięte (brak prawa edycji elementu albo host już nie istnieje): ' . $result['skipped'] : '') . '.');
+            discovery_flash('success', t('Zmiana hurtowa: {what}. Zmienione hosty', ['what' => $result['what']]) . ': ' . $result['changed']
+                 . ($result['unchanged'] > 0 ? ', ' . t('bez zmian (już tak miały)') . ': ' . $result['unchanged'] : '')
+                 . ($result['skipped'] > 0 ? ', ' . t('pominięte (brak prawa edycji elementu albo host już nie istnieje)') . ': ' . $result['skipped'] : '') . '.');
         }
         redirect($listBack);
     }
@@ -191,11 +191,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $returnTo = isset($elementTypes[$type]) ? 'index.php?page=entity&type=' . $type . '&action=edit&id=' . $entityId . '#tab-' . ($type === 'virtual_machines' ? 'vm-ports' : 'ports') : $back;
         try {
             if (!isset($elementTypes[$type]) || !in_array($ip, deepscan_entity_ips($pdo, $type, $entityId), true)) {
-                throw new RuntimeException('Ten adres nie należy do elementu.');
+                throw new RuntimeException(t('Ten adres nie należy do elementu.'));
             }
             $row = deepscan_host_for_entity($pdo, $type, $entityId, $ip);
             if (!$row) {
-                throw new RuntimeException('Skan głęboki działa tylko dla prywatnych adresów IPv4.');
+                throw new RuntimeException(t('Skan głęboki działa tylko dla prywatnych adresów IPv4.'));
             }
             $mode = (string) ($_POST['mode'] ?? 'now');
             if ($mode === 'on' || $mode === 'off') {
@@ -207,7 +207,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 deepscan_request($pdo, [(int) $row['id']]);
             }
         } catch (Throwable $e) {
-            discovery_flash('danger', $e->getMessage());
+            discovery_flash('danger', td($e->getMessage()));
             redirect($back);
         }
         redirect($returnTo);
@@ -216,28 +216,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
         $host = discovery_load_host($hostId);
         if (!$host) {
-            throw new RuntimeException('Nie znaleziono hosta.');
+            throw new RuntimeException(t('Nie znaleziono hosta.'));
         }
 
         if ($action === 'snmp_add') {
             $targetId = deepscan_snmp_add($pdo, $host);
-            discovery_flash('success', 'Dodano hosta ' . $host['ip'] . ' do „Agenty skanujące” (SNMP) i zlecono pierwszy skan – wynik pojawi się tam w kolumnie „Status”, a po skanie host zostanie powiązany z urządzeniem w ewidencji.');
+            discovery_flash('success', t('Dodano hosta {ip} do „Agenty skanujące” (SNMP) i zlecono pierwszy skan – wynik pojawi się tam w kolumnie „Status”, a po skanie host zostanie powiązany z urządzeniem w ewidencji.', ['ip' => $host['ip']]));
             redirect($backHost);
         }
 
         if ($action === 'deep_now' || $action === 'deep_on' || $action === 'deep_off') {
-            if (!discovery_scannable_ip((string) $host['ip'])) {
-                throw new RuntimeException('Skan głęboki działa tylko dla prywatnych adresów IPv4.');
+            if (!deepscan_possible($host)) {
+                throw new RuntimeException(t('Skan głęboki wykonuje portal, więc działa tylko dla prywatnych adresów IPv4 w jego sieci.'));
             }
             if ($action === 'deep_now') {
                 deepscan_request($pdo, [$hostId]);
-                discovery_flash('info', 'Zlecono skan głęboki hosta ' . $host['ip'] . '. Trwa zwykle od kilkunastu sekund do kilku minut - wynik pojawi się w karcie hosta po odświeżeniu strony.');
+                discovery_flash('info', t('Zlecono skan głęboki hosta {ip}. Trwa zwykle od kilkunastu sekund do kilku minut - wynik pojawi się w karcie hosta po odświeżeniu strony.', ['ip' => $host['ip']]));
             } else {
                 $pdo->prepare('UPDATE discovered_hosts SET deep_scan = ? WHERE id = ?')->execute([$action === 'deep_on' ? 1 : 0, $hostId]);
                 if ($action === 'deep_on') {
                     deepscan_kick();
                 }
-                discovery_flash('info', $action === 'deep_on' ? 'Włączono skan głęboki hosta ' . $host['ip'] . ' - będzie powtarzany zgodnie z Ustawieniami.' : 'Wyłączono skan głęboki hosta ' . $host['ip'] . '.');
+                discovery_flash('info', $action === 'deep_on' ? t('Włączono skan głęboki hosta {ip} - będzie powtarzany zgodnie z Ustawieniami.', ['ip' => $host['ip']]) : t('Wyłączono skan głęboki hosta') . ' ' . $host['ip'] . '.');
             }
             redirect(!empty($_POST['from_list']) ? $listBack : $backHost);
         }
@@ -246,22 +246,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($action === 'quick_confirm') {
             $kind = (string) ($_POST['device_kind'] ?? '');
             if (!isset($kinds[$kind])) {
-                throw new RuntimeException('Wybierz rodzaj z listy.');
+                throw new RuntimeException(t('Wybierz rodzaj z listy.'));
             }
             $os = trim((string) ($_POST['os_guess'] ?? ''));
             if ($kind === '' && $os === '') {
-                throw new RuntimeException('Wybierz rodzaj albo wpisz system - nie ma czego potwierdzić.');
+                throw new RuntimeException(t('Wybierz rodzaj albo wpisz system - nie ma czego potwierdzić.'));
             }
             // rodzaj "- nie wiem -" czyści rodzaj, zostaje sam system
             $pdo->prepare('UPDATE discovered_hosts SET device_kind = NULL WHERE id = ? AND ? = ""')->execute([$hostId, $kind]);
             $host = discovery_load_host($hostId);
             $changed = discovery_guess_confirm($pdo, $host, $kind !== '' ? $kind : null, $os);
-            discovery_flash('success', $changed ? 'Potwierdzono host ' . $host['ip'] . ': ' . trim(($kind !== '' ? $kinds[$kind] : '') . ($os !== '' ? ' · ' . $os : ''), ' ·') . '. Kolejne skany tego nie nadpiszą.' : 'Host ' . $host['ip'] . ' był już potwierdzony z tymi danymi.');
+            discovery_flash('success', $changed ? t('Potwierdzono host {ip}: {os}. Kolejne skany tego nie nadpiszą.', ['ip' => $host['ip'], 'os' => trim(($kind !== '' ? $kinds[$kind] : '') . ($os !== '' ? ' · ' . $os : ''), ' ·')]) : t('Host {ip} był już potwierdzony z tymi danymi.', ['ip' => $host['ip']]));
             redirect($listBack);
         }
         if ($action === 'quick_unconfirm') {
             discovery_guess_unconfirm($pdo, $host);
-            discovery_flash('info', 'Cofnięto potwierdzenie hosta ' . $host['ip'] . ' - rodzaj i system zostaną ponownie ocenione przy kolejnym skanie.');
+            discovery_flash('info', t('Cofnięto potwierdzenie hosta {ip} - rodzaj i system zostaną ponownie ocenione przy kolejnym skanie.', ['ip' => $host['ip']]));
             redirect($listBack);
         }
 
@@ -269,19 +269,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($action === 'add_scan') {
             $targetId = discovery_scan_add($pdo, $host, $_POST);
             if (!empty($_POST['scan_now']) && scan_scheduler_alive() && scan_queue_request($targetId)) {
-                discovery_flash('success', 'Host ' . $host['ip'] . ' dodany do skanowania. Skan uruchomi się w tle w ciągu kilku sekund – wynik zobaczysz w „Agenty skanujące”.');
+                discovery_flash('success', t('Host {ip} dodany do skanowania. Skan uruchomi się w tle w ciągu kilku sekund – wynik zobaczysz w „Agenty skanujące”.', ['ip' => $host['ip']]));
             } elseif (!empty($_POST['scan_now'])) {
                 $scan = scan_run_target($targetId);     // harmonogram nie działa - skan od ręki
-                discovery_flash($scan['status'] === 'error' ? 'danger' : ($scan['status'] === 'warning' ? 'warning' : 'success'), 'Host ' . $host['ip'] . ' dodany do skanowania i przeskanowany: ' . $scan['message']);
+                discovery_flash($scan['status'] === 'error' ? 'danger' : ($scan['status'] === 'warning' ? 'warning' : 'success'), t('Host {ip} dodany do skanowania i przeskanowany', ['ip' => $host['ip']]) . ': ' . $scan['message']);
             } else {
-                discovery_flash('success', 'Host ' . $host['ip'] . ' dodany do skanowania – zostanie przeskanowany przy najbliższym skanie wszystkich urządzeń.');
+                discovery_flash('success', t('Host {ip} dodany do skanowania – zostanie przeskanowany przy najbliższym skanie wszystkich urządzeń.', ['ip' => $host['ip']]));
             }
             redirect($back . '&host=' . $hostId . '#host-scan');
         }
 
         if ($action === 'assign') {
             discovery_assign_save($pdo, $host, $_POST);
-            discovery_flash('success', 'Zapisano przypisanie hosta ' . $host['ip'] . '.');
+            discovery_flash('success', t('Zapisano przypisanie hosta') . ' ' . $host['ip'] . '.');
             redirect($backHost);
         }
 
@@ -298,7 +298,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     (int) (current_user()['id'] ?? 0),
                     $hostId,
                 ]);
-            discovery_flash('success', 'Potwierdzono dane hosta ' . $host['ip'] . '. Kolejne skany ich nie nadpiszą.');
+            discovery_flash('success', t('Potwierdzono dane hosta {ip}. Kolejne skany ich nie nadpiszą.', ['ip' => $host['ip']]));
             redirect($backHost);
         }
         if ($action === 'release_entity' || $action === 'keep_entity') {
@@ -308,7 +308,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $available = discovery_release_fields($host);
                 $chosen = array_values(array_filter($chosen, fn ($key) => isset($available[$key])));
                 if (!$chosen) {
-                    discovery_flash('warning', 'Nie zaznaczono żadnego pola do nadpisania.');
+                    discovery_flash('warning', t('Nie zaznaczono żadnego pola do nadpisania.'));
                     redirect($backHost);
                 }
                 $set = ["deep_override = 1", "os_confidence = 'guess'", "confirmed_by = NULL", "confirmed_at = NULL", "guess_reason = CONCAT('skan głęboki: ', COALESCE(deep_reason, ''))"];
@@ -331,59 +331,59 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
                 $params[] = $hostId;
                 $pdo->prepare('UPDATE discovered_hosts SET ' . implode(', ', $set) . ' WHERE id = ?')->execute($params);
-                discovery_flash('info', 'Nadpisano ze skanu głębokiego: ' . implode(', ', array_map(fn ($key) => $available[$key]['label'], $chosen)) . '. Ewidencja nie nadpisze tych danych, dopóki nie wrócisz do danych z ewidencji.');
+                discovery_flash('info', t('Nadpisano ze skanu głębokiego: {chosen}. Ewidencja nie nadpisze tych danych, dopóki nie wrócisz do danych z ewidencji.', ['chosen' => implode(', ', array_map(fn ($key) => $available[$key]['label'], $chosen))]));
             } else {
                 $pdo->prepare('UPDATE discovered_hosts SET deep_override = 2, os_confidence = \'guess\', confirmed_by = NULL, confirmed_at = NULL WHERE id = ?')->execute([$hostId]);
-                discovery_flash('info', 'Wrócono do danych z ewidencji dla hosta ' . $host['ip'] . ' - zastosują się przy odświeżeniu strony.');
+                discovery_flash('info', t('Wrócono do danych z ewidencji dla hosta {ip} - zastosują się przy odświeżeniu strony.', ['ip' => $host['ip']]));
             }
             redirect($backHost);
         }
         if ($action === 'unconfirm') {
             $pdo->prepare('UPDATE discovered_hosts SET os_confidence = "guess", confirmed_by = NULL, confirmed_at = NULL, guess_reason = NULL WHERE id = ?')->execute([$hostId]);
-            discovery_flash('info', 'Cofnięto potwierdzenie - system i rodzaj zostaną ponownie ocenione przy kolejnym skanie.');
+            discovery_flash('info', t('Cofnięto potwierdzenie - system i rodzaj zostaną ponownie ocenione przy kolejnym skanie.'));
             redirect($backHost);
         }
         if ($action === 'ignore' || $action === 'restore') {
             $status = $action === 'ignore' ? 'ignored' : ($host['entity_type'] ? 'known' : 'new');
             $pdo->prepare('UPDATE discovered_hosts SET status = ? WHERE id = ?')->execute([$status, $hostId]);
-            discovery_flash('info', $action === 'ignore' ? 'Host ' . $host['ip'] . ' jest ignorowany (bez sprawdzania portów).' : 'Przywrócono host ' . $host['ip'] . '.');
+            discovery_flash('info', $action === 'ignore' ? t('Host {ip} jest ignorowany (bez sprawdzania portów).', ['ip' => $host['ip']]) : t('Przywrócono host') . ' ' . $host['ip'] . '.');
             redirect($action === 'ignore' ? $back : $backHost);
         }
         if ($action === 'recheck_ports') {
             $pdo->prepare('UPDATE discovered_hosts SET ports_probed_at = NULL WHERE id = ?')->execute([$hostId]);
-            discovery_flash('info', 'Porty hosta ' . $host['ip'] . ' zostaną sprawdzone przy najbliższym skanie urządzenia, które go widzi.');
+            discovery_flash('info', t('Porty hosta {ip} zostaną sprawdzone przy najbliższym skanie urządzenia, które go widzi.', ['ip' => $host['ip']]));
             redirect($backHost);
         }
         if ($action === 'link') {
             [$type, $elementId] = array_pad(explode(':', (string) ($_POST['element'] ?? ''), 2), 2, '0');
             if (!isset($elementTypes[$type]) || (int) $elementId <= 0 || row_label((int) $elementId, $type, $elementTypes[$type][1], false) === '') {
-                throw new RuntimeException('Wybierz element z listy.');
+                throw new RuntimeException(t('Wybierz element z listy.'));
             }
             discovery_attach_element($pdo, $host, $type, (int) $elementId);
-            discovery_flash('success', 'Powiązano host ' . $host['ip'] . ' z elementem ewidencji.');
+            discovery_flash('success', t('Powiązano host {ip} z elementem ewidencji.', ['ip' => $host['ip']]));
             redirect($backHost);
         }
         if ($action === 'unlink') {
             $pdo->prepare('UPDATE discovered_hosts SET entity_type = NULL, entity_id = NULL, status = "new" WHERE id = ?')->execute([$hostId]);
             $pdo->prepare('UPDATE discovered_ports SET virtual_machine_id = NULL, physical_server_id = NULL, hypervisor_id = NULL, network_device_id = NULL WHERE source = "scan" AND discovered_host_id = ?')->execute([$hostId]);
-            discovery_flash('info', 'Usunięto powiązanie hosta ' . $host['ip'] . ' z elementem (sam element zostaje w ewidencji).');
+            discovery_flash('info', t('Usunięto powiązanie hosta {ip} z elementem (sam element zostaje w ewidencji).', ['ip' => $host['ip']]));
             redirect($backHost);
         }
         if ($action === 'create') {
             $type = (string) ($_POST['element_type'] ?? '');
             $name = mb_substr(trim((string) ($_POST['element_name'] ?? '')), 0, 190);
             if (!in_array($type, ['virtual_machines', 'physical_servers', 'network_devices'], true)) {
-                throw new RuntimeException('Wybierz rodzaj elementu.');
+                throw new RuntimeException(t('Wybierz rodzaj elementu.'));
             }
             if ($name === '') {
-                throw new RuntimeException('Podaj nazwę elementu.');
+                throw new RuntimeException(t('Podaj nazwę elementu.'));
             }
             if ($host['entity_type']) {
-                throw new RuntimeException('Ten host jest już powiązany z elementem.');
+                throw new RuntimeException(t('Ten host jest już powiązany z elementem.'));
             }
             $elementId = discovery_create_element($pdo, $host, $type, $name);
             discovery_attach_element($pdo, $host, $type, $elementId);
-            discovery_flash('success', 'Utworzono element „' . $name . '” i powiązano go z hostem ' . $host['ip'] . '.');
+            discovery_flash('success', t('Utworzono element „{name}” i powiązano go z hostem', ['name' => $name]) . ' ' . $host['ip'] . '.');
             redirect(entity_url($type, $elementId));
         }
         if ($action === 'delete') {
@@ -392,12 +392,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             discovery_assign_forget($pdo, $hostId);
             $pdo->prepare('DELETE FROM discovered_host_aliases WHERE discovered_host_id = ?')->execute([$hostId]);
             $pdo->prepare('DELETE FROM discovered_hosts WHERE id = ?')->execute([$hostId]);
-            discovery_flash('warning', 'Usunięto wpis hosta ' . $host['ip'] . ' (pojawi się ponownie, jeśli urządzenie znów go zobaczy).');
+            discovery_flash('warning', t('Usunięto wpis hosta {ip} (pojawi się ponownie, jeśli urządzenie znów go zobaczy).', ['ip' => $host['ip']]));
             redirect($back);
         }
-        throw new RuntimeException('Nieznana akcja.');
+        throw new RuntimeException(t('Nieznana akcja.'));
     } catch (Throwable $e) {
-        discovery_flash('danger', $e->getMessage());
+        discovery_flash('danger', td($e->getMessage()));
         redirect(str_starts_with($action, 'quick_') ? $listBack : ($hostId ? $backHost : $back));
     }
 }
@@ -426,7 +426,7 @@ $cveBadge = function (?string $type, int $id): string {
     return render_cve_badge($type, $id, cve_reports($type)[$id] ?? null);
 };
 
-$statusLabels = ['all' => 'Wszystkie', 'new' => 'Nowe (nieznane)', 'known' => 'W ewidencji', 'ignored' => 'Ignorowane'];
+$statusLabels = ['all' => t('Wszystkie'), 'new' => t('Nowe (nieznane)'), 'known' => t('W ewidencji'), 'ignored' => t('Ignorowane')];
 $status = (string) ($_GET['status'] ?? 'all');
 if (!isset($statusLabels[$status])) {
     $status = 'all';
@@ -434,11 +434,11 @@ if (!isset($statusLabels[$status])) {
 // Wejście po adresie IP (z widoku sieci): adres znany tylko z DHCP / ARP dostaje wpis na liście, żeby dało się go opisać i zeskanować.
 if (isset($_GET['ip'])) {
     $wantIp = trim((string) $_GET['ip']);
-    $found = discovery_scannable_ip($wantIp) ? $pdo->prepare('SELECT id FROM discovered_hosts WHERE ip = ?') : null;
+    $found = discovery_scannable_ip($wantIp) ? $pdo->prepare('SELECT id FROM discovered_hosts WHERE ip = ? ORDER BY net, id LIMIT 1') : null;
     $foundId = 0;
     if ($found) {
         $found->execute([$wantIp]);
-        $foundId = (int) $found->fetchColumn() ?: (int) (hostmerge_alias_map()[$wantIp] ?? 0);
+        $foundId = (int) $found->fetchColumn() ?: (int) (hostmerge_alias_map()[''][$wantIp] ?? 0);
         if (!$foundId && $canManage) {
             $wantMac = strtolower(trim((string) ($_GET['mac'] ?? '')));
             $wantMac = preg_match('/^([0-9a-f]{2}:){5}[0-9a-f]{2}$/', $wantMac) ? $wantMac : null;
@@ -454,7 +454,7 @@ if (isset($_GET['ip'])) {
     if ($foundId) {
         redirect('index.php?page=discovery&status=all&host=' . $foundId . '#host-form');
     }
-    discovery_flash('warning', 'Adresu ' . $wantIp . ' nie ma na liście wykrytych hostów.');
+    discovery_flash('warning', t('Adresu {want_ip} nie ma na liście wykrytych hostów.', ['want_ip' => $wantIp]));
     redirect('index.php?page=discovery&status=all');
 }
 $sourceId = (int) ($_GET['source'] ?? 0);
@@ -496,9 +496,13 @@ discovery_assign_sync($pdo);    // hosty dopasowane przez skan do elementu oddaj
 $assignMap = discovery_assign_map($pdo, $hosts);
 $macCount = [];
 $aliasesByHost = [];
-foreach (hostmerge_alias_map() as $aliasIp => $mainId) {
-    $aliasesByHost[$mainId][] = $aliasIp;
+foreach (hostmerge_alias_map() as $aliases) {
+    foreach ($aliases as $aliasIp => $mainId) {
+        $aliasesByHost[$mainId][] = (string) $aliasIp;
+    }
 }
+// Ten sam adres w kilku sieciach: na liście widać wtedy przy każdym wpisie, która to sieć.
+$sameIp = $pdo->query('SELECT ip, COUNT(*) FROM discovered_hosts GROUP BY ip HAVING COUNT(*) > 1')->fetchAll(PDO::FETCH_KEY_PAIR);
 foreach ($pdo->query("SELECT LOWER(mac) AS mac, COUNT(*) AS c FROM discovered_hosts WHERE mac IS NOT NULL AND mac <> '' GROUP BY LOWER(mac) HAVING c BETWEEN 2 AND " . DISCOVERY_MAC_MAX_SIBLINGS) as $macRow) {
     if (discovery_mac_usable((string) $macRow['mac'])) {
         $macCount[(string) $macRow['mac']] = (int) $macRow['c'];
@@ -509,9 +513,20 @@ if (scope_filter_active()) {
 }
 
 $portsByIp = [];
-foreach ($pdo->query('SELECT ip_address, port, protocol, service_name, seen_from, state, banner, source, last_seen_at, notes FROM discovered_ports WHERE ip_address IS NOT NULL ORDER BY port') as $row) {
+foreach ($pdo->query('SELECT ip_address, port, protocol, service_name, seen_from, state, banner, source, last_seen_at, notes, discovered_host_id, virtual_machine_id, physical_server_id, hypervisor_id, network_device_id FROM discovered_ports WHERE ip_address IS NOT NULL ORDER BY port') as $row) {
     $portsByIp[$row['ip_address']][] = $row;
 }
+// Porty z tego adresu, ale należące do tego hosta, a nie do hosta o takim samym adresie w innej sieci.
+$portsOfHost = function (array $host) use ($portsByIp): array {
+    $cols = array_filter(discovery_element_columns($host['entity_type'] ? ['type' => $host['entity_type'], 'id' => (int) $host['entity_id']] : null));
+    return array_values(array_filter($portsByIp[$host['ip']] ?? [], function ($p) use ($host, $cols) {
+        if ($p['discovered_host_id']) {
+            return (int) $p['discovered_host_id'] === (int) $host['id'];
+        }
+        $column = array_key_first($cols);
+        return $column !== null ? (int) $p[$column] === $cols[$column] : (string) $host['net'] === '';
+    }));
+};
 $observations = [];
 foreach ($pdo->query('SELECT * FROM discovered_host_observations ORDER BY checked_at DESC') as $row) {
     $observations[(int) $row['discovered_host_id']][] = $row;
@@ -523,7 +538,7 @@ if ($selected && user_has('manage_inventory')) {
     // diagTerm: konsola SSH/Telnet (xterm.js lokalnie, bez CDN)
     layout_add_style('assets/vendor/xterm/xterm.css');
     layout_add_script('assets/vendor/xterm/xterm.js');
-    layout_add_script('assets/term.js?v=2');
+    layout_add_script('assets/term.js?v=20261219-lang3');
 }
 $baseUrl = 'index.php?page=discovery&status=' . rawurlencode($status) . ($sourceId ? '&source=' . $sourceId : '');
 
@@ -532,91 +547,95 @@ ob_start();
 <?= $message ?>
 
 <div class="callout callout-info py-2">
-    <p class="mb-0 small">Lista powstaje podczas skanu urządzeń z włączoną opcją „Użyj tego urządzenia do skanowania otoczenia” (<a href="index.php?page=agents">Agenty skanujące</a>).
-        Urządzenie pinguje hosty, które samo widzi (ARP, DHCP), a portal sprawdza typowe porty TCP - najwyżej raz na <?= DISCOVERY_PORT_INTERVAL_HOURS ?> h na host.
-        System i rodzaj to <strong>przypuszczenie</strong> (TTL, porty, nazwa, producent karty), dopóki go nie potwierdzisz albo host nie zostanie przeskanowany agentem.
-        <?php if ($canManage): ?><strong>Kliknij dwukrotnie</strong> „przypuszczenie” (albo rodzaj / system) w wierszu, żeby je potwierdzić lub poprawić; kilka hostów naraz – zaznacz je i użyj „Zmień hurtem”.<?php endif; ?></p>
+    <p class="mb-0 small"><?= te('Lista powstaje podczas skanu urządzeń z włączoną opcją „Użyj tego urządzenia do skanowania otoczenia”') ?> (<a href="index.php?page=agents"><?= te('Agenty skanujące') ?></a>).
+        <?= te('Urządzenie pinguje hosty, które samo widzi (ARP, DHCP), a portal sprawdza typowe porty TCP - najwyżej raz na') ?> <?= DISCOVERY_PORT_INTERVAL_HOURS ?> <?= th('h na host. System i rodzaj to <strong>przypuszczenie</strong> (TTL, porty, nazwa, producent karty), dopóki go nie potwierdzisz albo host nie zostanie przeskanowany agentem.') ?>
+
+        <?php if ($canManage): ?><?= th('<strong>Kliknij dwukrotnie</strong> „przypuszczenie” (albo rodzaj / system) w wierszu, żeby je potwierdzić lub poprawić; kilka hostów naraz – zaznacz je i użyj „Zmień hurtem”.') ?><?php endif; ?></p>
 </div>
 
 <?php if ($selected): ?>
     <?php
-    $selPorts = $portsByIp[$selected['ip']] ?? [];
+    $selPorts = $portsOfHost($selected);
     $selObs = $observations[(int) $selected['id']] ?? [];
+    $stmt = $pdo->prepare('SELECT id, net, hostname FROM discovered_hosts WHERE ip = ? AND id <> ? ORDER BY net');
+    $stmt->execute([$selected['ip'], (int) $selected['id']]);
+    $otherNets = implode(', ', array_map(fn ($o) => '<a href="' . e($baseUrl . '&host=' . (int) $o['id'] . '#host-form') . '">' . e((host_net_label((string) $o['net']) ?: t('sieć portalu')) . ($o['hostname'] ? ': ' . $o['hostname'] : '')) . '</a>', $stmt->fetchAll(PDO::FETCH_ASSOC)));
     $confirmed = $selected['os_confidence'] === 'confirmed';
     $suggestName = $selected['hostname'] ?: ($selected['description'] ?: 'host-' . str_replace('.', '-', $selected['ip']));
     $selAssigned = discovery_assign_map($pdo, [$selected])[(int) $selected['id']];
     ?>
     <div class="card card-primary card-outline" id="host-form">
         <div class="card-header">
-            <h3 class="card-title"><i class="fas fa-search-plus mr-1"></i>Host <?= e($selected['ip']) ?><?= $selected['hostname'] ? ' · ' . e($selected['hostname']) : '' ?></h3>
-            <div class="card-tools"><a class="btn btn-tool" href="<?= e($baseUrl) ?>" title="Zamknij"><i class="fas fa-times"></i></a></div>
+            <h3 class="card-title"><i class="fas fa-search-plus mr-1"></i><?= te('Host') ?> <?= e($selected['ip']) ?><?= $selected['hostname'] ? ' · ' . e($selected['hostname']) : '' ?></h3>
+            <div class="card-tools"><a class="btn btn-tool" href="<?= e($baseUrl) ?>" title="<?= te('Zamknij') ?>"><i class="fas fa-times"></i></a></div>
         </div>
         <div class="card-body">
             <div class="row">
                 <div class="col-lg-5 mb-3">
                     <?= render_facts([
-                        'Adres IP' => ip_link($selected['ip']),
-                        'MAC' => $selected['mac'] ? '<code>' . e($selected['mac']) . '</code>' . ($selected['vendor'] ? ' <span class="text-muted">' . e($selected['vendor']) . '</span>' : '') : '',
-                        'Nazwa hosta' => $selected['hostname'] ? e($selected['hostname']) . ' <span class="badge badge-light border font-weight-normal">' . e((string) $selected['hostname_source']) . '</span>' : '',
-                        'Opis w urządzeniu' => e((string) $selected['description']),
-                        'System / rodzaj' => e(trim(($kinds[(string) $selected['device_kind']] ?? '') . ($selected['os_guess'] ? ' · ' . $selected['os_guess'] : ''), ' ·')) . ' ' . discovery_confidence_badge($selected),
-                        'Producent' => trim((string) ($selected['device_vendor'] ?? '')) !== '' ? e((string) $selected['device_vendor']) : '<span class="text-muted">nie wiadomo (wykryje skan głęboki albo wpisz w ewidencji)</span>',
-                        'Model' => trim((string) ($selected['device_model'] ?? '')) !== '' ? e((string) $selected['device_model']) : '<span class="text-muted">nie wiadomo</span>',
-                        'Skąd wniosek' => e((string) $selected['guess_reason']),
-                        'Adresy dodatkowe (scalone)' => implode(', ', array_map(fn ($a) => e((string) $a['ip']), hostmerge_aliases($pdo, (int) $selected['id']))),
-                        'Ten sam adres MAC' => implode(', ', array_map(fn ($s) => '<a href="' . e($baseUrl . '&host=' . (int) $s['id'] . '#host-form') . '">' . e($s['ip']) . '</a>', discovery_mac_siblings($pdo, $selected))),
+                        t('Adres IP') => ip_link($selected['ip']) . ' ' . host_net_badge((string) $selected['net']),
+                        t('Ten sam adres w innych sieciach') => $otherNets,
+                        'MAC' => $selected['mac'] ? '<code>' . e($selected['mac']) . '</code>' . ($selected['vendor'] ? ' <span class="text-muted">' . e(td($selected['vendor'])) . '</span>' : '') : '',
+                        t('Nazwa hosta') => $selected['hostname'] ? e($selected['hostname']) . ' <span class="badge badge-light border font-weight-normal">' . e(td((string) $selected['hostname_source'])) . '</span>' : '',
+                        t('Opis w urządzeniu') => e((string) $selected['description']),
+                        t('System / rodzaj') => e(trim(($kinds[(string) $selected['device_kind']] ?? '') . ($selected['os_guess'] ? ' · ' . td($selected['os_guess']) : ''), ' ·')) . ' ' . discovery_confidence_badge($selected),
+                        t('Producent') => trim((string) ($selected['device_vendor'] ?? '')) !== '' ? e((string) $selected['device_vendor']) : '<span class="text-muted">' . te('nie wiadomo (wykryje skan głęboki albo wpisz w ewidencji)') . '</span>',
+                        t('Model') => trim((string) ($selected['device_model'] ?? '')) !== '' ? e(td((string) $selected['device_model'])) : '<span class="text-muted">' . te('nie wiadomo') . '</span>',
+                        t('Skąd wniosek') => e(td((string) $selected['guess_reason'])),
+                        t('Adresy dodatkowe (scalone)') => implode(', ', array_map(fn ($a) => e((string) $a['ip']) . ' ' . host_net_badge((string) $a['net']), array_filter(hostmerge_aliases($pdo, (int) $selected['id']), fn ($a) => $a['ip'] !== $selected['ip'] || $a['net'] !== $selected['net']))),
+                        t('Ten sam adres MAC') => implode(', ', array_map(fn ($s) => '<a href="' . e($baseUrl . '&host=' . (int) $s['id'] . '#host-form') . '">' . e($s['ip']) . '</a>', discovery_mac_siblings($pdo, $selected))),
                         'Ping' => discovery_ping_badge($selected),
-                        'Wirtualizator' => discovery_host_hypervisor_html($pdo, $selected),
-                        'Element w ewidencji' => $selected['entity_type'] ? entity_link($selected['entity_type'], (int) $selected['entity_id']) : '<span class="text-muted">brak - nieznany host</span>',
-                        'Skanowane przez' => discovery_scanners_html($pdo, $selected),
-                        'Konsola (SSH / Telnet)' => term_console_html($selected['ip'], sysmon_csrf()),
-                        'Podatności (CVE)' => $selected['entity_type']
-                            ? ($cveBadge($selected['entity_type'], (int) $selected['entity_id']) ?: '<span class="text-muted">ten rodzaj elementu nie jest oceniany</span>')
-                            : '<span class="text-muted">po skanie hosta (agent, SSH albo API) – sam skan otoczenia nie zna wersji oprogramowania</span>',
-                        'Firma' => render_discovery_company_cell($selected, $selAssigned),
-                        'Projekty' => render_discovery_assign_cell($selAssigned),
-                        'Tagi' => render_discovery_tags_cell($selAssigned),
-                        'Pierwszy raz' => e((string) $selected['first_seen_at']) . ($selected['first_source'] ? ' <span class="text-muted">przez ' . e($selected['first_source']) . '</span>' : ''),
-                        'Ostatnio' => e((string) $selected['last_seen_at']),
-                        'Porty sprawdzone' => e((string) ($selected['ports_probed_at'] ?: 'jeszcze nie')),
+                        t('Wirtualizator') => discovery_host_hypervisor_html($pdo, $selected),
+                        t('Element w ewidencji') => $selected['entity_type'] ? entity_link($selected['entity_type'], (int) $selected['entity_id']) : '<span class="text-muted">' . te('brak - nieznany host') . '</span>',
+                        t('Skanowane przez') => discovery_scanners_html($pdo, $selected),
+                        t('Konsola (SSH / Telnet)') => term_console_html($selected['ip'], sysmon_csrf(), 'sysmonTermOpen', null, $selected['entity_type'] ? $selected['entity_type'] . ':' . (int) $selected['entity_id'] : 'discovered_hosts:' . (int) $selected['id']),
+                        t('Podatności (CVE)') => $selected['entity_type']
+                            ? ($cveBadge($selected['entity_type'], (int) $selected['entity_id']) ?: '<span class="text-muted">' . te('ten rodzaj elementu nie jest oceniany') . '</span>')
+                            : '<span class="text-muted">' . te('po skanie hosta (agent, SSH albo API) – sam skan otoczenia nie zna wersji oprogramowania') . '</span>',
+                        t('Firma') => render_discovery_company_cell($selected, $selAssigned),
+                        t('Projekty') => render_discovery_assign_cell($selAssigned),
+                        t('Tagi') => render_discovery_tags_cell($selAssigned),
+                        t('Pierwszy raz') => e((string) $selected['first_seen_at']) . ($selected['first_source'] ? ' <span class="text-muted">' . te('przez') . ' ' . e(td($selected['first_source'])) . '</span>' : ''),
+                        t('Ostatnio') => e((string) $selected['last_seen_at']),
+                        t('Porty sprawdzone') => e((string) ($selected['ports_probed_at'] ?: t('jeszcze nie'))),
                     ]) ?>
-                    <h6 class="mt-3">Widoczność z poszczególnych miejsc</h6>
+                    <h6 class="mt-3"><?= te('Widoczność z poszczególnych miejsc') ?></h6>
                     <table class="table table-sm mb-0">
-                        <thead><tr><th>Z urządzenia</th><th>Ping</th><th>TTL</th><th>Czas</th><th>Interfejs</th><th>Sprawdzono</th></tr></thead>
+                        <thead><tr><th><?= te('Z urządzenia') ?></th><th><?= te('Ping') ?></th><th>TTL</th><th><?= te('Czas') ?></th><th><?= te('Interfejs') ?></th><th><?= te('Sprawdzono') ?></th></tr></thead>
                         <tbody>
                         <?php foreach ($selObs as $obs): ?>
                             <tr>
                                 <td><?= e($obs['source_label']) ?></td>
-                                <td><?= $obs['ping_ok'] === null ? '<span class="text-muted">nie sprawdzano</span>' : ((int) $obs['ping_ok'] === 1 ? badge('odpowiada', 'success') : badge('brak odpowiedzi', 'secondary')) ?></td>
+                                <td><?= $obs['ping_ok'] === null ? '<span class="text-muted">' . te('nie sprawdzano') . '</span>' : ((int) $obs['ping_ok'] === 1 ? badge(t('odpowiada'), 'success') : badge(t('brak odpowiedzi'), 'secondary')) ?></td>
                                 <td><?= e((string) $obs['ttl']) ?></td>
-                                <td><?= $obs['rtt_ms'] !== null ? e(rtrim(rtrim(number_format((float) $obs['rtt_ms'], 1, ',', ''), '0'), ',')) . ' ms' : '' ?></td>
+                                <td><?= $obs['rtt_ms'] !== null ? e(rtrim(rtrim(number_format((float) $obs['rtt_ms'], 1, i18n_dec(), ''), '0'), i18n_dec())) . ' ms' : '' ?></td>
                                 <td><?= e((string) $obs['seen_via']) ?></td>
                                 <td class="small text-muted"><?= e((string) $obs['checked_at']) ?></td>
                             </tr>
                         <?php endforeach; ?>
-                        <?php if (!$selObs): ?><tr><td colspan="6" class="text-muted">Brak obserwacji.</td></tr><?php endif; ?>
+                        <?php if (!$selObs): ?><tr><td colspan="6" class="text-muted"><?= te('Brak obserwacji.') ?></td></tr><?php endif; ?>
                         </tbody>
                     </table>
                 </div>
                 <div class="col-lg-7">
-                    <h6>Porty</h6>
+                    <h6><?= te('Porty') ?></h6>
                     <table class="table table-sm mb-3">
-                        <thead><tr><th>Port</th><th>Usługa</th><th>Stan / widziany z</th><th>Ostatnio</th><th>Uwagi</th></tr></thead>
+                        <thead><tr><th><?= te('Port') ?></th><th><?= te('Usługa') ?></th><th><?= te('Stan / widziany z') ?></th><th><?= te('Ostatnio') ?></th><th><?= te('Uwagi') ?></th></tr></thead>
                         <tbody>
                         <?php foreach ($selPorts as $port): ?>
                             <tr>
                                 <td><strong><?= (int) $port['port'] ?></strong><span class="text-muted">/<?= e($port['protocol']) ?></span></td>
                                 <td class="text-wrap"><?= e((string) $port['service_name']) ?><?= $port['banner'] ? '<br><span class="text-muted small">' . e($port['banner']) . '</span>' : '' ?></td>
                                 <td>
-                                    <?php if ($port['source'] === 'agent'): ?><span class="badge badge-info">nasłuchuje lokalnie (agent)</span>
-                                    <?php elseif ($port['state'] === 'closed'): ?><span class="badge badge-secondary">zamknięty z: <?= e((string) $port['seen_from']) ?></span>
-                                    <?php else: ?><span class="badge badge-success">otwarty z: <?= e((string) ($port['seen_from'] ?: '?')) ?></span><?php endif; ?>
+                                    <?php if ($port['source'] === 'agent'): ?><span class="badge badge-info"><?= te('nasłuchuje lokalnie (agent)') ?></span>
+                                    <?php elseif ($port['state'] === 'closed'): ?><span class="badge badge-secondary"><?= te('zamknięty z:') ?> <?= e(td((string) $port['seen_from'])) ?></span>
+                                    <?php else: ?><span class="badge badge-success"><?= te('otwarty z:') ?> <?= e(td((string) ($port['seen_from'] ?: '?'))) ?></span><?php endif; ?>
                                 </td>
                                 <td class="small text-muted"><?= e((string) $port['last_seen_at']) ?></td>
-                                <td class="small text-muted text-wrap"><?= e((string) $port['notes']) ?></td>
+                                <td class="small text-muted text-wrap"><?= e(td((string) $port['notes'])) ?></td>
                             </tr>
                         <?php endforeach; ?>
-                        <?php if (!$selPorts): ?><tr><td colspan="5" class="text-muted"><?= $selected['ports_probed_at'] ? 'Żaden ze sprawdzanych portów nie jest otwarty z portalu.' : 'Porty nie były jeszcze sprawdzane.' ?></td></tr><?php endif; ?>
+                        <?php if (!$selPorts): ?><tr><td colspan="5" class="text-muted"><?= $selected['ports_probed_at'] ? te('Żaden ze sprawdzanych portów nie jest otwarty z portalu.') : te('Porty nie były jeszcze sprawdzane.') ?></td></tr><?php endif; ?>
                         </tbody>
                     </table>
 
@@ -626,20 +645,20 @@ ob_start();
                             <input type="hidden" name="host_id" value="<?= (int) $selected['id'] ?>">
                             <input type="hidden" name="return_status" value="<?= e($status) ?>">
                             <input type="hidden" name="action" value="confirm">
-                            <h6><i class="fas fa-check mr-1"></i><?= $confirmed ? 'Potwierdzone dane (możesz poprawić)' : 'Potwierdź albo popraw przypuszczenie' ?></h6>
+                            <h6><i class="fas fa-check mr-1"></i><?= $confirmed ? te('Potwierdzone dane (możesz poprawić)') : te('Potwierdź albo popraw przypuszczenie') ?></h6>
                             <div class="form-row">
-                                <div class="form-group col-md-4"><label class="small mb-1">Nazwa hosta</label><input class="form-control form-control-sm" name="hostname" value="<?= e((string) $selected['hostname']) ?>"></div>
-                                <div class="form-group col-md-4"><label class="small mb-1">Rodzaj</label>
+                                <div class="form-group col-md-4"><label class="small mb-1"><?= te('Nazwa hosta') ?></label><input class="form-control form-control-sm" name="hostname" value="<?= e((string) $selected['hostname']) ?>"></div>
+                                <div class="form-group col-md-4"><label class="small mb-1"><?= te('Rodzaj') ?></label>
                                     <select class="form-control form-control-sm" name="device_kind">
                                         <?php foreach ($kinds as $key => $label): ?><option value="<?= e($key) ?>" <?= (string) $selected['device_kind'] === $key ? 'selected' : '' ?>><?= e($label) ?></option><?php endforeach; ?>
                                     </select>
                                 </div>
-                                <div class="form-group col-md-4"><label class="small mb-1">System</label><input class="form-control form-control-sm" name="os_guess" value="<?= e((string) $selected['os_guess']) ?>" list="os-list"></div>
+                                <div class="form-group col-md-4"><label class="small mb-1"><?= te('System') ?></label><input class="form-control form-control-sm" name="os_guess" value="<?= e((string) $selected['os_guess']) ?>" list="os-list"></div>
                             </div>
                             <datalist id="os-list"><option value="Linux"><option value="Windows"><option value="Windows Server"><option value="MikroTik RouterOS"><option value="Android"><option value="iOS"><option value="macOS"><option value="VMware ESXi"><option value="Proxmox VE"><option value="system wbudowany"></datalist>
-                            <div class="form-group"><label class="small mb-1">Notatki</label><input class="form-control form-control-sm" name="notes" value="<?= e((string) $selected['notes']) ?>"></div>
-                            <button class="btn btn-sm btn-success"><i class="fas fa-check mr-1"></i><?= $confirmed ? 'Zapisz' : 'Potwierdź' ?></button>
-                            <span class="small text-muted ml-2">Potwierdzone dane są zapamiętane i kolejne skany ich nie zmieniają.</span>
+                            <div class="form-group"><label class="small mb-1"><?= te('Notatki') ?></label><input class="form-control form-control-sm" name="notes" value="<?= e((string) $selected['notes']) ?>"></div>
+                            <button class="btn btn-sm btn-success"><i class="fas fa-check mr-1"></i><?= $confirmed ? te('Zapisz') : te('Potwierdź') ?></button>
+                            <span class="small text-muted ml-2"><?= te('Potwierdzone dane są zapamiętane i kolejne skany ich nie zmieniają.') ?></span>
                         </form>
 
                         <?= render_discovery_assign_form($selected, $selAssigned, $csrf, $status) ?>
@@ -652,17 +671,17 @@ ob_start();
                                         <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
                                         <input type="hidden" name="host_id" value="<?= (int) $selected['id'] ?>">
                                         <input type="hidden" name="action" value="create">
-                                        <h6><i class="fas fa-plus mr-1"></i>Utwórz element w ewidencji</h6>
-                                        <div class="form-group"><label class="small mb-1">Rodzaj</label>
+                                        <h6><i class="fas fa-plus mr-1"></i><?= te('Utwórz element w ewidencji') ?></h6>
+                                        <div class="form-group"><label class="small mb-1"><?= te('Rodzaj') ?></label>
                                             <select class="form-control form-control-sm" name="element_type" required>
                                                 <?php $suggestType = in_array($selected['device_kind'], ['router', 'switch', 'firewall', 'access_point'], true) ? 'network_devices' : (str_contains((string) $selected['vendor'], 'VMware') || in_array($selected['vendor'], ['QEMU/KVM', 'Proxmox', 'Hyper-V', 'VirtualBox'], true) ? 'virtual_machines' : 'physical_servers'); ?>
-                                                <option value="network_devices" <?= $suggestType === 'network_devices' ? 'selected' : '' ?>>Urządzenie sieciowe</option>
-                                                <option value="physical_servers" <?= $suggestType === 'physical_servers' ? 'selected' : '' ?>>Serwer / urządzenie fizyczne</option>
-                                                <option value="virtual_machines" <?= $suggestType === 'virtual_machines' ? 'selected' : '' ?>>Maszyna VM (pod technicznym wirtualizatorem - do przepięcia)</option>
+                                                <option value="network_devices" <?= $suggestType === 'network_devices' ? 'selected' : '' ?>><?= te('Urządzenie sieciowe') ?></option>
+                                                <option value="physical_servers" <?= $suggestType === 'physical_servers' ? 'selected' : '' ?>><?= te('Serwer / urządzenie fizyczne') ?></option>
+                                                <option value="virtual_machines" <?= $suggestType === 'virtual_machines' ? 'selected' : '' ?>><?= te('Maszyna VM (pod technicznym wirtualizatorem - do przepięcia)') ?></option>
                                             </select>
                                         </div>
-                                        <div class="form-group"><label class="small mb-1">Nazwa</label><input class="form-control form-control-sm" name="element_name" required value="<?= e($suggestName) ?>"></div>
-                                        <button class="btn btn-sm btn-primary"><i class="fas fa-plus mr-1"></i>Utwórz i powiąż</button>
+                                        <div class="form-group"><label class="small mb-1"><?= te('Nazwa') ?></label><input class="form-control form-control-sm" name="element_name" required value="<?= e($suggestName) ?>"></div>
+                                        <button class="btn btn-sm btn-primary"><i class="fas fa-plus mr-1"></i><?= te('Utwórz i powiąż') ?></button>
                                     </form>
                                 </div>
                                 <div class="col-md-6 mb-3">
@@ -671,10 +690,10 @@ ob_start();
                                         <input type="hidden" name="host_id" value="<?= (int) $selected['id'] ?>">
                                         <input type="hidden" name="return_status" value="<?= e($status) ?>">
                                         <input type="hidden" name="action" value="link">
-                                        <h6><i class="fas fa-link mr-1"></i>Powiąż z istniejącym elementem</h6>
-                                        <div class="form-group"><label class="small mb-1">Element</label>
+                                        <h6><i class="fas fa-link mr-1"></i><?= te('Powiąż z istniejącym elementem') ?></h6>
+                                        <div class="form-group"><label class="small mb-1"><?= te('Element') ?></label>
                                             <select class="form-control form-control-sm" name="element" required>
-                                                <option value="">-- wybierz --</option>
+                                                <option value="">-- <?= te('wybierz') ?> --</option>
                                                 <?php foreach ($elementTypes as $type => [$typeLabel, $field]): ?>
                                                     <optgroup label="<?= e($typeLabel) ?>">
                                                         <?php foreach (option_rows($type, $field) as $opt): ?><option value="<?= e($type . ':' . $opt['id']) ?>"><?= e($opt['label']) ?></option><?php endforeach; ?>
@@ -682,7 +701,7 @@ ob_start();
                                                 <?php endforeach; ?>
                                             </select>
                                         </div>
-                                        <button class="btn btn-sm btn-default"><i class="fas fa-link mr-1"></i>Powiąż</button>
+                                        <button class="btn btn-sm btn-default"><i class="fas fa-link mr-1"></i><?= te('Powiąż') ?></button>
                                     </form>
                                 </div>
                             </div>
@@ -690,34 +709,35 @@ ob_start();
 
                         <?= render_deepscan_snmp_offer($pdo, $selected, $csrf, $status, $canManage) ?>
                         <div class="border rounded p-3 mb-3" id="deep-scan">
-                            <h6><i class="fas fa-search-location mr-1"></i>Skan głęboki
-                                <span class="font-weight-normal ml-2">powtarzany: <strong><?= !empty($selected['deep_scan']) ? 'Tak' : 'Nie' ?></strong></span></h6>
+                            <h6><i class="fas fa-search-location mr-1"></i><?= te('Skan głęboki') ?>
+
+                                <span class="font-weight-normal ml-2"><?= te('powtarzany:') ?> <strong><?= !empty($selected['deep_scan']) ? te('Tak') : te('Nie') ?></strong></span></h6>
                             <?= render_deepscan_details($selected) ?>
                         </div>
 
                         <div class="d-flex flex-wrap">
                             <?php
                             $buttons = [];
-                            if (discovery_scannable_ip((string) $selected['ip'])) {
-                                $buttons[] = ['deep_now', 'btn-primary', 'fas fa-search-location', 'Skanuj głęboko teraz', ''];
-                                $buttons[] = !empty($selected['deep_scan']) ? ['deep_off', 'btn-default', 'fas fa-toggle-on', 'Skan głęboki: wyłącz', ''] : ['deep_on', 'btn-default', 'fas fa-toggle-off', 'Skan głęboki: włącz na stałe', ''];
+                            if (deepscan_possible($selected)) {
+                                $buttons[] = ['deep_now', 'btn-primary', 'fas fa-search-location', t('Skanuj głęboko teraz'), ''];
+                                $buttons[] = !empty($selected['deep_scan']) ? ['deep_off', 'btn-default', 'fas fa-toggle-on', t('Skan głęboki: wyłącz'), ''] : ['deep_on', 'btn-default', 'fas fa-toggle-off', t('Skan głęboki: włącz na stałe'), ''];
                             }
                             if ($confirmed) {
-                                $buttons[] = ['unconfirm', 'btn-default', 'fas fa-undo', 'Cofnij potwierdzenie', ''];
+                                $buttons[] = ['unconfirm', 'btn-default', 'fas fa-undo', t('Cofnij potwierdzenie'), ''];
                             }
                             $releaseAvailable = $selected['entity_type'] && (trim((string) $selected['deep_os']) !== '' || trim((string) $selected['deep_kind']) !== '') && (int) $selected['deep_override'] !== 1;
                             if ($selected['entity_type'] && (int) $selected['deep_override'] === 1) {
-                                $buttons[] = ['keep_entity', 'btn-default', 'fas fa-database', 'Wróć do danych z ewidencji', ''];
+                                $buttons[] = ['keep_entity', 'btn-default', 'fas fa-database', t('Wróć do danych z ewidencji'), ''];
                             }
                             if ($selected['entity_type']) {
-                                $buttons[] = ['unlink', 'btn-default', 'fas fa-unlink', 'Odepnij od elementu', ''];
+                                $buttons[] = ['unlink', 'btn-default', 'fas fa-unlink', t('Odepnij od elementu'), ''];
                             }
-                            $buttons[] = ['recheck_ports', 'btn-default', 'fas fa-door-open', 'Sprawdź porty przy najbliższym skanie', ''];
-                            $buttons[] = $selected['status'] === 'ignored' ? ['restore', 'btn-default', 'fas fa-eye', 'Przestań ignorować', ''] : ['ignore', 'btn-default', 'fas fa-eye-slash', 'Ignoruj', ''];
-                            $buttons[] = ['delete', 'btn-outline-danger', 'fas fa-trash', 'Usuń wpis', 'Usunąć wpis hosta wraz z wykrytymi portami?'];
+                            $buttons[] = ['recheck_ports', 'btn-default', 'fas fa-door-open', t('Sprawdź porty przy najbliższym skanie'), ''];
+                            $buttons[] = $selected['status'] === 'ignored' ? ['restore', 'btn-default', 'fas fa-eye', t('Przestań ignorować'), ''] : ['ignore', 'btn-default', 'fas fa-eye-slash', t('Ignoruj'), ''];
+                            $buttons[] = ['delete', 'btn-outline-danger', 'fas fa-trash', t('Usuń wpis'), t('Usunąć wpis hosta wraz z wykrytymi portami?')];
                             ?>
                             <?php foreach ($buttons as [$act, $class, $icon, $label, $confirm]): ?>
-                                <form method="post" class="mr-2 mb-2" <?= $confirm !== '' ? 'onsubmit="return confirm(\'' . e($confirm) . '\')"' : '' ?>>
+                                <form method="post" class="mr-2 mb-2" <?= $confirm !== '' ? 'onsubmit="return confirm(' . e((string) json_encode($confirm, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP)) . ')"' : '' ?>>
                                     <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
                                     <input type="hidden" name="host_id" value="<?= (int) $selected['id'] ?>">
                                     <input type="hidden" name="return_status" value="<?= e($status) ?>">
@@ -726,13 +746,13 @@ ob_start();
                                 </form>
                             <?php endforeach; ?>
                             <?php if ($releaseAvailable): $releaseFields = discovery_release_fields($selected); ?>
-                                <button type="button" class="btn btn-sm btn-warning mr-2 mb-2" data-toggle="modal" data-target="#release-modal"><i class="fas fa-sync-alt mr-1"></i>Nadpisz danymi ze skanu głębokiego</button>
+                                <button type="button" class="btn btn-sm btn-warning mr-2 mb-2" data-toggle="modal" data-target="#release-modal"><i class="fas fa-sync-alt mr-1"></i><?= te('Nadpisz danymi ze skanu głębokiego') ?></button>
                                 <div class="modal fade" id="release-modal" tabindex="-1" role="dialog" aria-hidden="true">
                                     <div class="modal-dialog modal-lg" role="document">
                                         <form method="post" class="modal-content text-left">
                                             <div class="modal-header">
-                                                <h5 class="modal-title">Nadpisz danymi ze skanu głębokiego</h5>
-                                                <button type="button" class="close" data-dismiss="modal" aria-label="Zamknij"><span aria-hidden="true">&times;</span></button>
+                                                <h5 class="modal-title"><?= te('Nadpisz danymi ze skanu głębokiego') ?></h5>
+                                                <button type="button" class="close" data-dismiss="modal" aria-label="<?= te('Zamknij') ?>"><span aria-hidden="true">&times;</span></button>
                                             </div>
                                             <div class="modal-body">
                                                 <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
@@ -740,17 +760,17 @@ ob_start();
                                                 <input type="hidden" name="return_status" value="<?= e($status) ?>">
                                                 <input type="hidden" name="action" value="release_entity">
                                                 <?php if (!$releaseFields): ?>
-                                                    <p class="mb-0">Wynik skanu głębokiego zgadza się już z obecnymi danymi - nie ma czego nadpisywać.</p>
+                                                    <p class="mb-0"><?= te('Wynik skanu głębokiego zgadza się już z obecnymi danymi - nie ma czego nadpisywać.') ?></p>
                                                 <?php else: ?>
-                                                    <p class="small text-muted">Zaznaczone pola dostaną wartości ze skanu zamiast obecnych. Niezaznaczone zostają bez zmian. Ewidencja nie będzie ich już cofać, dopóki nie wrócisz do danych z ewidencji.</p>
+                                                    <p class="small text-muted"><?= te('Zaznaczone pola dostaną wartości ze skanu zamiast obecnych. Niezaznaczone zostają bez zmian. Ewidencja nie będzie ich już cofać, dopóki nie wrócisz do danych z ewidencji.') ?></p>
                                                     <table class="table table-sm mb-0">
-                                                        <thead><tr><th style="width:2.5rem"></th><th>Pole</th><th>Teraz</th><th>Ze skanu</th></tr></thead>
+                                                        <thead><tr><th style="width:2.5rem"></th><th><?= te('Pole') ?></th><th><?= te('Teraz') ?></th><th><?= te('Ze skanu') ?></th></tr></thead>
                                                         <tbody>
                                                         <?php foreach ($releaseFields as $key => $field): ?>
                                                             <tr>
                                                                 <td><input type="checkbox" name="fields[]" value="<?= e($key) ?>" id="rf-<?= e($key) ?>"></td>
                                                                 <td><label class="mb-0" for="rf-<?= e($key) ?>"><?= e($field['label']) ?></label></td>
-                                                                <td class="text-muted"><?= $field['now'] !== '' ? e($field['now']) : '<em>brak</em>' ?></td>
+                                                                <td class="text-muted"><?= $field['now'] !== '' ? e($field['now']) : '<em>' . te('brak') . '</em>' ?></td>
                                                                 <td><strong><?= e($field['scan']) ?></strong></td>
                                                             </tr>
                                                         <?php endforeach; ?>
@@ -759,9 +779,9 @@ ob_start();
                                                 <?php endif; ?>
                                             </div>
                                             <div class="modal-footer">
-                                                <button type="button" class="btn btn-default" data-dismiss="modal">Anuluj</button>
+                                                <button type="button" class="btn btn-default" data-dismiss="modal"><?= te('Anuluj') ?></button>
                                                 <?php if ($releaseFields): ?>
-                                                    <button class="btn btn-warning"><i class="fas fa-sync-alt mr-1"></i>Nadpisz zaznaczone pola</button>
+                                                    <button class="btn btn-warning"><i class="fas fa-sync-alt mr-1"></i><?= te('Nadpisz zaznaczone pola') ?></button>
                                                 <?php endif; ?>
                                             </div>
                                         </form>
@@ -778,14 +798,14 @@ ob_start();
 
 <div class="card">
     <div class="card-header">
-        <h3 class="card-title"><i class="fas fa-broadcast-tower mr-1"></i>Wykryte hosty</h3>
+        <h3 class="card-title"><i class="fas fa-broadcast-tower mr-1"></i><?= te('Wykryte hosty') ?></h3>
         <div class="card-tools">
             <form method="get" class="form-inline">
                 <input type="hidden" name="page" value="discovery">
                 <input type="hidden" name="status" value="<?= e($status) ?>">
-                <label class="small mr-1" for="disc-source">Widziane przez</label>
+                <label class="small mr-1" for="disc-source"><?= te('Widziane przez') ?></label>
                 <select class="form-control form-control-sm" id="disc-source" name="source" onchange="this.form.submit()">
-                    <option value="0">wszystkie urządzenia</option>
+                    <option value="0"><?= te('wszystkie urządzenia') ?></option>
                     <?php foreach ($sources as $src): ?><option value="<?= (int) $src['id'] ?>" <?= $sourceId === (int) $src['id'] ? 'selected' : '' ?>><?= e($src['name']) ?></option><?php endforeach; ?>
                 </select>
             </form>
@@ -799,44 +819,44 @@ ob_start();
         </ul>
     </div>
     <div class="card-body table-responsive p-0">
-        <table class="table table-sm table-hover mb-0 sysmon-data-table" data-page-size="50" data-view="discovery" data-title="Wykryte hosty"<?= $canManage ? ' data-bulk="#bulk-modal"' : '' ?> <?= $canManage ? ' data-rce="discovered_hosts"' : '' ?>>
-            <thead><tr><th>Adres IP</th><th>Nazwa hosta</th><th data-col="company">Firma</th><th data-col="assign">Projekty</th><th data-col="tags">Tagi</th><th>Opis</th><th>Rodzaj / system</th><th>Producent</th><th>Pewność</th><th>Ping</th><th>Otwarte porty</th><th>MAC</th><th>Element</th><th data-col="cve">CVE</th><th data-col="deep" title="Skan głęboki: dokładne rozpoznanie usług i systemu, powtarzane dla hostów z „Tak”">Skan głęboki</th><th>Ostatnio</th><th class="text-right">Akcje</th></tr></thead>
+        <table class="table table-sm table-hover mb-0 sysmon-data-table" data-page-size="50" data-view="discovery" data-title="<?= te('Wykryte hosty') ?>"<?= $canManage ? ' data-bulk="#bulk-modal"' : '' ?> <?= $canManage ? ' data-rce="discovered_hosts"' : '' ?>>
+            <thead><tr><th><?= te('Adres IP') ?></th><th><?= te('Nazwa hosta') ?></th><th data-col="company"><?= te('Firma') ?></th><th data-col="assign"><?= te('Projekty') ?></th><th data-col="tags"><?= te('Tagi') ?></th><th><?= te('Opis') ?></th><th><?= te('Rodzaj / system') ?></th><th><?= te('Producent') ?></th><th><?= te('Pewność') ?></th><th><?= te('Ping') ?></th><th><?= te('Otwarte porty') ?></th><th>MAC</th><th><?= te('Element') ?></th><th data-col="cve">CVE</th><th data-col="deep" title="<?= te('Skan głęboki: dokładne rozpoznanie usług i systemu, powtarzane dla hostów z „Tak”') ?>"><?= te('Skan głęboki') ?></th><th><?= te('Ostatnio') ?></th><th class="text-right"><?= te('Akcje') ?></th></tr></thead>
             <tbody>
             <?php availability_preload('discovered_hosts', array_column($hosts, 'id')); ?>
             <?php foreach ($hosts as $host): ?>
                 <?php
-                $open = array_filter($portsByIp[$host['ip']] ?? [], fn ($p) => $p['state'] !== 'closed');
+                $open = array_filter($portsOfHost($host), fn ($p) => $p['state'] !== 'closed');
                 $obsList = $observations[(int) $host['id']] ?? [];
                 $detailUrl = $baseUrl . '&host=' . (int) $host['id'] . '#host-form';
                 ?>
                 <?php $assigned = $assignMap[(int) $host['id']] ?? []; ?>
-                <?php $guessAttr = $canManage ? ' class="text-wrap js-guess-edit" title="Kliknij dwukrotnie, żeby potwierdzić albo poprawić"' : ' class="text-wrap"'; ?>
+                <?php $guessAttr = $canManage ? ' class="text-wrap js-guess-edit" title="' . te('Kliknij dwukrotnie, żeby potwierdzić albo poprawić') . '"' : ' class="text-wrap"'; ?>
                 <tr data-id="<?= (int) $host['id'] ?>" data-host="<?= e($host['ip'] . ($host['hostname'] ? ' · ' . $host['hostname'] : '')) ?>" data-kind="<?= e((string) $host['device_kind']) ?>" data-os="<?= e((string) $host['os_guess']) ?>" data-confirmed="<?= $host['os_confidence'] === 'confirmed' ? 1 : 0 ?>" data-reason="<?= e((string) $host['guess_reason']) ?>" class="<?= $selected && (int) $selected['id'] === (int) $host['id'] ? 'table-active' : '' ?>">
-                    <td><?= ip_link($host['ip'], false) ?><?php foreach ($aliasesByHost[(int) $host['id']] ?? [] as $aliasIp): ?><div class="small text-muted" title="Adres dodatkowy - scalony z tym wpisem">+ <?= e($aliasIp) ?></div><?php endforeach; ?></td>
-                    <td class="text-wrap" data-order="<?= e((string) $host['hostname']) ?>"><?php if ($host['hostname']): ?><a href="<?= e($detailUrl) ?>"><?= e($host['hostname']) ?></a> <span class="badge badge-light border font-weight-normal"><?= e((string) $host['hostname_source']) ?></span><?php else: ?><a class="text-muted" href="<?= e($detailUrl) ?>">brak nazwy</a><?php endif; ?></td>
+                    <td><?= ip_link($host['ip'], false) ?><?php if ($host['net'] !== '' || isset($sameIp[$host['ip']])): ?><div><?= host_net_badge((string) $host['net']) ?: '<span class="badge badge-light border font-weight-normal">' . te('sieć portalu') . '</span>' ?></div><?php endif; ?><?php foreach (array_diff($aliasesByHost[(int) $host['id']] ?? [], [(string) $host['ip']]) as $aliasIp): ?><div class="small text-muted" title="<?= te('Adres dodatkowy - scalony z tym wpisem') ?>">+ <?= e($aliasIp) ?></div><?php endforeach; ?></td>
+                    <td class="text-wrap" data-order="<?= e((string) $host['hostname']) ?>"><?php if ($host['hostname']): ?><a href="<?= e($detailUrl) ?>"><?= e($host['hostname']) ?></a> <span class="badge badge-light border font-weight-normal"><?= e(td((string) $host['hostname_source'])) ?></span><?php else: ?><a class="text-muted" href="<?= e($detailUrl) ?>"><?= te('brak nazwy') ?></a><?php endif; ?></td>
                     <td class="text-wrap"><?= render_discovery_company_cell($host, $assigned) ?></td>
                     <td class="text-wrap"><?= render_discovery_assign_cell($assigned) ?></td>
                     <td class="text-wrap"><?= render_discovery_tags_cell($assigned) ?></td>
                     <td class="text-wrap small"><?= e((string) $host['description']) ?></td>
-                    <td<?= $guessAttr ?>><?= e(trim(($kinds[(string) $host['device_kind']] ?? '') . ($host['os_guess'] ? ' · ' . $host['os_guess'] : ''), ' ·')) ?></td>
-                    <td><?= trim((string) ($host['device_vendor'] ?? '')) !== '' ? e((string) $host['device_vendor']) : '<span class="text-muted">–</span>' ?><?= trim((string) ($host['device_model'] ?? '')) !== '' ? '<br><span class="small text-muted">' . e((string) $host['device_model']) . '</span>' : '' ?></td>
-                    <td<?= $guessAttr ?>><?= discovery_confidence_badge($host) ?: ($canManage ? '<span class="badge badge-light border font-weight-normal">nie wiem</span>' : '') ?></td>
+                    <td<?= $guessAttr ?>><?= e(trim(($kinds[(string) $host['device_kind']] ?? '') . ($host['os_guess'] ? ' · ' . td($host['os_guess']) : ''), ' ·')) ?></td>
+                    <td><?= trim((string) ($host['device_vendor'] ?? '')) !== '' ? e((string) $host['device_vendor']) : '<span class="text-muted">–</span>' ?><?= trim((string) ($host['device_model'] ?? '')) !== '' ? '<br><span class="small text-muted">' . e(td((string) $host['device_model'])) . '</span>' : '' ?></td>
+                    <td<?= $guessAttr ?>><?= discovery_confidence_badge($host) ?: ($canManage ? '<span class="badge badge-light border font-weight-normal">' . te('nie wiem') . '</span>' : '') ?></td>
                     <td class="text-nowrap">
                         <?= discovery_ping_badge($host) ?>
                         <?php if (availability_spans_24h('discovered_hosts', (int) $host['id'])): ?><span class="ml-1 align-middle"><?= render_availability_strip('discovered_hosts', (int) $host['id'], 72, 12) ?></span><?php endif; ?>
-                        <?php if (count($obsList) > 1): ?><br><span class="small text-muted"><?= e(implode(', ', array_map(fn ($o) => $o['source_label'] . ': ' . ($o['ping_ok'] === null ? '?' : ((int) $o['ping_ok'] === 1 ? 'tak' : 'nie')), $obsList))) ?></span><?php endif; ?>
+                        <?php if (count($obsList) > 1): ?><br><span class="small text-muted"><?= e(implode(', ', array_map(fn ($o) => $o['source_label'] . ': ' . ($o['ping_ok'] === null ? '?' : ((int) $o['ping_ok'] === 1 ? t('tak') : t('nie'))), $obsList))) ?></span><?php endif; ?>
                     </td>
                     <td class="text-wrap" style="max-width: 260px">
                         <?php foreach ($open as $port): ?>
-                            <span class="badge badge-<?= $port['source'] === 'agent' ? 'info' : 'success' ?> font-weight-normal" title="<?= e($port['source'] === 'agent' ? 'nasłuchuje lokalnie (agent)' : 'otwarty z: ' . $port['seen_from']) ?>"><?= (int) $port['port'] ?><?= $port['service_name'] ? ' ' . e(mb_strimwidth((string) $port['service_name'], 0, 14, '…')) : '' ?></span>
+                            <span class="badge badge-<?= $port['source'] === 'agent' ? 'info' : 'success' ?> font-weight-normal" title="<?= e($port['source'] === 'agent' ? t('nasłuchuje lokalnie (agent)') : t('otwarty z') . ': ' . td($port['seen_from'])) ?>"><?= (int) $port['port'] ?><?= $port['service_name'] ? ' ' . e(mb_strimwidth((string) $port['service_name'], 0, 14, '…')) : '' ?></span>
                         <?php endforeach; ?>
-                        <?php if (!$open && $host['ports_probed_at']): ?><span class="text-muted small">żaden</span><?php elseif (!$open): ?><span class="text-muted small">nie sprawdzano</span><?php endif; ?>
+                        <?php if (!$open && $host['ports_probed_at']): ?><span class="text-muted small"><?= te('żaden') ?></span><?php elseif (!$open): ?><span class="text-muted small"><?= te('nie sprawdzano') ?></span><?php endif; ?>
                     </td>
-                    <td><code><?= e((string) $host['mac']) ?></code><?= $host['vendor'] ? '<br><span class="small text-muted">' . e($host['vendor']) . '</span>' : '' ?><?php if (($macCount[strtolower((string) $host['mac'])] ?? 0) > 1): ?><br><span class="badge badge-light border font-weight-normal" title="Ten sam adres MAC ma jeszcze <?= (int) $macCount[strtolower((string) $host['mac'])] - 1 ?> inny wpis - to ten sam host pod innym adresem IP. Scalisz je w Sieć → Scalanie hostów"><a href="index.php?page=hostmerge" class="text-reset">ten sam host ×<?= (int) $macCount[strtolower((string) $host['mac'])] ?></a></span><?php endif; ?></td>
-                    <td><?= $host['entity_type'] ? entity_link($host['entity_type'], (int) $host['entity_id']) : '<span class="badge badge-light border">nieznany</span>' ?></td>
+                    <td><code><?= e((string) $host['mac']) ?></code><?= $host['vendor'] ? '<br><span class="small text-muted">' . e(td($host['vendor'])) . '</span>' : '' ?><?php if (($macCount[strtolower((string) $host['mac'])] ?? 0) > 1): ?><br><span class="badge badge-light border font-weight-normal" title="<?= te('Ten sam adres MAC ma jeszcze') ?> <?= (int) $macCount[strtolower((string) $host['mac'])] - 1 ?> <?= te('inny wpis - to ten sam host pod innym adresem IP. Scalisz je w Sieć → Scalanie hostów') ?>"><a href="index.php?page=hostmerge" class="text-reset"><?= te('ten sam host ×') ?><?= (int) $macCount[strtolower((string) $host['mac'])] ?></a></span><?php endif; ?></td>
+                    <td><?= $host['entity_type'] ? entity_link($host['entity_type'], (int) $host['entity_id']) : '<span class="badge badge-light border">' . te('nieznany') . '</span>' ?></td>
                     <td class="text-nowrap"><?= $cveBadge($host['entity_type'], (int) $host['entity_id']) ?></td>
                     <td class="text-nowrap" data-order="<?= !empty($host['deep_scan']) ? 1 : 0 ?>">
-                        <?php if ($canManage && discovery_scannable_ip((string) $host['ip'])): ?>
+                        <?php if ($canManage && deepscan_possible($host)): ?>
                             <form method="post" class="d-inline">
                                 <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
                                 <input type="hidden" name="host_id" value="<?= (int) $host['id'] ?>">
@@ -844,18 +864,18 @@ ob_start();
                                 <input type="hidden" name="return_source" value="<?= (int) $sourceId ?>">
                                 <input type="hidden" name="from_list" value="1">
                                 <input type="hidden" name="action" value="<?= !empty($host['deep_scan']) ? 'deep_off' : 'deep_on' ?>">
-                                <input type="checkbox" class="align-middle mr-1" <?= !empty($host['deep_scan']) ? 'checked' : '' ?> onchange="this.form.submit()" title="Skanuj głęboko: <?= !empty($host['deep_scan']) ? 'Tak - kliknij, żeby wyłączyć' : 'Nie - kliknij, żeby włączyć' ?>" aria-label="Skanuj głęboko">
+                                <input type="checkbox" class="align-middle mr-1" <?= !empty($host['deep_scan']) ? 'checked' : '' ?> onchange="this.form.submit()" title="<?= te('Skanuj głęboko:') ?> <?= !empty($host['deep_scan']) ? te('Tak - kliknij, żeby wyłączyć') : te('Nie - kliknij, żeby włączyć') ?>" aria-label="<?= te('Skanuj głęboko') ?>">
                             </form>
                         <?php endif; ?>
                         <?= deepscan_badge($host) ?>
                         <?php if (($snmpOffer = deepscan_snmp_offer($pdo, $host)) && $snmpOffer['blocked'] === null): ?>
-                            <a class="badge badge-warning" href="<?= e($baseUrl . '&host=' . (int) $host['id'] . '#snmp-offer') ?>" title="Odpowiada na SNMP z community „<?= e($snmpOffer['community']) ?>” – kliknij, żeby zdecydować o dodaniu do skanowania">SNMP?</a>
+                            <a class="badge badge-warning" href="<?= e($baseUrl . '&host=' . (int) $host['id'] . '#snmp-offer') ?>" title="<?= te('Odpowiada na SNMP z community') ?> <?= te('„') ?><?= e($snmpOffer['community']) ?><?= te('”') ?> – <?= te('kliknij, żeby zdecydować o dodaniu do skanowania') ?>"><?= te('SNMP?') ?></a>
                         <?php endif; ?>
                     </td>
                     <td class="small text-muted text-nowrap"><?= e(substr((string) $host['last_seen_at'], 0, 16)) ?></td>
                     <td class="text-right text-nowrap">
-                        <a class="btn btn-xs btn-default" href="<?= e($detailUrl) ?>" data-toggle="tooltip" title="Szczegóły, potwierdzenie, utworzenie elementu"><i class="fas fa-search-plus"></i></a>
-                        <?php if ($canManage && discovery_scannable_ip((string) $host['ip'])): ?>
+                        <a class="btn btn-xs btn-default" href="<?= e($detailUrl) ?>" data-toggle="tooltip" title="<?= te('Szczegóły, potwierdzenie, utworzenie elementu') ?>"><i class="fas fa-search-plus"></i></a>
+                        <?php if ($canManage && deepscan_possible($host)): ?>
                             <form method="post" class="d-inline">
                                 <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
                                 <input type="hidden" name="host_id" value="<?= (int) $host['id'] ?>">
@@ -863,7 +883,7 @@ ob_start();
                                 <input type="hidden" name="return_source" value="<?= (int) $sourceId ?>">
                                 <input type="hidden" name="from_list" value="1">
                                 <input type="hidden" name="action" value="deep_now">
-                                <button class="btn btn-xs btn-default" data-toggle="tooltip" title="Skanuj głęboko teraz"><i class="fas fa-search-location"></i></button>
+                                <button class="btn btn-xs btn-default" data-toggle="tooltip" title="<?= te('Skanuj głęboko teraz') ?>"><i class="fas fa-search-location"></i></button>
                             </form>
                         <?php endif; ?>
                         <?php if ($canManage && $host['status'] !== 'ignored'): ?>
@@ -872,17 +892,17 @@ ob_start();
                                 <input type="hidden" name="host_id" value="<?= (int) $host['id'] ?>">
                                 <input type="hidden" name="return_status" value="<?= e($status) ?>">
                                 <input type="hidden" name="action" value="ignore">
-                                <button class="btn btn-xs btn-default" data-toggle="tooltip" title="Ignoruj"><i class="fas fa-eye-slash"></i></button>
+                                <button class="btn btn-xs btn-default" data-toggle="tooltip" title="<?= te('Ignoruj') ?>"><i class="fas fa-eye-slash"></i></button>
                             </form>
                         <?php endif; ?>
                     </td>
                 </tr>
             <?php endforeach; ?>
-            <?php if (!$hosts): ?><tr><td colspan="16" class="text-muted">Brak hostów w tym widoku. Lista wypełnia się po skanie urządzenia z włączonym skanowaniem otoczenia.</td></tr><?php endif; ?>
+            <?php if (!$hosts): ?><tr><td colspan="16" class="text-muted"><?= te('Brak hostów w tym widoku. Lista wypełnia się po skanie urządzenia z włączonym skanowaniem otoczenia.') ?></td></tr><?php endif; ?>
             </tbody>
         </table>
     </div>
 </div>
 <?= $canManage ? render_discovery_bulk_modal($csrf, $status, $sourceId) . render_discovery_guess_modal($csrf, $status, $sourceId) : '' ?>
 <?php
-render_layout('Wykryte hosty', ob_get_clean(), 'discovery');
+render_layout(t('Wykryte hosty'), ob_get_clean(), 'discovery');

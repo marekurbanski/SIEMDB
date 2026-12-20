@@ -1,22 +1,35 @@
 # Użytkownicy, uprawnienia, hasła
-<!-- grupa: Administracja | strony: users, access_matrix | opis: Role, zawężanie zakresu do projektów i tagów oraz ochrona haseł. -->
+<!-- grupa: Administracja | strony: users, profiles, access_matrix | opis: Profile uprawnień, zawężanie zakresu do projektów i tagów oraz ochrona haseł. -->
 
-## Role
+## Profile uprawnień
 
-| Rola | Co może |
+Profil to nazwany zestaw praw. Każde konto ma jeden profil. Profile tworzy administrator w `Ustawienia → Profile uprawnień`.
+
+| Wbudowany profil | Co może |
 |---|---|
-| Administrator | wszystko, w tym ustawienia, tokeny API i sondy |
+| Administrator | wszystko, w tym ustawienia, tokeny API i profile; nie da się go zmienić |
 | Edytor | dodawanie, edycja i usuwanie elementów |
 | Podgląd | tylko odczyt |
 
+W profilu ustawia się trzy rzeczy:
+
+- **Co może zrobić** – osobno dla każdego rodzaju elementu: podgląd, dodawanie, edycja, usuwanie, hasła, zasilanie. Klik w nagłówek kolumny zaznacza całą kolumnę.
+- **Które menu widzi** – ukryta pozycja znika z menu i nie da się na nią wejść także z paska adresu.
+- **Uprawnienia globalne** – zarządzanie skanami, użytkownikami i tekstami portalu.
+
+Najszybciej zacząć od przycisku „Utwórz podobny” przy istniejącym profilu. Zmiana profilu działa od razu dla wszystkich kont, które go mają.
+
 ## Uprawnienia dodatkowe
 
-Na stronie `Użytkownicy i uprawnienia` każdemu kontu można włączyć:
+Na stronie `Użytkownicy` pojedynczemu kontu można dodać ponad profil:
 
 - **Widzi hasła** – może odkrywać zapisane hasła przyciskiem „Pokaż”,
 - **Akcje zasilania** – restart, wyłączenie, włączenie maszyn,
 - **Zarządza skanami** – dodawanie urządzeń do skanowania i uruchamianie skanów,
-- **Zarządza użytkownikami**.
+- **Zarządza użytkownikami** – bez kont administratorów i bez zmiany własnych uprawnień,
+- **Poprawia teksty portalu**.
+
+Przy koncie są przyciski „Edytuj”, „Wyłącz konto” i „Usuń”. Usunięcie jest nieodwracalne; wyłączone konto można włączyć z powrotem. Własnego konta nie da się usunąć.
 
 ## Użytkownik ograniczony
 

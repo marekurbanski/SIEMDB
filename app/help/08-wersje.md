@@ -41,7 +41,7 @@ Zakładka **Wersje i oprogramowanie** pokazuje system, firmware, wersję sprzęt
 
 Pole **Osoba odpowiedzialna** wskazuje osobę z listy „Osoby kontaktowe”, do której zgłasza się sprawy urządzenia. Mają je urządzenia sieciowe, serwery, wirtualizatory i maszyny VM.
 
-- Widać ją w kolumnie list, w nagłówku karty („Odpowiada: …” z e-mailem i telefonem) i przy każdym wierszu strony wersji.
+- Widać ją w kolumnie list, w nagłówku karty („Osoba odpowiedzialna: …” z e-mailem i telefonem) i przy każdym wierszu strony wersji.
 - **Hurtem na liście jednego typu**: zaznacz wiersze → „Zmień hurtem” → „Osoba odpowiedzialna – ustaw”.
 - **Hurtem dla różnych typów naraz**: na stronie wersji odfiltruj urządzenia, zaznacz wiersze i wybierz „Zmień hurtem”.
 - Wirtualizator bez własnej osoby pokazuje osobę serwera, na którym działa.

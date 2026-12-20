@@ -6,9 +6,9 @@
  *
  * Zasady:
  *  - tylko użytkownicy z uprawnieniem manage_inventory, z tokenem CSRF przy każdej akcji,
- *  - tylko urządzenia z ewidencji skanów: port otwarty w skanie portalu (discovered_ports, seen_from = „portal SysMon”)
+ *  - tylko urządzenia z ewidencji skanów: port otwarty w skanie portalu (discovered_ports, seen_from = „portal SIEMDB”)
  *    albo cel skanu portalu z tym portem - połączenie bezpośrednie; port widziany przez agenta relay albo urządzenie
- *    z danymi dostępowymi tego agenta - połączenie przez agenta (relay_term.php). Dowolnego adresu nie da się wpisać.
+ *    z danymi dostępowymi tego agenta - połączenie przez agenta (relay_tunnel.php). Dowolnego adresu nie da się wpisać.
  *  - hasło wpisuje użytkownik w terminalu (prompt ssh/telnet); nic nie jest zapisywane, poza wpisem w dzienniku
  *    (kto, dokąd, kiedy - bez treści sesji).
  */
@@ -42,22 +42,21 @@ function term_enabled(): bool
 function term_error_message(string $error, int $code = 0): string
 {
     return [
-        'too_many_sessions' => 'Za dużo otwartych sesji konsoli - zamknij którąś.',
-        'bad_request' => 'Nieprawidłowe dane połączenia.',
-        'bad_port' => 'Nieprawidłowy port.',
-        'term_disabled' => 'Konsola nie ma klucza SYSMON_TERM_KEY.',
-        'no_session' => 'Sesja konsoli wygasła.',
-        'agent_offline' => 'Agent nie jest teraz połączony z portalem. Sprawdź, czy działa (docker compose logs).',
-        'agent_timeout' => 'Agent nie odpowiedział na czas.',
-        'agent_busy' => 'Agent ma za dużo poleceń w kolejce - spróbuj za chwilę.',
-        'agent_term_disabled' => 'Konsola jest wyłączona na agencie (SYSMON_TERM=0 w jego .env).',
-    ][$error] ?? 'Konsola zwróciła błąd (' . ($error !== '' ? $error : $code) . ').';
+        'too_many_sessions' => t('Za dużo otwartych sesji konsoli - zamknij którąś.'),
+        'bad_request' => t('Nieprawidłowe dane połączenia.'),
+        'bad_port' => t('Nieprawidłowy port.'),
+        'term_disabled' => t('Konsola nie ma klucza SYSMON_TERM_KEY.'),
+        'no_session' => t('Sesja konsoli wygasła.'),
+        'agent_offline' => t('Agent nie jest teraz połączony z portalem - zobacz powód w „Agent relay”.'),
+        'agent_timeout' => t('Agent nie odpowiedział na czas.'),
+        'unknown_agent' => t('Tunel nie zna tego agenta - jest odcięty albo nie ma wpisanego adresu.'),
+    ][$error] ?? t('Konsola zwróciła błąd') . ' (' . ($error !== '' ? $error : $code) . ').';
 }
 
 /** Wywołanie usługi sysmon_term. Rzuca wyjątek z czytelnym komunikatem, gdy usługi nie ma albo odmawia. */
-function term_call(string $method, string $path, ?array $body = null, int $waitSeconds = 0): array
+function term_call(string $method, string $path, ?array $body = null, int $waitSeconds = 0, ?string $service = null): array
 {
-    $url = rtrim((string) (getenv('SYSMON_TERM_URL') ?: 'http://sysmon_term:7681'), '/') . $path;
+    $url = rtrim($service ?? (string) (getenv('SYSMON_TERM_URL') ?: 'http://sysmon_term:7681'), '/') . $path;
     $headers = ['X-Term-Key: ' . (string) getenv('SYSMON_TERM_KEY'), 'Accept: application/json'];
     $ch = curl_init($url);
     curl_setopt_array($ch, [
@@ -75,7 +74,9 @@ function term_call(string $method, string $path, ?array $body = null, int $waitS
     $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
     curl_close($ch);
     if ($raw === false) {
-        throw new RuntimeException('Usługa konsoli (sysmon_term) nie odpowiada. Sprawdź kontener sysmon_term.');
+        throw new RuntimeException($service === null
+            ? t('Usługa konsoli (sysmon_term) nie odpowiada. Sprawdź kontener sysmon_term.')
+            : t('Usługa tunelu (sysmon_tunnel) nie odpowiada. Uruchom ./run.sh i sprawdź kontener sysmon_tunnel.'));
     }
     $data = json_decode((string) $raw, true);
     if ($code >= 400 || !is_array($data)) {
@@ -89,7 +90,7 @@ function term_call(string $method, string $path, ?array $body = null, int $waitS
  * Droga nieosiągalna (port widziany tylko z urządzenia albo przez starego agenta) zostaje na liście tylko wtedy,
  * gdy do tego portu nie ma żadnej innej - przycisk jest wtedy nieaktywny i mówi dlaczego.
  */
-function term_console_options(string $ip): array
+function term_console_options(string $ip, ?string $element = null): array
 {
     if (!filter_var($ip, FILTER_VALIDATE_IP)) {
         return [];
@@ -97,8 +98,9 @@ function term_console_options(string $ip): array
     $pdo = db();
     $agents = relay_term_agents();
     $options = [];
-    $add = function (string $proto, int $port, ?string $agent, bool $reachable) use (&$options): void {
-        if (isset(TERM_PROTOCOLS[$proto]) && $port >= 1 && $port <= 65535) {
+    $add = function (string $proto, int $port, ?string $agent, bool $reachable) use (&$options, $ip, $element): void {
+        // Drogi do innego urządzenia o takim samym adresie (w innej sieci) pomijamy.
+        if (host_net_allows($ip, $element, $agent) && isset(TERM_PROTOCOLS[$proto]) && $port >= 1 && $port <= 65535) {
             $options[$proto . '|' . $port . '|' . ($reachable ? (string) $agent : '?')] = ['proto' => $proto, 'port' => $port, 'agent' => $agent, 'reachable' => $reachable];
         }
     };
@@ -143,10 +145,18 @@ function term_console_options(string $ip): array
     return $options;
 }
 
-/** Czy ta droga (wprost albo przez wskazanego agenta) jest dozwolona dla adresu i portu. */
-function term_reachable(string $ip, string $proto, int $port, ?string $agent = null): bool
+/** Agenci, przez których da się otworzyć konsolę: aktywni, z tunelem SSH, w trybie serwer z wpisanym adresem. */
+function relay_term_agents(): array
 {
-    foreach (term_console_options($ip) as $o) {
+    static $agents = null;
+    return $agents ??= db()->query("SELECT agent_id FROM relay_agents WHERE active = 1 AND host_key IS NOT NULL AND tunnel_port IS NOT NULL
+        AND (mode = 'uplink' OR (address IS NOT NULL AND address <> ''))")->fetchAll(PDO::FETCH_COLUMN);
+}
+
+/** Czy ta droga (wprost albo przez wskazanego agenta) jest dozwolona dla adresu i portu. */
+function term_reachable(string $ip, string $proto, int $port, ?string $agent = null, ?string $element = null): bool
+{
+    foreach (term_console_options($ip, $element) as $o) {
         if ($o['reachable'] && $o['proto'] === $proto && $o['port'] === $port && $o['agent'] === $agent) {
             return true;
         }
@@ -169,22 +179,33 @@ function term_log_close(string $termId): void
 
 /**
  * Ikony konsoli dla hosta (karta hosta / lista): osobny przycisk na każdą drogę (wprost, przez agenta).
- * $onlyAgent zawęża do jednego agenta (lista hostów agenta).
+ * $onlyAgent zawęża do jednego agenta (lista hostów agenta). $element („typ:id”) to urządzenie, którego trasę zapamiętujemy.
  */
-function term_console_html(string $ip, string $csrf, string $handler = 'sysmonTermOpen', ?string $onlyAgent = null): string
+function term_console_html(string $ip, string $csrf, string $handler = 'sysmonTermOpen', ?string $onlyAgent = null, ?string $element = null): string
 {
     if (!user_has('manage_inventory')) {
         return '';
     }
-    $options = term_console_options($ip);
+    $options = term_console_options($ip, $element);
     if ($onlyAgent !== null) {
         $options = array_filter($options, fn ($o) => $o['agent'] === $onlyAgent);
     }
     if (!$options) {
-        return '<span class="text-muted small">brak otwartego SSH ani Telnet</span>';
+        return '<span class="text-muted small">' . te('brak otwartego SSH ani Telnet') . '</span>';
     }
     if (!term_enabled()) {
-        return '<span class="text-muted small">konsola wyłączona (brak SYSMON_TERM_KEY w .env)</span>';
+        return '<span class="text-muted small">' . te('konsola wyłączona (brak SYSMON_TERM_KEY w .env)') . '</span>';
+    }
+    // Zapamiętana trasa na początku i wyróżniona; przy stałej (wybranej przez użytkownika) pozostałe się nie pokazują.
+    $saved = $onlyAgent === null ? device_route_get($ip, $element) : null;
+    $agents = array_values(array_unique(array_column(array_filter($options, fn ($o) => $o['reachable']), 'agent'), SORT_REGULAR));
+    $select = $onlyAgent === null ? device_route_select_html($agents, $ip, $element, $csrf) : '';
+    if ($saved) {
+        $mine = array_filter($options, fn ($o) => $o['agent'] === $saved['agent']);
+        $options = $saved['source'] === 'manual' ? $mine : array_merge($mine, array_filter($options, fn ($o) => $o['agent'] !== $saved['agent']));
+        if (!$options) {
+            return '<span class="small text-danger">' . tf('Wybrana trasa ({agent}) nie prowadzi teraz do SSH ani Telnetu tego urządzenia.', ['agent' => e(device_route_label($saved['agent']))]) . '</span>' . $select;
+        }
     }
     $buttons = [];
     foreach ($options as $opt) {
@@ -192,18 +213,18 @@ function term_console_html(string $ip, string $csrf, string $handler = 'sysmonTe
         $agent = (string) $opt['agent'];
         $label = strtoupper($proto) . ' ' . $opt['port'] . ($agent !== '' && $onlyAgent === null ? ' · ' . $agent : '');
         if ($opt['reachable']) {
-            $buttons[] = '<button type="button" class="btn btn-sm btn-outline-dark mr-1 mb-1" onclick="' . e($handler) . '(this)"'
-                . ' data-term-proto="' . e($proto) . '" data-term-ip="' . e($ip) . '" data-term-port="' . (int) $opt['port'] . '"'
-                . ' data-term-agent="' . e($agent) . '"'
-                . ' data-term-csrf="' . e($csrf) . '" title="Otwórz konsolę w przeglądarce' . ($agent !== '' ? ' - połączy się agent ' . e($agent) : ' - połączy się portal') . '">'
-                . '<i class="fas fa-terminal mr-1"></i>' . e($label) . '</button>';
+            $buttons[] = '<button type="button" class="btn btn-sm ' . ($saved && $saved['agent'] === $opt['agent'] ? 'btn-dark' : 'btn-outline-dark') . ' mr-1 mb-1" onclick="' . e($handler) . '(this)"'
+                 . ' data-term-proto="' . e($proto) . '" data-term-ip="' . e($ip) . '" data-term-port="' . (int) $opt['port'] . '"'
+                 . ' data-term-agent="' . e($agent) . '" data-term-element="' . e((string) $element) . '"'
+                 . ' data-term-csrf="' . e($csrf) . '" title="' . te('Otwórz konsolę w przeglądarce') . ($agent !== '' ? ' - ' . te('połączy się agent') . ' ' . e($agent) : ' - ' . te('połączy się portal')) . '">'
+                 . '<i class="fas fa-terminal mr-1"></i>' . e($label) . '</button>';
         } else {
             $buttons[] = '<button type="button" class="btn btn-sm btn-outline-secondary mr-1 mb-1" disabled'
-                . ' title="' . e($agent !== '' ? 'Agent ' . $agent . ' jest odcięty, nie ma adresu albo jest sprzed wersji 1.1.0 - pobierz jego nową paczkę' : 'Port widać tylko z innego urządzenia - ani portal, ani agent relay nie łączy się z tym hostem') . '">'
+                . ' title="' . e($agent !== '' ? t('Agent {agent} jest odcięty, nie ma adresu albo jest starego typu - pobierz jego nową paczkę', ['agent' => $agent]) : t('Port widać tylko z innego urządzenia - ani portal, ani agent relay nie łączy się z tym hostem')) . '">'
                 . '<i class="fas fa-terminal mr-1"></i>' . e($label) . '</button>';
         }
     }
-    return implode('', $buttons);
+    return implode('', $buttons) . $select;
 }
 
 /** Zakładka „Konsola” urządzenia sieciowego: przycisk połączenia z adresu zarządzającego. */
@@ -216,14 +237,14 @@ function render_network_device_console(int $id): string
     $stmt->execute([$id]);
     $ip = trim((string) $stmt->fetchColumn());
     if (!filter_var($ip, FILTER_VALIDATE_IP)) {
-        return '<div class="p-3 text-muted">Brak adresu zarządzającego (management_ip) - konsola nie wie, dokąd się połączyć.</div>';
+        return '<div class="p-3 text-muted">' . te('Brak adresu zarządzającego (management_ip) - konsola nie wie, dokąd się połączyć.') . '</div>';
     }
     layout_add_style('assets/vendor/xterm/xterm.css');
     layout_add_script('assets/vendor/xterm/xterm.js');
-    layout_add_script('assets/term.js?v=2');
-    $buttons = term_console_html($ip, sysmon_csrf(), 'sysmonTermInline');
+    layout_add_script('assets/term.js?v=20261219-lang3');
+    $buttons = term_console_html($ip, sysmon_csrf(), 'sysmonTermInline', null, 'network_devices:' . $id);
     // Terminal rysuje się w tym samym miejscu (pod przyciskami); sesja żyje, dopóki strona jest otwarta.
-    return '<div class="card"><div class="card-header font-weight-bold"><i class="fas fa-terminal mr-1"></i>Konsola urządzenia</div>'
-        . '<div class="card-body sysmon-term-inline"><p class="small text-muted mb-2">Adres zarządzający: <code>' . e($ip) . '</code>. Połączy się portal albo agent relay, który widzi to urządzenie - zależnie od przycisku. Hasło wpisujesz w terminalu.</p>'
-        . $buttons . '</div></div>';
+    return '<div class="card"><div class="card-header font-weight-bold"><i class="fas fa-terminal mr-1"></i>' . te('Konsola urządzenia') . '</div>'
+         . '<div class="card-body sysmon-term-inline"><p class="small text-muted mb-2">' . tf(th('Adres zarządzający: <code>{ip}</code>. Połączy się portal albo agent relay, który widzi to urządzenie - zależnie od przycisku. Hasło wpisujesz w terminalu.'), ['ip' => e($ip)]) . '</p>'
+         . $buttons . '</div></div>';
 }

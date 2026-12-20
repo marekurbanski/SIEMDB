@@ -73,22 +73,22 @@ function retention_kinds(): array
 {
     return [
         'metrics' => [
-            'label' => 'Wykresy zużycia',
-            'hint' => 'CPU, RAM, dyski, ruch na interfejsach – próbka przy każdym skanie (najwięcej danych).',
+            'label' => t('Wykresy zużycia'),
+            'hint' => t('CPU, RAM, dyski, ruch na interfejsach – próbka przy każdym skanie (najwięcej danych).'),
             'setting' => 'retention_metrics_days', 'default' => 400,
             'table' => 'metric_samples', 'time' => 'sampled_at', 'rules' => 'metrics_days',
             'types' => ['virtual_machines' => 'virtual_machine', 'hypervisors' => 'hypervisor', 'network_devices' => 'network_device', 'physical_servers' => 'physical_server'],
         ],
         'availability' => [
-            'label' => 'Historia dostępności',
-            'hint' => 'Wykres w polu „Stan” i zakładka „Dostępność” (okresy: działał / nie odpowiadał).',
+            'label' => t('Historia dostępności'),
+            'hint' => t('Wykres w polu „Stan” i zakładka „Dostępność” (okresy: działał / nie odpowiadał).'),
             'setting' => 'retention_availability_days', 'default' => 400,
             'table' => 'availability_spans', 'time' => 'last_at', 'rules' => 'availability_days',
             'types' => null,
         ],
         'action_log' => [
-            'label' => 'Dziennik akcji',
-            'hint' => 'Kto i kiedy użył przycisków zasilania (restart, wyłączenie, włączenie).',
+            'label' => t('Dziennik akcji'),
+            'hint' => t('Kto i kiedy użył przycisków zasilania (restart, wyłączenie, włączenie).'),
             'setting' => 'retention_action_log_days', 'default' => 730,
             'table' => 'action_log', 'time' => 'created_at', 'rules' => null, 'types' => null,
         ],
@@ -119,16 +119,16 @@ function retention_scope_label(string $scopeType, int $scopeId): ?string
 function retention_days_label(?int $days): string
 {
     if ($days === null) {
-        return 'domyślnie';
+        return t('domyślnie');
     }
     if ($days === 0) {
-        return 'bez limitu';
+        return t('bez limitu');
     }
     if ($days % 365 === 0) {
         $years = intdiv($days, 365);
-        return $years === 1 ? '1 rok' : ($years < 5 ? $years . ' lata' : $years . ' lat');
+        return $years === 1 ? t('1 rok') : ($years < 5 ? $years . ' ' . t('lata') : $years . ' ' . t('lat'));
     }
-    return $days . ' dni';
+    return $days . ' ' . t('dni');
 }
 
 /**
@@ -273,7 +273,7 @@ function retention_run(string $trigger = 'ręcznie'): array
             $result['deleted'][$kind] = retention_prune_kind($pdo, $kind);
         }
         $result['thinned'] = retention_thin_metrics($pdo);
-        $result['logs'] = logs_purge();
+        $result['logs'] = logs_purge() + alerts_purge();
         $result['orphans'] = function_exists('cleanup_orphans') ? array_sum(cleanup_orphans($pdo)) : 0;
     } catch (Throwable $e) {
         $result['error'] = $e->getMessage();
@@ -295,13 +295,13 @@ function retention_run_if_due(): ?array
 function retention_result_text(array $result): string
 {
     if (!empty($result['error'])) {
-        return 'błąd: ' . $result['error'];
+        return t('błąd') . ': ' . $result['error'];
     }
     $parts = [];
     foreach (retention_kinds() as $kind => $def) {
         $parts[] = mb_strtolower($def['label']) . ': ' . (int) ($result['deleted'][$kind] ?? 0);
     }
-    return 'usunięte wiersze – ' . implode(', ', $parts) . '; przerzedzone próbki: ' . (int) ($result['thinned'] ?? 0) . '; osierocone wpisy po usuniętych elementach: ' . (int) ($result['orphans'] ?? 0);
+    return t('usunięte wiersze – {parts}; przerzedzone próbki: {n}; osierocone wpisy po usuniętych elementach', ['parts' => implode(', ', $parts), 'n' => (int) ($result['thinned'] ?? 0)]) . ': ' . (int) ($result['orphans'] ?? 0);
 }
 
 /** Zajętość tabel z historią: wiersze, rozmiar, najstarszy wpis, przyrost z ostatniej doby. */

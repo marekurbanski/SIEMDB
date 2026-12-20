@@ -1,18 +1,16 @@
 <?php
 
 /**
- * Wersje agentów relay i ich aktualizacja.
+ * Wersje skryptów na agentach relay. Aktualizacją zarządza portal.
  *
- * Agent ma własny numer wersji (sysmon-relay/version.json), niezależny od wersji portalu, oraz „kompilację” - skrót
- * zawartości wszystkich plików, które dostaje. O aktualizacji decyduje kompilacja, więc zmiana kodu skanów trafia do
- * agentów nawet wtedy, gdy nikt nie podniósł numeru, a zmiana samego portalu ich nie rusza.
+ * Skrypty mają własny numer wersji (sysmon-relay/version.json), niezależny od wersji portalu, oraz „kompilację” - skrót
+ * zawartości wszystkich plików, które dostaje agent. O aktualizacji decyduje kompilacja, więc zmiana kodu skanów trafia do
+ * agentów nawet wtedy, gdy nikt nie podniósł numeru, a zmiana samego portalu niczego nie wysyła.
  *
- *  - tryb klient (uplink): agent melduje wersję przy każdym kontakcie, w odpowiedzi na pytanie o zlecenia dostaje
- *    zapowiedź nowej wersji i pobiera paczkę (GET /v1/relay/package),
- *  - tryb serwer (listen): portal poznaje wersję przy odbiorze danych i sam wysyła paczkę (POST /v1/relay/update).
+ * Portal pamięta wersję każdego agenta (relay_agents.build). Gdy jest inna niż jego własna, co minutę próbuje wysłać skrypty
+ * przez tunel (relay_tunnel_cron). Agent przy każdym pytaniu o zlecenia podaje wersję, która naprawdę działa - to ona trafia do bazy.
  *
- * Paczka jest podpisana kluczem tego agenta (HMAC), więc podmieniona po drodze zostanie odrzucona.
- * „image” w version.json to numer obrazu Dockera: gdy rośnie, agent nie zaktualizuje się sam - trzeba pobrać paczkę.
+ * „image” w version.json to numer obrazu Dockera agenta (Dockerfile, launcher.py, gate.py): gdy rośnie, trzeba pobrać paczkę.
  */
 
 function migrate_relay_versions(PDO $pdo): void
@@ -28,6 +26,7 @@ function migrate_relay_versions(PDO $pdo): void
         'update_sent_at' => 'DATETIME NULL',
         'failed_build' => 'VARCHAR(12) NULL',
         'update_error' => 'VARCHAR(500) NULL',
+        'update_build' => 'VARCHAR(12) NULL',
     ] as $column => $type) {
         if (!in_array($column, $has, true)) {
             $pdo->exec("ALTER TABLE relay_agents ADD COLUMN {$column} {$type}");
@@ -42,7 +41,6 @@ function relay_package_files(): array
     $bootstrap = $root . '/app/probe_bootstrap.php';
     $files = [
         'sysmon_relay.py' => $root . '/sysmon-relay/sysmon_relay.py',
-        'sysmon_term.py' => $root . '/term/sysmon_term.py',
         'agent/sysmon-agent.sh' => $root . '/agent/sysmon-agent.sh',
         'app/probe_bootstrap.php' => $bootstrap,
         'app/cli/relay_scan.php' => $root . '/app/cli/relay_scan.php',
@@ -56,7 +54,7 @@ function relay_package_files(): array
     ksort($files);
     foreach ($files as $name => $path) {
         if (!is_readable($path)) {
-            throw new RuntimeException('Brak pliku w paczce agenta: ' . $name . ($name === 'sysmon_term.py' ? ' (uruchom ./run.sh, żeby odświeżyć kontenery)' : ''));
+            throw new RuntimeException('Brak pliku w paczce agenta: ' . $name);
         }
     }
     return $files;
@@ -79,35 +77,25 @@ function relay_package_info(): array
     return $info;
 }
 
-/** Paczka aktualizacji dla jednego agenta: kod w ZIP (base64) z podpisem jego kluczem. */
-function relay_update_package(string $agentId, string $secret): array
+/** ZIP ze skryptami dla agenta (bez kluczy i ustawień) - ten sam dla wszystkich. */
+function relay_scripts_zip(): string
 {
-    $info = relay_package_info();
-    $tmp = tempnam(sys_get_temp_dir(), 'relayupd');
-    $zip = new ZipArchive();
-    if ($zip->open($tmp, ZipArchive::OVERWRITE) !== true) {
-        throw new RuntimeException('Nie udało się utworzyć paczki aktualizacji.');
+    static $data = null;
+    if ($data === null) {
+        $tmp = tempnam(sys_get_temp_dir(), 'relayupd');
+        $zip = new ZipArchive();
+        if ($zip->open($tmp, ZipArchive::OVERWRITE) !== true) {
+            throw new RuntimeException('Nie udało się utworzyć paczki skryptów.');
+        }
+        foreach (relay_package_files() as $name => $path) {
+            $zip->addFile($path, $name);
+        }
+        $zip->addFromString('package.json', json_encode(relay_package_info()));
+        $zip->close();
+        $data = (string) file_get_contents($tmp);
+        @unlink($tmp);
     }
-    foreach (relay_package_files() as $name => $path) {
-        $zip->addFile($path, $name);
-    }
-    $zip->addFromString('package.json', json_encode($info));
-    $zip->close();
-    $data = (string) file_get_contents($tmp);
-    @unlink($tmp);
-    $time = time();
-    $signed = implode('|', [$agentId, $info['build'], $info['version'], $info['image'], $time, hash('sha256', $data)]);
-    return $info + [
-        'time' => $time,
-        'zip' => base64_encode($data),
-        'signature' => hash_hmac('sha256', $signed, relay_derive_key($secret, 'sysmon-relay-update')),
-    ];
-}
-
-/** Osobny klucz na każde zastosowanie (to samo robi derive() w sysmon_relay.py). */
-function relay_derive_key(string $secret, string $purpose): string
-{
-    return hash_hmac('sha256', $purpose, $secret);
+    return $data;
 }
 
 /** Wersja z nagłówka X-Sysmon-Version (base64 z JSON). */
@@ -129,14 +117,17 @@ function relay_note_version(string $agentId, ?array $info): void
     $failedBuild = preg_match('/^[0-9a-f]{12}$/', (string) ($failed['build'] ?? '')) ? (string) $failed['build'] : null;
     $error = $failedBuild ? mb_substr(trim((string) ($failed['message'] ?? '')), 0, 500) : null;
     $row = relay_agent_row($agentId);
+    if ($row && ($row['queue_size'] === null || (int) $row['queue_size'] !== (int) ($info['queue'] ?? 0))) {
+        db()->prepare('UPDATE relay_agents SET queue_size = ? WHERE agent_id = ?')->execute([max(0, (int) ($info['queue'] ?? 0)), $agentId]);
+    }
     if (!$row || ($row['build'] === $build && (string) $row['version'] === $version && (int) $row['image'] === (int) ($info['image'] ?? 0)
-        && $row['failed_build'] === $failedBuild && $row['update_error'] === $error)) {
+        && $row['failed_build'] === $failedBuild)) {
         return;
     }
     $changed = $row['build'] !== $build;
     db()->prepare('UPDATE relay_agents SET version = ?, build = ?, image = ?, failed_build = ?, update_error = ?,
             version_at = IF(?, NOW(), version_at), update_requested = IF(?, 0, update_requested), update_sent_at = IF(?, NULL, update_sent_at) WHERE agent_id = ?')
-        ->execute([$version, $build, (int) ($info['image'] ?? 0), $failedBuild, $error, (int) $changed, (int) $changed, (int) ($changed || $row['failed_build'] !== $failedBuild), $agentId]);
+        ->execute([$version, $build, (int) ($info['image'] ?? 0), $failedBuild, $error, (int) $changed, (int) $changed, (int) $changed, $agentId]);
     if ($changed) {
         log_event('relay', 'version', 'Agent „' . $agentId . '”: wersja ' . $version . ' (' . $build . ')' . ($row['build'] ? ', wcześniej ' . $row['version'] . ' (' . $row['build'] . ')' : ''));
     }
@@ -163,34 +154,37 @@ function relay_version_state(array $row): string
     };
 }
 
-/** Czy agentowi należy teraz dać nową wersję (automatycznie albo na żądanie z panelu). */
+/**
+ * Czy agentowi należy teraz wysłać skrypty. Po udanej wysyłce czekamy 30 minut (agent kończy skany), po wycofaniu przez agenta
+ * ponawiamy co godzinę. Nieudana wysyłka niczego nie zapisuje, więc następna próba jest za minutę.
+ */
 function relay_update_due(array $row): bool
 {
     $state = relay_version_state($row);
-    if (!in_array($state, ['outdated', 'failed'], true) || empty($row['active'])) {
+    if (empty($row['active']) || !in_array($state, ['outdated', 'failed'], true)) {
         return false;
     }
-    return !empty($row['update_requested']) || ($state === 'outdated' && !empty($row['auto_update']));
-}
-
-function relay_mark_update_sent(string $agentId): void
-{
-    db()->prepare('UPDATE relay_agents SET update_sent_at = NOW(), update_requested = 0 WHERE agent_id = ?')->execute([$agentId]);
+    if (!empty($row['update_requested']) || $row['update_build'] !== relay_package_info()['build']) {
+        // na żądanie z panelu albo tej wersji jeszcze nie dostał
+        return !empty($row['update_requested']) || !empty($row['auto_update']);
+    }
+    $wait = $state === 'failed' ? 3600 : 1800;
+    return !empty($row['auto_update']) && (empty($row['update_sent_at']) || strtotime((string) $row['update_sent_at']) < time() - $wait);
 }
 
 /** Kolumna „Wersja” w tabeli agentów. */
 function relay_version_html(array $row): string
 {
-    $label = empty($row['build']) ? '' : '<span title="Kompilacja ' . e((string) $row['build']) . ($row['version_at'] ? ', od ' . e((string) $row['version_at']) : '') . '">' . e((string) $row['version'])
+    $label = empty($row['build']) ? '' : '<span title="' . te('Kompilacja') . ' ' . e((string) $row['build']) . ($row['version_at'] ? ', ' . te('od') . ' ' . e((string) $row['version_at']) : '') . '">' . e((string) $row['version'])
         . ' <code class="small">' . e(substr((string) $row['build'], 0, 6)) . '</code></span><br>';
+    $error = empty($row['update_error']) ? '' : '<div class="small text-danger">' . e((string) $row['update_error']) . '</div>';
     return $label . match (relay_version_state($row)) {
-        'current' => '<span class="badge badge-success">aktualna</span>',
+        'current' => '<span class="badge badge-success">' . te('aktualna') . '</span>',
         'outdated' => !empty($row['update_sent_at'])
-            ? '<span class="badge badge-info" title="Agent ma paczkę od ' . e((string) $row['update_sent_at']) . ' i przełączy się, gdy skończy skany, zlecenia i konsole">aktualizuje się</span>'
-            : '<span class="badge badge-warning">' . (!empty($row['auto_update']) || !empty($row['update_requested']) ? 'zaktualizuje się przy najbliższym kontakcie' : 'jest nowsza') . '</span>',
-        'image' => '<span class="badge badge-warning" title="Zmienił się obraz Dockera agenta">pobierz nową paczkę i uruchom start.sh</span>',
-        'failed' => '<span class="badge badge-danger">aktualizacja nieudana</span><div class="small text-danger">' . e((string) $row['update_error']) . '</div>',
-        default => empty($row['last_seen_at']) ? '<span class="text-muted small">jeszcze się nie zgłosił</span>'
-            : '<span class="badge badge-secondary" title="Agent sprzed wersji 1.1.0 nie umie się aktualizować">nieznana – pobierz nową paczkę</span>',
+            ? '<span class="badge badge-info" title="' . tf('Agent ma nowe skrypty od {update_sent_at} i przełączy się, gdy skończy skany i zlecenia', ['update_sent_at' => e((string) $row['update_sent_at'])]) . '">' . te('aktualizuje się') . '</span>'
+            : '<span class="badge badge-warning">' . (empty($row['auto_update']) && empty($row['update_requested']) ? te('jest nowsza') : ($error !== '' ? te('portal ponawia wysyłkę') : te('czeka na wysyłkę'))) . '</span>' . $error,
+        'image' => '<span class="badge badge-warning" title="' . te('Zmienił się obraz Dockera agenta') . '">' . te('pobierz nową paczkę i uruchom start.sh') . '</span>',
+        'failed' => '<span class="badge badge-danger">' . te('nowa nie zadziałała, agent wrócił do tej') . '</span>' . $error,
+        default => '<span class="text-muted small">' . te('jeszcze się nie zgłosił') . '</span>',
     };
 }

@@ -63,7 +63,7 @@ function rce_var_read_file(string $path, string $name): array
         return rce_var_read_xlsx($path);
     }
     if ($ext !== 'csv') {
-        throw new RuntimeException('Obsługiwane pliki: CSV albo XLSX.');
+        throw new RuntimeException(t('Obsługiwane pliki: CSV albo XLSX.'));
     }
     $raw = (string) file_get_contents($path);
     if (str_starts_with($raw, "\xEF\xBB\xBF")) {
@@ -89,11 +89,11 @@ function rce_var_read_file(string $path, string $name): array
 function rce_var_read_xlsx(string $path): array
 {
     if (!class_exists('ZipArchive')) {
-        throw new RuntimeException('Brak rozszerzenia zip w PHP - przebuduj kontener app.');
+        throw new RuntimeException(t('Brak rozszerzenia zip w PHP - przebuduj kontener app.'));
     }
     $zip = new ZipArchive();
     if ($zip->open($path) !== true) {
-        throw new RuntimeException('Nie udało się otworzyć pliku XLSX.');
+        throw new RuntimeException(t('Nie udało się otworzyć pliku XLSX.'));
     }
     $shared = [];
     if (($xml = $zip->getFromName('xl/sharedStrings.xml')) !== false) {
@@ -110,7 +110,7 @@ function rce_var_read_xlsx(string $path): array
     $sheet = $zip->getFromName('xl/worksheets/sheet1.xml');
     $zip->close();
     if ($sheet === false) {
-        throw new RuntimeException('W pliku XLSX nie ma pierwszego arkusza.');
+        throw new RuntimeException(t('W pliku XLSX nie ma pierwszego arkusza.'));
     }
     $doc = new DOMDocument();
     $doc->loadXML($sheet, LIBXML_NONET);
@@ -163,10 +163,10 @@ function rce_var_drop_empty(array $rows): array
 /** Opcje mapowania: klucz => etykieta. */
 function rce_var_slot_options(): array
 {
-    $out = ['' => '— pomiń —', 'ip' => 'IP', 'serial' => 'Serial', 'model' => 'Model', 'os_version' => 'OS version'];
+    $out = ['' => '— ' . t('pomiń') . ' —', 'ip' => 'IP', 'serial' => 'Serial', 'model' => t('Model'), 'os_version' => 'OS version'];
     for ($n = 1; $n <= RCE_VAR_MAX_PAIRS; $n++) {
-        $out['variable' . $n] = 'variable' . $n . ' (nazwa)';
-        $out['value' . $n] = 'value' . $n . ' (wartość)';
+        $out['variable' . $n] = t('variable{n} (nazwa)', ['n' => $n]);
+        $out['value' . $n] = t('value{n} (wartość)', ['n' => $n]);
     }
     return $out;
 }
@@ -209,25 +209,25 @@ function rce_var_build(array $raw, array $map): array
             continue;
         }
         if (isset($slotCols[$slot])) {
-            $errors[] = 'Kolumna „' . rce_var_slot_options()[$slot] . '” jest przypisana dwa razy.';
+            $errors[] = t('Kolumna „{slot}” jest przypisana dwa razy.', ['slot' => rce_var_slot_options()[$slot]]);
         }
         $slotCols[$slot] = (int) $col;
     }
     if (!isset($slotCols['ip'])) {
-        $errors[] = 'Wskaż kolumnę z adresem IP (dokładnie jedną).';
+        $errors[] = t('Wskaż kolumnę z adresem IP (dokładnie jedną).');
     }
     $pairs = [];
     for ($n = 1; $n <= RCE_VAR_MAX_PAIRS; $n++) {
         $hasName = isset($slotCols['variable' . $n]);
         $hasValue = isset($slotCols['value' . $n]);
         if ($hasName !== $hasValue) {
-            $errors[] = 'Para ' . $n . ': wskaż zarówno variable' . $n . ', jak i value' . $n . ' (albo żadnej z nich).';
+            $errors[] = t('Para {n}: wskaż zarówno variable{n}, jak i value{n} (albo żadnej z nich).', ['n' => $n]);
         } elseif ($hasName) {
             $pairs[$n] = ['name' => $slotCols['variable' . $n], 'value' => $slotCols['value' . $n]];
         }
     }
     if (!$pairs && !$errors) {
-        $errors[] = 'Wskaż przynajmniej jedną parę variable / value.';
+        $errors[] = t('Wskaż przynajmniej jedną parę variable / value.');
     }
     if ($errors) {
         return ['rows' => [], 'pairs' => 0, 'errors' => $errors];
@@ -240,7 +240,7 @@ function rce_var_build(array $raw, array $map): array
         $cell = fn (?int $col): string => $col === null ? '' : trim((string) ($cells[$col] ?? ''));
         $ip = $cell($slotCols['ip']);
         if (!filter_var($ip, FILTER_VALIDATE_IP)) {
-            $rowErrors[] = 'wiersz ' . $rowNo . ': nieprawidłowy adres IP „' . mb_substr($ip, 0, 40) . '”';
+            $rowErrors[] = t('wiersz {row_no}: nieprawidłowy adres IP „{ip}”', ['row_no' => $rowNo, 'ip' => mb_substr($ip, 0, 40)]);
             continue;
         }
         $row = [
@@ -257,11 +257,11 @@ function rce_var_build(array $raw, array $map): array
                 continue;
             }
             if (!preg_match('/^[\p{L}\p{N}_]{1,60}$/u', $name)) {
-                $rowErrors[] = 'wiersz ' . $rowNo . ': nazwa zmiennej ' . $n . ' (dozwolone litery, cyfry i _)';
+                $rowErrors[] = t('wiersz {row_no}: nazwa zmiennej {n} (dozwolone litery, cyfry i _)', ['row_no' => $rowNo, 'n' => $n]);
                 continue 2;
             }
             if (mb_strlen($value) > 1000) {
-                $rowErrors[] = 'wiersz ' . $rowNo . ': wartość ' . $n . ' jest za długa (do 1000 znaków)';
+                $rowErrors[] = t('wiersz {row_no}: wartość {n} jest za długa (do 1000 znaków)', ['row_no' => $rowNo, 'n' => $n]);
                 continue 2;
             }
             $row['pairs'][$n] = ['name' => $name, 'value' => $value];
@@ -270,10 +270,10 @@ function rce_var_build(array $raw, array $map): array
     }
     if (count($rowErrors) > 0) {
         $shown = array_slice($rowErrors, 0, 8);
-        return ['rows' => [], 'pairs' => 0, 'errors' => array_merge($shown, count($rowErrors) > 8 ? ['… i ' . (count($rowErrors) - 8) . ' więcej'] : [])];
+        return ['rows' => [], 'pairs' => 0, 'errors' => array_merge($shown, count($rowErrors) > 8 ? [t('… i {n} więcej', ['n' => (count($rowErrors) - 8)])] : [])];
     }
     if (!$rows) {
-        return ['rows' => [], 'pairs' => 0, 'errors' => ['Plik nie ma żadnego wiersza z danymi.']];
+        return ['rows' => [], 'pairs' => 0, 'errors' => [t('Plik nie ma żadnego wiersza z danymi.')]];
     }
     return ['rows' => $rows, 'pairs' => count($pairs), 'errors' => []];
 }
@@ -358,10 +358,10 @@ function rce_var_match(array $script, array $device): array
         }
     }
     if (count($hits) === 0) {
-        return ['reason' => 'w zestawie Variables nie ma wiersza pasującego do urządzenia' . ($fields ? ' (' . implode(', ', array_map(fn ($f) => RCE_VAR_MATCH_FIELDS[$f], $fields)) . ')' : '')];
+        return ['reason' => t('w zestawie Variables nie ma wiersza pasującego do urządzenia') . ($fields ? ' (' . implode(', ', array_map(fn ($f) => RCE_VAR_MATCH_FIELDS[$f], $fields)) . ')' : '')];
     }
     if (count($hits) > 1) {
-        return ['reason' => 'pasuje ' . count($hits) . ' wierszy zestawu Variables - zawęź pola zgodności'];
+        return ['reason' => t('pasuje {n} wierszy zestawu Variables - zawęź pola zgodności', ['n' => count($hits)])];
     }
     return ['row' => $hits[0]];
 }
@@ -400,11 +400,11 @@ function rce_var_render(string $body, ?int $rowId): string
     }
     $values = $rowId ? rce_var_values($rowId) : null;
     if ($values === null) {
-        throw new RuntimeException('Skrypt używa zmiennych, ale nie ma wybranego wiersza zestawu Variables.');
+        throw new RuntimeException(t('Skrypt używa zmiennych, ale nie ma wybranego wiersza zestawu Variables.'));
     }
     foreach ($needed as $n) {
         if (!isset($values[$n])) {
-            throw new RuntimeException('Brak wartości zmiennej ' . $n . ' w wierszu zestawu.');
+            throw new RuntimeException(t('Brak wartości zmiennej {n} w wierszu zestawu.', ['n' => $n]));
         }
     }
     return preg_replace_callback(RCE_VAR_PLACEHOLDER_RE, fn ($m) => $values[(int) $m[1]] ?? '', $body);
@@ -443,12 +443,12 @@ function rce_var_resolve(array $script, array $device): array
     }
     $rowId = $match['row'];
     if ($rowId === null && rce_var_placeholders((string) $script['body'])) {
-        return ['reason' => 'skrypt używa zmiennych [VALUEn] - wybierz zestaw Variables w skrypcie'];
+        return ['reason' => t('skrypt używa zmiennych [VALUEn] - wybierz zestaw Variables w skrypcie')];
     }
     try {
         rce_var_render((string) $script['body'], $rowId);
     } catch (RuntimeException $e) {
-        return ['reason' => $e->getMessage()];
+        return ['reason' => td($e->getMessage())];
     }
     return ['row' => $rowId];
 }

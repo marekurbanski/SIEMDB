@@ -9,15 +9,15 @@ function sysmon_entity_types(): array
 {
     // typ (nazwa tabeli) => [pole etykiety, nazwa rodzaju, ikona]
     return [
-        'physical_servers' => ['hostname', 'Serwer fizyczny', 'fas fa-microchip'],
-        'hypervisors' => ['name', 'Wirtualizator', 'fas fa-layer-group'],
-        'virtual_machines' => ['name', 'Maszyna VM', 'fas fa-desktop'],
-        'network_devices' => ['name', 'Urządzenie sieciowe', 'fas fa-network-wired'],
-        'networks' => ['name', 'Sieć', 'fas fa-globe-europe'],
+        'physical_servers' => ['hostname', t('Serwer fizyczny'), 'fas fa-microchip'],
+        'hypervisors' => ['name', t('Wirtualizator'), 'fas fa-layer-group'],
+        'virtual_machines' => ['name', t('Maszyna VM'), 'fas fa-desktop'],
+        'network_devices' => ['name', t('Urządzenie sieciowe'), 'fas fa-network-wired'],
+        'networks' => ['name', t('Sieć'), 'fas fa-globe-europe'],
         'vlans' => ['name', 'VLAN', 'fas fa-route'],
-        'applications' => ['name', 'Aplikacja', 'fas fa-cubes'],
-        'racks' => ['name', 'Szafa rack', 'fas fa-server'],
-        'data_centers' => ['name', 'Serwerownia', 'fas fa-map-marker-alt'],
+        'applications' => ['name', t('Aplikacja'), 'fas fa-cubes'],
+        'racks' => ['name', t('Szafa rack'), 'fas fa-server'],
+        'data_centers' => ['name', t('Serwerownia'), 'fas fa-map-marker-alt'],
     ];
 }
 
@@ -136,25 +136,25 @@ function network_members(array $network): array
     };
 
     foreach ($pdo->query('SELECT vmn.ip_address, vmn.interface_name, vmn.mac_address, vm.id, vm.name FROM virtual_machine_networks vmn JOIN virtual_machines vm ON vm.id = vmn.virtual_machine_id WHERE vmn.ip_address IS NOT NULL') as $r) {
-        $add($r['ip_address'], 'virtual_machines', (int) $r['id'], $r['name'], (string) $r['interface_name'], (string) $r['mac_address'], 'interfejs VM');
+        $add($r['ip_address'], 'virtual_machines', (int) $r['id'], $r['name'], (string) $r['interface_name'], (string) $r['mac_address'], t('interfejs VM'));
     }
     foreach ($pdo->query('SELECT id, name, ip_address FROM virtual_machines WHERE ip_address IS NOT NULL') as $r) {
-        $add($r['ip_address'], 'virtual_machines', (int) $r['id'], $r['name'], '', '', 'adres główny VM');
+        $add($r['ip_address'], 'virtual_machines', (int) $r['id'], $r['name'], '', '', t('adres główny VM'));
     }
     foreach ($pdo->query('SELECT psn.ip_address, psn.interface_name, psn.mac_address, ps.id, ps.hostname FROM physical_server_networks psn JOIN physical_servers ps ON ps.id = psn.physical_server_id WHERE psn.ip_address IS NOT NULL') as $r) {
-        $add($r['ip_address'], 'physical_servers', (int) $r['id'], $r['hostname'], (string) $r['interface_name'], (string) $r['mac_address'], 'interfejs serwera');
+        $add($r['ip_address'], 'physical_servers', (int) $r['id'], $r['hostname'], (string) $r['interface_name'], (string) $r['mac_address'], t('interfejs serwera'));
     }
     foreach ($pdo->query('SELECT id, hostname, management_ip FROM physical_servers WHERE management_ip IS NOT NULL') as $r) {
-        $add($r['management_ip'], 'physical_servers', (int) $r['id'], $r['hostname'], '', '', 'IP zarządzania');
+        $add($r['management_ip'], 'physical_servers', (int) $r['id'], $r['hostname'], '', '', t('IP zarządzania'));
     }
     foreach ($pdo->query('SELECT id, name, management_ip FROM hypervisors WHERE management_ip IS NOT NULL') as $r) {
-        $add($r['management_ip'], 'hypervisors', (int) $r['id'], $r['name'], '', '', 'IP zarządzania');
+        $add($r['management_ip'], 'hypervisors', (int) $r['id'], $r['name'], '', '', t('IP zarządzania'));
     }
     foreach ($pdo->query('SELECT ndi.ip_address, ndi.name AS iface, ndi.mac_address, nd.id, nd.name FROM network_device_interfaces ndi JOIN network_devices nd ON nd.id = ndi.network_device_id WHERE ndi.ip_address IS NOT NULL') as $r) {
-        $add($r['ip_address'], 'network_devices', (int) $r['id'], $r['name'], (string) $r['iface'], (string) $r['mac_address'], 'interfejs urządzenia');
+        $add($r['ip_address'], 'network_devices', (int) $r['id'], $r['name'], (string) $r['iface'], (string) $r['mac_address'], t('interfejs urządzenia'));
     }
     foreach ($pdo->query('SELECT id, name, management_ip FROM network_devices WHERE management_ip IS NOT NULL') as $r) {
-        $add($r['management_ip'], 'network_devices', (int) $r['id'], $r['name'], '', '', 'IP zarządzania');
+        $add($r['management_ip'], 'network_devices', (int) $r['id'], $r['name'], '', '', t('IP zarządzania'));
     }
 
     $known = [];
@@ -214,7 +214,7 @@ function format_bytes_short(mixed $bytes): string
     }
     foreach (['TB' => 1099511627776, 'GB' => 1073741824, 'MB' => 1048576] as $unit => $size) {
         if ($bytes >= $size) {
-            return rtrim(rtrim(number_format($bytes / $size, 1, ',', ' '), '0'), ',') . ' ' . $unit;
+            return rtrim(rtrim(number_format($bytes / $size, 1, i18n_dec(), ' '), '0'), i18n_dec()) . ' ' . $unit;
         }
     }
     return round($bytes / 1024) . ' KB';

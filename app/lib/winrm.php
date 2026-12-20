@@ -272,7 +272,7 @@ function winrm_http_open(string $host, int $port, bool $tls, float $timeout = 10
 /** Wysyła żądanie POST i czyta odpowiedź: ['status', 'headers' => [nazwa małymi literami => [wartości]], 'body']. */
 function winrm_http_post(mixed $socket, string $host, int $port, array $headers, string $body, float $timeout): array
 {
-    $request = "POST /wsman HTTP/1.1\r\nHost: {$host}:{$port}\r\nUser-Agent: SysMon-CMDB\r\nConnection: Keep-Alive\r\nContent-Length: " . strlen($body) . "\r\n";
+    $request = "POST /wsman HTTP/1.1\r\nHost: {$host}:{$port}\r\nUser-Agent: SIEMDB\r\nConnection: Keep-Alive\r\nContent-Length: " . strlen($body) . "\r\n";
     foreach ($headers as $name => $value) {
         $request .= $name . ': ' . $value . "\r\n";
     }

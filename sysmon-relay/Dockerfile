@@ -1,20 +1,19 @@
-# SysMon - agent relay. Ten sam obraz na Linux, Windows i macOS (Docker Desktop).
-# Zmiana tego pliku albo launcher.py = podnieś "image" w version.json (agent nie podmieni ich sam, trzeba ./start.sh).
+# SysMon - agent relay: serwer SSH dla portalu, tunel i uruchamianie skryptów. Linux, Windows i macOS (Docker Desktop).
+# Skrypty (app/, agent/, sysmon_relay.py) portal wymienia sam przez tunel. Zmiana tego pliku, launcher.py albo gate.py
+# wymaga nowego obrazu: podnieś "image" w version.json, a portal poprosi o pobranie paczki.
 FROM php:8.2-cli
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends python3 openssh-client telnet sshpass openssl ca-certificates iproute2 iputils-ping \
-    && rm -rf /var/lib/apt/lists/*
+    && apt-get install -y --no-install-recommends python3 openssh-client openssh-server sshpass ca-certificates iproute2 iputils-ping \
+    && rm -rf /var/lib/apt/lists/* /etc/ssh/ssh_host_*
 
-# Silnik skanów (ten sam kod co portal i sonda), skrypt zbierający dane z hostów oraz agent.
-# To wersja startowa; nowsze agent pobiera z portalu do /data/code.
+COPY launcher.py gate.py /opt/sysmon/
+# Wersja startowa skryptów; nowsze leżą w /data/code.
 COPY app /app/app
 COPY agent /app/agent
-COPY launcher.py sysmon_relay.py sysmon_term.py package.json /app/
+COPY sysmon_relay.py package.json /app/
 
-# Konfiguracja, certyfikat, kolejka i aktualizacje są na zewnątrz obrazu (katalogi config/ i data/ obok pliku compose).
+# Klucze i ustawienia (config/) oraz kolejka i skrypty (data/) są na zewnątrz obrazu.
 VOLUME ["/config", "/data"]
-EXPOSE 8443
 
-ENTRYPOINT ["python3", "-B", "/app/launcher.py"]
-CMD ["/config/agent.json"]
+ENTRYPOINT ["python3", "-B", "/opt/sysmon/launcher.py"]

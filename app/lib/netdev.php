@@ -114,7 +114,7 @@ function netdev_rate_label(mixed $bps): string
     $bps = (float) $bps;
     foreach (['Gb/s' => 1e9, 'Mb/s' => 1e6, 'kb/s' => 1e3] as $unit => $size) {
         if ($bps >= $size) {
-            return rtrim(rtrim(number_format($bps / $size, $bps / $size >= 100 ? 0 : 1, ',', ' '), '0'), ',') . ' ' . $unit;
+            return rtrim(rtrim(number_format($bps / $size, $bps / $size >= 100 ? 0 : 1, i18n_dec(), ' '), '0'), i18n_dec()) . ' ' . $unit;
         }
     }
     return (int) $bps . ' b/s';
@@ -944,7 +944,7 @@ function netdev_status_badge(?string $status): string
 
 function netdev_mode_label(string $mode): string
 {
-    return ['access' => 'access', 'trunk' => 'trunk', 'routed' => 'L3 (routed)', 'loopback' => 'loopback', 'vlan' => 'interfejs VLAN', 'bridge' => 'bridge', 'other' => 'inny'][$mode] ?? $mode;
+    return ['access' => 'access', 'trunk' => 'trunk', 'routed' => 'L3 (routed)', 'loopback' => 'loopback', 'vlan' => t('interfejs VLAN'), 'bridge' => 'bridge', 'other' => t('inny')][$mode] ?? $mode;
 }
 
 /** VLANy interfejsu jako linki z trybem: access 30, natywny 1, tagowane 20, 30, 99. */
@@ -952,7 +952,7 @@ function netdev_render_iface_vlans(array $iface, array $vlansByIface): string
 {
     $modes = $vlansByIface[$iface['name']] ?? [];
     $parts = [];
-    $labels = ['access' => 'access', 'untagged' => 'untagged', 'native' => 'natywny', 'svi' => 'SVI', 'subinterface' => 'subinterfejs', 'tagged' => 'tagowane'];
+    $labels = ['access' => 'access', 'untagged' => 'untagged', 'native' => t('natywny'), 'svi' => 'SVI', 'subinterface' => t('subinterfejs'), 'tagged' => t('tagowane')];
     foreach ($labels as $mode => $label) {
         if (empty($modes[$mode])) {
             continue;
@@ -966,7 +966,7 @@ function netdev_render_iface_vlans(array $iface, array $vlansByIface): string
         $parts[] = '<div><span class="text-muted small">access:</span> ' . vlan_link_by_tag($iface['access_vlan'], 'VLAN ' . $iface['access_vlan']) . '</div>';
     }
     if (!$parts && !empty($iface['allowed_vlans'])) {
-        $parts[] = '<span class="text-muted small">dozwolone: ' . e($iface['allowed_vlans']) . '</span>';
+        $parts[] = '<span class="text-muted small">' . te('dozwolone') . ': ' . e($iface['allowed_vlans']) . '</span>';
     }
     return implode('', $parts);
 }
@@ -989,16 +989,16 @@ function netdev_detail_tabs(int $deviceId): array
 
     $neighbors = netdev_neighbor_rows($device);
 
-    $add('overview', 'Przegląd', 'fas fa-tachometer-alt', netdev_render_overview($device));
-    $add('nd-interfaces', 'Interfejsy', 'fas fa-ethernet', netdev_render_interfaces($device), count($device['interfaces']) ?: null);
+    $add('overview', t('Przegląd'), 'fas fa-tachometer-alt', netdev_render_overview($device));
+    $add('nd-interfaces', t('Interfejsy'), 'fas fa-ethernet', netdev_render_interfaces($device), count($device['interfaces']) ?: null);
     $add('nd-wifi', 'WiFi', 'fas fa-wifi', render_wifi_device_tab($deviceId), count(wifi_networks_for_device($deviceId)) ?: null);
-    $add('nd-routing', 'Routing', 'fas fa-directions', netdev_render_routing($device), count($inv['routes'] ?? []) ?: null);
-    $add('nd-vpn', 'VPN i tunele', 'fas fa-shield-alt', netdev_render_tunnels($device), count($inv['tunnels'] ?? []) ?: null);
-    $add('nd-l2', 'Bonding / agregacje', 'fas fa-grip-lines', netdev_render_bonds($device), count($inv['bonds'] ?? []) ?: null);
-    $add('nd-neighbors', 'Urządzenia w sieci', 'fas fa-search-location', netdev_render_neighbors($device, $neighbors), count($neighbors) ?: null);
-    $add('nd-services', 'Usługi zarządzania', 'fas fa-door-open', netdev_render_services($device), count(array_filter($inv['services'] ?? [], fn ($s) => !empty($s['enabled']))) ?: null);
-    $add('nd-components', 'Komponenty', 'fas fa-microchip', device_components_render('network_device_id', $deviceId), device_components_count('network_device_id', $deviceId) ?: null);
-    $add('nd-config', 'Konfiguracja', 'fas fa-file-code', netdev_render_config($device));
+    $add('nd-routing', t('Routing'), 'fas fa-directions', netdev_render_routing($device), count($inv['routes'] ?? []) ?: null);
+    $add('nd-vpn', t('VPN i tunele'), 'fas fa-shield-alt', netdev_render_tunnels($device), count($inv['tunnels'] ?? []) ?: null);
+    $add('nd-l2', t('Bonding / agregacje'), 'fas fa-grip-lines', netdev_render_bonds($device), count($inv['bonds'] ?? []) ?: null);
+    $add('nd-neighbors', t('Urządzenia w sieci'), 'fas fa-search-location', netdev_render_neighbors($device, $neighbors), count($neighbors) ?: null);
+    $add('nd-services', t('Usługi zarządzania'), 'fas fa-door-open', netdev_render_services($device), count(array_filter($inv['services'] ?? [], fn ($s) => !empty($s['enabled']))) ?: null);
+    $add('nd-components', t('Komponenty'), 'fas fa-microchip', device_components_render('network_device_id', $deviceId), device_components_count('network_device_id', $deviceId) ?: null);
+    $add('nd-config', t('Konfiguracja'), 'fas fa-file-code', netdev_render_config($device));
     return $tabs;
 }
 
@@ -1010,7 +1010,7 @@ function netdev_render_overview(array $device): string
     $extra = $inv['extra'] ?? [];
     $ifaces = $device['interfaces'];
     $up = count(array_filter($ifaces, fn ($i) => in_array(strtolower((string) $i['status']), ['up', 'connected'], true)));
-    $typeLabels = ['switch' => 'Switch', 'router' => 'Router', 'firewall' => 'Firewall'];
+    $typeLabels = ['switch' => t('Switch'), 'router' => t('Router'), 'firewall' => t('Firewall')];
 
     $memDetail = '';
     if (!empty($res['mem_total_bytes'])) {
@@ -1026,36 +1026,36 @@ function netdev_render_overview(array $device): string
     ob_start();
     ?>
     <div class="text-muted small mb-2">
-        <?php if ($device['last_scan_at']): ?><i class="far fa-clock mr-1"></i>Dane z ostatniego skanu: <strong><?= e($device['last_scan_at']) ?></strong><?php else: ?>Brak skanu - dodaj urządzenie w <a href="index.php?page=agents">Agentach skanujących</a>, żeby zebrać interfejsy, routing, VPN i konfigurację.<?php endif; ?>
+        <?php if ($device['last_scan_at']): ?><i class="far fa-clock mr-1"></i><?= te('Dane z ostatniego skanu:') ?> <strong><?= e($device['last_scan_at']) ?></strong><?php else: ?><?= te('Brak skanu - dodaj urządzenie w') ?> <a href="index.php?page=agents"><?= te('Agentach skanujących') ?></a>, <?= te('żeby zebrać interfejsy, routing, VPN i konfigurację.') ?><?php endif; ?>
     </div>
     <div class="row">
-        <?= render_usage_tile('CPU', $device['cpu_usage_percent'] ?? null, !empty($extra['cpu']) ? (string) $extra['cpu'] : '') ?>
-        <?= render_usage_tile('RAM', $device['memory_usage_percent'] ?? null, $memDetail) ?>
-        <?= render_stat_tile('Interfejsy', $up . ' <small class="text-muted">/ ' . count($ifaces) . '</small>', 'aktywne / wszystkie') ?>
-        <?= render_stat_tile('Sieć', $vlanCount . ' <small class="text-muted">VLAN</small>', count($inv['routes'] ?? []) . ' tras · ' . count($inv['tunnels'] ?? []) . ' tuneli') ?>
+        <?= render_usage_tile('CPU', $device['cpu_usage_percent'] ?? null, !empty($extra['cpu']) ? (string) $extra['cpu'] : '', bell: monitor_bell('network_devices', (int) $device['id'], 'm:cpu_percent')) ?>
+        <?= render_usage_tile('RAM', $device['memory_usage_percent'] ?? null, $memDetail, bell: monitor_bell('network_devices', (int) $device['id'], 'm:mem_percent')) ?>
+        <?= render_stat_tile(t('Interfejsy'), $up . ' <small class="text-muted">/ ' . count($ifaces) . '</small>', t('aktywne / wszystkie')) ?>
+        <?= render_stat_tile(t('Sieć'), $vlanCount . ' <small class="text-muted">VLAN</small>', count($inv['routes'] ?? []) . ' tras · ' . count($inv['tunnels'] ?? []) . ' ' . t('tuneli')) ?>
     </div>
     <?= netdev_render_faceplate($device) ?>
     <div class="row">
         <div class="col-lg-5 mb-3">
             <?= render_facts([
-                'Nazwa' => e($device['name']) . (!empty($device['hostname']) && $device['hostname'] !== $device['name'] ? ' <span class="text-muted">(hostname: ' . e($device['hostname']) . ')</span>' : ''),
-                'Rodzaj' => e($typeLabels[$device['type']] ?? (string) $device['type']),
-                'Producent / model' => e(trim(($device['vendor'] ?? '') . ' ' . ($device['model'] ?? ''))),
-                'Numer seryjny' => e((string) $device['serial_number']),
+                t('Nazwa') => e($device['name']) . (!empty($device['hostname']) && $device['hostname'] !== $device['name'] ? ' <span class="text-muted">(hostname: ' . e($device['hostname']) . ')</span>' : ''),
+                t('Rodzaj') => e($typeLabels[$device['type']] ?? (string) $device['type']),
+                t('Producent / model') => e(trim(($device['vendor'] ?? '') . ' ' . ($device['model'] ?? ''))),
+                t('Numer seryjny') => e((string) $device['serial_number']),
                 'Firmware / OS' => e((string) ($device['firmware'] ?? '')),
                 'Firmware (bootloader)' => e((string) ($device['firmware_version'] ?? '')),
-                'Wersja sprzętu' => e((string) ($device['hardware_version'] ?? '')),
-                'Uptime' => e((string) ($device['uptime'] ?? '')),
-                'IP zarządzania' => ip_link($device['management_ip']),
-                'Szafa' => $device['rack_id'] ? entity_link('racks', (int) $device['rack_id'], $device['rack_name']) . ($device['rack_unit'] ? ' <span class="text-muted">' . e($device['rack_unit']) . '</span>' : '') : '',
-                'Architektura' => e((string) ($extra['architecture'] ?? '')),
-                'Dysk' => !empty($res['disk_total_bytes']) ? e(format_bytes_short(((int) $res['disk_total_bytes']) - (int) ($res['disk_free_bytes'] ?? 0)) . ' / ' . format_bytes_short($res['disk_total_bytes'])) : '',
-                'Konfiguracja' => !empty($device['config_dump_at']) ? '<a href="#tab-nd-config">zrzut z ' . e($device['config_dump_at']) . '</a>' : '',
+                t('Wersja sprzętu') => e((string) ($device['hardware_version'] ?? '')),
+                t('Uptime') => e((string) ($device['uptime'] ?? '')),
+                t('IP zarządzania') => ip_link($device['management_ip']),
+                t('Szafa') => $device['rack_id'] ? entity_link('racks', (int) $device['rack_id'], $device['rack_name']) . ($device['rack_unit'] ? ' <span class="text-muted">' . e($device['rack_unit']) . '</span>' : '') : '',
+                t('Architektura') => e((string) ($extra['architecture'] ?? '')),
+                t('Dysk') => !empty($res['disk_total_bytes']) ? e(format_bytes_short(((int) $res['disk_total_bytes']) - (int) ($res['disk_free_bytes'] ?? 0)) . ' / ' . format_bytes_short($res['disk_total_bytes'])) : '',
+                t('Konfiguracja') => !empty($device['config_dump_at']) ? '<a href="#tab-nd-config">' . te('zrzut z') . ' ' . e($device['config_dump_at']) . '</a>' : '',
             ]) ?>
             <?php if ($busy): ?>
-                <h6 class="mt-3">Najbardziej obciążone interfejsy</h6>
+                <h6 class="mt-3"><?= te('Najbardziej obciążone interfejsy') ?></h6>
                 <table class="table table-sm mb-0">
-                    <thead><tr><th>Interfejs</th><th>Odbiór (rx)</th><th>Wysyłanie (tx)</th></tr></thead>
+                    <thead><tr><th><?= te('Interfejs') ?></th><th><?= te('Odbiór (rx)') ?></th><th><?= te('Wysyłanie (tx)') ?></th></tr></thead>
                     <tbody>
                     <?php foreach ($busy as $iface): ?>
                         <tr><td><a href="<?= e(entity_url('network_device_interfaces', (int) $iface['id'])) ?>"><code><?= e($iface['name']) ?></code></a></td><td><?= e(netdev_rate_label($iface['rx_bps'])) ?></td><td><?= e(netdev_rate_label($iface['tx_bps'])) ?></td></tr>
@@ -1066,9 +1066,9 @@ function netdev_render_overview(array $device): string
         </div>
         <div class="col-lg-7">
             <?= render_range_filter('tab-overview') ?>
-            <?= render_metric_chart('Zużycie zasobów (%)', 'network_device', $id, ['cpu_percent' => 'CPU', 'mem_percent' => 'RAM']) ?>
+            <?= render_metric_chart(t('Zużycie zasobów (%)'), 'network_device', $id, ['cpu_percent' => 'CPU', 'mem_percent' => 'RAM']) ?>
             <?php if ($busy): ?>
-                <?= render_metric_chart('Ruch: ' . $busy[0]['name'] . ' (Mb/s)', 'network_device', $id, [netdev_iface_metric('rx', $busy[0]['name']) => 'odbiór (rx)', netdev_iface_metric('tx', $busy[0]['name']) => 'wysyłanie (tx)'], 'Mb/s', null) ?>
+                <?= render_metric_chart(t('Ruch: {name} (Mb/s)', ['name' => $busy[0]['name']]), 'network_device', $id, [netdev_iface_metric('rx', $busy[0]['name']) => t('odbiór (rx)'), netdev_iface_metric('tx', $busy[0]['name']) => t('wysyłanie (tx)')], 'Mb/s', null) ?>
             <?php endif; ?>
         </div>
     </div>
@@ -1118,7 +1118,7 @@ function netdev_faceplate_state(array $iface): string
     return $status === '' ? 'unk' : 'down';
 }
 
-/** Prefiks nazwy portu z literami i numerem: Fa0/1 → fa, Gi0/1 → gi, ether1 → ether. Nazwy-etykiety (np. "1.Garaz") → '' (jedna grupa). */
+/** Prefiks nazwy portu z literami i numerem: Fa0/1 → fa, Gi0/1 → gi, ether1 → ether. Nazwy-etykiety (np. "1.Biuro") → '' (jedna grupa). */
 function netdev_faceplate_prefix(string $name): string
 {
     return preg_match('/^([A-Za-z]+)[\d\/.:-]+$/', $name, $m) ? mb_strtolower($m[1]) : '';
@@ -1148,7 +1148,7 @@ function netdev_faceplate_vlan_chip(int $tag): string
 function netdev_faceplate_tip(array $iface, array $vlans): string
 {
     $modes = $vlans[$iface['name']] ?? [];
-    $labels = ['access' => 'access', 'untagged' => 'untagged', 'native' => 'natywny', 'svi' => 'SVI', 'subinterface' => 'subinterfejs', 'tagged' => 'tagowane'];
+    $labels = ['access' => 'access', 'untagged' => 'untagged', 'native' => t('natywny'), 'svi' => 'SVI', 'subinterface' => t('subinterfejs'), 'tagged' => t('tagowane')];
     $vlanRows = '';
     foreach ($labels as $mode => $label) {
         if (empty($modes[$mode])) {
@@ -1161,26 +1161,26 @@ function netdev_faceplate_tip(array $iface, array $vlans): string
         $vlanRows = '<div class="fp-tip-row"><span class="fp-tip-k">access</span><span class="fp-chips">' . netdev_faceplate_vlan_chip((int) $iface['access_vlan']) . '</span></div>';
     }
     if ($vlanRows === '') {
-        $vlanRows = '<div class="fp-tip-row"><span class="fp-tip-k">VLANy</span><span class="text-muted">brak danych</span></div>';
+        $vlanRows = '<div class="fp-tip-row"><span class="fp-tip-k">VLANy</span><span class="text-muted">' . te('brak danych') . '</span></div>';
     }
     $ip = trim((string) ($iface['ip_address'] ?? ''));
     $net = trim((string) ($iface['network_name'] ?? '') . (!empty($iface['cidr']) ? ' (' . $iface['cidr'] . ')' : ''));
     $rx = netdev_rate_label($iface['rx_bps'] ?? null);
     $tx = netdev_rate_label($iface['tx_bps'] ?? null);
     $status = netdev_faceplate_state($iface);
-    $statusText = ['up' => 'aktywny', 'off' => 'wyłączony', 'down' => 'nieaktywny', 'unk' => 'brak danych'][$status];
+    $statusText = ['up' => t('aktywny'), 'off' => t('wyłączony'), 'down' => t('nieaktywny'), 'unk' => t('brak danych')][$status];
     ob_start();
     ?>
     <div class="fp-tip-title"><code><?= e((string) $iface['name']) ?></code> <span class="fp-tip-state is-<?= e($status) ?>"><?= e($statusText) ?></span></div>
-    <div class="fp-tip-row"><span class="fp-tip-k">Tryb</span><span><?= e(netdev_mode_label((string) $iface['mode'])) ?><?= !empty($iface['iface_type']) ? ' · ' . e((string) $iface['iface_type']) : '' ?></span></div>
-    <div class="fp-tip-row"><span class="fp-tip-k">Adres IP</span><span><?= $ip !== '' ? e($ip) : '<span class="text-muted">brak</span>' ?><?= $net !== '' ? ' <span class="text-muted small">· ' . e($net) . '</span>' : '' ?></span></div>
-    <div class="fp-tip-row"><span class="fp-tip-k">MAC</span><span><?= !empty($iface['mac_address']) ? e((string) $iface['mac_address']) : '<span class="text-muted">brak</span>' ?></span></div>
+    <div class="fp-tip-row"><span class="fp-tip-k"><?= te('Tryb') ?></span><span><?= e(netdev_mode_label((string) $iface['mode'])) ?><?= !empty($iface['iface_type']) ? ' · ' . e((string) $iface['iface_type']) : '' ?></span></div>
+    <div class="fp-tip-row"><span class="fp-tip-k"><?= te('Adres IP') ?></span><span><?= $ip !== '' ? e($ip) : '<span class="text-muted">' . te('brak') . '</span>' ?><?= $net !== '' ? ' <span class="text-muted small">· ' . e($net) . '</span>' : '' ?></span></div>
+    <div class="fp-tip-row"><span class="fp-tip-k">MAC</span><span><?= !empty($iface['mac_address']) ? e((string) $iface['mac_address']) : '<span class="text-muted">' . te('brak') . '</span>' ?></span></div>
     <?= $vlanRows ?>
-    <div class="fp-tip-row"><span class="fp-tip-k">Ruch</span><span>rx <?= e($rx) ?> · tx <?= e($tx) ?></span></div>
+    <div class="fp-tip-row"><span class="fp-tip-k"><?= te('Ruch') ?></span><span><?= te('rx') ?> <?= e($rx) ?> · <?= te('tx') ?> <?= e($tx) ?></span></div>
     <?php if (trim((string) ($iface['description'] ?? '')) !== ''): ?>
-        <div class="fp-tip-row"><span class="fp-tip-k">Opis</span><span><?= e((string) $iface['description']) ?></span></div>
+        <div class="fp-tip-row"><span class="fp-tip-k"><?= te('Opis') ?></span><span><?= e((string) $iface['description']) ?></span></div>
     <?php endif; ?>
-    <div class="fp-tip-foot"><a href="<?= e(entity_url('network_device_interfaces', (int) $iface['id'])) ?>">Otwórz interfejs <i class="fas fa-arrow-right"></i></a></div>
+    <div class="fp-tip-foot"><a href="<?= e(entity_url('network_device_interfaces', (int) $iface['id'])) ?>"><?= te('Otwórz interfejs') ?> <i class="fas fa-arrow-right"></i></a></div>
     <?php
     return (string) ob_get_clean();
 }
@@ -1356,7 +1356,7 @@ function netdev_faceplate_svg(array $eth, array $uplinks, array $wifi, callable 
         $svg .= '<line class="fp-divider" x1="' . $divX . '" y1="' . ($top - 12) . '" x2="' . $divX . '" y2="' . ($height - 2) . '"/>';
     }
     // Stała skala na ekranie (1 jednostka = 1,3 px), żeby porty i czcionki miały zawsze ten sam rozmiar.
-    return '<svg class="fp-svg" viewBox="0 0 ' . $width . ' ' . $height . '" style="width: ' . round($width * 1.3, 1) . 'px" role="img" aria-label="Porty urządzenia">' . $svg . '</svg>';
+    return '<svg class="fp-svg" viewBox="0 0 ' . $width . ' ' . $height . '" style="width: ' . round($width * 1.3, 1) . 'px" role="img" aria-label="' . te('Porty urządzenia') . '">' . $svg . '</svg>';
 }
 
 /**
@@ -1414,12 +1414,12 @@ function netdev_render_faceplate(array $device): string
     };
 
     $sideItems = array_merge($groups['mgmt'], $groups['usb']);
-    $sideHtml = $sideItems ? '<div class="fp-side"><div class="fp-block-label">Konsola / USB</div><div class="fp-chips">' . implode('', array_map(fn ($i) => $chip($i), $sideItems)) . '</div></div>' : '';
-    $virtualHtml = $groups['virtual'] ? '<div class="fp-virtual"><div class="fp-block-label">Interfejsy logiczne (VLAN, bond, tunel)</div><div class="fp-chips">' . implode('', array_map(fn ($i) => $chip($i), $groups['virtual'])) . '</div></div>' : '';
+    $sideHtml = $sideItems ? '<div class="fp-side"><div class="fp-block-label">' . te('Konsola / USB') . '</div><div class="fp-chips">' . implode('', array_map(fn ($i) => $chip($i), $sideItems)) . '</div></div>' : '';
+    $virtualHtml = $groups['virtual'] ? '<div class="fp-virtual"><div class="fp-block-label">' . te('Interfejsy logiczne (VLAN, bond, tunel)') . '</div><div class="fp-chips">' . implode('', array_map(fn ($i) => $chip($i), $groups['virtual'])) . '</div></div>' : '';
 
     $physical = array_merge($groups['eth'], $groups['sfp']);
     $upCount = count(array_filter($physical, fn ($i) => netdev_faceplate_state($i) === 'up'));
-    $vendor = trim((string) ($device['vendor'] ?? '')) ?: 'Urządzenie';
+    $vendor = trim((string) ($device['vendor'] ?? '')) ?: t('Urządzenie');
     $model = trim((string) ($device['model'] ?? ''));
     $typeLabels = ['switch' => 'switch', 'router' => 'router', 'firewall' => 'firewall'];
     $brand = netdev_faceplate_brand_color((string) ($device['vendor'] ?? ''));
@@ -1431,15 +1431,15 @@ function netdev_render_faceplate(array $device): string
             <span class="fp-screw fp-screw-l"></span><span class="fp-screw fp-screw-r"></span>
             <div class="fp-head">
                 <span class="fp-brand"><?= e(mb_strtoupper(mb_strimwidth($vendor, 0, 18, '…'))) ?></span>
-                <span class="fp-model"><?= e($model !== '' ? $model : 'bez modelu') ?><span><?= e($typeLabels[$device['type']] ?? (string) $device['type']) ?></span></span>
-                <span class="fp-stat"><b><?= $upCount ?></b> / <?= count($physical) ?> portów aktywnych</span>
+                <span class="fp-model"><?= e($model !== '' ? $model : t('bez modelu')) ?><span><?= e($typeLabels[$device['type']] ?? (string) $device['type']) ?></span></span>
+                <span class="fp-stat"><b><?= $upCount ?></b> / <?= count($physical) ?> <?= te('portów aktywnych') ?></span>
             </div>
             <?php if ($svg !== ''): ?>
                 <div class="fp-face"><?= $svg ?></div>
             <?php endif; ?>
             <?= $sideHtml ?>
         </div>
-        <div class="fp-foot"><i class="fas fa-info-circle mr-1"></i>Podgląd poglądowy: układ i wygląd portów są uproszczone i mogą różnić się od prawdziwego urządzenia. Stan z ostatniego skanu. Najedź na port, żeby zobaczyć interfejs, adresy i VLANy.</div>
+        <div class="fp-foot"><i class="fas fa-info-circle mr-1"></i><?= te('Podgląd poglądowy: układ i wygląd portów są uproszczone i mogą różnić się od prawdziwego urządzenia. Stan z ostatniego skanu. Najedź na port, żeby zobaczyć interfejs, adresy i VLANy.') ?></div>
         <?= $virtualHtml ?>
     </div>
     <?= $tips ?>
@@ -1501,11 +1501,11 @@ function netdev_interface_facts(array $row): string
     $device = !empty($row['network_device_id']) ? netdev_context((int) $row['network_device_id']) : null;
     $hardware = $device ? trim((string) ($device['vendor'] ?? '') . ' ' . (string) ($device['model'] ?? '')) : '';
     return '<div class="mb-3">' . render_facts([
-        'Nazwa na urządzeniu' => '<code>' . e((string) $row['name']) . '</code>',
-        'Urządzenie' => $device ? entity_link('network_devices', (int) $device['id'], $device['name']) : '',
-        'Sprzęt' => $hardware !== '' ? e($hardware) : '',
-        'Adres IP' => !empty($row['ip_address']) ? ip_link($row['ip_address']) : '',
-        'Rodzaj' => !empty($row['iface_type']) ? e((string) $row['iface_type']) : '',
+        t('Nazwa na urządzeniu') => '<code>' . e((string) $row['name']) . '</code>',
+        t('Urządzenie') => $device ? entity_link('network_devices', (int) $device['id'], $device['name']) : '',
+        t('Sprzęt') => $hardware !== '' ? e($hardware) : '',
+        t('Adres IP') => !empty($row['ip_address']) ? ip_link($row['ip_address']) : '',
+        t('Rodzaj') => !empty($row['iface_type']) ? e((string) $row['iface_type']) : '',
     ]) . '</div>';
 }
 
@@ -1519,13 +1519,13 @@ function netdev_render_interfaces(array $device): string
     ?>
     <div class="table-responsive">
         <table class="table table-sm table-hover mb-0 sysmon-data-table" data-page-size="50">
-            <thead><tr><th>Port fizyczny</th><th>Interfejs</th><th>Status</th><th>Tryb</th><th>VLANy</th><th>Adres IP</th><th>Odbiór (rx)</th><th>Wysyłanie (tx)</th><th>MAC</th><th>Opis</th></tr></thead>
+            <thead><tr><th><?= te('Port fizyczny') ?></th><th><?= te('Interfejs') ?></th><th><?= te('Status') ?></th><th><?= te('Tryb') ?></th><th><?= te('VLANy') ?></th><th><?= te('Adres IP') ?></th><th><?= te('Odbiór (rx)') ?></th><th><?= te('Wysyłanie (tx)') ?></th><th>MAC</th><th><?= te('Opis') ?></th></tr></thead>
             <tbody>
             <?php foreach ($device['interfaces'] as $iface): ?>
                 <tr>
                     <td><code><?= e(trim((string) ($iface['default_name'] ?? '')) !== '' ? (string) $iface['default_name'] : (string) $iface['name']) ?></code></td>
                     <td><a href="<?= e(entity_url('network_device_interfaces', (int) $iface['id'])) ?>"><code><?= e($iface['name']) ?></code></a><?= !empty($iface['iface_type']) ? '<br><span class="text-muted small">' . e($iface['iface_type']) . '</span>' : '' ?></td>
-                    <td><?= netdev_status_badge($iface['status'] ?? '') ?></td>
+                    <td><?= netdev_status_badge($iface['status'] ?? '') ?> <?= monitor_bell('network_devices', (int) $device['id'], 'i:' . $iface['id'] . ':status') ?></td>
                     <td><?= e(netdev_mode_label((string) $iface['mode'])) ?></td>
                     <td class="text-wrap" style="max-width: 320px"><?= netdev_render_iface_vlans($iface, $vlans) ?></td>
                     <td><?= ip_link($iface['ip_address']) ?></td>
@@ -1538,7 +1538,7 @@ function netdev_render_interfaces(array $device): string
             </tbody>
         </table>
     </div>
-    <p class="text-muted small mt-2 mb-0">Prędkości rx/tx to średnia z okresu między dwoma ostatnimi skanami (albo średnia podana przez urządzenie). Kliknij interfejs, żeby zobaczyć wykres ruchu i urządzenia widziane na porcie.</p>
+    <p class="text-muted small mt-2 mb-0"><?= te('Prędkości rx/tx to średnia z okresu między dwoma ostatnimi skanami (albo średnia podana przez urządzenie). Kliknij interfejs, żeby zobaczyć wykres ruchu i urządzenia widziane na porcie.') ?></p>
     <?php
     return (string) ob_get_clean();
 }
@@ -1554,7 +1554,7 @@ function netdev_route_destination(string $dst): string
         }
     }
     if ($dst === '0.0.0.0/0') {
-        return '<code>0.0.0.0/0</code> <span class="badge badge-info">domyślna</span>';
+        return '<code>0.0.0.0/0</code> <span class="badge badge-info">' . te('domyślna') . '</span>';
     }
     if (isset($byCidr[$dst])) {
         return '<a href="' . e(entity_url('networks', (int) $byCidr[$dst]['id'], 'network-members')) . '"><code>' . e($dst) . '</code></a> <span class="text-muted small">' . e($byCidr[$dst]['name']) . '</span>';
@@ -1575,9 +1575,9 @@ function netdev_render_routing(array $device): string
     ob_start();
     ?>
     <?php if ($vrfs): ?>
-        <h6>VRF / tablice routingu</h6>
+        <h6><?= te('VRF / tablice routingu') ?></h6>
         <div class="table-responsive mb-3"><table class="table table-sm mb-0">
-            <thead><tr><th>VRF</th><th>RD</th><th>Interfejsy</th></tr></thead>
+            <thead><tr><th>VRF</th><th>RD</th><th><?= te('Interfejsy') ?></th></tr></thead>
             <tbody>
             <?php foreach ($vrfs as $vrf): ?>
                 <tr><td><strong><?= e($vrf['name']) ?></strong></td><td><?= e($vrf['rd'] ?? '') ?></td><td class="text-wrap"><?= e(implode(', ', $vrf['interfaces'] ?? [])) ?></td></tr>
@@ -1588,7 +1588,7 @@ function netdev_render_routing(array $device): string
     <?php if ($routes): ?>
         <div class="table-responsive">
             <table class="table table-sm table-hover mb-0 sysmon-data-table" data-page-size="50">
-                <thead><tr><th>Cel</th><th>Brama</th><th>Interfejs</th><th>Typ</th><th>Dystans</th><th>Tablica / VRF</th><th>Stan</th><th>Opis</th></tr></thead>
+                <thead><tr><th><?= te('Cel') ?></th><th><?= te('Brama') ?></th><th><?= te('Interfejs') ?></th><th><?= te('Typ') ?></th><th><?= te('Dystans') ?></th><th><?= te('Tablica / VRF') ?></th><th><?= te('Stan') ?></th><th><?= te('Opis') ?></th></tr></thead>
                 <tbody>
                 <?php foreach ($routes as $route): ?>
                     <tr class="<?= empty($route['active']) ? 'text-muted' : '' ?>">
@@ -1598,14 +1598,14 @@ function netdev_render_routing(array $device): string
                         <td><?= badge((string) $route['protocol'], $protoClass[$route['protocol']] ?? 'secondary') ?></td>
                         <td><?= e((string) $route['distance']) ?></td>
                         <td><?= e((string) $route['table']) ?></td>
-                        <td><?= !empty($route['disabled']) ? badge('wyłączona', 'light border') : (!empty($route['active']) ? badge('aktywna', 'success') : badge('nieaktywna', 'secondary')) ?></td>
+                        <td><?= !empty($route['disabled']) ? badge(t('wyłączona'), 'light border') : (!empty($route['active']) ? badge(t('aktywna'), 'success') : badge(t('nieaktywna'), 'secondary')) ?></td>
                         <td class="text-wrap"><?= e((string) ($route['comment'] ?? '')) ?></td>
                     </tr>
                 <?php endforeach; ?>
                 </tbody>
             </table>
         </div>
-        <?php if (count($routes) >= NETDEV_MAX_ROUTES): ?><p class="text-muted small mt-2 mb-0">Pokazano pierwsze <?= NETDEV_MAX_ROUTES ?> tras.</p><?php endif; ?>
+        <?php if (count($routes) >= NETDEV_MAX_ROUTES): ?><p class="text-muted small mt-2 mb-0"><?= te('Pokazano pierwsze') ?> <?= NETDEV_MAX_ROUTES ?> <?= te('tras.') ?></p><?php endif; ?>
     <?php endif; ?>
     <?php
     return (string) ob_get_clean() . $rules;
@@ -1621,7 +1621,7 @@ function netdev_render_tunnels(array $device): string
     ?>
     <div class="table-responsive">
         <table class="table table-sm table-hover mb-0">
-            <thead><tr><th>Rodzaj</th><th>Nazwa</th><th>Zdalny koniec</th><th>Lokalnie / sieci</th><th>Stan</th><th>Szczegóły</th></tr></thead>
+            <thead><tr><th><?= te('Rodzaj') ?></th><th><?= te('Nazwa') ?></th><th><?= te('Zdalny koniec') ?></th><th><?= te('Lokalnie / sieci') ?></th><th><?= te('Stan') ?></th><th><?= te('Szczegóły') ?></th></tr></thead>
             <tbody>
             <?php foreach ($tunnels as $tunnel): ?>
                 <?php $remoteIp = explode(':', explode('/', (string) $tunnel['remote'])[0])[0]; ?>
@@ -1637,7 +1637,7 @@ function netdev_render_tunnels(array $device): string
             </tbody>
         </table>
     </div>
-    <p class="text-muted small mt-2 mb-0">Klucze prywatne, PSK i hasła nie są zbierane.</p>
+    <p class="text-muted small mt-2 mb-0"><?= te('Klucze prywatne, PSK i hasła nie są zbierane.') ?></p>
     <?php
     return (string) ob_get_clean();
 }
@@ -1653,7 +1653,7 @@ function netdev_render_bonds(array $device): string
     ?>
     <div class="table-responsive">
         <table class="table table-sm mb-0">
-            <thead><tr><th>Agregacja</th><th>Tryb</th><th>Porty składowe</th><th>Stan</th><th>Szczegóły</th></tr></thead>
+            <thead><tr><th><?= te('Agregacja') ?></th><th><?= te('Tryb') ?></th><th><?= te('Porty składowe') ?></th><th><?= te('Stan') ?></th><th><?= te('Szczegóły') ?></th></tr></thead>
             <tbody>
             <?php foreach ($bonds as $bond): ?>
                 <tr>
@@ -1682,7 +1682,7 @@ function netdev_render_services(array $device): string
     ?>
     <div class="table-responsive">
         <table class="table table-sm mb-0">
-            <thead><tr><th>Usługa</th><th>Port</th><th>Stan</th><th>Dostęp z</th><th>Link</th></tr></thead>
+            <thead><tr><th><?= te('Usługa') ?></th><th><?= te('Port') ?></th><th><?= te('Stan') ?></th><th><?= te('Dostęp z') ?></th><th><?= te('Link') ?></th></tr></thead>
             <tbody>
             <?php foreach ($services as $service): ?>
                 <?php
@@ -1702,8 +1702,8 @@ function netdev_render_services(array $device): string
                 <tr class="<?= empty($service['enabled']) ? 'text-muted' : '' ?>">
                     <td><strong><?= e((string) $service['name']) ?></strong></td>
                     <td><?= e($port) ?><?= $port !== '' ? '/' . e((string) ($service['protocol'] ?? 'tcp')) : '' ?></td>
-                    <td><?= !empty($service['enabled']) ? badge('włączona', 'success') : badge('wyłączona', 'light border') ?></td>
-                    <td class="text-wrap"><?= e((string) ($service['allowed_from'] ?? '')) ?: '<span class="text-muted small">bez ograniczeń</span>' ?></td>
+                    <td><?= !empty($service['enabled']) ? badge(t('włączona'), 'success') : badge(t('wyłączona'), 'light border') ?></td>
+                    <td class="text-wrap"><?= e((string) ($service['allowed_from'] ?? '')) ?: '<span class="text-muted small">' . te('bez ograniczeń') . '</span>' ?></td>
                     <td><?= $link !== '' ? '<a href="' . e($link) . '" target="_blank" rel="noopener noreferrer">' . e($link) . '</a>' : '' ?></td>
                 </tr>
             <?php endforeach; ?>
@@ -1723,8 +1723,8 @@ function netdev_render_config(array $device): string
     ob_start();
     ?>
     <div class="d-flex flex-wrap justify-content-between align-items-center mb-2">
-        <div class="text-muted small"><i class="far fa-clock mr-1"></i>Zrzut konfiguracji z: <strong><?= e((string) $device['config_dump_at']) ?></strong> · <?= e(format_bytes_short(strlen($dump)) ?: strlen($dump) . ' B') ?> · <?= substr_count($dump, "\n") + 1 ?> linii</div>
-        <div class="text-muted small">Wartości wrażliwe są ukrywane przez urządzenie (MikroTik) albo zapisane jako hash (Cisco/FortiGate).</div>
+        <div class="text-muted small"><i class="far fa-clock mr-1"></i><?= te('Zrzut konfiguracji z:') ?> <strong><?= e((string) $device['config_dump_at']) ?></strong> · <?= e(format_bytes_short(strlen($dump)) ?: strlen($dump) . ' B') ?> · <?= substr_count($dump, "\n") + 1 ?> <?= te('linii') ?></div>
+        <div class="text-muted small"><?= te('Wartości wrażliwe są ukrywane przez urządzenie (MikroTik) albo zapisane jako hash (Cisco/FortiGate).') ?></div>
     </div>
     <pre class="code-box mb-0" style="max-height: 640px; overflow: auto; white-space: pre; font-size: .8rem"><?= e($dump) ?></pre>
     <?php
@@ -1743,15 +1743,17 @@ function netdev_known_endpoints(): array
     $pdo = db();
     $byMac = [];
     $byIp = [];
-    $put = function (?string $mac, ?string $ip, string $type, int $id, ?string $label, string $via) use (&$byMac, &$byIp) {
+    $allByIp = [];
+    $put = function (?string $mac, ?string $ip, string $type, int $id, ?string $label, string $via) use (&$byMac, &$byIp, &$allByIp) {
         $element = ['type' => $type, 'id' => $id, 'label' => (string) $label, 'via' => $via];
         $mac = netdev_mac($mac);
         if ($mac !== '' && !isset($byMac[$mac])) {
             $byMac[$mac] = $element;
         }
         $ip = trim(explode('/', (string) $ip)[0]);
-        if ($ip !== '' && !isset($byIp[$ip]) && filter_var($ip, FILTER_VALIDATE_IP)) {
-            $byIp[$ip] = $element;
+        if ($ip !== '' && filter_var($ip, FILTER_VALIDATE_IP)) {
+            $allByIp[$ip][$type . ':' . $id] ??= $element;   // ten sam adres może być w kilku sieciach
+            $byIp[$ip] ??= $element;
         }
     };
 
@@ -1770,10 +1772,10 @@ function netdev_known_endpoints(): array
         $put($r['mac_address'], $r['ip_address'], 'physical_servers', (int) $r['id'], $r['hostname'], (string) $r['interface_name']);
     }
     foreach ($pdo->query('SELECT id, hostname, management_ip FROM physical_servers') as $r) {
-        $put(null, $r['management_ip'], 'physical_servers', (int) $r['id'], $r['hostname'], 'IP zarządzania');
+        $put(null, $r['management_ip'], 'physical_servers', (int) $r['id'], $r['hostname'], t('IP zarządzania'));
     }
     foreach ($pdo->query('SELECT id, name, management_ip, inventory_json FROM hypervisors') as $r) {
-        $put(null, $r['management_ip'], 'hypervisors', (int) $r['id'], $r['name'], 'IP zarządzania');
+        $put(null, $r['management_ip'], 'hypervisors', (int) $r['id'], $r['name'], t('IP zarządzania'));
         $inv = !empty($r['inventory_json']) ? (json_decode((string) $r['inventory_json'], true) ?: []) : [];
         foreach (array_merge($inv['pnics'] ?? [], $inv['vmkernel'] ?? []) as $nic) {
             $put($nic['mac'] ?? '', $nic['ip'] ?? '', 'hypervisors', (int) $r['id'], $r['name'], (string) ($nic['name'] ?? ''));
@@ -1783,9 +1785,9 @@ function netdev_known_endpoints(): array
         $put($r['mac_address'], $r['ip_address'], 'network_devices', (int) $r['id'], $r['name'], (string) $r['iface']);
     }
     foreach ($pdo->query('SELECT id, name, management_ip FROM network_devices') as $r) {
-        $put(null, $r['management_ip'], 'network_devices', (int) $r['id'], $r['name'], 'IP zarządzania');
+        $put(null, $r['management_ip'], 'network_devices', (int) $r['id'], $r['name'], t('IP zarządzania'));
     }
-    return $cache = ['mac' => $byMac, 'ip' => $byIp];
+    return $cache = ['mac' => $byMac, 'ip' => $byIp, 'ips' => $allByIp];
 }
 
 /**
@@ -1873,12 +1875,12 @@ function netdev_neighbor_rows(array $device): array
     }
 
     $known = netdev_known_endpoints();
+    $nets = host_net_of_device((int) $device['id']);
     foreach ($rows as &$row) {
         $row['element'] = $row['mac'] !== '' ? ($known['mac'][$row['mac']] ?? null) : null;
         if (!$row['element']) {
             foreach ($row['ips'] as $ip) {
-                if (isset($known['ip'][$ip])) {
-                    $row['element'] = $known['ip'][$ip];
+                if ($row['element'] = host_net_element_for_ip((string) $ip, (string) end($nets))) {
                     break;
                 }
             }
@@ -1887,7 +1889,7 @@ function netdev_neighbor_rows(array $device): array
         $row['discovered'] = null;
         if (function_exists('discovery_host_for_ip')) {
             foreach ($row['ips'] as $ip) {
-                if ($host = discovery_host_for_ip($ip)) {
+                if ($host = discovery_host_for_ip((string) $ip, $nets, (string) $row['mac'])) {
                     $row['discovered'] = $host;
                     break;
                 }
@@ -1916,7 +1918,7 @@ function netdev_render_neighbor_table(array $rows, array $ifaceIds, ?string $onl
     ?>
     <div class="table-responsive">
         <table class="table table-sm table-hover mb-0 sysmon-data-table" data-page-size="50">
-            <thead><tr><th>Adres IP</th><th>Nazwa hosta</th><th>Odpowiada</th><th>System / rodzaj</th><th>MAC</th><th>Port</th><th>VLAN</th><th>Element w ewidencji</th><th>Źródło</th></tr></thead>
+            <thead><tr><th><?= te('Adres IP') ?></th><th><?= te('Nazwa hosta') ?></th><th><?= te('Odpowiada') ?></th><th><?= te('System / rodzaj') ?></th><th>MAC</th><th><?= te('Port') ?></th><th>VLAN</th><th><?= te('Element w ewidencji') ?></th><th><?= te('Źródło') ?></th></tr></thead>
             <tbody>
             <?php foreach ($rows as $row): ?>
                 <?php
@@ -1924,26 +1926,26 @@ function netdev_render_neighbor_table(array $rows, array $ifaceIds, ?string $onl
                 $otherNames = [];
                 foreach ($row['names'] ?? [] as $n) {
                     if ($n['name'] !== $row['hostname']) {
-                        $otherNames[] = $n['name'] . ' (' . $n['source'] . ')';
+                        $otherNames[] = $n['name'] . ' (' . td((string) $n['source']) . ')';
                     }
                 }
                 ?>
                 <tr>
                     <td><?php foreach ($row['ips'] as $ip): ?><div><?= ip_link($ip, false) ?></div><?php endforeach; ?></td>
                     <td class="text-wrap">
-                        <?php if ($row['hostname'] !== ''): ?><strong><?= e($row['hostname']) ?></strong> <span class="badge badge-light border font-weight-normal"><?= e($row['hostname_source'] ?: 'DHCP') ?></span><?php else: ?><span class="text-muted">brak nazwy</span><?php endif; ?>
+                        <?php if ($row['hostname'] !== ''): ?><strong><?= e($row['hostname']) ?></strong> <span class="badge badge-light border font-weight-normal"><?= e(td($row['hostname_source'] ?: 'DHCP')) ?></span><?php else: ?><span class="text-muted"><?= te('brak nazwy') ?></span><?php endif; ?>
                         <?php if ($otherNames): ?><br><span class="small"><?= e(implode(' · ', $otherNames)) ?></span><?php endif; ?>
                         <?php if ($row['extra']): ?><br><span class="text-muted small"><?= e(implode(' · ', array_unique(array_filter($row['extra'])))) ?></span><?php endif; ?>
                     </td>
                     <td class="text-nowrap"><?= function_exists('discovery_ping_badge') ? discovery_ping_badge($host) : '' ?></td>
                     <td class="text-wrap">
                         <?php if ($host && ($host['os_guess'] || $host['device_kind'])): ?>
-                            <?= e(trim(($kinds[$host['device_kind']] ?? (string) $host['device_kind']) . ($host['os_guess'] && $host['os_guess'] !== ($kinds[$host['device_kind']] ?? '') ? ' · ' . $host['os_guess'] : ''), ' ·')) ?>
+                            <?= e(trim(($kinds[$host['device_kind']] ?? (string) $host['device_kind']) . ($host['os_guess'] && $host['os_guess'] !== ($kinds[$host['device_kind']] ?? '') ? ' · ' . td($host['os_guess']) : ''), ' ·')) ?>
                             <?= discovery_confidence_badge($host) ?>
                         <?php endif; ?>
-                        <?php if ($host): ?><a class="small ml-1" href="index.php?page=discovery&host=<?= (int) $host['id'] ?>#host-form" title="Szczegóły, porty, potwierdzenie"><i class="fas fa-search-plus"></i></a><?php endif; ?>
+                        <?php if ($host): ?><a class="small ml-1" href="index.php?page=discovery&host=<?= (int) $host['id'] ?>#host-form" title="<?= te('Szczegóły, porty, potwierdzenie') ?>"><i class="fas fa-search-plus"></i></a><?php endif; ?>
                     </td>
-                    <td><code><?= e($row['mac']) ?></code><?= $host && $host['vendor'] ? '<br><span class="text-muted small">' . e($host['vendor']) . '</span>' : '' ?></td>
+                    <td><code><?= e($row['mac']) ?></code><?= $host && $host['vendor'] ? '<br><span class="text-muted small">' . e(td($host['vendor'])) . '</span>' : '' ?></td>
                     <td>
                         <?php foreach ($row['ports'] as $port): ?>
                             <?php if ($onlyPort !== null && $port !== $onlyPort) { continue; } ?>
@@ -1958,10 +1960,10 @@ function netdev_render_neighbor_table(array $rows, array $ifaceIds, ?string $onl
                         <?php elseif ($host && $host['entity_type'] && $host['entity_id']): ?>
                             <?= entity_link($host['entity_type'], (int) $host['entity_id']) ?>
                         <?php elseif ($host && $host['status'] === 'ignored'): ?>
-                            <span class="badge badge-light border">zignorowany</span>
+                            <span class="badge badge-light border"><?= te('zignorowany') ?></span>
                         <?php else: ?>
-                            <span class="badge badge-light border">nieznane</span>
-                            <?php if ($host): ?><a class="small" href="index.php?page=discovery&host=<?= (int) $host['id'] ?>#host-form">opisz</a><?php endif; ?>
+                            <span class="badge badge-light border"><?= te('nieznane') ?></span>
+                            <?php if ($host): ?><a class="small" href="index.php?page=discovery&host=<?= (int) $host['id'] ?>#host-form"><?= te('opisz') ?></a><?php endif; ?>
                         <?php endif; ?>
                     </td>
                     <td class="text-muted small"><?= e(implode(', ', $row['sources'])) ?></td>
@@ -1984,12 +1986,12 @@ function netdev_render_neighbors(array $device, array $rows): string
     ob_start();
     ?>
     <div class="row">
-        <?= render_stat_tile('Wykryte hosty', (string) count($rows), 'ARP + DHCP + tablica MAC + sąsiedzi', 'col-lg-3 col-sm-6') ?>
-        <?= render_stat_tile('Rozpoznane', $knownCount . ' <small class="text-muted">/ ' . count($rows) . '</small>', 'dopasowane po MAC albo IP do ewidencji', 'col-lg-3 col-sm-6') ?>
-        <?= render_stat_tile('Nieznane', (string) (count($rows) - $knownCount), 'brak w ewidencji - do opisania', 'col-lg-3 col-sm-6') ?>
-        <?= render_stat_tile('Odpowiada na ping', (string) count(array_filter($rows, fn ($r) => !empty($r['discovered']) && (int) $r['discovered']['last_ping_ok'] === 1)), 'sprawdzane z tego urządzenia przy każdym skanie', 'col-lg-3 col-sm-6') ?>
+        <?= render_stat_tile(t('Wykryte hosty'), (string) count($rows), t('ARP + DHCP + tablica MAC + sąsiedzi'), 'col-lg-3 col-sm-6') ?>
+        <?= render_stat_tile(t('Rozpoznane'), $knownCount . ' <small class="text-muted">/ ' . count($rows) . '</small>', t('dopasowane po MAC albo IP do ewidencji'), 'col-lg-3 col-sm-6') ?>
+        <?= render_stat_tile(t('Nieznane'), (string) (count($rows) - $knownCount), t('brak w ewidencji - do opisania'), 'col-lg-3 col-sm-6') ?>
+        <?= render_stat_tile(t('Odpowiada na ping'), (string) count(array_filter($rows, fn ($r) => !empty($r['discovered']) && (int) $r['discovered']['last_ping_ok'] === 1)), t('sprawdzane z tego urządzenia przy każdym skanie'), 'col-lg-3 col-sm-6') ?>
     </div>
-    <p class="small text-muted"><i class="fas fa-info-circle mr-1"></i>Nazwy pochodzą z dzierżaw DHCP, statycznych wpisów DNS, opisów w routerze i protokołów sąsiedztwa. System i rodzaj to wynik skanu otoczenia - <a href="index.php?page=discovery">lista wykrytych hostów</a> pozwala go potwierdzić albo utworzyć element w ewidencji.</p>
+    <p class="small text-muted"><i class="fas fa-info-circle mr-1"></i><?= te('Nazwy pochodzą z dzierżaw DHCP, statycznych wpisów DNS, opisów w routerze i protokołów sąsiedztwa. System i rodzaj to wynik skanu otoczenia') ?> - <a href="index.php?page=discovery"><?= te('lista wykrytych hostów') ?></a> <?= te('pozwala go potwierdzić albo utworzyć element w ewidencji.') ?></p>
     <?= netdev_render_neighbor_table($rows, $ifaceIds) ?>
     <?php
     return (string) ob_get_clean();
@@ -2025,30 +2027,30 @@ function netdev_interface_detail(int $interfaceId): string
             $bondOf = $bond['name'];
         }
     }
-    $chart = render_metric_chart('Ruch na interfejsie (Mb/s)', 'network_device', $deviceId, [netdev_iface_metric('rx', $name) => 'odbiór (rx)', netdev_iface_metric('tx', $name) => 'wysyłanie (tx)'], 'Mb/s', null);
+    $chart = render_metric_chart(t('Ruch na interfejsie (Mb/s)'), 'network_device', $deviceId, [netdev_iface_metric('rx', $name) => t('odbiór (rx)'), netdev_iface_metric('tx', $name) => t('wysyłanie (tx)')], 'Mb/s', null);
 
     ob_start();
     ?>
     <div id="interface-detail">
     <div class="row">
-        <?= render_stat_tile('Odbiór (rx)', e(netdev_rate_label($iface['rx_bps'])) ?: '<span class="text-muted">brak danych</span>', $iface['rx_bytes'] !== null ? 'licznik: ' . format_bytes_short($iface['rx_bytes']) : '', 'col-lg-3 col-sm-6') ?>
-        <?= render_stat_tile('Wysyłanie (tx)', e(netdev_rate_label($iface['tx_bps'])) ?: '<span class="text-muted">brak danych</span>', $iface['tx_bytes'] !== null ? 'licznik: ' . format_bytes_short($iface['tx_bytes']) : '', 'col-lg-3 col-sm-6') ?>
-        <?= render_stat_tile('Status', netdev_status_badge($iface['status'] ?? '') ?: '<span class="text-muted">-</span>', netdev_mode_label((string) $iface['mode']), 'col-lg-3 col-sm-6') ?>
-        <?= render_stat_tile('Hosty na porcie', (string) count($onPort), 'z tablicy MAC / ARP urządzenia', 'col-lg-3 col-sm-6') ?>
+        <?= render_stat_tile(t('Odbiór (rx)'), e(netdev_rate_label($iface['rx_bps'])) ?: '<span class="text-muted">' . te('brak danych') . '</span>', $iface['rx_bytes'] !== null ? t('licznik') . ': ' . format_bytes_short($iface['rx_bytes']) : '', 'col-lg-3 col-sm-6') ?>
+        <?= render_stat_tile(t('Wysyłanie (tx)'), e(netdev_rate_label($iface['tx_bps'])) ?: '<span class="text-muted">' . te('brak danych') . '</span>', $iface['tx_bytes'] !== null ? t('licznik') . ': ' . format_bytes_short($iface['tx_bytes']) : '', 'col-lg-3 col-sm-6') ?>
+        <?= render_stat_tile(t('Status'), netdev_status_badge($iface['status'] ?? '') ?: '<span class="text-muted">-</span>', netdev_mode_label((string) $iface['mode']), 'col-lg-3 col-sm-6') ?>
+        <?= render_stat_tile(t('Hosty na porcie'), (string) count($onPort), t('z tablicy MAC / ARP urządzenia'), 'col-lg-3 col-sm-6') ?>
     </div>
     <div class="row">
         <div class="col-lg-5 mb-3">
             <?= render_facts([
-                'Urządzenie' => entity_link('network_devices', $deviceId, $device['name'], 'tab-nd-interfaces'),
-                'Interfejs' => '<code>' . e($name) . '</code>' . (!empty($iface['iface_type']) ? ' <span class="text-muted">' . e($iface['iface_type']) . '</span>' : ''),
-                'Opis' => e((string) ($iface['description'] ?? '')),
-                'Tryb' => e(netdev_mode_label((string) $iface['mode'])),
+                t('Urządzenie') => entity_link('network_devices', $deviceId, $device['name'], 'tab-nd-interfaces'),
+                t('Interfejs') => '<code>' . e($name) . '</code>' . (!empty($iface['iface_type']) ? ' <span class="text-muted">' . e($iface['iface_type']) . '</span>' : ''),
+                t('Opis') => e((string) ($iface['description'] ?? '')),
+                t('Tryb') => e(netdev_mode_label((string) $iface['mode'])),
                 'VLANy' => netdev_render_iface_vlans($iface, $vlans),
-                'Dozwolone na trunku' => $iface['mode'] === 'trunk' ? e((string) $iface['allowed_vlans']) : '',
-                'Adres IP' => ip_link($iface['ip_address']),
+                t('Dozwolone na trunku') => $iface['mode'] === 'trunk' ? e((string) $iface['allowed_vlans']) : '',
+                t('Adres IP') => ip_link($iface['ip_address']),
                 'MAC' => e((string) $iface['mac_address']),
-                'Agregacja' => $bondOf ? 'port składowy <a href="' . e(entity_url('network_device_interfaces', (int) ($ifaceIds[$bondOf] ?? 0))) . '"><code>' . e($bondOf) . '</code></a>' : ($bondMembers ? 'składa się z: ' . e(implode(', ', $bondMembers)) : ''),
-                'Ostatnio widziany' => e((string) ($iface['last_seen_at'] ?? '')),
+                t('Agregacja') => $bondOf ? te('port składowy') . ' <a href="' . e(entity_url('network_device_interfaces', (int) ($ifaceIds[$bondOf] ?? 0))) . '"><code>' . e($bondOf) . '</code></a>' : ($bondMembers ? t('składa się z') . ': ' . e(implode(', ', $bondMembers)) : ''),
+                t('Ostatnio widziany') => e((string) ($iface['last_seen_at'] ?? '')),
             ]) ?>
         </div>
         <div class="col-lg-7">
@@ -2056,12 +2058,12 @@ function netdev_interface_detail(int $interfaceId): string
                 <?= render_range_filter('interface-detail') ?>
                 <?= $chart ?>
             <?php else: ?>
-                <div class="text-muted small border rounded p-3">Brak historii ruchu. Wykres rx/tx pojawi się po dwóch kolejnych skanach urządzenia, które udostępnia liczniki interfejsów.</div>
+                <div class="text-muted small border rounded p-3"><?= te('Brak historii ruchu. Wykres rx/tx pojawi się po dwóch kolejnych skanach urządzenia, które udostępnia liczniki interfejsów.') ?></div>
             <?php endif; ?>
         </div>
     </div>
     <?php if ($onPort): ?>
-        <h6 class="mt-2">Urządzenia widziane na tym porcie</h6>
+        <h6 class="mt-2"><?= te('Urządzenia widziane na tym porcie') ?></h6>
         <?= netdev_render_neighbor_table($onPort, $ifaceIds, $name) ?>
     <?php endif; ?>
     </div>

@@ -12,7 +12,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $entity = (string) ($_POST['entity'] ?? '');
     $back = $entity !== '' ? 'index.php?page=cve&entity=' . urlencode($entity) : $overviewUrl;
     if (!sysmon_csrf_ok($_POST['csrf'] ?? null)) {
-        $_SESSION['software_flash'] = ['danger', 'Sesja formularza wygasła – odśwież stronę i spróbuj ponownie.'];
+        $_SESSION['software_flash'] = ['danger', t('Sesja formularza wygasła – odśwież stronę i spróbuj ponownie.')];
         redirect($back);
     }
     if ($action === 'review' && preg_match('/^([a-z_]+):(\d+)$/', $entity, $m) && isset(versions_types()[$m[1]]) && preg_match('/^(CVE-[\dA-Za-z-]+|EOL)$/', (string) ($_POST['cve_id'] ?? ''))) {
@@ -26,17 +26,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 db()->prepare("DELETE FROM cve_reviews WHERE entity_type = '*' AND cve_id = ?")->execute([(string) $_POST['cve_id']]);
             }
             cve_review_save($m[1], (int) $m[2], (string) $_POST['cve_id'], (string) ($_POST['state'] ?? ''), (string) ($_POST['note'] ?? ''), (string) (current_user_record()['email'] ?? ''), $forAll);
-            $_SESSION['software_flash'] = ['success', 'Zapisano decyzję ' . ($isEol ? 'w sprawie końca wsparcia systemu' : 'dla ' . $_POST['cve_id']) . '.'];
+            $_SESSION['software_flash'] = ['success', t('Zapisano decyzję') . ' ' . ($isEol ? t('w sprawie końca wsparcia systemu') : t('dla') . ' ' . $_POST['cve_id']) . '.'];
         } else {
-            $_SESSION['software_flash'] = ['warning', 'Nie masz prawa edycji tego urządzenia.'];
+            $_SESSION['software_flash'] = ['warning', t('Nie masz prawa edycji tego urządzenia.')];
         }
         redirect($back);
     }
     if ($action === 'sync' && user_has('manage_inventory')) {
         cve_request_sync();
         $_SESSION['software_flash'] = scan_scheduler_alive()
-            ? ['success', 'Pobranie bazy podatności zlecone – harmonogram wykona je w tle (zwykle w ciągu minuty). Odśwież stronę za chwilę.']
-            : ['warning', 'Pobranie zlecone, ale harmonogram skanów nie działa – uruchom kontener sysmon_scheduler albo wykonaj: docker exec sysmon_scheduler php /var/www/app/cli/cve-sync.php'];
+            ? ['success', t('Pobranie bazy podatności zlecone – harmonogram wykona je w tle (zwykle w ciągu minuty). Odśwież stronę za chwilę.')]
+            : ['warning', t('Pobranie zlecone, ale harmonogram skanów nie działa – uruchom kontener sysmon_scheduler albo wykonaj: docker exec sysmon_scheduler php /var/www/app/cli/cve-sync.php')];
         redirect($overviewUrl);
     }
     if ($action === 'settings' && user_is_admin_role()) {
@@ -50,7 +50,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (trim((string) ($_POST['nvd_key'] ?? '')) !== '') {
             setting_set('cve_nvd_key_enc', scan_encrypt(trim((string) $_POST['nvd_key'])));
         }
-        $_SESSION['software_flash'] = ['success', 'Zapisano ustawienia bazy podatności.'];
+        $_SESSION['software_flash'] = ['success', t('Zapisano ustawienia bazy podatności.')];
         redirect($overviewUrl);
     }
     redirect($back);
@@ -59,7 +59,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $view = cve_entity_view((string) ($_GET['entity'] ?? ''));
 if ($view === null) {
     if (isset($_GET['fragment'])) {
-        echo '<p class="text-muted mb-0">Nie znaleziono urządzenia albo nie masz do niego dostępu.</p>';
+        echo '<p class="text-muted mb-0">' . te('Nie znaleziono urządzenia albo nie masz do niego dostępu.') . '</p>';
         return;
     }
     redirect($overviewUrl);
@@ -80,7 +80,7 @@ if (!empty($_SESSION['software_flash'])) {
     $message = '<div class="alert alert-' . e($flashType) . '">' . e($flashText) . '</div>';
 }
 layout_add_style('assets/cve.css?v=20261202-2');
-render_layout('Podatności: ' . $view['name'], $message
-    . '<p><a class="btn btn-sm btn-default" href="' . e(entity_url($view['type'], $view['id'])) . '"><i class="fas fa-chevron-left mr-1"></i>Karta urządzenia</a> '
-    . '<a class="btn btn-sm btn-default" href="' . e($overviewUrl) . '"><i class="fas fa-shield-alt mr-1"></i>Wszystkie podatności</a></p>'
-    . '<div class="card"><div class="card-body">' . $html . '</div></div>', 'software');
+render_layout(t('Podatności') . ': ' . $view['name'], $message
+     . '<p><a class="btn btn-sm btn-default" href="' . e(entity_url($view['type'], $view['id'])) . '"><i class="fas fa-chevron-left mr-1"></i>' . te('Karta urządzenia') . '</a> '
+     . '<a class="btn btn-sm btn-default" href="' . e($overviewUrl) . '"><i class="fas fa-shield-alt mr-1"></i>' . te('Wszystkie podatności') . '</a></p>'
+     . '<div class="card"><div class="card-body">' . $html . '</div></div>', 'software');

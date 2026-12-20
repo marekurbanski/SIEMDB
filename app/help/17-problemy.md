@@ -24,7 +24,7 @@ Zacznij od przycisku **Log** przy urządzeniu w „Agenty skanujące” – zawi
 
 | Odpowiedź | Rozwiązanie |
 |---|---|
-| 401 `unauthorized` | utwórz token z zakresem `ingest` w „API → Tokeny i dziennik” i wpisz go w `SYS_MON_TOKEN` |
+| 401 `unauthorized` | utwórz token z zakresem `ingest` w „Ustawienia → API → Tokeny i dziennik” i wpisz go w `SYS_MON_TOKEN` |
 | 403 `forbidden` | token nie ma zakresu `ingest` |
 | 403 `agent_blocked` | agent został usunięty w panelu – „Odblokuj” na liście zablokowanych agentów |
 | brak odpowiedzi | host nie dosięga portalu; raport zostaje w pliku i można go wgrać ręcznie |

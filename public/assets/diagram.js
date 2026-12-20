@@ -39,7 +39,7 @@ $(function () {
                 id: n.id,
                 x: n.x, y: n.y,
                 label: '<b>' + esc(fitText((n.short ? n.short + ' · ' : '') + n.title, true)) + '</b>' + (n.subtitle ? '\n' + esc(fitText(n.subtitle, false)) : ''),
-                title: (n.kindLabel ? n.kindLabel + ': ' : '') + n.title + (n.subtitle ? '\n' + n.subtitle : '') + (n.url ? '\n(klik: podgląd, dwuklik: szczegóły)' : ''),
+                title: (n.kindLabel ? n.kindLabel + ': ' : '') + n.title + (n.subtitle ? '\n' + n.subtitle : '') + (n.url ? '\n' + T('(klik: podgląd, dwuklik: szczegóły)') : ''),
                 color: {
                     border: dimmed ? DIM : n.border, background: dimmed ? '#fafafa' : n.fill,
                     highlight: { border: n.border, background: n.fill }, hover: { border: n.border, background: n.fill }
@@ -180,7 +180,7 @@ $(function () {
         $wrap.on('click', '.js-diagram-full', function () {
             var on = !$wrap.hasClass('is-full');
             $wrap.toggleClass('is-full', on);
-            $(this).html(on ? '<i class="fas fa-compress-arrows-alt mr-1"></i>Zamknij pełny ekran' : '<i class="fas fa-expand-arrows-alt mr-1"></i>Pełny ekran');
+            $(this).html(on ? '<i class="fas fa-compress-arrows-alt mr-1"></i>' + TE('Zamknij pełny ekran') : '<i class="fas fa-expand-arrows-alt mr-1"></i>' + TE('Pełny ekran'));
             setTimeout(function () { network.redraw(); fit(false); }, 60);
         });
         $(document).on('keydown', function (e) {

@@ -55,13 +55,13 @@ function migrate_l2(PDO $pdo): void
 
 function l2_kind_label(string $kind): string
 {
-    return ['neighbor' => 'sąsiad (LLDP / MNDP / CDP)', 'port' => 'MAC na porcie', 'arp' => 'ARP'][$kind] ?? $kind;
+    return ['neighbor' => t('sąsiad (LLDP / MNDP / CDP)'), 'port' => t('MAC na porcie'), 'arp' => 'ARP'][$kind] ?? $kind;
 }
 
 /** Opis medium: konkretny VLAN albo segment bez tagu. */
 function l2_medium_html(?int $vlanTag): string
 {
-    return $vlanTag ? vlan_link_by_tag($vlanTag, 'VLAN ' . $vlanTag) : '<span class="badge badge-light border font-weight-normal">bez VLAN (kabel / segment nietagowany)</span>';
+    return $vlanTag ? vlan_link_by_tag($vlanTag, 'VLAN ' . $vlanTag) : '<span class="badge badge-light border font-weight-normal">' . te('bez VLAN (kabel / segment nietagowany)') . '</span>';
 }
 
 /**
@@ -206,7 +206,7 @@ function l2_rebuild_for_device(int $deviceId, ?int $scanTargetId = null): array
             $existing = $pdo->prepare('SELECT id FROM network_links WHERE source = "scan" AND ((from_device_id = ? AND to_device_id = ? AND COALESCE(from_port, "") = ?) OR (from_device_id = ? AND to_device_id = ? AND COALESCE(to_port, "") = ?)) LIMIT 1');
             $existing->execute([$deviceId, $peerId, $l['port'], $peerId, $deviceId, $l['port']]);
             $linkId = $existing->fetchColumn();
-            $note = 'Wykryte automatycznie: ' . $device['name'] . ' widzi ' . $l['element']['label'] . ' (' . l2_kind_label($l['kind']) . ($l['port'] !== '' ? ', port ' . $l['port'] : '') . ($l['tag'] ? ', VLAN ' . $l['tag'] : ', bez VLAN') . ').';
+            $note = 'Wykryte automatycznie: ' . $device['name'] . ' widzi ' . $l['element']['label'] . ' (' . i18n_stored_pl(fn () => l2_kind_label($l['kind'])) . ($l['port'] !== '' ? ', port ' . $l['port'] : '') . ($l['tag'] ? ', VLAN ' . $l['tag'] : ', bez VLAN') . ').';
             if ($linkId) {
                 $pdo->prepare('UPDATE network_links SET vlan_id = ?, notes = ?, last_seen_at = ? WHERE id = ?')->execute([$vlanIdByTag($l['tag']), $note, $now, (int) $linkId]);
             } else {
@@ -239,7 +239,7 @@ function l2_peer_html(array $link): string
         return entity_link((string) $link['peer_type'], (int) $link['peer_id']);
     }
     $name = trim((string) $link['peer_name']);
-    $label = $name !== '' ? e($name) : '<span class="text-muted">nieznany host</span>';
+    $label = $name !== '' ? e($name) : '<span class="text-muted">' . te('nieznany host') . '</span>';
     return $link['discovered_host_id'] ? '<a href="index.php?page=discovery&host=' . (int) $link['discovered_host_id'] . '#host-form"><i class="fas fa-search-location mr-1 text-muted"></i>' . $label . '</a>' : $label;
 }
 
@@ -263,10 +263,10 @@ function render_l2_device_links(int $deviceId): string
 
     ob_start();
     ?>
-    <p class="text-muted small"><i class="fas fa-info-circle mr-1"></i>Jeśli urządzenie widzi adres MAC hosta, to są w jednym segmencie: przez podany VLAN albo kablem / segmentem bez tagu. „Bezpośrednio” oznacza jedyny host na porcie albo sąsiada z LLDP/MNDP/CDP; przy większej liczbie hostów za portem jest switch, punkt dostępowy albo tunel.</p>
+    <p class="text-muted small"><i class="fas fa-info-circle mr-1"></i><?= te('Jeśli urządzenie widzi adres MAC hosta, to są w jednym segmencie: przez podany VLAN albo kablem / segmentem bez tagu. „Bezpośrednio” oznacza jedyny host na porcie albo sąsiada z LLDP/MNDP/CDP; przy większej liczbie hostów za portem jest switch, punkt dostępowy albo tunel.') ?></p>
     <div class="table-responsive">
         <table class="table table-sm table-hover mb-0 sysmon-data-table" data-page-size="100">
-            <thead><tr><th>Port / interfejs</th><th>Połączenie</th><th>Host</th><th>IP</th><th>MAC</th><th>Jak wykryto</th><th>Bezpośrednio</th></tr></thead>
+            <thead><tr><th><?= te('Port / interfejs') ?></th><th><?= te('Połączenie') ?></th><th><?= te('Host') ?></th><th>IP</th><th>MAC</th><th><?= te('Jak wykryto') ?></th><th><?= te('Bezpośrednio') ?></th></tr></thead>
             <tbody>
             <?php foreach ($groups as $rows): ?>
                 <?php foreach ($rows as $link): ?>
@@ -277,7 +277,7 @@ function render_l2_device_links(int $deviceId): string
                         <td><?= ip_link($link['peer_ip'], false) ?></td>
                         <td><code><?= e($link['peer_mac']) ?></code></td>
                         <td class="small text-muted"><?= e(l2_kind_label($link['kind'])) ?></td>
-                        <td><?= $link['direct'] ? badge('tak', 'success') : ($link['port_hosts'] ? '<span class="text-muted small">' . (int) $link['port_hosts'] . ' hostów za portem</span>' : '<span class="text-muted small">ten sam segment</span>') ?></td>
+                        <td><?= $link['direct'] ? badge(t('tak'), 'success') : ($link['port_hosts'] ? '<span class="text-muted small">' . (int) $link['port_hosts'] . ' ' . te('hostów za portem') . '</span>' : '<span class="text-muted small">' . te('ten sam segment') . '</span>') ?></td>
                     </tr>
                 <?php endforeach; ?>
             <?php endforeach; ?>
@@ -300,10 +300,10 @@ function render_l2_seen_by(string $type, int $id): string
     ob_start();
     ?>
     <div class="card card-outline card-secondary" id="l2-seen-by">
-        <div class="card-header"><h3 class="card-title"><i class="fas fa-link mr-1"></i>Połączenia wykryte przez urządzenia sieciowe</h3></div>
+        <div class="card-header"><h3 class="card-title"><i class="fas fa-link mr-1"></i><?= te('Połączenia wykryte przez urządzenia sieciowe') ?></h3></div>
         <div class="card-body table-responsive p-0">
             <table class="table table-sm table-hover mb-0">
-                <thead><tr><th>Widziany przez</th><th>Port / interfejs</th><th>Połączenie</th><th>IP</th><th>MAC</th><th>Jak wykryto</th><th>Bezpośrednio</th><th>Ostatnio</th></tr></thead>
+                <thead><tr><th><?= te('Widziany przez') ?></th><th><?= te('Port / interfejs') ?></th><th><?= te('Połączenie') ?></th><th>IP</th><th>MAC</th><th><?= te('Jak wykryto') ?></th><th><?= te('Bezpośrednio') ?></th><th><?= te('Ostatnio') ?></th></tr></thead>
                 <tbody>
                 <?php foreach ($links as $link): ?>
                     <tr>
@@ -313,7 +313,7 @@ function render_l2_seen_by(string $type, int $id): string
                         <td><?= ip_link($link['peer_ip'], false) ?></td>
                         <td><code><?= e($link['peer_mac']) ?></code></td>
                         <td class="small text-muted"><?= e(l2_kind_label($link['kind'])) ?></td>
-                        <td><?= $link['direct'] ? badge('tak', 'success') : '<span class="text-muted small">' . ($link['port_hosts'] ? (int) $link['port_hosts'] . ' hostów za portem' : 'ten sam segment') . '</span>' ?></td>
+                        <td><?= $link['direct'] ? badge(t('tak'), 'success') : '<span class="text-muted small">' . ($link['port_hosts'] ? (int) $link['port_hosts'] . ' ' . te('hostów za portem') : te('ten sam segment')) . '</span>' ?></td>
                         <td class="small text-muted"><?= e((string) $link['last_seen_at']) ?></td>
                     </tr>
                 <?php endforeach; ?>

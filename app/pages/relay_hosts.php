@@ -9,15 +9,15 @@ $canManage = user_has('manage_inventory');
 $csrf = sysmon_csrf();
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && (string) ($_POST['action'] ?? '') === 'save_cred') {
     if (!$canManage) {
-        $_SESSION['relay_flash'] = ['class' => 'warning', 'text' => 'Nie masz uprawnienia do zmiany danych dostępowych.'];
+        $_SESSION['relay_flash'] = ['class' => 'warning', 'text' => t('Nie masz uprawnienia do zmiany danych dostępowych.')];
     } elseif (!sysmon_csrf_ok($_POST['csrf'] ?? null)) {
-        $_SESSION['relay_flash'] = ['class' => 'danger', 'text' => 'Formularz wygasł - odśwież stronę i spróbuj ponownie.'];
+        $_SESSION['relay_flash'] = ['class' => 'danger', 'text' => t('Formularz wygasł - odśwież stronę i spróbuj ponownie.')];
     } else {
         try {
             relay_save_credential($_POST);
-            $_SESSION['relay_flash'] = ['class' => 'success', 'text' => 'Zapisano dane dostępowe. Agent pobierze je przy następnym kontakcie z portalem.'];
+            $_SESSION['relay_flash'] = ['class' => 'success', 'text' => t('Zapisano dane dostępowe. Agent pobierze je przy następnym kontakcie z portalem.')];
         } catch (Throwable $e) {
-            $_SESSION['relay_flash'] = ['class' => 'danger', 'text' => $e->getMessage()];
+            $_SESSION['relay_flash'] = ['class' => 'danger', 'text' => td($e->getMessage())];
         }
     }
     redirect('index.php?page=relay_hosts#hosts');
@@ -26,7 +26,7 @@ $flash = $_SESSION['relay_flash'] ?? null;
 unset($_SESSION['relay_flash']);
 
 $hostRows = db()->query('SELECT o.source_label, o.seen_via, o.ping_ok, o.ttl, o.checked_at,
-        d.id, d.ip, d.mac, d.vendor, d.hostname, d.os_guess, d.device_kind, d.status, d.entity_type
+        d.id, d.ip, d.mac, d.vendor, d.hostname, d.os_guess, d.device_kind, d.status, d.entity_type, d.entity_id, d.net
     FROM discovered_host_observations o
     JOIN discovered_hosts d ON d.id = o.discovered_host_id
     WHERE o.source_label LIKE \'agent %\'
@@ -46,27 +46,27 @@ foreach (db()->query('SELECT ip_address, seen_from FROM discovered_ports WHERE s
 }
 layout_add_style('assets/vendor/xterm/xterm.css');
 layout_add_script('assets/vendor/xterm/xterm.js');
-layout_add_script('assets/term.js?v=2');
+layout_add_script('assets/term.js?v=20261219-lang3');
 ob_start();
 ?>
 <?php if ($flash): ?>
 <div class="alert alert-<?= e($flash['class']) ?>"><?= e($flash['text']) ?></div>
 <?php endif; ?>
 <div class="card" id="hosts">
-    <div class="card-header font-weight-bold"><i class="fas fa-network-wired mr-1"></i>Wykryte hosty (<?= count($hostRows) ?>)</div>
+    <div class="card-header font-weight-bold"><i class="fas fa-network-wired mr-1"></i><?= te('Wykryte hosty') ?> (<?= count($hostRows) ?>)</div>
     <div class="card-body p-0">
         <?php if (!$hostRows): ?>
-            <div class="p-3 text-muted">Brak wykrytych hostów.</div>
+            <div class="p-3 text-muted"><?= te('Brak wykrytych hostów.') ?></div>
         <?php else: ?>
             <div class="table-responsive">
                 <table class="table table-sm mb-0">
-                    <thead><tr><th>Agent</th><th>Adres IP</th><th>MAC</th><th>Nazwa / system</th><th>Ping</th><th>Ostatnio widziany</th><th>Konsola</th><th>Dane dostępowe</th></tr></thead>
+                    <thead><tr><th><?= te('Agent') ?></th><th><?= te('Adres IP') ?></th><th>MAC</th><th><?= te('Nazwa / system') ?></th><th><?= te('Ping') ?></th><th><?= te('Ostatnio widziany') ?></th><th><?= te('Konsola') ?></th><th><?= te('Dane dostępowe') ?></th></tr></thead>
                     <tbody>
                     <?php foreach ($hostRows as $n => $row):
                         $cred = $credByHost[$row['agent_id'] . '|' . $row['ip']] ?? null;
                         $collapseId = 'cred-' . $n;
-                        $pingText = $row['ping_ok'] === null ? '-' : ((int) $row['ping_ok'] === 1 ? 'tak' . ($row['ttl'] ? ', TTL ' . (int) $row['ttl'] : '') : 'nie (tylko ARP)');
-                        $nameText = trim(implode(' / ', array_filter([(string) $row['hostname'], (string) $row['os_guess']])));
+                        $pingText = $row['ping_ok'] === null ? '-' : ((int) $row['ping_ok'] === 1 ? t('tak') . ($row['ttl'] ? ', TTL ' . (int) $row['ttl'] : '') : t('nie (tylko ARP)'));
+                        $nameText = trim(implode(' / ', array_filter([(string) $row['hostname'], td((string) $row['os_guess'])])));
                     ?>
                         <tr>
                             <td>
@@ -78,16 +78,16 @@ ob_start();
                             <td><?= e($nameText !== '' ? $nameText : '-') ?></td>
                             <td><?= e($pingText) ?></td>
                             <td><?= e((string) $row['checked_at']) ?></td>
-                            <td class="text-nowrap"><?= isset($consoleHosts[$row['agent_id'] . '|' . $row['ip']]) || ($cred['connection_type'] ?? '') === 'ssh' ? term_console_html((string) $row['ip'], $csrf, 'sysmonTermOpen', (string) $row['agent_id']) : '<span class="text-muted small">-</span>' ?></td>
+                            <td class="text-nowrap"><?= isset($consoleHosts[$row['agent_id'] . '|' . $row['ip']]) || ($cred['connection_type'] ?? '') === 'ssh' ? term_console_html((string) $row['ip'], $csrf, 'sysmonTermOpen', (string) $row['agent_id'], $row['entity_type'] ? $row['entity_type'] . ':' . (int) $row['entity_id'] : 'discovered_hosts:' . (int) $row['id']) : '<span class="text-muted small">-</span>' ?></td>
                             <td>
                                 <?php if ($cred): ?>
                                     <span class="badge badge-success"><?= e($cred['device_type']) ?> / <?= e($cred['connection_type']) ?>:<?= (int) $cred['port'] ?></span>
                                     <span class="text-muted small"><?= e($cred['username']) ?></span>
                                 <?php else: ?>
-                                    <span class="text-muted small">brak</span>
+                                    <span class="text-muted small"><?= te('brak') ?></span>
                                 <?php endif; ?>
                                 <?php if ($canManage): ?>
-                                    <button class="btn btn-sm btn-outline-secondary ml-1" type="button" data-toggle="collapse" data-target="#<?= e($collapseId) ?>">Edytuj</button>
+                                    <button class="btn btn-sm btn-outline-secondary ml-1" type="button" data-toggle="collapse" data-target="#<?= e($collapseId) ?>"><?= te('Edytuj') ?></button>
                                 <?php endif; ?>
                             </td>
                         </tr>
@@ -100,7 +100,7 @@ ob_start();
                                     <input type="hidden" name="agent_id" value="<?= e($row['agent_id']) ?>">
                                     <input type="hidden" name="ip" value="<?= e($row['ip']) ?>">
                                     <div class="col-md-2 mb-2">
-                                        <label class="small mb-0">Typ</label>
+                                        <label class="small mb-0"><?= te('Typ') ?></label>
                                         <select class="form-control form-control-sm" name="device_type">
                                             <?php foreach (['linux', 'esxi', 'proxmox', 'windows', 'cisco', 'mikrotik', 'fortigate'] as $t): ?>
                                                 <option value="<?= e($t) ?>" <?= ($cred['device_type'] ?? '') === $t ? 'selected' : '' ?>><?= e($t) ?></option>
@@ -108,30 +108,30 @@ ob_start();
                                         </select>
                                     </div>
                                     <div class="col-md-2 mb-2">
-                                        <label class="small mb-0">Połączenie</label>
+                                        <label class="small mb-0"><?= te('Połączenie') ?></label>
                                         <select class="form-control form-control-sm" name="connection_type">
                                             <option value="ssh" <?= ($cred['connection_type'] ?? 'ssh') === 'ssh' ? 'selected' : '' ?>>SSH</option>
                                             <option value="api" <?= ($cred['connection_type'] ?? '') === 'api' ? 'selected' : '' ?>>API (HTTPS)</option>
                                         </select>
                                     </div>
                                     <div class="col-md-1 mb-2">
-                                        <label class="small mb-0">Port</label>
+                                        <label class="small mb-0"><?= te('Port') ?></label>
                                         <input class="form-control form-control-sm" name="port" type="number" min="1" max="65535" value="<?= (int) ($cred['port'] ?? 22) ?>">
                                     </div>
                                     <div class="col-md-2 mb-2">
-                                        <label class="small mb-0">Login</label>
+                                        <label class="small mb-0"><?= te('Login') ?></label>
                                         <input class="form-control form-control-sm" name="username" value="<?= e($cred['username'] ?? '') ?>" autocomplete="off">
                                     </div>
                                     <div class="col-md-2 mb-2">
-                                        <label class="small mb-0">Hasło</label>
-                                        <input class="form-control form-control-sm" name="password" type="password" value="" autocomplete="new-password" placeholder="<?= $cred ? 'bez zmian, jeśli puste' : '' ?>">
+                                        <label class="small mb-0"><?= te('Hasło') ?></label>
+                                        <input class="form-control form-control-sm" name="password" type="password" value="" autocomplete="new-password" placeholder="<?= $cred ? te('bez zmian, jeśli puste') : '' ?>">
                                     </div>
                                     <div class="col-md-2 mb-2">
                                         <div class="custom-control custom-checkbox">
                                             <input class="custom-control-input" type="checkbox" id="vt-<?= $n ?>" name="verify_tls" value="1" <?= !empty($cred['verify_tls']) ? 'checked' : '' ?>>
-                                            <label class="custom-control-label small" for="vt-<?= $n ?>">Sprawdzaj certyfikat</label>
+                                            <label class="custom-control-label small" for="vt-<?= $n ?>"><?= te('Sprawdzaj certyfikat') ?></label>
                                         </div>
-                                        <button class="btn btn-sm btn-primary mt-1" type="submit">Zapisz</button>
+                                        <button class="btn btn-sm btn-primary mt-1" type="submit"><?= te('Zapisz') ?></button>
                                     </div>
                                 </form>
                             </td>
@@ -145,4 +145,4 @@ ob_start();
     </div>
 </div>
 <?php
-render_layout('Wykryte hosty przez agenty', (string) ob_get_clean(), 'relay');
+render_layout(t('Wykryte hosty przez agenty'), (string) ob_get_clean(), 'relay');

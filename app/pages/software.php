@@ -17,13 +17,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     unset($query['page']);
     $back = 'index.php?' . http_build_query(['page' => 'software'] + $query);
     if (!sysmon_csrf_ok($_POST['csrf'] ?? null)) {
-        $_SESSION['software_flash'] = ['danger', 'Sesja formularza wygasła – odśwież stronę i spróbuj ponownie.'];
+        $_SESSION['software_flash'] = ['danger', t('Sesja formularza wygasła – odśwież stronę i spróbuj ponownie.')];
         redirect($back);
     }
     if (($_POST['action'] ?? '') === 'set_maintainer') {
         $rawContact = (string) ($_POST['contact_id'] ?? '');
         if ($rawContact === '') {
-            $_SESSION['software_flash'] = ['danger', 'Wybierz osobę odpowiedzialną.'];
+            $_SESSION['software_flash'] = ['danger', t('Wybierz osobę odpowiedzialną.')];
             redirect($back);
         }
         $contactId = (int) $rawContact > 0 ? (int) $rawContact : null;
@@ -31,8 +31,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($result['error'] !== null) {
             $_SESSION['software_flash'] = ['danger', $result['error']];
         } else {
-            $_SESSION['software_flash'] = ['success', ($contactId ? 'Osoba odpowiedzialna: ' . $result['name'] : 'Usunięto osobę odpowiedzialną') . '. Zmienione urządzenia: ' . $result['changed']
-                . ($result['skipped'] > 0 ? ', pominięte (brak prawa edycji albo element już nie istnieje): ' . $result['skipped'] : '') . '.'];
+            $_SESSION['software_flash'] = ['success', ($contactId ? t('Osoba odpowiedzialna') . ': ' . $result['name'] : t('Usunięto osobę odpowiedzialną')) . '. ' . t('Zmienione urządzenia') . ': ' . $result['changed']
+                 . ($result['skipped'] > 0 ? ', ' . t('pominięte (brak prawa edycji albo element już nie istnieje)') . ': ' . $result['skipped'] : '') . '.'];
         }
     }
     redirect($back);
@@ -54,4 +54,4 @@ $body = match ($view) {
     default => render_versions_os_page(),
 };
 
-render_layout('Wersje i oprogramowanie', $message . render_versions_tabs($view) . $body, 'software');
+render_layout(t('Wersje i oprogramowanie'), $message . render_versions_tabs($view) . $body, 'software');

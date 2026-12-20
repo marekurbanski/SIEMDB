@@ -539,7 +539,7 @@ function agent_apply_hardware(PDO $pdo, int $physicalId, array $payload): void
         ->execute([(string) ($hw['vendor'] ?? $hw['manufacturer'] ?? ''), (string) ($hw['model'] ?? ''), (string) ($hw['serial'] ?? ''), $physicalId]);
 }
 
-function agent_ensure_physical_server(PDO $pdo, array $payload, ?int $forcedId = null, ?string $displayName = null): int
+function agent_ensure_physical_server(PDO $pdo, array $payload, ?int $forcedId = null, ?string $displayName = null, string $net = '', ?int $targetId = null): int
 {
     $hostname = trim((string) ($payload['hostname'] ?? ''));
     $primaryIp = trim((string) ($payload['primary_ip'] ?? ''));
@@ -558,10 +558,11 @@ function agent_ensure_physical_server(PDO $pdo, array $payload, ?int $forcedId =
     if (!$id) {
         // Domyślna nazwa hosta (localhost.local) nie może łączyć różnych maszyn - wtedy tylko IP / nazwa wpisu.
         $stmt = $generic
-            ? $pdo->prepare('SELECT id FROM physical_servers WHERE (management_ip = ? AND ? <> "") OR hostname = ? LIMIT 1')
-            : $pdo->prepare('SELECT id FROM physical_servers WHERE hostname = ? OR (management_ip = ? AND ? <> "") LIMIT 1');
-        $stmt->execute($generic ? [$primaryIp, $primaryIp, $serverName] : [$hostname, $primaryIp, $primaryIp]);
-        $id = $stmt->fetchColumn();
+            ? $pdo->prepare('SELECT id, hostname = ? FROM physical_servers WHERE (management_ip = ? AND ? <> "") OR hostname = ? ORDER BY id LIMIT 50')
+            : $pdo->prepare('SELECT id, hostname = ? FROM physical_servers WHERE (management_ip = ? AND ? <> "") OR hostname = ? ORDER BY (hostname = ?) DESC, id LIMIT 50');
+        $stmt->execute($generic ? [$serverName, $primaryIp, $primaryIp, $serverName] : [$hostname, $primaryIp, $primaryIp, $hostname, $hostname]);
+        $id = host_net_pick_element($pdo, 'physical_servers', $stmt->fetchAll(PDO::FETCH_KEY_PAIR), $net,
+            ['macs' => array_column((array) ($payload['interfaces'] ?? []), 'mac'), 'serial' => (string) ($payload['hardware']['serial'] ?? '')]);
     }
     if ($id) {
         if ($generic && $displayName) {
@@ -577,24 +578,26 @@ function agent_ensure_physical_server(PDO $pdo, array $payload, ?int $forcedId =
 
     $storageGb = agent_total_storage_gb($payload);
     $insert = $pdo->prepare('INSERT INTO physical_servers (rack_id, hostname, vendor, model, cpu, ram_gb, storage, lan, management_ip, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
-    $insert->execute([
-        null,
-        $serverName,
-        null,
-        null,
-        $payload['cpu'] ?? null,
-        agent_ram_gb($payload),
-        $storageGb ? $storageGb . ' GB z agenta' : null,
-        agent_inventory_summary(array_map(fn ($iface) => trim(($iface['name'] ?? '') . ' ' . ($iface['address'] ?? '')), $payload['interfaces'] ?? [])),
-        $primaryIp ?: null,
-        'Serwer fizyczny utworzony automatycznie z importu agenta.',
-    ]);
-    $newId = (int) $pdo->lastInsertId();
+    $newId = host_net_create_element($pdo, $targetId, 'physical_servers', function () use ($pdo, $insert, $serverName, $payload, $storageGb, $primaryIp): int {
+        $insert->execute([
+            null,
+            $serverName,
+            null,
+            null,
+            $payload['cpu'] ?? null,
+            agent_ram_gb($payload),
+            $storageGb ? $storageGb . ' GB z agenta' : null,
+            agent_inventory_summary(array_map(fn ($iface) => trim(($iface['name'] ?? '') . ' ' . ($iface['address'] ?? '')), $payload['interfaces'] ?? [])),
+            $primaryIp ?: null,
+            'Serwer fizyczny utworzony automatycznie z importu agenta.',
+        ]);
+        return (int) $pdo->lastInsertId();
+    });
     agent_apply_hardware($pdo, $newId, $payload);
     return $newId;
 }
 
-function agent_ensure_hypervisor(PDO $pdo, int $physicalId, array $payload, ?string $displayName = null): int
+function agent_ensure_hypervisor(PDO $pdo, int $physicalId, array $payload, ?string $displayName = null, string $net = '', ?int $targetId = null): int
 {
     $hostname = trim((string) ($payload['hostname'] ?? ''));
     $name = $displayName ?: $hostname;
@@ -609,8 +612,11 @@ function agent_ensure_hypervisor(PDO $pdo, int $physicalId, array $payload, ?str
     $stmt->execute([$physicalId]);
     $row = $stmt->fetch();
     if (!$row && !agent_generic_hostname($hostname)) {
-        $stmt = $pdo->prepare('SELECT id, name FROM hypervisors WHERE name = ? OR hostname = ? LIMIT 1');
+        $stmt = $pdo->prepare('SELECT id, 1 FROM hypervisors WHERE name = ? OR hostname = ? ORDER BY id LIMIT 50');
         $stmt->execute([$hostname, $hostname]);
+        $sameId = host_net_pick_element($pdo, 'hypervisors', $stmt->fetchAll(PDO::FETCH_KEY_PAIR), $net);
+        $stmt = $pdo->prepare('SELECT id, name FROM hypervisors WHERE id = ?');
+        $stmt->execute([$sameId]);
         $row = $stmt->fetch();
     }
     if ($row) {
@@ -622,8 +628,10 @@ function agent_ensure_hypervisor(PDO $pdo, int $physicalId, array $payload, ?str
     }
 
     $insert = $pdo->prepare('INSERT INTO hypervisors (physical_server_id, name, hostname, type, version, management_ip, vlan_summary, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
-    $insert->execute([$physicalId, $name, $hostname, $type, null, $primaryIp ?: null, null, 'Wirtualizator utworzony automatycznie z importu agenta.']);
-    return (int) $pdo->lastInsertId();
+    return host_net_create_element($pdo, $targetId, 'hypervisors', function () use ($pdo, $insert, $physicalId, $name, $hostname, $type, $primaryIp): int {
+        $insert->execute([$physicalId, $name, $hostname, $type, null, $primaryIp ?: null, null, 'Wirtualizator utworzony automatycznie z importu agenta.']);
+        return (int) $pdo->lastInsertId();
+    });
 }
 
 function agent_detect_os_type(array $payload): string
@@ -990,7 +998,7 @@ function agent_default_hypervisor_id(PDO $pdo): int
     $physicalId = $psStmt->fetchColumn();
     if (!$physicalId) {
         $insertPs = $pdo->prepare('INSERT INTO physical_servers (rack_id, hostname, vendor, model, management_ip, notes) VALUES (?, ?, ?, ?, ?, ?)');
-        $insertPs->execute([null, 'agent-discovered-host', 'SysMon', 'Agent inventory placeholder', null, 'Techniczny host dla maszyn automatycznie utworzonych z importu agenta.']);
+        $insertPs->execute([null, 'agent-discovered-host', 'SIEMDB', 'Agent inventory placeholder', null, 'Techniczny host dla maszyn automatycznie utworzonych z importu agenta.']);
         $physicalId = (int) $pdo->lastInsertId();
     }
 
@@ -999,19 +1007,13 @@ function agent_default_hypervisor_id(PDO $pdo): int
     return (int) $pdo->lastInsertId();
 }
 
+/** Nowa maszyna z danych agenta; szukanie istniejącej (w tej samej sieci) jest w import_agent_payload. */
 function agent_ensure_virtual_machine(PDO $pdo, array $payload): int
 {
     $hostname = trim((string) ($payload['hostname'] ?? ''));
     $primaryIp = trim((string) ($payload['primary_ip'] ?? ''));
     if ($hostname === '') {
         throw new RuntimeException('Brak hostname do utworzenia VM z agenta.');
-    }
-
-    $stmt = $pdo->prepare('SELECT id FROM virtual_machines WHERE name = ? OR ip_address = ? LIMIT 1');
-    $stmt->execute([$hostname, $primaryIp]);
-    $id = $stmt->fetchColumn();
-    if ($id) {
-        return (int) $id;
     }
 
     $hypervisorId = agent_default_hypervisor_id($pdo);
@@ -1200,6 +1202,14 @@ function import_agent_payload(array $payload, ?int $scanTargetId = null): array
         $targetStmt->execute([$scanTargetId]);
         $target = $targetStmt->fetch() ?: null;
     }
+    // Dopasowanie po adresie i nazwie tylko w tej samej sieci: za innym agentem to inna maszyna (chyba że zgadza się MAC).
+    $net = host_net_for_target_id($scanTargetId);
+    $proof = ['macs' => array_column((array) ($payload['interfaces'] ?? []), 'mac'), 'serial' => (string) ($payload['hardware']['serial'] ?? '')];
+    $findElement = function (string $type, string $sql, array $params) use ($pdo, $net, $proof): ?int {
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute($params);
+        return host_net_pick_element($pdo, $type, $stmt->fetchAll(PDO::FETCH_KEY_PAIR), $net, $proof);
+    };
     // Agent usunięty w panelu jest zablokowany: dane odrzucamy, chyba że to świadome ponowne dodanie (wtedy blokada znika).
     agent_import_gate($pdo, $payload, $target);
     $displayName = $target ? trim((string) $target['name']) : null;
@@ -1219,9 +1229,18 @@ function import_agent_payload(array $payload, ?int $scanTargetId = null): array
         // Domyślny hostname (localhost.local) nie identyfikuje hosta - wtedy dopasowanie tylko po IP.
         $generic = agent_generic_hostname($hostname);
         // Wiersz, który ma już identyfikator innego agenta, nie jest "tym samym hostem" tylko dlatego, że nazywa się tak samo.
-        $stmt = $pdo->prepare('SELECT id, virtual_machine_id, physical_server_id FROM agent_hosts WHERE ((hostname = ? AND ? = 0) OR (ip_address = ? AND ? <> "")) AND (agent_uid IS NULL OR ? = "" OR agent_uid = ?) ORDER BY (hostname = ?) DESC LIMIT 1');
-        $stmt->execute([$hostname, $generic ? 1 : 0, $primaryIp, $primaryIp, $agentUid, $agentUid, $hostname]);
-        $agent = $stmt->fetch();
+        $stmt = $pdo->prepare('SELECT id, virtual_machine_id, physical_server_id, scan_target_id, (hostname = ? AND ? = 0) AS same_name FROM agent_hosts WHERE ((hostname = ? AND ? = 0) OR (ip_address = ? AND ? <> "")) AND (agent_uid IS NULL OR ? = "" OR agent_uid = ?) ORDER BY (hostname = ?) DESC, id LIMIT 50');
+        $stmt->execute([$hostname, $generic ? 1 : 0, $hostname, $generic ? 1 : 0, $primaryIp, $primaryIp, $agentUid, $agentUid, $hostname]);
+        foreach ($stmt->fetchAll() as $row) {
+            [$type, $elementId] = $row['virtual_machine_id'] ? ['virtual_machines', (int) $row['virtual_machine_id']] : ['physical_servers', (int) $row['physical_server_id']];
+            $same = $elementId
+                ? host_net_same_element($pdo, $type, $elementId, $net, ['name' => (bool) $row['same_name']] + $proof)
+                : host_net_for_target_id((int) $row['scan_target_id']) === $net;
+            if ($same) {
+                $agent = $row;
+                break;
+            }
+        }
     }
     if (!$agent && $agentUid === '' && !str_starts_with($storedToken, 'auto-')) {
         $stmt = $pdo->prepare('SELECT id, virtual_machine_id, physical_server_id FROM agent_hosts WHERE token = ? LIMIT 1');
@@ -1243,23 +1262,19 @@ function import_agent_payload(array $payload, ?int $scanTargetId = null): array
             $linked->execute([(int) $target['linked_id']]);
             $forcedPhysicalId = (int) $linked->fetchColumn() ?: null;
         }
-        $physicalId = agent_ensure_physical_server($pdo, $payload, $forcedPhysicalId, $displayName);
-        $hypervisorId = agent_ensure_hypervisor($pdo, (int) $physicalId, $payload, $displayName);
+        $physicalId = agent_ensure_physical_server($pdo, $payload, $forcedPhysicalId, $displayName, $net, $scanTargetId);
+        $hypervisorId = agent_ensure_hypervisor($pdo, (int) $physicalId, $payload, $displayName, $net, $scanTargetId);
         $hypervisorVmCount = import_hypervisor_inventory($pdo, (int) $hypervisorId, $payload, $scanTargetId);
         $vmId = null;
     } else {
         if (!$vmId) {
-            $vmStmt = $pdo->prepare('SELECT id FROM virtual_machines WHERE name = ? OR ip_address = ? LIMIT 1');
-            $vmStmt->execute([$hostname, $primaryIp]);
-            $vmId = $vmStmt->fetchColumn() ?: null;
+            $vmId = $findElement('virtual_machines', 'SELECT id, name = ? FROM virtual_machines WHERE name = ? OR ip_address = ? ORDER BY id LIMIT 50', [$hostname, $hostname, $primaryIp]);
         }
         if (!$physicalId) {
-            $psStmt = $pdo->prepare('SELECT id FROM physical_servers WHERE hostname = ? OR management_ip = ? LIMIT 1');
-            $psStmt->execute([$hostname, $primaryIp]);
-            $physicalId = $psStmt->fetchColumn() ?: null;
+            $physicalId = $findElement('physical_servers', 'SELECT id, hostname = ? FROM physical_servers WHERE hostname = ? OR management_ip = ? ORDER BY id LIMIT 50', [$hostname, $hostname, $primaryIp]);
         }
         if (!$vmId && !$physicalId) {
-            $vmId = agent_ensure_virtual_machine($pdo, $payload);
+            $vmId = host_net_create_element($pdo, $scanTargetId, 'virtual_machines', fn () => agent_ensure_virtual_machine($pdo, $payload));
         }
         agent_update_virtual_machine_from_payload($pdo, $vmId ? (int) $vmId : null, $payload);
     }
@@ -1311,7 +1326,7 @@ function import_agent_payload(array $payload, ?int $scanTargetId = null): array
 
     $portCount = 0;
     if (!empty($payload['ports']) && is_array($payload['ports'])) {
-        $portSelect = $pdo->prepare('SELECT id FROM discovered_ports WHERE COALESCE(virtual_machine_id, 0) = ? AND COALESCE(physical_server_id, 0) = ? AND COALESCE(ip_address, "") = ? AND protocol = ? AND port = ? AND source = "agent" LIMIT 1');
+        $portSelect = $pdo->prepare('SELECT id FROM discovered_ports WHERE virtual_machine_id <=> ? AND physical_server_id <=> ? AND COALESCE(ip_address, "") = ? AND protocol = ? AND port = ? AND source = "agent" LIMIT 1');
         $portUpdate = $pdo->prepare('UPDATE discovered_ports SET service_name = ?, last_seen_at = NOW(), notes = ? WHERE id = ?');
         $portInsert = $pdo->prepare('INSERT INTO discovered_ports (virtual_machine_id, physical_server_id, ip_address, protocol, port, service_name, source, last_seen_at, notes) VALUES (?, ?, ?, ?, ?, ?, "agent", NOW(), ?)');
         foreach ($payload['ports'] as $port) {
@@ -1323,7 +1338,7 @@ function import_agent_payload(array $payload, ?int $scanTargetId = null): array
             $protocol = strtolower((string) ($port['protocol'] ?? 'tcp')) === 'udp' ? 'udp' : 'tcp';
             $serviceName = agent_limit_string($port['service'] ?? '', 255);
             $notes = 'Agent: ' . $hostname;
-            $portSelect->execute([(int) ($vmId ?: 0), (int) ($physicalId ?: 0), $ipAddress, $protocol, $portNumber]);
+            $portSelect->execute([$vmId ?: null, $physicalId ?: null, $ipAddress, $protocol, $portNumber]);
             $existingPortId = $portSelect->fetchColumn();
             if ($existingPortId) {
                 $portUpdate->execute([$serviceName, $notes, (int) $existingPortId]);

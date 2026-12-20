@@ -29,7 +29,7 @@ $(function () {
         document.body.classList.toggle('noc-fs', on);
         $('.sysmon-fullscreen-btn').each(function () {
             $(this).find('i').attr('class', on ? 'fas fa-compress' : 'fas fa-expand');
-            $(this).attr('title', on ? 'Wyjdź z pełnego ekranu' : 'Pełny ekran (monitor)');
+            $(this).attr('title', on ? T('Wyjdź z pełnego ekranu') : T('Pełny ekran (monitor)'));
         });
     }
     // Delegacja: działa też, gdy przycisk jest wstawiony po załadowaniu strony.
@@ -39,9 +39,9 @@ $(function () {
             (document.exitFullscreen || document.webkitExitFullscreen).call(document);
         } else if (request) {
             var p = request.call(root);
-            if (p && p.catch) { p.catch(function () { alert('Przeglądarka nie pozwoliła na pełny ekran. Użyj F11 albo otwórz stronę w zwykłej przeglądarce.'); }); }
+            if (p && p.catch) { p.catch(function () { alert(T('Przeglądarka nie pozwoliła na pełny ekran. Użyj F11 albo otwórz stronę w zwykłej przeglądarce.')); }); }
         } else {
-            alert('Ta przeglądarka nie obsługuje pełnego ekranu. Użyj F11.');
+            alert(T('Ta przeglądarka nie obsługuje pełnego ekranu. Użyj F11.'));
         }
     });
     document.addEventListener('fullscreenchange', syncFullscreen);
@@ -58,7 +58,7 @@ $(function () {
     var $tls = $('#scan-verify-tls-wrap');
     var $snmp = $('#scan-snmp-fields');
     var $snmpVersion = $('#scan-snmp-version');
-    var labels = { ssh: 'SSH', api: 'API', telnet: 'Telnet (nieszyfrowany)', snmp: 'SNMP', winrm: 'WinRM (5985 / 5986)' };
+    var labels = { ssh: 'SSH', api: 'API', telnet: T('Telnet (nieszyfrowany)'), snmp: 'SNMP', winrm: 'WinRM (5985 / 5986)' };
     var lastDefault = null;
 
     // SNMP: pola wersji i protokołów v3; dla v1 / v2c hasłem jest community, a login nie istnieje.
@@ -68,9 +68,9 @@ $(function () {
         $snmp.toggle(isSnmp);
         $snmp.find('.scan-snmp-v3').toggle(v3);
         var $form = $conn.closest('form');
-        $form.find('input[name=username]').closest('.form-group').toggle(!isSnmp || v3).find('label').text(v3 ? 'Użytkownik SNMP v3' : 'Login');
+        $form.find('input[name=username]').closest('.form-group').toggle(!isSnmp || v3).find('label').text(v3 ? T('Użytkownik SNMP v3') : T('Login'));
         $form.find('input[name=password]').closest('.form-group').find('label').first()
-            .text(isSnmp ? (v3 ? 'Hasło uwierzytelniania' : 'Community') : 'Hasło / token');
+            .text(isSnmp ? (v3 ? T('Hasło uwierzytelniania') : 'Community') : T('Hasło / token'));
     }
 
     function refresh(keepSelection) {
@@ -109,7 +109,7 @@ $(function () {
 
     $(document).on('submit', '.scan-now-form', function () {
         var $btn = $(this).find('button');
-        $btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin mr-1"></i>Zlecam…');
+        $btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin mr-1"></i>' + TE('Zlecam…'));
         $('.scan-now-form button').prop('disabled', true);
     });
 
@@ -128,7 +128,7 @@ $(function () {
                 if (typing) {
                     if (!pendingNote) {
                         pendingNote = true;
-                        $('.js-scan-pending').first().after(' <a href="index.php?page=agents#scan-targets" class="small">skan zakończony – odśwież</a>');
+                        $('.js-scan-pending').first().after(' <a href="index.php?page=agents#scan-targets" class="small">' + TE('skan zakończony – odśwież') + '</a>');
                     }
                 } else {
                     window.location.reload();
@@ -141,7 +141,7 @@ $(function () {
         if (submitter && $(submitter).hasClass('scan-now-btn')) {
             // przycisk z name=scan_now musi trafić do POST, więc kopiujemy go do hidden przed zablokowaniem
             $(this).append('<input type="hidden" name="scan_now" value="1">');
-            $(submitter).prop('disabled', true).html('<i class="fas fa-spinner fa-spin mr-1"></i>Zapisuję…');
+            $(submitter).prop('disabled', true).html('<i class="fas fa-spinner fa-spin mr-1"></i>' + TE('Zapisuję…'));
         }
     });
 });
@@ -202,7 +202,7 @@ $(function () {
     }
     function fmtValue(v, unit) {
         var rounded = Math.round(v * 10) / 10;
-        return String(rounded).replace('.', ',') + (unit === '%' ? '%' : ' ' + unit);
+        return (document.documentElement.lang === 'en' ? String(rounded) : String(rounded).replace('.', ',')) + (unit === '%' ? '%' : ' ' + unit);
     }
 
     var crosshair = {
@@ -231,7 +231,7 @@ $(function () {
         var table = document.createElement('table');
         table.className = 'table table-sm mb-0';
         var head = table.createTHead().insertRow();
-        ['Czas'].concat(cfg.series.map(function (s) { return s.label; })).forEach(function (label) {
+        [T('Czas')].concat(cfg.series.map(function (s) { return s.label; })).forEach(function (label) {
             var th = document.createElement('th');
             th.textContent = label;
             head.appendChild(th);
@@ -340,7 +340,7 @@ $(function () {
     $(document).on('click', 'a.js-lightbox', function (e) {
         e.preventDefault();
         if (!$box) {
-            $box = $('<div class="sysmon-lightbox" role="dialog" aria-label="Podgląd zdjęcia"><button type="button" class="sysmon-lightbox-close" aria-label="Zamknij">&times;</button><figure><img alt=""><figcaption></figcaption></figure></div>').appendTo(document.body);
+            $box = $('<div class="sysmon-lightbox" role="dialog" aria-label="' + TE('Podgląd zdjęcia') + '"><button type="button" class="sysmon-lightbox-close" aria-label="' + TE('Zamknij') + '">&times;</button><figure><img alt=""><figcaption></figcaption></figure></div>').appendTo(document.body);
             $box.on('click', function (ev) {
                 if (!$(ev.target).is('img')) { $box.removeClass('open'); }
             });
@@ -364,16 +364,16 @@ $(function () {
         var $code = $btn.siblings('.js-secret');
         if ($code.data('shown')) {
             $code.text('••••••••').data('shown', false);
-            $btn.html('<i class="fas fa-eye mr-1"></i>Pokaż');
+            $btn.html('<i class="fas fa-eye mr-1"></i>' + TE('Pokaż'));
             return;
         }
         $.ajax({ url: $code.data('url'), dataType: 'json' })
             .done(function (res) {
                 $code.text(res.secret || '(puste)').data('shown', true);
-                $btn.html('<i class="fas fa-eye-slash mr-1"></i>Ukryj');
+                $btn.html('<i class="fas fa-eye-slash mr-1"></i>' + TE('Ukryj'));
             })
             .fail(function (xhr) {
-                var msg = xhr.responseJSON && xhr.responseJSON.error ? xhr.responseJSON.error : 'Nie udało się odczytać hasła.';
+                var msg = xhr.responseJSON && xhr.responseJSON.error ? xhr.responseJSON.error : T('Nie udało się odczytać hasła.');
                 $code.text(msg);
             });
     });
@@ -413,7 +413,7 @@ $(function () {
 
     function open(btn) {
         if (!$card) {
-            $card = $('<div class="peek-card" role="dialog" aria-label="Szybki podgląd"><button type="button" class="peek-close" aria-label="Zamknij podgląd">&times;</button><div class="peek-content"></div></div>').appendTo(document.body);
+            $card = $('<div class="peek-card" role="dialog" aria-label="' + TE('Szybki podgląd') + '"><button type="button" class="peek-close" aria-label="' + TE('Zamknij podgląd') + '">&times;</button><div class="peek-content"></div></div>').appendTo(document.body);
             $content = $card.find('.peek-content');
             $card.on('click', '.peek-close', close);
         }
@@ -421,7 +421,7 @@ $(function () {
         // Podgląd otwarty z wnętrza karty zastępuje jej treść, ale zostaje w tym samym miejscu.
         var inside = $.contains($card[0], btn);
         if (!inside) { $opener = $(btn); }
-        $content.html('<div class="peek-body text-muted"><i class="fas fa-spinner fa-spin mr-1"></i>Wczytywanie…</div>');
+        $content.html('<div class="peek-body text-muted"><i class="fas fa-spinner fa-spin mr-1"></i>' + TE('Wczytywanie…') + '</div>');
         $card.addClass('open');
         if (!inside) { place(btn); }
         var anchor = inside ? null : btn;
@@ -429,7 +429,7 @@ $(function () {
             .done(function (html) { $content.html(html); })
             .fail(function (xhr, status) {
                 if (status === 'abort') { return; }
-                $content.html(xhr.responseText && xhr.status !== 200 && xhr.status < 500 ? xhr.responseText : '<div class="peek-body text-muted">Nie udało się wczytać podglądu.</div>');
+                $content.html(xhr.responseText && xhr.status !== 200 && xhr.status < 500 ? xhr.responseText : '<div class="peek-body text-muted">' + TE('Nie udało się wczytać podglądu.') + '</div>');
             })
             .always(function (a, status) {
                 if (status === 'abort') { return; }
@@ -529,7 +529,7 @@ $(function () {
         var all = document.createElement('a');
         all.className = 'global-search-all';
         all.href = 'index.php?page=search&q=' + encodeURIComponent(data.q);
-        all.textContent = items.length ? 'Pokaż wszystkie wyniki dla „' + data.q + '” (Enter)' : 'Brak podpowiedzi - Enter przeszuka całą bazę';
+        all.textContent = items.length ? T('Pokaż wszystkie wyniki dla „{query}” (Enter)', { query: data.q }) : T('Brak podpowiedzi - Enter przeszuka całą bazę');
         $list.append(all);
         $list.prop('hidden', false);
         $input.attr('aria-expanded', 'true');
@@ -634,8 +634,8 @@ $(function () {
         $modal.find('[name="os_guess"]').val($row.attr('data-os') || '');
         $modal.find('.js-guess-state').html(confirmed
             ? '<span class="badge badge-success"><i class="fas fa-check mr-1"></i>potwierdzone</span>'
-            : (known ? '<span class="badge badge-warning"><i class="fas fa-question mr-1"></i>przypuszczenie</span>' : '<span class="badge badge-light border">nie wiem</span>'));
-        $modal.find('.js-guess-reason').text($row.attr('data-reason') || (known ? '' : 'Skan nie ustalił rodzaju ani systemu – możesz je wpisać.'));
+            : (known ? '<span class="badge badge-warning"><i class="fas fa-question mr-1"></i>' + TE('przypuszczenie') + '</span>' : '<span class="badge badge-light border">' + TE('nie wiem') + '</span>'));
+        $modal.find('.js-guess-reason').text($row.attr('data-reason') || (known ? '' : T('Skan nie ustalił rodzaju ani systemu – możesz je wpisać.')));
         $modal.find('.js-guess-unconfirm').toggle(confirmed);
         if (window.getSelection) { window.getSelection().removeAllRanges(); }   // dwuklik zaznacza tekst w komórce
         $modal.modal('show');
@@ -694,19 +694,19 @@ jQuery(function ($) {
             $modal = $(
                 '<div class="modal fade" id="cve-modal" tabindex="-1" role="dialog" aria-labelledby="cve-modal-title" aria-hidden="true">' +
                 '<div class="modal-dialog modal-xl" role="document"><div class="modal-content">' +
-                '<div class="modal-header"><h5 class="modal-title" id="cve-modal-title"><i class="fas fa-shield-alt mr-2"></i>Podatności (CVE)</h5>' +
-                '<a class="btn btn-sm btn-default ml-auto mr-2 js-cve-full" href="#">Otwórz jako stronę</a>' +
-                '<button type="button" class="close ml-0" data-dismiss="modal" aria-label="Zamknij"><span aria-hidden="true">&times;</span></button></div>' +
+                '<div class="modal-header"><h5 class="modal-title" id="cve-modal-title"><i class="fas fa-shield-alt mr-2"></i>' + TE('Podatności (CVE)') + '</h5>' +
+                '<a class="btn btn-sm btn-default ml-auto mr-2 js-cve-full" href="#">' + TE('Otwórz jako stronę') + '</a>' +
+                '<button type="button" class="close ml-0" data-dismiss="modal" aria-label="' + TE('Zamknij') + '"><span aria-hidden="true">&times;</span></button></div>' +
                 '<div class="modal-body"></div></div></div></div>'
             ).appendTo('body');
         }
         $modal.find('.js-cve-full').attr('href', href);
-        $modal.find('.modal-body').html('<p class="text-muted mb-0"><i class="fas fa-spinner fa-spin mr-1"></i>Wczytuję…</p>');
+        $modal.find('.modal-body').html('<p class="text-muted mb-0"><i class="fas fa-spinner fa-spin mr-1"></i>' + TE('Wczytuję…') + '</p>');
         $modal.modal('show');
         $.get(href + '&fragment=1').done(function (html) {
             $modal.find('.modal-body').html(html);
         }).fail(function () {
-            $modal.find('.modal-body').html('<p class="text-danger mb-0">Nie udało się wczytać szczegółów – otwórz je jako stronę.</p>');
+            $modal.find('.modal-body').html('<p class="text-danger mb-0">' + TE('Nie udało się wczytać szczegółów – otwórz je jako stronę.') + '</p>');
         });
     });
 });

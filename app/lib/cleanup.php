@@ -93,7 +93,7 @@ function cleanup_entity_links(PDO $pdo, string $type, int $id): array
         $stmt->execute([$type, $id]);
         foreach ($stmt->fetchAll() as $target) {
             $pdo->prepare("UPDATE scan_targets SET enabled = 0, linked_type = NULL, linked_id = NULL, last_message = 'Wyłączony: element, który skanował, został usunięty. Usuń ten dostęp albo włącz go ponownie.' WHERE id = ?")->execute([(int) $target['id']]);
-            $notes[] = 'Dostęp skanujący „' . $target['name'] . '” został wyłączony (żeby skan nie odtworzył usuniętego elementu) – usuń go w „Agenty skanujące”, jeśli nie jest już potrzebny.';
+            $notes[] = t('Dostęp skanujący „{name}” został wyłączony (żeby skan nie odtworzył usuniętego elementu) – usuń go w „Agenty skanujące”, jeśli nie jest już potrzebny.', ['name' => $target['name']]);
         }
     } catch (Throwable $e) {
         // brak tabeli dostępów skanujących
@@ -169,7 +169,7 @@ function cleanup_entity_links(PDO $pdo, string $type, int $id): array
             cleanup_exec($pdo, 'DELETE d FROM task_dependencies d JOIN tasks t ON t.id IN (d.task_id, d.parent_id) WHERE t.project_id = ?', [$id]);
             $taskCount = cleanup_exec($pdo, 'DELETE FROM tasks WHERE project_id = ?', [$id]);
             if ($taskCount) {
-                $notes[] = 'Usunięto też zadania projektu: ' . $taskCount . '.';
+                $notes[] = t('Usunięto też zadania projektu') . ': ' . $taskCount . '.';
             }
             break;
         case 'tasks':
@@ -273,11 +273,11 @@ function cleanup_orphans_run(PDO $pdo, bool $dryRun): array
 
     // 1. Tabele z parą (entity_type, entity_id), gdzie typ to nazwa tabeli.
     $polymorphic = [
-        'project_links' => 'przypisania do projektów', 'document_links' => 'powiązania dokumentów', 'task_links' => 'urządzenia zadań', 'contact_links' => 'przypisania osób',
-        'license_links' => 'przypisania licencji', 'entity_tags' => 'tagi', 'entity_aliases' => 'własne nazwy',
-        'management_accesses' => 'dostępy do zarządzania', 'availability_spans' => 'historia dostępności',
-        'detected_software' => 'wykryte oprogramowanie', 'version_changes' => 'historia wersji', 'version_os_state' => 'zapamiętane wersje systemów',
-        'external_refs' => 'identyfikatory zewnętrzne (API)',
+        'project_links' => t('przypisania do projektów'), 'document_links' => t('powiązania dokumentów'), 'task_links' => t('urządzenia zadań'), 'contact_links' => t('przypisania osób'),
+        'license_links' => t('przypisania licencji'), 'entity_tags' => t('tagi'), 'entity_aliases' => t('własne nazwy'),
+        'management_accesses' => t('dostępy do zarządzania'), 'availability_spans' => t('historia dostępności'),
+        'detected_software' => t('wykryte oprogramowanie'), 'version_changes' => t('historia wersji'), 'version_os_state' => t('zapamiętane wersje systemów'),
+        'external_refs' => t('identyfikatory zewnętrzne (API)'),
     ];
     foreach ($polymorphic as $table => $label) {
         foreach ($types($table) as $type) {
@@ -298,72 +298,72 @@ function cleanup_orphans_run(PDO $pdo, bool $dryRun): array
             if (!$dryRun) {
                 attachment_delete($type, (int) $photo['entity_id'], (int) $photo['id']);
             }
-            $add('zdjęcia', 1);
+            $add(t('zdjęcia'), 1);
         }
     }
     foreach ($types('l2_links', 'peer_type') as $type) {
         if (in_array($type, $known, true)) {
-            $add('połączenia wykryte', cleanup_exec($pdo, "DELETE l FROM l2_links l LEFT JOIN {$type} t ON t.id = l.peer_id WHERE l.peer_type = ? AND t.id IS NULL", [$type]));
+            $add(t('połączenia wykryte'), cleanup_exec($pdo, "DELETE l FROM l2_links l LEFT JOIN {$type} t ON t.id = l.peer_id WHERE l.peer_type = ? AND t.id IS NULL", [$type]));
         }
     }
     foreach ($types('discovered_hosts') as $type) {
         if (in_array($type, $known, true)) {
-            $add('wykryte hosty (odpięte)', cleanup_exec($pdo, "UPDATE discovered_hosts h LEFT JOIN {$type} t ON t.id = h.entity_id SET h.entity_type = NULL, h.entity_id = NULL, h.status = IF(h.status = 'known', 'new', h.status) WHERE h.entity_type = ? AND t.id IS NULL", [$type]));
+            $add(t('wykryte hosty (odpięte)'), cleanup_exec($pdo, "UPDATE discovered_hosts h LEFT JOIN {$type} t ON t.id = h.entity_id SET h.entity_type = NULL, h.entity_id = NULL, h.status = IF(h.status = 'known', 'new', h.status) WHERE h.entity_type = ? AND t.id IS NULL", [$type]));
         }
     }
     foreach ($types('access_path_hops') as $type) {
         if (in_array($type, $known, true)) {
-            $add('hopy ścieżek (zamienione na opis)', cleanup_exec($pdo, "UPDATE access_path_hops h LEFT JOIN {$type} t ON t.id = h.entity_id SET h.label = COALESCE(h.label, '(usunięty element)'), h.entity_type = NULL, h.entity_id = NULL WHERE h.entity_type = ? AND t.id IS NULL", [$type]));
+            $add(t('hopy ścieżek (zamienione na opis)'), cleanup_exec($pdo, "UPDATE access_path_hops h LEFT JOIN {$type} t ON t.id = h.entity_id SET h.label = COALESCE(h.label, '(usunięty element)'), h.entity_type = NULL, h.entity_id = NULL WHERE h.entity_type = ? AND t.id IS NULL", [$type]));
         }
     }
     // 2. Tabele z typem skróconym (wykresy, członkostwo w VLAN-ach).
     foreach (['network_devices', 'physical_servers', 'hypervisors', 'virtual_machines'] as $table) {
         $short = cleanup_short_type($table);
-        $add('wykresy zużycia', cleanup_exec($pdo, "DELETE m FROM metric_samples m LEFT JOIN {$table} t ON t.id = m.entity_id WHERE m.entity_type = ? AND t.id IS NULL", [$short]));
-        $add('przypisania do VLAN-ów', cleanup_exec($pdo, "DELETE m FROM vlan_members m LEFT JOIN {$table} t ON t.id = m.member_id WHERE m.member_type = ? AND t.id IS NULL", [$short]));
+        $add(t('wykresy zużycia'), cleanup_exec($pdo, "DELETE m FROM metric_samples m LEFT JOIN {$table} t ON t.id = m.entity_id WHERE m.entity_type = ? AND t.id IS NULL", [$short]));
+        $add(t('przypisania do VLAN-ów'), cleanup_exec($pdo, "DELETE m FROM vlan_members m LEFT JOIN {$table} t ON t.id = m.member_id WHERE m.member_type = ? AND t.id IS NULL", [$short]));
     }
-    $add('przypisania do VLAN-ów', cleanup_exec($pdo, 'DELETE m FROM vlan_members m LEFT JOIN vlans v ON v.id = m.vlan_id WHERE v.id IS NULL'));
+    $add(t('przypisania do VLAN-ów'), cleanup_exec($pdo, 'DELETE m FROM vlan_members m LEFT JOIN vlans v ON v.id = m.vlan_id WHERE v.id IS NULL'));
 
     // 3. Tabele podrzędne bez klucza obcego w bazie: wiersze, których rodzic zniknął.
     $children = [
-        ['network_device_interfaces', 'network_device_id', 'network_devices', 'interfejsy urządzeń'],
-        ['network_device_users', 'network_device_id', 'network_devices', 'konta dostępowe'],
+        ['network_device_interfaces', 'network_device_id', 'network_devices', t('interfejsy urządzeń')],
+        ['network_device_users', 'network_device_id', 'network_devices', t('konta dostępowe')],
         ['wifi_networks', 'network_device_id', 'network_devices', 'sieci WiFi'],
-        ['wifi_access_points', 'network_device_id', 'network_devices', 'punkty dostępowe WiFi'],
+        ['wifi_access_points', 'network_device_id', 'network_devices', t('punkty dostępowe WiFi')],
         ['wifi_clients', 'network_device_id', 'network_devices', 'klienci WiFi'],
         ['wifi_radios', 'wifi_network_id', 'wifi_networks', 'nadajniki WiFi'],
-        ['physical_server_networks', 'physical_server_id', 'physical_servers', 'interfejsy serwerów'],
-        ['physical_server_partitions', 'physical_server_id', 'physical_servers', 'partycje serwerów'],
-        ['virtual_machine_networks', 'virtual_machine_id', 'virtual_machines', 'interfejsy VM'],
-        ['virtual_machine_partitions', 'virtual_machine_id', 'virtual_machines', 'partycje VM'],
-        ['virtual_machine_users', 'virtual_machine_id', 'virtual_machines', 'konta dostępowe'],
-        ['hypervisor_users', 'hypervisor_id', 'hypervisors', 'konta dostępowe'],
-        ['application_users', 'application_id', 'applications', 'konta dostępowe'],
-        ['project_users', 'project_id', 'projects', 'konta dostępowe'],
-        ['physical_server_users', 'physical_server_id', 'physical_servers', 'konta dostępowe'],
-        ['task_assignees', 'task_id', 'tasks', 'osoby przypisane do zadań'],
-        ['task_links', 'task_id', 'tasks', 'urządzenia zadań'],
-        ['task_dependencies', 'task_id', 'tasks', 'zależności zadań'],
-        ['task_dependencies', 'parent_id', 'tasks', 'zależności zadań'],
-        ['document_links', 'document_id', 'documents', 'powiązania dokumentów'],
-        ['project_links', 'project_id', 'projects', 'przypisania do projektów'],
-        ['contact_links', 'contact_id', 'contacts', 'przypisania osób'],
-        ['license_links', 'license_id', 'licenses', 'przypisania licencji'],
-        ['entity_tags', 'tag_id', 'tags', 'tagi'],
-        ['agent_scan_results', 'agent_host_id', 'agent_hosts', 'raporty agentów'],
+        ['physical_server_networks', 'physical_server_id', 'physical_servers', t('interfejsy serwerów')],
+        ['physical_server_partitions', 'physical_server_id', 'physical_servers', t('partycje serwerów')],
+        ['virtual_machine_networks', 'virtual_machine_id', 'virtual_machines', t('interfejsy VM')],
+        ['virtual_machine_partitions', 'virtual_machine_id', 'virtual_machines', t('partycje VM')],
+        ['virtual_machine_users', 'virtual_machine_id', 'virtual_machines', t('konta dostępowe')],
+        ['hypervisor_users', 'hypervisor_id', 'hypervisors', t('konta dostępowe')],
+        ['application_users', 'application_id', 'applications', t('konta dostępowe')],
+        ['project_users', 'project_id', 'projects', t('konta dostępowe')],
+        ['physical_server_users', 'physical_server_id', 'physical_servers', t('konta dostępowe')],
+        ['task_assignees', 'task_id', 'tasks', t('osoby przypisane do zadań')],
+        ['task_links', 'task_id', 'tasks', t('urządzenia zadań')],
+        ['task_dependencies', 'task_id', 'tasks', t('zależności zadań')],
+        ['task_dependencies', 'parent_id', 'tasks', t('zależności zadań')],
+        ['document_links', 'document_id', 'documents', t('powiązania dokumentów')],
+        ['project_links', 'project_id', 'projects', t('przypisania do projektów')],
+        ['contact_links', 'contact_id', 'contacts', t('przypisania osób')],
+        ['license_links', 'license_id', 'licenses', t('przypisania licencji')],
+        ['entity_tags', 'tag_id', 'tags', t('tagi')],
+        ['agent_scan_results', 'agent_host_id', 'agent_hosts', t('raporty agentów')],
     ];
     foreach ($children as [$table, $column, $parent, $label]) {
         $add($label, cleanup_exec($pdo, "DELETE c FROM {$table} c LEFT JOIN {$parent} p ON p.id = c.{$column} WHERE c.{$column} IS NOT NULL AND p.id IS NULL"));
     }
     // Przypisania wykrytych hostów "na zapas": do usuniętych projektów / tagów albo po usuniętych hostach.
     foreach (['project' => 'projects', 'tag' => 'tags'] as $kind => $parent) {
-        $add('przypisania wykrytych hostów', cleanup_exec($pdo, "DELETE a FROM discovered_host_assignments a LEFT JOIN {$parent} p ON p.id = a.target_id WHERE a.kind = ? AND p.id IS NULL", [$kind]));
+        $add(t('przypisania wykrytych hostów'), cleanup_exec($pdo, "DELETE a FROM discovered_host_assignments a LEFT JOIN {$parent} p ON p.id = a.target_id WHERE a.kind = ? AND p.id IS NULL", [$kind]));
     }
-    $add('przypisania wykrytych hostów', cleanup_exec($pdo, 'DELETE a FROM discovered_host_assignments a LEFT JOIN discovered_hosts h ON h.id = a.discovered_host_id WHERE h.id IS NULL'));
-    $add('znaczniki przypisań po usuniętych urządzeniach skanowanych', cleanup_exec($pdo, 'DELETE m FROM scan_target_assigned m LEFT JOIN scan_targets t ON t.id = m.scan_target_id WHERE t.id IS NULL'));
-    $add('nieaktualne wskazania (wyzerowane)', cleanup_exec($pdo, 'UPDATE scan_targets t LEFT JOIN companies c ON c.id = t.assign_company_id SET t.assign_company_id = NULL, t.assign_project_id = NULL, t.assign_tag_ids = NULL WHERE t.assign_company_id IS NOT NULL AND c.id IS NULL'));
-    $add('nieaktualne wskazania (wyzerowane)', cleanup_exec($pdo, 'UPDATE scan_targets t LEFT JOIN projects p ON p.id = t.assign_project_id SET t.assign_project_id = NULL WHERE t.assign_project_id IS NOT NULL AND p.id IS NULL'));
-    $add('nieaktualne wskazania (wyzerowane)', cleanup_exec($pdo, 'UPDATE discovered_hosts h LEFT JOIN companies c ON c.id = h.company_id SET h.company_id = NULL WHERE h.company_id IS NOT NULL AND c.id IS NULL'));
+    $add(t('przypisania wykrytych hostów'), cleanup_exec($pdo, 'DELETE a FROM discovered_host_assignments a LEFT JOIN discovered_hosts h ON h.id = a.discovered_host_id WHERE h.id IS NULL'));
+    $add(t('znaczniki przypisań po usuniętych urządzeniach skanowanych'), cleanup_exec($pdo, 'DELETE m FROM scan_target_assigned m LEFT JOIN scan_targets t ON t.id = m.scan_target_id WHERE t.id IS NULL'));
+    $add(t('nieaktualne wskazania (wyzerowane)'), cleanup_exec($pdo, 'UPDATE scan_targets t LEFT JOIN companies c ON c.id = t.assign_company_id SET t.assign_company_id = NULL, t.assign_project_id = NULL, t.assign_tag_ids = NULL WHERE t.assign_company_id IS NOT NULL AND c.id IS NULL'));
+    $add(t('nieaktualne wskazania (wyzerowane)'), cleanup_exec($pdo, 'UPDATE scan_targets t LEFT JOIN projects p ON p.id = t.assign_project_id SET t.assign_project_id = NULL WHERE t.assign_project_id IS NOT NULL AND p.id IS NULL'));
+    $add(t('nieaktualne wskazania (wyzerowane)'), cleanup_exec($pdo, 'UPDATE discovered_hosts h LEFT JOIN companies c ON c.id = h.company_id SET h.company_id = NULL WHERE h.company_id IS NOT NULL AND c.id IS NULL'));
     // Wskazania opcjonalne: zerowane zamiast usuwania wiersza.
     $optional = [
         ['network_device_interfaces', 'network_id', 'networks'], ['physical_server_networks', 'network_id', 'networks'], ['virtual_machine_networks', 'network_id', 'networks'],
@@ -371,12 +371,12 @@ function cleanup_orphans_run(PDO $pdo, bool $dryRun): array
         ['physical_server_networks', 'switch_device_id', 'network_devices'], ['wifi_clients', 'wifi_network_id', 'wifi_networks'],
     ];
     foreach ($optional as [$table, $column, $parent]) {
-        $add('nieaktualne wskazania (wyzerowane)', cleanup_exec($pdo, "UPDATE {$table} c LEFT JOIN {$parent} p ON p.id = c.{$column} SET c.{$column} = NULL WHERE c.{$column} IS NOT NULL AND p.id IS NULL"));
+        $add(t('nieaktualne wskazania (wyzerowane)'), cleanup_exec($pdo, "UPDATE {$table} c LEFT JOIN {$parent} p ON p.id = c.{$column} SET c.{$column} = NULL WHERE c.{$column} IS NOT NULL AND p.id IS NULL"));
     }
     // Uprawnienia i reguły przechowywania dla usuniętych projektów / tagów.
     foreach (['project' => 'projects', 'tag' => 'tags'] as $scope => $table) {
-        $add('nadania uprawnień', cleanup_exec($pdo, "DELETE g FROM user_grants g LEFT JOIN {$table} t ON t.id = g.scope_id WHERE g.scope_type = ? AND t.id IS NULL", [$scope]));
-        $add('wyjątki przechowywania historii', cleanup_exec($pdo, "DELETE r FROM retention_rules r LEFT JOIN {$table} t ON t.id = r.scope_id WHERE r.scope_type = ? AND t.id IS NULL", [$scope]));
+        $add(t('nadania uprawnień'), cleanup_exec($pdo, "DELETE g FROM user_grants g LEFT JOIN {$table} t ON t.id = g.scope_id WHERE g.scope_type = ? AND t.id IS NULL", [$scope]));
+        $add(t('wyjątki przechowywania historii'), cleanup_exec($pdo, "DELETE r FROM retention_rules r LEFT JOIN {$table} t ON t.id = r.scope_id WHERE r.scope_type = ? AND t.id IS NULL", [$scope]));
     }
     return $done;
 }
@@ -384,7 +384,7 @@ function cleanup_orphans_run(PDO $pdo, bool $dryRun): array
 function cleanup_orphans_text(array $done): string
 {
     if (!$done) {
-        return 'nie znaleziono osieroconych wpisów';
+        return t('nie znaleziono osieroconych wpisów');
     }
     $parts = [];
     foreach ($done as $what => $count) {
@@ -478,7 +478,7 @@ function cleanup_cascade_plan(PDO $pdo, string $type, int $id): ?array
         $own = $owners[$t . ':' . $i] ?? [];
         $otherProjects = array_diff_key($own['projects'] ?? [], $projects);
         if ($otherProjects) {
-            return 'projektu „' . $name('projects', (int) array_key_first($otherProjects)) . '”' . (count($otherProjects) > 1 ? ' i ' . (count($otherProjects) - 1) . ' innych' : '');
+            return t('projektu „{other_projects}”', ['other_projects' => $name('projects', (int) array_key_first($otherProjects))]) . (count($otherProjects) > 1 ? ' ' . t('i {n} innych', ['n' => (count($otherProjects) - 1)]) : '');
         }
         return null;
     };
@@ -504,18 +504,18 @@ function cleanup_cascade_plan(PDO $pdo, string $type, int $id): ?array
         }
         $label = $name($t, $i);
         if (!in_array($t, $assetTypes, true)) {
-            $keep[] = [$t, $i, $label, 'zasób wspólny – zostaje, znika tylko przypisanie'];
+            $keep[] = [$t, $i, $label, t('zasób wspólny – zostaje, znika tylko przypisanie')];
             continue;
         }
         $reason = $outside($t, $i);
         if ($reason !== null) {
-            $keep[] = [$t, $i, $label, 'należy też do ' . $reason];
+            $keep[] = [$t, $i, $label, t('należy też do') . ' ' . $reason];
             continue;
         }
         foreach (cleanup_tree($pdo, $t, $i) as [$childType, $childId]) {
             $childReason = $outside($childType, $childId);
             if ($childReason !== null) {
-                $reason = 'jego element „' . $name($childType, $childId) . '” należy do ' . $childReason;
+                $reason = t('jego element „{child_id}” należy do', ['child_id' => $name($childType, $childId)]) . ' ' . $childReason;
                 break;
             }
         }

@@ -43,9 +43,9 @@
         function showVms(m) {
             clearTimeout(hideTimer);
             vmPanel.empty();
-            vmPanel.append($('<div class="geo-vm-head">').text('Maszyny na: ' + m.name + ' (' + m.vms.length + ')'));
+            vmPanel.append($('<div class="geo-vm-head">').text(T('Maszyny na: {name} ({n})', { name: m.name, n: m.vms.length })));
             if (!m.vms.length) {
-                vmPanel.append($('<div class="small text-muted">').text('Brak maszyn.'));
+                vmPanel.append($('<div class="small text-muted">').text(T('Brak maszyn.')));
             }
             m.vms.forEach(function (vm) {
                 var row = $('<a class="geo-vm-row">').attr('href', vm.url);
@@ -70,9 +70,9 @@
             var box = $('<div>');
             $('<a>').attr('href', m.url).text(m.name).appendTo(box);
             box.append($('<div class="small text-muted">').text(m.label + ' · ' + m.stateLabel));
-            box.append($('<div class="small text-muted">').text('Położenie: ' + m.source));
+            box.append($('<div class="small text-muted">').text(T('Położenie: {source}', { source: m.source })));
             if (m.vms) {
-                box.append($('<div class="small text-muted">').text('Maszyny: ' + m.vms.length + ' (najedź, żeby zobaczyć)'));
+                box.append($('<div class="small text-muted">').text(T('Maszyny: {n} (najedź, żeby zobaczyć)', { n: m.vms.length })));
             }
             var marker = L.marker(ll, { icon: icon }).addTo(map).bindPopup(box[0]);
             if (m.vms) {
@@ -118,7 +118,7 @@
                 marker.on('dragend', function () {
                     var p = marker.getLatLng();
                     fill(p.lat, p.lng);
-                    $status.text('Ustawiono ręcznie - kliknij „Zapisz”.');
+                    $status.text(T('Ustawiono ręcznie - kliknij „Zapisz”.'));
                 });
             } else {
                 marker.setLatLng(ll);
@@ -127,7 +127,7 @@
                 map.setView(ll, zoom);
             }
             fill(lat, lon);
-            $status.text('Ustawiono ' + lat.toFixed(5) + ', ' + lon.toFixed(5) + ' - kliknij „Zapisz”.');
+            $status.text(T('Ustawiono {position} - kliknij „Zapisz”.', { position: lat.toFixed(5) + ', ' + lon.toFixed(5) }));
         }
 
         if (hasStart) {
@@ -141,20 +141,20 @@
         $editor.find('.js-geo-find').on('click', function () {
             var query = $.trim($addr.val() || '');
             if (!query) {
-                $status.text('Wpisz adres albo miasto.');
+                $status.text(T('Wpisz adres albo miasto.'));
                 return;
             }
-            $status.text('Szukam: ' + query + '…');
+            $status.text(T('Szukam: {query}…', { query: query }));
             $.getJSON('https://nominatim.openstreetmap.org/search', { format: 'json', limit: 1, q: query })
                 .done(function (rows) {
                     if (rows && rows.length) {
                         setPoint(parseFloat(rows[0].lat), parseFloat(rows[0].lon), 16);
                     } else {
-                        $status.text('Nie znaleziono adresu. Kliknij mapę albo wpisz współrzędne.');
+                        $status.text(T('Nie znaleziono adresu. Kliknij mapę albo wpisz współrzędne.'));
                     }
                 })
                 .fail(function () {
-                    $status.text('Wyszukiwanie adresu jest teraz niedostępne - wpisz współrzędne lub kliknij mapę.');
+                    $status.text(T('Wyszukiwanie adresu jest teraz niedostępne - wpisz współrzędne lub kliknij mapę.'));
                 });
         });
 
@@ -168,7 +168,7 @@
         });
 
         function save(payload) {
-            $status.text('Zapisuję…');
+            $status.text(T('Zapisuję…'));
             return $.ajax({
                 url: $editor.data('save-url'),
                 method: 'POST',
@@ -176,10 +176,10 @@
                 headers: { 'X-CSRF-Token': $editor.data('csrf') },
                 data: $.extend({ type: $editor.data('type'), id: $editor.data('id') }, payload)
             }).done(function () {
-                $status.text('Zapisano. Odświeżam…');
+                $status.text(T('Zapisano. Odświeżam…'));
                 window.location.reload();
             }).fail(function (xhr) {
-                var msg = (xhr.responseJSON && xhr.responseJSON.error) || 'Nie udało się zapisać położenia.';
+                var msg = (xhr.responseJSON && xhr.responseJSON.error) || T('Nie udało się zapisać położenia.');
                 $status.text(msg);
             });
         }
@@ -188,14 +188,14 @@
             var la = parseFloat(String($lat.val()).replace(',', '.'));
             var lo = parseFloat(String($lon.val()).replace(',', '.'));
             if (isNaN(la) || isNaN(lo)) {
-                $status.text('Najpierw ustaw punkt na mapie albo wpisz współrzędne.');
+                $status.text(T('Najpierw ustaw punkt na mapie albo wpisz współrzędne.'));
                 return;
             }
             save({ lat: la, lon: lo, address: $.trim($addr.val() || '') });
         });
 
         $editor.find('.js-geo-clear').on('click', function () {
-            if (window.confirm('Usunąć ręczne położenie? Urządzenie wróci do położenia z serwerowni (jeśli jest).')) {
+            if (window.confirm(T('Usunąć ręczne położenie? Urządzenie wróci do położenia z serwerowni (jeśli jest).'))) {
                 save({ clear: 1 });
             }
         });

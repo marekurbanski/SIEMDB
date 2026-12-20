@@ -1,5 +1,5 @@
 # Ustawienia, historia i porządki
-<!-- grupa: Administracja | strony: settings | opis: Jak długo trzymać historię, co dzieje się przy usuwaniu i jak utrzymać bazę w ryzach. -->
+<!-- grupa: Administracja | strony: settings, backup | opis: Jak długo trzymać historię, co dzieje się przy usuwaniu i jak utrzymać bazę w ryzach. -->
 
 ## Aktualizacja
 
@@ -61,6 +61,22 @@ W `Ustawienia` można sprawdzić (na próbę) i usunąć wpisy osierocone – ws
 
 ## Kopie zapasowe
 
-- Baza danych ma osobny kontener `sysmon_db` i zewnętrzny wolumen – restart, przebudowa i aktualizacja portalu ich nie dotykają. Kopia całości: `./run.sh export`.
-- **Klucz szyfrujący hasła** to plik `app/storage/scan_secret.key`. Bez niego zapisanych haseł nie da się odczytać – trzymaj jego kopię razem z kopią bazy.
-- Zdjęcia sprzętu są w `app/storage/uploads`.
+- `Ustawienia → Eksport i czyszczenie` tworzy plik z całą bazą, kluczem szyfrującym i załącznikami. Pobranie wymaga hasła.
+- Plik wczytuje polecenie `./run.sh import plik.tar.gz`. **Import zastępuje obecną bazę.**
+- `./run.sh export` robi pełniejszą kopię: także plik `.env` i klucze tunelu agentów relay.
+- Z kopii da się odczytać wszystkie zapisane hasła. Trzymaj ją w bezpiecznym miejscu.
+- **Klucz szyfrujący hasła** to plik `app/storage/scan_secret.key`. Bez niego zapisanych haseł nie da się odczytać.
+
+## Czyszczenie całej bazy
+
+Na tej samej stronie, tylko dla administratora:
+
+| Tryb | Co zostaje |
+|---|---|
+| Same dane | użytkownicy, profile, ustawienia, powiadomienia, harmonogramy, tłumaczenia, tokeny API, agenty relay |
+| Wszystko | tylko Twoje konto, słowniki i katalog podatności CVE |
+
+1. Wybierz tryb i wpisz swoje hasło.
+2. Na drugim ekranie sprawdź, ile danych zniknie, zaznacz potwierdzenie i przepisz podaną frazę. Masz na to 5 minut.
+
+Portal najpierw sam zapisuje pełną kopię na serwerze. Bez udanej kopii nic nie usuwa. Gdy trwa skan, czyszczenie trzeba powtórzyć po jego zakończeniu.

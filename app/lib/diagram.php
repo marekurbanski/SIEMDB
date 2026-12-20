@@ -12,7 +12,7 @@
 function render_diagram(string $domId, array $nodes, array $edges, array $style, string $ariaLabel, int $height = 520): string
 {
     layout_add_script('https://cdn.jsdelivr.net/npm/vis-network@9.1.9/standalone/umd/vis-network.min.js');
-    layout_add_script('assets/diagram.js?v=7');
+    layout_add_script('assets/diagram.js?v=20261219-lang3');
 
     // Układ liczony był pod wąskie etykiety statycznego SVG; tu elementy są szersze (czytelne nazwy),
     // więc rozstaw w poziomie jest rozciągany tak, żeby sąsiedzi w jednym wierszu się nie stykali - razem z ramkami grup.
@@ -71,14 +71,14 @@ function render_diagram(string $domId, array $nodes, array $edges, array $style,
     ?>
     <div class="sysmon-diagram-wrap" id="<?= e($domId) ?>-wrap">
         <div class="sysmon-diagram-toolbar">
-            <div class="btn-group btn-group-sm" role="group" aria-label="Sterowanie schematem">
-                <button type="button" class="btn btn-default js-diagram-zoom-in" title="Powiększ"><i class="fas fa-search-plus"></i></button>
-                <button type="button" class="btn btn-default js-diagram-zoom-out" title="Pomniejsz"><i class="fas fa-search-minus"></i></button>
-                <button type="button" class="btn btn-default js-diagram-fit" title="Pokaż cały schemat"><i class="fas fa-expand mr-1"></i>Dopasuj</button>
-                <button type="button" class="btn btn-default js-diagram-reset" title="Przywróć pierwotny układ po przesuwaniu elementów"><i class="fas fa-undo mr-1"></i>Układ</button>
-                <button type="button" class="btn btn-default js-diagram-full" title="Pełny ekran"><i class="fas fa-expand-arrows-alt mr-1"></i>Pełny ekran</button>
+            <div class="btn-group btn-group-sm" role="group" aria-label="<?= te('Sterowanie schematem') ?>">
+                <button type="button" class="btn btn-default js-diagram-zoom-in" title="<?= te('Powiększ') ?>"><i class="fas fa-search-plus"></i></button>
+                <button type="button" class="btn btn-default js-diagram-zoom-out" title="<?= te('Pomniejsz') ?>"><i class="fas fa-search-minus"></i></button>
+                <button type="button" class="btn btn-default js-diagram-fit" title="<?= te('Pokaż cały schemat') ?>"><i class="fas fa-expand mr-1"></i><?= te('Dopasuj') ?></button>
+                <button type="button" class="btn btn-default js-diagram-reset" title="<?= te('Przywróć pierwotny układ po przesuwaniu elementów') ?>"><i class="fas fa-undo mr-1"></i><?= te('Układ') ?></button>
+                <button type="button" class="btn btn-default js-diagram-full" title="<?= te('Pełny ekran') ?>"><i class="fas fa-expand-arrows-alt mr-1"></i><?= te('Pełny ekran') ?></button>
             </div>
-            <span class="sysmon-diagram-hint">przeciągnij tło, żeby przesunąć · kółko myszy powiększa · elementy można przestawiać · klik = podgląd, dwuklik = szczegóły</span>
+            <span class="sysmon-diagram-hint"><?= te('przeciągnij tło, żeby przesunąć · kółko myszy powiększa · elementy można przestawiać · klik = podgląd, dwuklik = szczegóły') ?></span>
         </div>
         <?php if (!empty($style['legend'])): ?>
             <div class="sysmon-diagram-legend">
@@ -89,7 +89,7 @@ function render_diagram(string $domId, array $nodes, array $edges, array $style,
             </div>
         <?php endif; ?>
         <div class="sysmon-diagram" id="<?= e($domId) ?>" style="height: <?= $height >= 600 ? 'max(' . (int) $height . 'px, calc(100vh - 290px))' : (int) $height . 'px' ?>" role="img" aria-label="<?= e($ariaLabel) ?>" data-diagram="<?= e(json_encode($config, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE)) ?>"></div>
-        <?php if (!$outNodes): ?><div class="text-muted small">Brak elementów do narysowania.</div><?php endif; ?>
+        <?php if (!$outNodes): ?><div class="text-muted small"><?= te('Brak elementów do narysowania.') ?></div><?php endif; ?>
     </div>
     <?php
     return (string) ob_get_clean();

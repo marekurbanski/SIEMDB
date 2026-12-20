@@ -139,7 +139,7 @@ function wifi_bands(): array
 function wifi_band_label(?string $band): string
 {
     $band = (string) $band;
-    return $band === '' ? '' : (wifi_bands()[$band] ?? str_replace('.', ',', $band) . ' GHz');
+    return $band === '' ? '' : (wifi_bands()[$band] ?? str_replace('.', i18n_dec(), $band) . ' GHz');
 }
 
 /** "2ghz-b/g/n", "5ghz-ax", "802.11ac", częstotliwość w MHz → '2.4' | '5' | '6' | null. */
@@ -876,18 +876,18 @@ function wifi_delete_network(PDO $pdo, int $id): void
 function wifi_status_badge(array $network): string
 {
     if (empty($network['enabled'])) {
-        return '<span class="badge badge-secondary"><i class="fas fa-power-off mr-1"></i>wyłączona</span>';
+        return '<span class="badge badge-secondary"><i class="fas fa-power-off mr-1"></i>' . te('wyłączona') . '</span>';
     }
-    return '<span class="badge badge-success"><i class="fas fa-wifi mr-1"></i>włączona</span>';
+    return '<span class="badge badge-success"><i class="fas fa-wifi mr-1"></i>' . te('włączona') . '</span>';
 }
 
 function wifi_radio_status(?string $status): string
 {
     return match ((string) $status) {
-        'up' => '<span class="badge badge-success"><i class="fas fa-broadcast-tower mr-1"></i>nadaje</span>',
-        'down' => '<span class="badge badge-warning"><i class="fas fa-pause mr-1"></i>nieaktywny</span>',
-        'disabled' => '<span class="badge badge-secondary"><i class="fas fa-power-off mr-1"></i>wyłączony</span>',
-        'enabled' => '<span class="badge badge-light border"><i class="fas fa-check mr-1"></i>włączony w konfiguracji</span>',
+        'up' => '<span class="badge badge-success"><i class="fas fa-broadcast-tower mr-1"></i>' . te('nadaje') . '</span>',
+        'down' => '<span class="badge badge-warning"><i class="fas fa-pause mr-1"></i>' . te('nieaktywny') . '</span>',
+        'disabled' => '<span class="badge badge-secondary"><i class="fas fa-power-off mr-1"></i>' . te('wyłączony') . '</span>',
+        'enabled' => '<span class="badge badge-light border"><i class="fas fa-check mr-1"></i>' . te('włączony w konfiguracji') . '</span>',
         default => '<span class="text-muted">–</span>',
     };
 }
@@ -898,7 +898,7 @@ function wifi_signal_label(mixed $dbm): string
         return '';
     }
     $dbm = (int) $dbm;
-    $word = $dbm >= -60 ? 'bardzo dobry' : ($dbm >= -70 ? 'dobry' : ($dbm >= -80 ? 'słaby' : 'bardzo słaby'));
+    $word = $dbm >= -60 ? t('bardzo dobry') : ($dbm >= -70 ? t('dobry') : ($dbm >= -80 ? t('słaby') : t('bardzo słaby')));
     return $dbm . ' dBm <span class="text-muted small">(' . $word . ')</span>';
 }
 
@@ -929,7 +929,7 @@ function wifi_networks_for_device(int $deviceId): array
 function wifi_password_cell(array $network): string
 {
     if (trim((string) $network['password_secret']) === '') {
-        return '<span class="text-muted small">nie zapisano</span>';
+        return '<span class="text-muted small">' . te('nie zapisano') . '</span>';
     }
     return secret_mask(true, 'index.php?page=secret&kind=account&table=wifi_networks&id=' . (int) $network['id'], user_can_row('secrets', 'wifi_networks', $network));
 }
@@ -937,13 +937,13 @@ function wifi_password_cell(array $network): string
 function wifi_radios_table(array $radios, bool $withSsid, array $ssidById = []): string
 {
     if (!$radios) {
-        return '<p class="text-muted mb-0">Brak statycznych nadajników – sieć rozgłaszają punkty dostępowe przypinane przez kontroler dynamicznie albo dodano ją ręcznie.</p>';
+        return '<p class="text-muted mb-0">' . te('Brak statycznych nadajników – sieć rozgłaszają punkty dostępowe przypinane przez kontroler dynamicznie albo dodano ją ręcznie.') . '</p>';
     }
     ob_start();
     ?>
     <div class="table-responsive">
-        <table class="table table-sm table-hover text-nowrap mb-0 sysmon-data-table" data-view="wifi-radios<?= $withSsid ? '-device' : '' ?>" data-title="Nadajniki WiFi">
-            <thead><tr><th>Interfejs</th><?= $withSsid ? '<th>Sieć (SSID)</th>' : '' ?><th>Pasmo</th><th>Kanał</th><th>Częstotliwość</th><th>BSSID</th><th>Radio / nadrzędny</th><th>Moc</th><th>Stan</th></tr></thead>
+        <table class="table table-sm table-hover text-nowrap mb-0 sysmon-data-table" data-view="wifi-radios<?= $withSsid ? '-device' : '' ?>" data-title="<?= te('Nadajniki WiFi') ?>">
+            <thead><tr><th><?= te('Interfejs') ?></th><?= $withSsid ? '<th>' . te('Sieć (SSID)') . '</th>' : '' ?><th><?= te('Pasmo') ?></th><th><?= te('Kanał') ?></th><th><?= te('Częstotliwość') ?></th><th>BSSID</th><th><?= te('Radio / nadrzędny') ?></th><th><?= te('Moc') ?></th><th><?= te('Stan') ?></th></tr></thead>
             <tbody>
             <?php foreach ($radios as $radio): ?>
                 <tr>
@@ -953,7 +953,7 @@ function wifi_radios_table(array $radios, bool $withSsid, array $ssidById = []):
                     <td><?= $radio['channel'] ? (int) $radio['channel'] : '' ?></td>
                     <td><?= $radio['frequency'] ? (int) $radio['frequency'] . ' MHz' : '' ?></td>
                     <td><?= $radio['bssid'] ? '<code>' . e((string) $radio['bssid']) . '</code>' : '' ?></td>
-                    <td><?= $radio['master_interface'] ? 'wirtualny na <code>' . e((string) $radio['master_interface']) . '</code>' : ($radio['radio_mac'] ? '<code>' . e((string) $radio['radio_mac']) . '</code>' : '') ?></td>
+                    <td><?= $radio['master_interface'] ? tf(th('wirtualny na <code>{master_interface}</code>'), ['master_interface' => e((string) $radio['master_interface'])]) : ($radio['radio_mac'] ? '<code>' . e((string) $radio['radio_mac']) . '</code>' : '') ?></td>
                     <td><?= e((string) $radio['tx_power']) ?></td>
                     <td><?= wifi_radio_status($radio['status']) ?></td>
                 </tr>
@@ -968,19 +968,20 @@ function wifi_radios_table(array $radios, bool $withSsid, array $ssidById = []):
 function wifi_clients_table(array $clients, bool $withSsid, array $ssidById = []): string
 {
     if (!$clients) {
-        return '<p class="text-muted mb-0">Brak podłączonych klientów w ostatnim skanie.</p>';
+        return '<p class="text-muted mb-0">' . te('Brak podłączonych klientów w ostatnim skanie.') . '</p>';
     }
     $known = netdev_known_endpoints();
+    $netOf = fn (int $deviceId) => (string) (array_slice(host_net_of_device($deviceId), -1)[0] ?? '');
     ob_start();
     ?>
     <div class="table-responsive">
-        <table class="table table-sm table-hover text-nowrap mb-0 sysmon-data-table" data-view="wifi-clients<?= $withSsid ? '-device' : '' ?>" data-title="Klienci WiFi">
-            <thead><tr><th>Urządzenie</th><th>MAC</th><th>Adres IP</th><?= $withSsid ? '<th>Sieć (SSID)</th>' : '' ?><th>Nadajnik</th><th>Sygnał</th><th>Prędkość (tx / rx)</th><th>Połączony od</th></tr></thead>
+        <table class="table table-sm table-hover text-nowrap mb-0 sysmon-data-table" data-view="wifi-clients<?= $withSsid ? '-device' : '' ?>" data-title="<?= te('Klienci WiFi') ?>">
+            <thead><tr><th><?= te('Urządzenie') ?></th><th>MAC</th><th><?= te('Adres IP') ?></th><?= $withSsid ? '<th>' . te('Sieć (SSID)') . '</th>' : '' ?><th><?= te('Nadajnik') ?></th><th><?= te('Sygnał') ?></th><th><?= te('Prędkość (tx / rx)') ?></th><th><?= te('Połączony od') ?></th></tr></thead>
             <tbody>
             <?php foreach ($clients as $client): ?>
-                <?php $element = $known['mac'][netdev_mac($client['mac_address'])] ?? ($client['ip_address'] ? ($known['ip'][$client['ip_address']] ?? null) : null); ?>
+                <?php $element = $known['mac'][netdev_mac($client['mac_address'])] ?? ($client['ip_address'] ? host_net_element_for_ip((string) $client['ip_address'], $netOf((int) $client['network_device_id'])) : null); ?>
                 <tr>
-                    <td><?= $element ? entity_link($element['type'], (int) $element['id'], $element['label']) : ($client['hostname'] ? e((string) $client['hostname']) : '<span class="text-muted">nieznane</span>') ?></td>
+                    <td><?= $element ? entity_link($element['type'], (int) $element['id'], $element['label']) : ($client['hostname'] ? e((string) $client['hostname']) : '<span class="text-muted">' . te('nieznane') . '</span>') ?></td>
                     <td><code><?= e((string) $client['mac_address']) ?></code></td>
                     <td><?= $client['ip_address'] ? ip_link((string) $client['ip_address'], false) : '' ?></td>
                     <?php if ($withSsid): ?><td><?= isset($ssidById[$client['wifi_network_id']]) ? '<a href="' . e(entity_url('wifi_networks', (int) $client['wifi_network_id'])) . '">' . e($ssidById[$client['wifi_network_id']]) . '</a>' : '' ?></td><?php endif; ?>
@@ -1006,7 +1007,7 @@ function render_wifi_device_tab(int $deviceId): string
     $addUrl = 'index.php?page=entity&type=wifi_networks&action=new&network_device_id=' . $deviceId;
     if (!$networks) {
         return $canEdit
-            ? '<div class="text-muted">Brak sieci WiFi przy tym urządzeniu. Skan dopisze je sam, jeśli urządzenie ma radio albo jest kontrolerem punktów dostępowych. <a class="btn btn-sm btn-primary ml-2" href="' . e($addUrl) . '"><i class="fas fa-plus mr-1"></i>Dodaj sieć WiFi</a></div>'
+            ? '<div class="text-muted">' . te('Brak sieci WiFi przy tym urządzeniu. Skan dopisze je sam, jeśli urządzenie ma radio albo jest kontrolerem punktów dostępowych.') . ' <a class="btn btn-sm btn-primary ml-2" href="' . e($addUrl) . '"><i class="fas fa-plus mr-1"></i>' . te('Dodaj sieć WiFi') . '</a></div>'
             : '';
     }
     $ssidById = array_column($networks, 'ssid', 'id');
@@ -1025,38 +1026,38 @@ function render_wifi_device_tab(int $deviceId): string
     ?>
     <div class="d-flex flex-wrap align-items-center mb-2">
         <span class="text-muted small">
-            <?= $controller !== '' ? 'Źródło: <strong>' . e($controller) . '</strong> · ' : '' ?>sieci: <strong><?= count($networks) ?></strong> · nadajniki: <strong><?= count($radios) ?></strong> · klienci: <strong><?= count($clients) ?></strong><?= $lastSeen !== '' ? ' · odczyt z ' . e(substr($lastSeen, 0, 16)) : '' ?>
+            <?= $controller !== '' ? tf(th('Źródło: <strong>{controller}</strong>'), ['controller' => e($controller)]) . ' · ' : '' ?><?= te('sieci:') ?> <strong><?= count($networks) ?></strong> · <?= te('nadajniki:') ?> <strong><?= count($radios) ?></strong> · <?= te('klienci:') ?> <strong><?= count($clients) ?></strong><?= $lastSeen !== '' ? ' · ' . te('odczyt z') . ' ' . e(substr($lastSeen, 0, 16)) : '' ?>
         </span>
-        <?php if ($canEdit): ?><a class="btn btn-sm btn-primary ml-auto" href="<?= e($addUrl) ?>"><i class="fas fa-plus mr-1"></i>Dodaj sieć WiFi</a><?php endif; ?>
+        <?php if ($canEdit): ?><a class="btn btn-sm btn-primary ml-auto" href="<?= e($addUrl) ?>"><i class="fas fa-plus mr-1"></i><?= te('Dodaj sieć WiFi') ?></a><?php endif; ?>
     </div>
     <div class="table-responsive mb-3">
-        <table class="table table-hover text-nowrap mb-0 sysmon-data-table" data-view="wifi-networks-device" data-title="Sieci WiFi urządzenia">
-            <thead><tr><th>Sieć (SSID)</th><th>Stan</th><th>Pasmo</th><th>Zabezpieczenia</th><th>VLAN</th><th>Sieć IP / most</th><th>Nadajniki</th><th>Klienci</th><th>Hasło</th><th>Źródło</th></tr></thead>
+        <table class="table table-hover text-nowrap mb-0 sysmon-data-table" data-view="wifi-networks-device" data-title="<?= te('Sieci WiFi urządzenia') ?>">
+            <thead><tr><th><?= te('Sieć (SSID)') ?></th><th><?= te('Stan') ?></th><th><?= te('Pasmo') ?></th><th><?= te('Zabezpieczenia') ?></th><th>VLAN</th><th><?= te('Sieć IP / most') ?></th><th><?= te('Nadajniki') ?></th><th><?= te('Klienci') ?></th><th><?= te('Hasło') ?></th><th><?= te('Źródło') ?></th></tr></thead>
             <tbody>
             <?php foreach ($networks as $network): ?>
                 <tr>
-                    <td><a href="<?= e(entity_url('wifi_networks', (int) $network['id'])) ?>"><i class="fas fa-wifi text-muted mr-1"></i><strong><?= e((string) $network['ssid']) ?></strong></a><?= !empty($network['hidden']) ? ' <span class="badge badge-light border" title="Sieć nie rozgłasza nazwy">ukryta</span>' : '' ?></td>
+                    <td><a href="<?= e(entity_url('wifi_networks', (int) $network['id'])) ?>"><i class="fas fa-wifi text-muted mr-1"></i><strong><?= e((string) $network['ssid']) ?></strong></a><?= !empty($network['hidden']) ? ' <span class="badge badge-light border" title="' . te('Sieć nie rozgłasza nazwy') . '">' . te('ukryta') . '</span>' : '' ?></td>
                     <td><?= wifi_status_badge($network) ?></td>
                     <td><?= e(wifi_band_label($network['band'])) ?></td>
-                    <td><?= e((string) $network['security']) ?></td>
-                    <td><?= $network['vlan_id'] ? entity_link('vlans', (int) $network['vlan_id']) : '<span class="text-muted small">bez znacznika</span>' ?></td>
+                    <td><?= e(td((string) $network['security'])) ?></td>
+                    <td><?= $network['vlan_id'] ? entity_link('vlans', (int) $network['vlan_id']) : '<span class="text-muted small">' . te('bez znacznika') . '</span>' ?></td>
                     <td><?= $network['network_id'] ? entity_link('networks', (int) $network['network_id']) . ' ' : '' ?><?= wifi_bridge_link((int) $network['network_device_id'], $network['bridge_name']) ?></td>
                     <td><?= (int) $network['radios_count'] ?></td>
                     <td><?= (int) $network['clients_count'] ?></td>
-                    <td data-export="<?= trim((string) $network['password_secret']) !== '' ? 'zapisane' : '' ?>"><?= wifi_password_cell($network) ?></td>
-                    <td><?= $network['source'] === 'scan' ? '<span class="text-muted small">skan</span>' : '<span class="text-muted small">ręcznie</span>' ?></td>
+                    <td data-export="<?= trim((string) $network['password_secret']) !== '' ? te('zapisane') : '' ?>"><?= wifi_password_cell($network) ?></td>
+                    <td><?= $network['source'] === 'scan' ? '<span class="text-muted small">' . te('skan') . '</span>' : '<span class="text-muted small">' . te('ręcznie') . '</span>' ?></td>
                 </tr>
             <?php endforeach; ?>
             </tbody>
         </table>
     </div>
-    <h6 class="text-muted">Nadajniki (interfejsy radiowe)</h6>
+    <h6 class="text-muted"><?= te('Nadajniki (interfejsy radiowe)') ?></h6>
     <div class="mb-3"><?= wifi_radios_table($radios, true, $ssidById) ?></div>
     <?php if ($aps): ?>
-        <h6 class="text-muted">Punkty dostępowe zarządzane przez kontroler</h6>
+        <h6 class="text-muted"><?= te('Punkty dostępowe zarządzane przez kontroler') ?></h6>
         <div class="table-responsive mb-3">
             <table class="table table-sm table-hover text-nowrap mb-0">
-                <thead><tr><th>Nazwa</th><th>Adres</th><th>Model</th><th>Wersja</th><th>MAC</th><th>Stan</th><th>Radia</th></tr></thead>
+                <thead><tr><th><?= te('Nazwa') ?></th><th><?= te('Adres') ?></th><th><?= te('Model') ?></th><th><?= te('Wersja') ?></th><th>MAC</th><th><?= te('Stan') ?></th><th><?= te('Radia') ?></th></tr></thead>
                 <tbody>
                 <?php foreach ($aps as $ap): ?>
                     <tr><td><?= e((string) $ap['name']) ?></td><td><?= $ap['address'] ? ip_link((string) $ap['address'], false) : '' ?></td><td><?= e((string) $ap['model']) ?></td><td><?= e((string) $ap['version']) ?></td><td><?= $ap['base_mac'] ? '<code>' . e((string) $ap['base_mac']) . '</code>' : '' ?></td><td><?= e((string) $ap['state']) ?></td><td><?= $ap['radios'] !== null ? (int) $ap['radios'] : '' ?></td></tr>
@@ -1065,7 +1066,7 @@ function render_wifi_device_tab(int $deviceId): string
             </table>
         </div>
     <?php endif; ?>
-    <h6 class="text-muted">Podłączeni klienci</h6>
+    <h6 class="text-muted"><?= te('Podłączeni klienci') ?></h6>
     <?= wifi_clients_table($clients, true, $ssidById) ?>
     <?php
     return (string) ob_get_clean();
@@ -1096,25 +1097,25 @@ function render_wifi_network_detail(int $id): string
     <div class="row">
         <div class="col-lg-5">
             <?= render_facts([
-                'Nazwa sieci (SSID)' => '<strong>' . e((string) $network['ssid']) . '</strong>' . (!empty($network['hidden']) ? ' <span class="badge badge-light border">ukryta</span>' : ''),
-                'Stan' => wifi_status_badge($network),
-                'Urządzenie' => entity_link('network_devices', (int) $network['network_device_id'], null, 'tab-nd-wifi'),
-                'Sterownik / kontroler' => e((string) $network['controller']),
-                'Profil konfiguracji' => $network['profile_name'] ? '<code>' . e((string) $network['profile_name']) . '</code>' : '',
-                'Pasmo' => e(wifi_band_label($network['band'])),
-                'Kanały' => $channels ? e(implode(', ', $channels)) : '',
-                'Zabezpieczenia' => e(trim((string) $network['security'] . ($network['encryption'] ? ' · ' . $network['encryption'] : ''))),
-                'Hasło sieci' => wifi_password_cell($network),
-                'VLAN' => $network['vlan_id'] ? entity_link('vlans', (int) $network['vlan_id']) : '<span class="text-muted">bez znacznika (ruch trafia do mostu bez tagu)</span>',
-                'Sieć IP' => $network['network_id'] ? entity_link('networks', (int) $network['network_id']) : '',
-                'Most / interfejs' => wifi_bridge_link((int) $network['network_device_id'], $network['bridge_name']),
-                'Źródło' => $network['source'] === 'scan' ? 'skan urządzenia' . ($network['last_seen_at'] ? ' · ostatnio ' . e(substr((string) $network['last_seen_at'], 0, 16)) : '') : 'dodana ręcznie',
+                t('Nazwa sieci (SSID)') => '<strong>' . e((string) $network['ssid']) . '</strong>' . (!empty($network['hidden']) ? ' <span class="badge badge-light border">' . te('ukryta') . '</span>' : ''),
+                t('Stan') => wifi_status_badge($network),
+                t('Urządzenie') => entity_link('network_devices', (int) $network['network_device_id'], null, 'tab-nd-wifi'),
+                t('Sterownik / kontroler') => e((string) $network['controller']),
+                t('Profil konfiguracji') => $network['profile_name'] ? '<code>' . e((string) $network['profile_name']) . '</code>' : '',
+                t('Pasmo') => e(wifi_band_label($network['band'])),
+                t('Kanały') => $channels ? e(implode(', ', $channels)) : '',
+                t('Zabezpieczenia') => e(trim(td((string) $network['security']) . ($network['encryption'] ? ' · ' . $network['encryption'] : ''))),
+                t('Hasło sieci') => wifi_password_cell($network),
+                'VLAN' => $network['vlan_id'] ? entity_link('vlans', (int) $network['vlan_id']) : '<span class="text-muted">' . te('bez znacznika (ruch trafia do mostu bez tagu)') . '</span>',
+                t('Sieć IP') => $network['network_id'] ? entity_link('networks', (int) $network['network_id']) : '',
+                t('Most / interfejs') => wifi_bridge_link((int) $network['network_device_id'], $network['bridge_name']),
+                t('Źródło') => $network['source'] === 'scan' ? t('skan urządzenia') . ($network['last_seen_at'] ? ' · ' . t('ostatnio') . ' ' . e(substr((string) $network['last_seen_at'], 0, 16)) : '') : t('dodana ręcznie'),
             ]) ?>
         </div>
         <div class="col-lg-7">
-            <h6 class="text-muted">Nadajniki (<?= count($radios) ?>)</h6>
+            <h6 class="text-muted"><?= te('Nadajniki') ?> (<?= count($radios) ?>)</h6>
             <div class="mb-3"><?= wifi_radios_table($radios, false) ?></div>
-            <h6 class="text-muted">Podłączeni klienci (<?= count($clients) ?>)</h6>
+            <h6 class="text-muted"><?= te('Podłączeni klienci') ?> (<?= count($clients) ?>)</h6>
             <?= wifi_clients_table($clients, false) ?>
         </div>
     </div>
@@ -1134,9 +1135,9 @@ function render_wifi_for(string $column, int $id): string
     if (!$rows) {
         return '';
     }
-    $html = '<div class="card card-outline card-secondary"><div class="card-header"><h3 class="card-title"><i class="fas fa-wifi mr-1"></i>Sieci WiFi (' . count($rows) . ')</h3></div><div class="card-body p-0"><table class="table table-sm table-hover mb-0"><thead><tr><th>SSID</th><th>Urządzenie</th><th>Pasmo</th><th>Zabezpieczenia</th><th>Stan</th></tr></thead><tbody>';
+    $html = '<div class="card card-outline card-secondary"><div class="card-header"><h3 class="card-title"><i class="fas fa-wifi mr-1"></i>' . te('Sieci WiFi') . ' (' . count($rows) . ')</h3></div><div class="card-body p-0"><table class="table table-sm table-hover mb-0"><thead><tr><th>SSID</th><th>' . te('Urządzenie') . '</th><th>' . te('Pasmo') . '</th><th>' . te('Zabezpieczenia') . '</th><th>' . te('Stan') . '</th></tr></thead><tbody>';
     foreach ($rows as $row) {
-        $html .= '<tr><td><a href="' . e(entity_url('wifi_networks', (int) $row['id'])) . '"><i class="fas fa-wifi text-muted mr-1"></i>' . e((string) $row['ssid']) . '</a></td><td>' . entity_link('network_devices', (int) $row['network_device_id'], null, 'tab-nd-wifi') . '</td><td>' . e(wifi_band_label($row['band'])) . '</td><td>' . e((string) $row['security']) . '</td><td>' . wifi_status_badge($row) . '</td></tr>';
+        $html .= '<tr><td><a href="' . e(entity_url('wifi_networks', (int) $row['id'])) . '"><i class="fas fa-wifi text-muted mr-1"></i>' . e((string) $row['ssid']) . '</a></td><td>' . entity_link('network_devices', (int) $row['network_device_id'], null, 'tab-nd-wifi') . '</td><td>' . e(wifi_band_label($row['band'])) . '</td><td>' . e(td((string) $row['security'])) . '</td><td>' . wifi_status_badge($row) . '</td></tr>';
     }
     return $html . '</tbody></table></div></div>';
 }

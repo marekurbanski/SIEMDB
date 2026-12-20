@@ -12,7 +12,7 @@ ini_set('default_charset', 'UTF-8');
 date_default_timezone_set(getenv('APP_TZ') ?: (getenv('TZ') ?: 'Europe/Warsaw'));
 
 foreach ([
-    'config/entities.php', 'lib/db.php', 'lib/helpers.php', 'lib/agent_import.php', 'lib/vlans.php', 'lib/metrics.php', 'lib/esxi_parse.php',
+    'lib/i18n.php', 'lib/i18n_stored.php', 'config/entities.php', 'lib/db.php', 'lib/helpers.php', 'lib/agent_import.php', 'lib/vlans.php', 'lib/metrics.php', 'lib/esxi_parse.php',
     'lib/links.php', 'lib/netdev.php', 'lib/discovery.php', 'lib/l2.php', 'lib/availability.php', 'lib/wifi.php', 'lib/agent_block.php',
     'lib/discovery_assign.php', 'lib/versions.php', 'lib/scan_core.php', 'lib/telnet.php', 'lib/snmp.php', 'lib/winrm.php', 'lib/scan_hosts.php', 'lib/scan_network.php', 'lib/rce.php',
     'lib/projects.php', 'lib/sim.php', 'lib/tasks.php', 'lib/documents.php',

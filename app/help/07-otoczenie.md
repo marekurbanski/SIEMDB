@@ -33,7 +33,7 @@ Jak go używać:
 - **Kolumna „Skan głęboki”** na liście: pole wyboru włącza albo wyłącza powtarzanie dla hosta, obok widać stan (w kolejce, trwa, data ostatniego skanu).
 - **Hurtem**: zaznacz wiersze → „Zmień hurtem” → „Skan głęboki – włącz / wyłącz / wykonaj teraz”.
 - **Skanuj głęboko teraz**: przycisk w wierszu, w karcie hosta oraz w karcie elementu ewidencji na zakładce **Porty** – jednorazowy skan, niezależnie od znacznika.
-- Wynik (porty z wersjami programów, strony WWW, SNMP, rozpoznany system z uzasadnieniem) jest w karcie hosta i na zakładce Porty elementu. Porty trafiają też na listę portów z punktem widzenia „skan głęboki (portal SysMon)”.
+- Wynik (porty z wersjami programów, strony WWW, SNMP, rozpoznany system z uzasadnieniem) jest w karcie hosta i na zakładce Porty elementu. Porty trafiają też na listę portów z punktem widzenia „skan głęboki (portal SIEMDB)”.
 
 Rozpoznany system zastępuje zwykłe przypuszczenie, chyba że sam je potwierdziłeś albo host jest już zeskanowanym elementem ewidencji. Najbardziej liczy się to, co urządzenie mówi o sobie (VMware, SNMP), potem rozpoznane usługi, na końcu odcisk stosu sieciowego – ten bywa mylący (ESXi wygląda jak FreeBSD).
 
@@ -51,7 +51,7 @@ Skan głęboki działa w osobnych procesach, równolegle do zwykłych skanów. L
 
 Lista otwiera się na zakładce **Wszystkie**; pozostałe zakładki zawężają ją do nowych (nieznanych), będących w ewidencji i ignorowanych.
 
-Kolumny pokazują adres, MAC i producenta, nazwę (z DHCP, DNS, opisów ARP), przypuszczany rodzaj i system, wynik pingu, otwarte porty, z jakiego urządzenia host jest widziany oraz przypisanie do firmy, projektu, systemu i tagów.
+Kolumny pokazują adres, MAC i producenta, nazwę (z DHCP, DNS, opisów ARP), przypuszczany rodzaj i system, wynik pingu, otwarte porty, z jakiego urządzenia host jest widziany oraz przypisanie do firmy, projektu i tagów.
 
 Z hostem można:
 

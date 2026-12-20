@@ -9,16 +9,16 @@ function topology_layers(): array
 {
     // Stała kolejność i kolory warstw (kolor idzie za warstwą; kształt/ikona za rodzajem elementu).
     return [
-        'locations' => ['label' => 'Lokalizacje', 'color' => '#6c757d'],
-        'servers' => ['label' => 'Serwery', 'color' => '#2a78d6'],
-        'netdev' => ['label' => 'Urządzenia sieciowe', 'color' => '#eb6834'],
-        'networks' => ['label' => 'Sieci', 'color' => '#1baf7a'],
-        'vlans' => ['label' => 'VLANy', 'color' => '#eda100'],
-        'systems' => ['label' => 'Projekty i aplikacje', 'color' => '#e87ba4'],
-        'vms' => ['label' => 'Maszyny VM', 'color' => '#008300'],
-        'cables' => ['label' => 'Kable / połączenia', 'color' => '#343a40'],
-        'discovered' => ['label' => 'Wykryte hosty', 'color' => '#898781'],
-        'paths' => ['label' => 'Ścieżki', 'color' => '#0b0b0b'],
+        'locations' => ['label' => t('Lokalizacje'), 'color' => '#6c757d'],
+        'servers' => ['label' => t('Serwery'), 'color' => '#2a78d6'],
+        'netdev' => ['label' => t('Urządzenia sieciowe'), 'color' => '#eb6834'],
+        'networks' => ['label' => t('Sieci'), 'color' => '#1baf7a'],
+        'vlans' => ['label' => t('VLANy'), 'color' => '#eda100'],
+        'systems' => ['label' => t('Projekty i aplikacje'), 'color' => '#e87ba4'],
+        'vms' => ['label' => t('Maszyny VM'), 'color' => '#008300'],
+        'cables' => ['label' => t('Kable / połączenia'), 'color' => '#343a40'],
+        'discovered' => ['label' => t('Wykryte hosty'), 'color' => '#898781'],
+        'paths' => ['label' => t('Ścieżki'), 'color' => '#0b0b0b'],
     ];
 }
 
@@ -26,21 +26,21 @@ function topology_kinds(): array
 {
     // rodzaj => [warstwa, etykieta, wiersz w układzie, kod ikony Font Awesome 5]
     return [
-        'company' => ['locations', 'Firma', 0, 'f1ad'],
-        'data_center' => ['locations', 'Serwerownia', 1, 'f3c5'],
-        'rack' => ['locations', 'Szafa rack', 2, 'f0c8'],
-        'firewall' => ['netdev', 'Firewall', 3, 'f3ed'],
-        'router' => ['netdev', 'Router', 4, 'f4d7'],
-        'switch' => ['netdev', 'Switch', 5, 'f6ff'],
-        'network' => ['networks', 'Sieć', 6, 'f7a2'],
+        'company' => ['locations', t('Firma'), 0, 'f1ad'],
+        'data_center' => ['locations', t('Serwerownia'), 1, 'f3c5'],
+        'rack' => ['locations', t('Szafa rack'), 2, 'f0c8'],
+        'firewall' => ['netdev', t('Firewall'), 3, 'f3ed'],
+        'router' => ['netdev', t('Router'), 4, 'f4d7'],
+        'switch' => ['netdev', t('Switch'), 5, 'f6ff'],
+        'network' => ['networks', t('Sieć'), 6, 'f7a2'],
         'vlan' => ['vlans', 'VLAN', 7, 'f02c'],
-        'physical_server' => ['servers', 'Serwer fizyczny', 8, 'f233'],
-        'hypervisor' => ['servers', 'Wirtualizator', 9, 'f5fd'],
-        'vm' => ['vms', 'Maszyna VM', 10, 'f108'],
-        'discovered' => ['discovered', 'Wykryty host', 10.5, 'f109'],
-        'application' => ['systems', 'Aplikacja', 11, 'f1b3'],
-        'project' => ['systems', 'Projekt', 12, 'f542'],
-        'hop' => ['paths', 'Hop opisowy', 2.5, 'f054'],   // nad urządzeniami sieciowymi: zwykle "użytkownik / VPN" na wejściu
+        'physical_server' => ['servers', t('Serwer fizyczny'), 8, 'f233'],
+        'hypervisor' => ['servers', t('Wirtualizator'), 9, 'f5fd'],
+        'vm' => ['vms', t('Maszyna VM'), 10, 'f108'],
+        'discovered' => ['discovered', t('Wykryty host'), 10.5, 'f109'],
+        'application' => ['systems', t('Aplikacja'), 11, 'f1b3'],
+        'project' => ['systems', t('Projekt'), 12, 'f542'],
+        'hop' => ['paths', t('Hop opisowy'), 2.5, 'f054'],   // nad urządzeniami sieciowymi: zwykle "użytkownik / VPN" na wejściu
     ];
 }
 
@@ -123,19 +123,19 @@ function topology_build(): array
     $companies = [];
     foreach ($pdo->query('SELECT * FROM companies ORDER BY name') as $r) {
         $companies[(int) $r['id']] = $r['name'];
-        $addNode('companies', (int) $r['id'], 'company', $r['name'], ['NIP / ID' => $r['tax_id'] ?? '', 'E-mail' => $r['contact_email'] ?? '', 'Telefon' => $r['phone'] ?? ''], null, (int) $r['id']);
+        $addNode('companies', (int) $r['id'], 'company', $r['name'], ['NIP / ID' => $r['tax_id'] ?? '', 'E-mail' => $r['contact_email'] ?? '', t('Telefon') => $r['phone'] ?? ''], null, (int) $r['id']);
     }
     $dcs = [];
     foreach ($pdo->query('SELECT * FROM data_centers ORDER BY name') as $r) {
         $dcs[(int) $r['id']] = ['name' => $r['name'], 'company' => (int) $r['company_id'], 'city' => (string) ($r['city'] ?? '')];
-        $key = $addNode('data_centers', (int) $r['id'], 'data_center', $r['name'], ['Miasto' => $r['city'] ?? '', 'Adres' => $r['address'] ?? '', 'Firma' => $companies[(int) $r['company_id']] ?? ''], (int) $r['id'], (int) $r['company_id']);
+        $key = $addNode('data_centers', (int) $r['id'], 'data_center', $r['name'], [t('Miasto') => $r['city'] ?? '', t('Adres') => $r['address'] ?? '', t('Firma') => $companies[(int) $r['company_id']] ?? ''], (int) $r['id'], (int) $r['company_id']);
         $addEdge('companies:' . (int) $r['company_id'], $key, 'locations', 'contains');
     }
     $rackDc = [];
     foreach ($pdo->query('SELECT * FROM racks ORDER BY name') as $r) {
         $dcId = (int) $r['data_center_id'];
         $rackDc[(int) $r['id']] = $dcId;
-        $key = $addNode('racks', (int) $r['id'], 'rack', $r['name'], ['Serwerownia' => $dcs[$dcId]['name'] ?? '', 'Rząd / strefa' => $r['row_label'] ?? '', 'Wysokość' => $r['height_u'] ? $r['height_u'] . ' U' : ''], $dcId, $dcs[$dcId]['company'] ?? null);
+        $key = $addNode('racks', (int) $r['id'], 'rack', $r['name'], [t('Serwerownia') => $dcs[$dcId]['name'] ?? '', t('Rząd / strefa') => $r['row_label'] ?? '', t('Wysokość') => $r['height_u'] ? $r['height_u'] . ' U' : ''], $dcId, $dcs[$dcId]['company'] ?? null);
         $addEdge('data_centers:' . $dcId, $key, 'locations', 'contains');
     }
     $companyOfDc = fn (?int $dcId) => $dcId ? ($dcs[$dcId]['company'] ?? null) : null;
@@ -147,15 +147,15 @@ function topology_build(): array
         $deviceDc[(int) $r['id']] = $dcId;
         $kind = in_array($r['type'], ['switch', 'router', 'firewall'], true) ? $r['type'] : 'switch';
         $key = $addNode('network_devices', (int) $r['id'], $kind, $r['name'], [
-            'Typ' => $kinds[$kind][1],
-            'Model' => trim(($r['vendor'] ?? '') . ' ' . ($r['model'] ?? '')),
-            'Firmware' => $r['firmware'] ?? '',
-            'IP zarządzania' => $r['management_ip'] ?? '',
-            'Pozycja w szafie' => $r['rack_unit'] ?? '',
-            'Ostatni skan' => $r['last_scan_at'] ?? '',
+            t('Typ') => $kinds[$kind][1],
+            t('Model') => trim(($r['vendor'] ?? '') . ' ' . ($r['model'] ?? '')),
+            t('Firmware') => $r['firmware'] ?? '',
+            t('IP zarządzania') => $r['management_ip'] ?? '',
+            t('Pozycja w szafie') => $r['rack_unit'] ?? '',
+            t('Ostatni skan') => $r['last_scan_at'] ?? '',
         ], $dcId, $companyOfDc($dcId));
         if ($r['rack_id']) {
-            $addEdge('racks:' . (int) $r['rack_id'], $key, 'locations', 'contains', 'w szafie' . ($r['rack_unit'] ? ' ' . $r['rack_unit'] : ''));
+            $addEdge('racks:' . (int) $r['rack_id'], $key, 'locations', 'contains', t('w szafie') . ($r['rack_unit'] ? ' ' . $r['rack_unit'] : ''));
         }
     }
 
@@ -168,15 +168,15 @@ function topology_build(): array
         $dcId = $r['rack_id'] ? ($rackDc[(int) $r['rack_id']] ?? null) : null;
         $serverDc[(int) $r['id']] = $dcId;
         $key = $addNode('physical_servers', (int) $r['id'], 'physical_server', $r['hostname'], [
-            'Sprzęt' => trim(($r['vendor'] ?? '') . ' ' . ($r['model'] ?? '')),
+            t('Sprzęt') => trim(($r['vendor'] ?? '') . ' ' . ($r['model'] ?? '')),
             'S/N' => $r['serial_number'] ?? '',
             'CPU' => $r['cpu'] ?? '',
             'RAM' => $r['ram_gb'] ? $r['ram_gb'] . ' GB' : '',
-            'IP zarządzania' => $r['management_ip'] ?? '',
-            'Pozycja w szafie' => $r['rack_unit'] ?? '',
+            t('IP zarządzania') => $r['management_ip'] ?? '',
+            t('Pozycja w szafie') => $r['rack_unit'] ?? '',
         ], $dcId, $companyOfDc($dcId));
         if ($r['rack_id']) {
-            $addEdge('racks:' . (int) $r['rack_id'], $key, 'locations', 'contains', 'w szafie' . ($r['rack_unit'] ? ' ' . $r['rack_unit'] : ''));
+            $addEdge('racks:' . (int) $r['rack_id'], $key, 'locations', 'contains', t('w szafie') . ($r['rack_unit'] ? ' ' . $r['rack_unit'] : ''));
         }
     }
     $hvDc = [];
@@ -187,29 +187,29 @@ function topology_build(): array
         $dcId = $serverDc[(int) $r['physical_server_id']] ?? null;
         $hvDc[(int) $r['id']] = $dcId;
         $key = $addNode('hypervisors', (int) $r['id'], 'hypervisor', $r['name'], [
-            'Typ' => strtoupper((string) $r['type']) . ' ' . ($r['version'] ?? ''),
-            'IP zarządzania' => $r['management_ip'] ?? '',
+            t('Typ') => strtoupper((string) $r['type']) . ' ' . ($r['version'] ?? ''),
+            t('IP zarządzania') => $r['management_ip'] ?? '',
             'CPU' => $r['cpu_usage_percent'] !== null ? $r['cpu_usage_percent'] . '%' : '',
             'RAM' => $r['memory_usage_percent'] !== null ? $r['memory_usage_percent'] . '%' : '',
-            'Datastore' => $r['storage_usage_percent'] !== null ? $r['storage_usage_percent'] . '%' : '',
-            'VM' => $r['vm_total'] !== null ? (int) $r['vm_running'] . ' włączonych / ' . (int) $r['vm_total'] : '',
-            'Ostatni skan' => $r['last_agent_scan_at'] ?? '',
+            t('Datastore') => $r['storage_usage_percent'] !== null ? $r['storage_usage_percent'] . '%' : '',
+            'VM' => $r['vm_total'] !== null ? (int) $r['vm_running'] . ' ' . t('włączonych') . ' / ' . (int) $r['vm_total'] : '',
+            t('Ostatni skan') => $r['last_agent_scan_at'] ?? '',
         ], $dcId, $companyOfDc($dcId));
-        $addEdge('physical_servers:' . (int) $r['physical_server_id'], $key, 'servers', 'virt', 'wirtualizator na serwerze');
+        $addEdge('physical_servers:' . (int) $r['physical_server_id'], $key, 'servers', 'virt', t('wirtualizator na serwerze'));
     }
     $vmDc = [];
     foreach ($pdo->query('SELECT * FROM virtual_machines ORDER BY name') as $r) {
         $dcId = $hvDc[(int) $r['hypervisor_id']] ?? null;
         $vmDc[(int) $r['id']] = $dcId;
         $key = $addNode('virtual_machines', (int) $r['id'], 'vm', $r['name'], [
-            'Stan' => $r['power_state'] ?? '',
-            'System' => ($r['guest_os'] ?? '') ?: ($r['os_type'] ?? ''),
-            'Adres IP' => $r['ip_address'] ?? '',
-            'Zasoby' => trim(($r['cpu_count'] ? $r['cpu_count'] . ' vCPU ' : '') . ($r['ram_gb'] ? $r['ram_gb'] . ' GB RAM ' : '') . ($r['storage_gb'] ? $r['storage_gb'] . ' GB dysk' : '')),
+            t('Stan') => $r['power_state'] ?? '',
+            t('System') => ($r['guest_os'] ?? '') ?: ($r['os_type'] ?? ''),
+            t('Adres IP') => $r['ip_address'] ?? '',
+            t('Zasoby') => trim(($r['cpu_count'] ? $r['cpu_count'] . ' vCPU ' : '') . ($r['ram_gb'] ? $r['ram_gb'] . ' GB RAM ' : '') . ($r['storage_gb'] ? $r['storage_gb'] . ' ' . t('GB dysk') : '')),
             'CPU' => ($r['cpu_usage_percent'] ?? null) !== null ? $r['cpu_usage_percent'] . '%' : '',
             'RAM' => ($r['memory_usage_percent'] ?? null) !== null ? $r['memory_usage_percent'] . '%' : '',
         ], $dcId, $companyOfDc($dcId));
-        $addEdge('hypervisors:' . (int) $r['hypervisor_id'], $key, 'vms', 'virt', 'VM na wirtualizatorze');
+        $addEdge('hypervisors:' . (int) $r['hypervisor_id'], $key, 'vms', 'virt', t('VM na wirtualizatorze'));
     }
 
     /* ---------- Sieci i VLANy ---------- */
@@ -246,11 +246,11 @@ function topology_build(): array
         $networkDc[$id] = $dcId;
         $networkVlan[$id] = $r['vlan_id'] ? (int) $r['vlan_id'] : null;
         $addNode('networks', $id, 'network', $r['cidr'], [
-            'Nazwa' => $r['name'],
+            t('Nazwa') => $r['name'],
             'CIDR' => $r['cidr'],
-            'Brama' => $r['gateway'] ?? '',
-            'Przeznaczenie' => $r['purpose'] ?? '',
-            'Strefa' => $r['security_zone'] ?? '',
+            t('Brama') => $r['gateway'] ?? '',
+            t('Przeznaczenie') => $r['purpose'] ?? '',
+            t('Strefa') => $r['security_zone'] ?? '',
         ], $dcId, $r['company_id'] ? (int) $r['company_id'] : $companyOfDc($dcId), entity_url('networks', $id, 'network-members'));
         if ($r['vlan_id']) {
             $vote($vlanDcVotes, (int) $r['vlan_id'], $dcId);
@@ -267,11 +267,11 @@ function topology_build(): array
         $id = (int) $r['id'];
         $dcId = $single($vlanDcVotes[$id] ?? []);
         $name = 'VLAN ' . $r['vlan_tag'] . ($r['name'] !== 'VLAN ' . $r['vlan_tag'] ? ' ' . $r['name'] : '');
-        $addNode('vlans', $id, 'vlan', $name, ['Tag' => $r['vlan_tag'], 'Nazwa' => $r['name'], 'Podsieć' => $r['subnet'] ?? '', 'Brama' => $r['gateway'] ?? ''], $dcId, $companyOfDc($dcId), entity_url('vlans', $id, 'vlan-members'));
+        $addNode('vlans', $id, 'vlan', $name, ['Tag' => $r['vlan_tag'], t('Nazwa') => $r['name'], t('Podsieć') => $r['subnet'] ?? '', t('Brama') => $r['gateway'] ?? ''], $dcId, $companyOfDc($dcId), entity_url('vlans', $id, 'vlan-members'));
     }
     foreach ($networkVlan as $networkId => $vlanId) {
         if ($vlanId) {
-            $addEdge('networks:' . $networkId, 'vlans:' . $vlanId, 'vlans', 'vlan-net', 'sieć w VLANie');
+            $addEdge('networks:' . $networkId, 'vlans:' . $vlanId, 'vlans', 'vlan-net', t('sieć w VLANie'));
         }
     }
 
@@ -296,7 +296,7 @@ function topology_build(): array
                     $edges[$i]['titles'] = [implode(', ', $edges[$i]['ifaces']) . ' ↔ ' . $port];
                 }
             } elseif (isset($nodes[$from], $nodes[$to])) {
-                $addEdge($from, $to, 'cables', 'cable', trim($iface . ' ↔ ' . $port, ' ↔') ?: 'kabel do switcha', $port, false, ['ifaces' => $iface !== '' ? [$iface] : []]);
+                $addEdge($from, $to, 'cables', 'cable', trim($iface . ' ↔ ' . $port, ' ↔') ?: t('kabel do switcha'), $port, false, ['ifaces' => $iface !== '' ? [$iface] : []]);
                 $serverCables[$cableKey] = count($edges) - 1;
             }
         }
@@ -341,8 +341,8 @@ function topology_build(): array
         }
         foreach ($pdo->query('SELECT * FROM l2_links ORDER BY network_device_id, direct DESC, id') as $l) {
             $from = 'network_devices:' . (int) $l['network_device_id'];
-            $medium = $l['vlan_tag'] ? 'VLAN ' . (int) $l['vlan_tag'] : 'bez VLAN';
-            $title = trim(($l['interface_name'] !== '' ? $l['interface_name'] . ' · ' : '') . $medium . ' · ' . ($l['direct'] ? 'bezpośrednio' : 'ten sam segment') . ' · MAC ' . $l['peer_mac']);
+            $medium = $l['vlan_tag'] ? 'VLAN ' . (int) $l['vlan_tag'] : t('bez VLAN');
+            $title = trim(($l['interface_name'] !== '' ? $l['interface_name'] . ' · ' : '') . $medium . ' · ' . ($l['direct'] ? t('bezpośrednio') : t('ten sam segment')) . ' · MAC ' . $l['peer_mac']);
             $label = trim(($l['interface_name'] !== '' ? $l['interface_name'] . "\n" : '') . $medium);
             if ($l['peer_type'] && $l['peer_id']) {
                 $addEdge($from, $l['peer_type'] . ':' . (int) $l['peer_id'], 'cables', 'l2', $title, $label);
@@ -359,7 +359,7 @@ function topology_build(): array
                 $nodes[$key] = [
                     'id' => $key, 'table' => 'discovered_hosts', 'kind' => 'discovered', 'layer' => 'discovered', 'row' => $kinds['discovered'][2],
                     'label' => (string) ($h['hostname'] ?: $h['ip']),
-                    'facts' => topology_facts(['IP' => $h['ip'], 'MAC' => $h['mac'] ?? '', 'System (' . ($h['os_confidence'] === 'confirmed' ? 'potwierdzony' : 'przypuszczenie') . ')' => $h['os_guess'] ?? '', 'Ping' => $h['last_ping_ok'] === null ? '' : ((int) $h['last_ping_ok'] ? 'odpowiada' : 'brak odpowiedzi'), 'Ostatnio widziany' => $h['last_seen_at'] ?? '']),
+                    'facts' => topology_facts(['IP' => $h['ip'], t('Sieć') => host_net_label((string) $h['net']), 'MAC' => $h['mac'] ?? '', 'System (' . ($h['os_confidence'] === 'confirmed' ? t('potwierdzony') : t('przypuszczenie')) . ')' => $h['os_guess'] ?? '', 'Ping' => $h['last_ping_ok'] === null ? '' : ((int) $h['last_ping_ok'] ? t('odpowiada') : t('brak odpowiedzi')), t('Ostatnio widziany') => $h['last_seen_at'] ?? '']),
                     'dc' => $dcId ?: null, 'company' => !empty($h['company_id']) ? (int) $h['company_id'] : $companyOfDc($dcId), 'url' => 'index.php?page=discovery&host=' . $hostId . '#host-form', 'projects' => [],
                 ];
             }
@@ -372,8 +372,8 @@ function topology_build(): array
     foreach ($pdo->query('SELECT * FROM applications ORDER BY name') as $r) {
         $dcId = $vmDc[(int) $r['virtual_machine_id']] ?? null;
         $appVm[(int) $r['id']] = (int) $r['virtual_machine_id'];
-        $key = $addNode('applications', (int) $r['id'], 'application', $r['name'], ['Typ' => $r['type'] ?? '', 'Wersja' => $r['version'] ?? '', 'Port' => $r['port'] ?? '', 'Konfiguracja' => $r['config_path'] ?? ''], $dcId, $companyOfDc($dcId));
-        $addEdge($key, 'virtual_machines:' . (int) $r['virtual_machine_id'], 'systems', 'app-vm', 'aplikacja na VM');
+        $key = $addNode('applications', (int) $r['id'], 'application', $r['name'], [t('Typ') => $r['type'] ?? '', t('Wersja') => $r['version'] ?? '', t('Port') => $r['port'] ?? '', t('Konfiguracja') => $r['config_path'] ?? ''], $dcId, $companyOfDc($dcId));
+        $addEdge($key, 'virtual_machines:' . (int) $r['virtual_machine_id'], 'systems', 'app-vm', t('aplikacja na VM'));
     }
     $projectDcVotes = [];
     $projectLinks = $pdo->query('SELECT * FROM project_links')->fetchAll();
@@ -388,7 +388,7 @@ function topology_build(): array
     foreach ($pdo->query('SELECT * FROM projects ORDER BY name') as $r) {
         $id = (int) $r['id'];
         $dcId = $single($projectDcVotes[$id] ?? []);
-        $addNode('projects', $id, 'project', $r['name'], ['Krytyczność' => $r['criticality'] ?? '', 'Właściciel' => $r['owner'] ?? '', 'Firma' => $companies[(int) $r['company_id']] ?? '', 'Opis' => $r['description'] ?? ''], $dcId, (int) $r['company_id'], 'index.php?page=project&id=' . $id);
+        $addNode('projects', $id, 'project', $r['name'], [t('Krytyczność') => $r['criticality'] ?? '', t('Właściciel') => $r['owner'] ?? '', t('Firma') => $companies[(int) $r['company_id']] ?? '', t('Opis') => $r['description'] ?? ''], $dcId, (int) $r['company_id'], 'index.php?page=project&id=' . $id);
         $nodes['projects:' . $id]['projects'][] = $id;
     }
     foreach ($projectLinks as $r) {
@@ -404,7 +404,7 @@ function topology_build(): array
             [$key, $label] = $hop;
             if ($key === null || !isset($nodes[$key])) {
                 $key = 'hop:' . $pathId . ':' . $index;
-                $nodes[$key] = ['id' => $key, 'table' => '', 'kind' => 'hop', 'layer' => 'paths', 'row' => $kinds['hop'][2], 'label' => $label !== '' ? $label : 'hop ' . ($index + 1), 'facts' => topology_facts(['Ścieżka' => $name, 'Opis' => $hop[3] ?? '']), 'dc' => null, 'company' => null, 'url' => 'index.php?page=paths', 'projects' => []];
+                $nodes[$key] = ['id' => $key, 'table' => '', 'kind' => 'hop', 'layer' => 'paths', 'row' => $kinds['hop'][2], 'label' => $label !== '' ? $label : 'hop ' . ($index + 1), 'facts' => topology_facts([t('Ścieżka') => $name, t('Opis') => $hop[3] ?? '']), 'dc' => null, 'company' => null, 'url' => 'index.php?page=paths', 'projects' => []];
             }
             $chain[] = $key;
         }
@@ -429,7 +429,7 @@ function topology_build(): array
                 continue;
             }
             $edgeId = 'p' . count($edges);
-            $edges[] = ['id' => $edgeId, 'from' => $chain[$i - 1], 'to' => $chain[$i], 'layer' => 'paths', 'kind' => 'path', 'label' => (string) ($hops[$i][2] ?? ''), 'titles' => array_values(array_filter([$name . ' · krok ' . $i, (string) ($hops[$i][3] ?? '')])), 'path' => $pathId];
+            $edges[] = ['id' => $edgeId, 'from' => $chain[$i - 1], 'to' => $chain[$i], 'layer' => 'paths', 'kind' => 'path', 'label' => (string) ($hops[$i][2] ?? ''), 'titles' => array_values(array_filter([$name . ' · ' . t('krok') . ' ' . $i, (string) ($hops[$i][3] ?? '')])), 'path' => $pathId];
             $pathEdges[] = $edgeId;
         }
         if ($chain) {
@@ -479,7 +479,7 @@ function topology_build(): array
                 $how = trim(($r['protocol'] ?? '') . ($r['port'] ? '/' . $r['port'] : ''));
                 $hops[] = [$resolve($r['to_label']), (string) $r['to_label'], $how, trim((string) ($r['notes'] ?? ''))];
             }
-            $addPath('sp' . $projectId, 'Dostęp do: ' . $list[0]['project_name'], 'Ścieżka z dotychczasowych hopów projektu.', $hops);
+            $addPath('sp' . $projectId, t('Dostęp do') . ': ' . $list[0]['project_name'], t('Ścieżka z dotychczasowych hopów projektu.'), $hops);
         }
     }
 
@@ -505,7 +505,7 @@ function topology_build(): array
     foreach ($sortedDcs as $dcId => $dc) {
         $columns[] = ['id' => (int) $dcId, 'label' => $dc['name'], 'sub' => trim(($companies[$dc['company']] ?? '') . ($dc['city'] !== '' ? ' · ' . $dc['city'] : '')), 'company' => $dc['company']];
     }
-    $columns[] = ['id' => 0, 'label' => 'Wspólne / bez lokalizacji', 'sub' => 'elementy w kilku serwerowniach albo nieprzypisane', 'company' => null];
+    $columns[] = ['id' => 0, 'label' => t('Wspólne / bez lokalizacji'), 'sub' => t('elementy w kilku serwerowniach albo nieprzypisane'), 'company' => null];
 
     // Firma: kolumna pierwszej jej serwerowni (żeby stała nad swoimi lokalizacjami)
     foreach ($nodes as $key => &$node) {

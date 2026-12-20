@@ -2,11 +2,11 @@
 
 /**
  * Agent relay: skanuje urządzenia z pliku konfiguracyjnego tym samym kodem co portal i sonda,
- * a wyniki wypisuje na stdout jako JSON. Wywołuje go agent w Pythonie (relay/sysmon_relay.py).
+ * a wyniki wypisuje na stdout jako JSON. Wywołuje go agent w Pythonie (sysmon-relay/sysmon_relay.py).
  *
- *   php app/cli/relay_scan.php /config/targets.json
+ *   php app/cli/relay_scan.php < cele.json        (albo plik jako argument)
  *
- * Plik celów: {"targets": [{"id": "sw-1", "name": "...", "device_type": "cisco", "host": "10.0.0.1",
+ * Cele: {"targets": [{"id": "sw-1", "name": "...", "device_type": "cisco", "host": "10.0.0.1",
  *                          "port": 22, "connection_type": "ssh", "username": "admin", "password": "...", "verify_tls": false}]}
  */
 
@@ -31,7 +31,7 @@ function relay_scan_target(array $cfg): array
         'username' => (string) ($cfg['username'] ?? ''),
         'verify_tls' => !empty($cfg['verify_tls']) ? 1 : 0,
     ];
-    // Hasło przychodzi z portalu zaszyfrowane szyfrem łańcucha (password_enc) - odszyfrowujemy kluczem z SYSMON_RELAY_SECRET.
+    // Hasło przychodzi z portalu zaszyfrowane kluczem agenta (password_enc) - odszyfrowujemy kluczem z SYSMON_RELAY_SECRET.
     $secretPlain = (string) ($cfg['password'] ?? '');
     if ($secretPlain === '' && !empty($cfg['password_enc'])) {
         $secretPlain = (string) relay_unpack_secret((string) $cfg['password_enc'], (string) getenv('SYSMON_RELAY_SECRET'));
@@ -70,12 +70,8 @@ function relay_scan_target(array $cfg): array
     ];
 }
 
-$file = $argv[1] ?? '';
-if ($file === '' || !is_readable($file)) {
-    fwrite(STDERR, "Podaj plik z celami skanu: php app/cli/relay_scan.php /config/targets.json\n");
-    exit(2);
-}
-$config = json_decode((string) file_get_contents($file), true);
+// Domyślnie ze standardowego wejścia: lista z hasłami nie trafia na dysk.
+$config = json_decode((string) (isset($argv[1]) ? @file_get_contents($argv[1]) : stream_get_contents(STDIN)), true);
 if (!is_array($config) || !is_array($config['targets'] ?? null)) {
     fwrite(STDERR, "Plik celów nie jest poprawnym JSON-em z listą „targets”.\n");
     exit(2);

@@ -4,7 +4,7 @@
 // wybrane kolumny w jego kolejności, zaznaczone wiersze) - serwer tylko składa z nich plik.
 if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !sysmon_csrf_ok($_POST['csrf'] ?? null)) {
     http_response_code(400);
-    render_layout('Eksport', '<div class="alert alert-danger">Nie udało się przygotować eksportu – odśwież stronę i spróbuj ponownie.</div>');
+    render_layout(t('Eksport'), '<div class="alert alert-danger">' . te('Nie udało się przygotować eksportu – odśwież stronę i spróbuj ponownie.') . '</div>');
     return;
 }
 
@@ -21,11 +21,11 @@ foreach (array_slice(is_array($payload['rows'] ?? null) ? $payload['rows'] : [],
 }
 if (!$headers || !in_array($format, ['csv', 'xlsx'], true)) {
     http_response_code(400);
-    render_layout('Eksport', '<div class="alert alert-danger">Brak danych do eksportu.</div>');
+    render_layout(t('Eksport'), '<div class="alert alert-danger">' . te('Brak danych do eksportu.') . '</div>');
     return;
 }
 
-$title = $clean($payload['title'] ?? '') ?: 'Eksport';
+$title = $clean($payload['title'] ?? '') ?: t('Eksport');
 if ($format === 'xlsx') {
     $body = export_xlsx($title, $headers, $rows);
     header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');

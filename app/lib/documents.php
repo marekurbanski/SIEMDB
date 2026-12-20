@@ -55,7 +55,7 @@ function migrate_documents(PDO $pdo): void
 /** Rodzaje urządzeń, których może dotyczyć dokument. */
 function document_device_kinds(): array
 {
-    return ['router' => 'Router', 'switch' => 'Switch', 'firewall' => 'Firewall', 'physical_servers' => 'Serwer fizyczny', 'hypervisors' => 'Wirtualizator', 'virtual_machines' => 'Maszyna VM', 'applications' => 'Aplikacja', 'sim_cards' => 'Karta SIM', 'racks' => 'Szafa rack', 'other' => 'Inne'];
+    return ['router' => t('Router'), 'switch' => t('Switch'), 'firewall' => t('Firewall'), 'physical_servers' => t('Serwer fizyczny'), 'hypervisors' => t('Wirtualizator'), 'virtual_machines' => t('Maszyna VM'), 'applications' => t('Aplikacja'), 'sim_cards' => t('Karta SIM'), 'racks' => t('Szafa rack'), 'other' => t('Inne')];
 }
 
 /** Elementy, do których można przypiąć dokument. */
@@ -147,14 +147,14 @@ function render_documents_panel(string $type, int $id, array $docs): string
     $prefill = $type === 'projects' ? 'project_id=' . $id : 'element=' . $type . ':' . $id;
     ob_start();
     ?>
-    <?php if (user_can_create('documents')): ?><div class="mb-3"><a class="btn btn-sm btn-primary" href="index.php?page=entity&type=documents&action=new&<?= e($prefill) ?>"><i class="fas fa-plus mr-1"></i>Nowy dokument</a></div><?php endif; ?>
+    <?php if (user_can_create('documents')): ?><div class="mb-3"><a class="btn btn-sm btn-primary" href="index.php?page=entity&type=documents&action=new&<?= e($prefill) ?>"><i class="fas fa-plus mr-1"></i><?= te('Nowy dokument') ?></a></div><?php endif; ?>
     <div class="table-responsive">
-        <table class="table table-sm table-hover mb-0 sysmon-data-table" data-page-size="50" data-view="element-documents" data-title="Dokumentacja">
-            <thead><tr><th data-col="title">Tytuł</th><th data-col="kind">Rodzaj</th><th data-col="version">Wersja</th><th data-col="files">Załączniki</th><th data-col="author">Autor</th><th data-col="updated">Zmieniono</th></tr></thead>
+        <table class="table table-sm table-hover mb-0 sysmon-data-table" data-page-size="50" data-view="element-documents" data-title="<?= te('Dokumentacja') ?>">
+            <thead><tr><th data-col="title"><?= te('Tytuł') ?></th><th data-col="kind"><?= te('Rodzaj') ?></th><th data-col="version"><?= te('Wersja') ?></th><th data-col="files"><?= te('Załączniki') ?></th><th data-col="author"><?= te('Autor') ?></th><th data-col="updated"><?= te('Zmieniono') ?></th></tr></thead>
             <tbody>
             <?php foreach ($docs as $doc): ?>
                 <tr>
-                    <td class="text-wrap"><?= entity_link('documents', (int) $doc['id'], $doc['title']) ?><?= $doc['via'] !== '' ? ' <span class="text-muted small">ogólny: ' . e($doc['via']) . '</span>' : '' ?></td>
+                    <td class="text-wrap"><?= entity_link('documents', (int) $doc['id'], $doc['title']) ?><?= $doc['via'] !== '' ? ' <span class="text-muted small">' . te('ogólny') . ': ' . e($doc['via']) . '</span>' : '' ?></td>
                     <td><?= e($doc['document_type_id'] ? row_label((int) $doc['document_type_id'], 'document_types') : '') ?></td>
                     <td><?= e((string) $doc['version']) ?></td>
                     <td><?= document_files_cell((int) $doc['id']) ?></td>
@@ -162,7 +162,7 @@ function render_documents_panel(string $type, int $id, array $docs): string
                     <td><?= e(substr((string) $doc['updated_at'], 0, 16)) ?></td>
                 </tr>
             <?php endforeach; ?>
-            <?php if (!$docs): ?><tr class="sysmon-note-row"><td colspan="6" class="text-muted">Brak dokumentów.</td></tr><?php endif; ?>
+            <?php if (!$docs): ?><tr class="sysmon-note-row"><td colspan="6" class="text-muted"><?= te('Brak dokumentów.') ?></td></tr><?php endif; ?>
             </tbody>
         </table>
     </div>
@@ -184,15 +184,15 @@ function document_file_store(string $entityType, int $entityId, array $file, ?st
     $error = (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE);
     $name = mb_substr(trim((string) preg_replace('/[\x00-\x1f\x7f\/\\\\]+/u', ' ', (string) ($file['name'] ?? ''))), 0, 190) ?: 'plik';
     if ($error === UPLOAD_ERR_INI_SIZE || $error === UPLOAD_ERR_FORM_SIZE || (int) ($file['size'] ?? 0) > DOCUMENT_MAX_FILE) {
-        throw new RuntimeException('Plik „' . $name . '” jest za duży (limit ' . ini_get('upload_max_filesize') . ').');
+        throw new RuntimeException(t('Plik „{name}” jest za duży (limit', ['name' => $name]) . ' ' . ini_get('upload_max_filesize') . ').');
     }
     if ($error !== UPLOAD_ERR_OK || !is_uploaded_file((string) $file['tmp_name'])) {
-        throw new RuntimeException('Nie udało się wgrać pliku „' . $name . '”.');
+        throw new RuntimeException(t('Nie udało się wgrać pliku „{name}”.', ['name' => $name]));
     }
     $mime = (string) (new finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']);
     $stored = bin2hex(random_bytes(16)) . '.bin';
     if (!move_uploaded_file($file['tmp_name'], attachments_dir() . '/' . $stored)) {
-        throw new RuntimeException('Nie mogę zapisać pliku w app/storage/uploads.');
+        throw new RuntimeException(t('Nie mogę zapisać pliku w app/storage/uploads.'));
     }
     db()->prepare('INSERT INTO attachments (entity_type, entity_id, file_name, stored_name, mime, size_bytes, caption) VALUES (?, ?, ?, ?, ?, ?, ?)')
         ->execute([$entityType, $entityId, $name, $stored, mb_substr($mime, 0, 120) ?: 'application/octet-stream', (int) $file['size'], $caption !== null && trim($caption) !== '' ? mb_substr(trim($caption), 0, 255) : null]);
@@ -219,7 +219,7 @@ function document_store_uploads(int $documentId, array $files, ?string $caption 
         try {
             document_file_store('documents', $documentId, $file, $caption);
         } catch (RuntimeException $e) {
-            $errors[] = $e->getMessage();
+            $errors[] = td($e->getMessage());
         }
     }
     return $errors;
@@ -260,10 +260,10 @@ function render_document_tiles(array $files, bool $canEdit): string
         $html .= '<div class="doc-file">' . (in_array($file['mime'], document_image_mimes(), true)
             ? '<a class="doc-file-preview js-lightbox" href="' . e($url) . '" data-caption="' . e($title) . '"><img src="' . e($url) . '" alt="' . e($title) . '" loading="lazy"></a>'
             : '<a class="doc-file-preview" href="' . e($url) . '"' . ($file['mime'] === 'application/pdf' ? ' target="_blank" rel="noopener"' : '') . ' aria-label="' . e($name) . '"><i class="' . document_file_icon((string) $file['mime'], $name) . '"></i></a>')
-            . '<div class="doc-file-name" title="' . e($name) . '">' . e($title) . '</div><div class="d-flex align-items-center small text-muted"><span class="mr-auto">' . e(format_bytes_short($file['size_bytes'])) . '</span>'
-            . '<a class="btn btn-xs btn-default" href="' . e($url) . '&download=1" title="Pobierz" aria-label="Pobierz ' . e($name) . '"><i class="fas fa-download"></i></a>'
-            . ($canEdit ? '<form method="post" action="index.php?page=document&id=' . (int) $file['entity_id'] . '" class="ml-1" onsubmit="return confirm(\'Usunąć załącznik?\')"><input type="hidden" name="csrf" value="' . e(sysmon_csrf()) . '"><input type="hidden" name="action" value="file_delete"><input type="hidden" name="file_id" value="' . (int) $file['id'] . '"><button class="btn btn-xs btn-danger" title="Usuń" aria-label="Usuń ' . e($name) . '"><i class="fas fa-trash"></i></button></form>' : '')
-            . '</div></div>';
+             . '<div class="doc-file-name" title="' . e($name) . '">' . e($title) . '</div><div class="d-flex align-items-center small text-muted"><span class="mr-auto">' . e(format_bytes_short($file['size_bytes'])) . '</span>'
+             . '<a class="btn btn-xs btn-default" href="' . e($url) . '&download=1" title="' . te('Pobierz') . '" aria-label="' . te('Pobierz') . ' ' . e($name) . '"><i class="fas fa-download"></i></a>'
+             . ($canEdit ? '<form method="post" action="index.php?page=document&id=' . (int) $file['entity_id'] . '" class="ml-1" onsubmit="return confirm(' . tj('Usunąć załącznik?') . ')"><input type="hidden" name="csrf" value="' . e(sysmon_csrf()) . '"><input type="hidden" name="action" value="file_delete"><input type="hidden" name="file_id" value="' . (int) $file['id'] . '"><button class="btn btn-xs btn-danger" title="' . te('Usuń') . '" aria-label="' . te('Usuń') . ' ' . e($name) . '"><i class="fas fa-trash"></i></button></form>' : '')
+             . '</div></div>';
     }
     return $html . '</div>';
 }
@@ -271,13 +271,13 @@ function render_document_tiles(array $files, bool $canEdit): string
 function render_document_files(int $id, array $files): string
 {
     $canEdit = user_can('edit', 'documents', $id);
-    $html = $files ? render_document_tiles($files, $canEdit) : '<p class="text-muted">Brak załączników.</p>';
+    $html = $files ? render_document_tiles($files, $canEdit) : '<p class="text-muted">' . te('Brak załączników.') . '</p>';
     if ($canEdit) {
         $html .= '<form method="post" enctype="multipart/form-data" action="index.php?page=document&id=' . $id . '" class="border-top pt-3 mt-3">'
-            . '<input type="hidden" name="csrf" value="' . e(sysmon_csrf()) . '"><input type="hidden" name="action" value="file_add"><div class="form-row align-items-end">'
-            . '<div class="col-md-5"><label class="small mb-1" for="doc-files">Pliki (dowolny typ, do ' . e((string) ini_get('upload_max_filesize')) . ' każdy)</label><input class="form-control form-control-sm" type="file" id="doc-files" name="files[]" multiple required></div>'
-            . '<div class="col-md-5"><label class="small mb-1" for="doc-caption">Opis</label><input class="form-control form-control-sm" id="doc-caption" name="caption" maxlength="255"></div>'
-            . '<div class="col-md-2"><button class="btn btn-sm btn-primary btn-block"><i class="fas fa-upload mr-1"></i>Wgraj</button></div></div></form>';
+             . '<input type="hidden" name="csrf" value="' . e(sysmon_csrf()) . '"><input type="hidden" name="action" value="file_add"><div class="form-row align-items-end">'
+             . '<div class="col-md-5"><label class="small mb-1" for="doc-files">' . tf('Pliki (dowolny typ, do {x} każdy)', ['x' => e((string) ini_get('upload_max_filesize'))]) . '</label><input class="form-control form-control-sm" type="file" id="doc-files" name="files[]" multiple required></div>'
+             . '<div class="col-md-5"><label class="small mb-1" for="doc-caption">' . te('Opis') . '</label><input class="form-control form-control-sm" id="doc-caption" name="caption" maxlength="255"></div>'
+             . '<div class="col-md-2"><button class="btn btn-sm btn-primary btn-block"><i class="fas fa-upload mr-1"></i>' . te('Wgraj') . '</button></div></div></form>';
     }
     return $html;
 }
@@ -381,21 +381,21 @@ function render_document_view(int $id, array $row): string
 {
     $links = document_links_of($id);
     $facts = [
-        'Rodzaj' => $row['document_type_id'] ? badge(row_label((int) $row['document_type_id'], 'document_types'), 'info') : '',
-        'Projekty i urządzenia' => document_links_html($id),
-        'Ogólny dla' => e(trim((document_device_kinds()[$row['device_kind']] ?? '') . ' ' . $row['device_model'])),
-        'Wersja' => e((string) $row['version']),
-        'Autor' => e((string) $row['author']),
-        'Zmieniono' => e(substr((string) $row['updated_at'], 0, 16)),
+        t('Rodzaj') => $row['document_type_id'] ? badge(row_label((int) $row['document_type_id'], 'document_types'), 'info') : '',
+        t('Projekty i urządzenia') => document_links_html($id),
+        t('Ogólny dla') => e(trim((document_device_kinds()[$row['device_kind']] ?? '') . ' ' . $row['device_model'])),
+        t('Wersja') => e((string) $row['version']),
+        t('Autor') => e((string) $row['author']),
+        t('Zmieniono') => e(substr((string) $row['updated_at'], 0, 16)),
     ];
     $html = '<div class="doc-facts">';
     foreach ($facts as $label => $value) {
         $html .= $value !== '' ? '<div><span class="text-muted small">' . e($label) . '</span><div>' . $value . '</div></div>' : '';
     }
     $content = document_sanitize($row['content_html'] ?? '');
-    $html .= '</div><div class="doc-content">' . ($content !== '' ? $content : '<p class="text-muted">Dokument nie ma treści.</p>') . '</div>';
+    $html .= '</div><div class="doc-content">' . ($content !== '' ? $content : '<p class="text-muted">' . te('Dokument nie ma treści.') . '</p>') . '</div>';
     $files = attachments_for('documents', $id);
-    return $html . ($files ? '<h6 class="mt-4">Załączniki</h6>' . render_document_tiles($files, false) : '');
+    return $html . ($files ? '<h6 class="mt-4">' . te('Załączniki') . '</h6>' . render_document_tiles($files, false) : '');
 }
 
 function document_links_html(int $id): string
@@ -417,7 +417,7 @@ function document_links_html(int $id): string
 function document_before_save(array $data, array $post, int $id): array
 {
     if ($data['title'] === null) {
-        throw new RuntimeException('Wpisz tytuł dokumentu.');
+        throw new RuntimeException(t('Wpisz tytuł dokumentu.'));
     }
     $data['title'] = mb_substr($data['title'], 0, 190);
     $data['content_html'] = document_sanitize($data['content_html']) ?: null;
@@ -448,7 +448,7 @@ function document_after_save(int $id, array $post): void
         $bind->execute([$id, (int) $fileId, (int) (current_user()['id'] ?? 0)]);
     }
     if ($errors = document_store_uploads($id, $_FILES['files'] ?? [])) {
-        $_SESSION['entity_error'] = 'Dokument zapisany, ale nie wszystkie pliki: ' . implode(' ', $errors);
+        $_SESSION['entity_error'] = t('Dokument zapisany, ale nie wszystkie pliki') . ': ' . implode(' ', $errors);
     }
     // Robocze obrazki, których nikt nie zapisał w dokumencie przez dwa dni.
     foreach ($pdo->query("SELECT id, entity_id FROM attachments WHERE entity_type = 'documents_draft' AND created_at < NOW() - INTERVAL 2 DAY")->fetchAll() as $file) {
@@ -465,13 +465,13 @@ function document_form_extra(int $id, array $row): string
     ob_start();
     ?>
     <div class="row">
-        <div class="col-md-6"><div class="form-group"><label for="doc-projects">Projekty</label>
-            <select class="form-control js-picker" id="doc-projects" name="projects[]" multiple data-placeholder="Szukaj projektu…"><?= project_options($projects) ?></select></div></div>
-        <div class="col-md-6"><div class="form-group"><label for="doc-elements">Konkretne urządzenia i inne elementy</label>
-            <select class="form-control js-picker" id="doc-elements" name="elements[]" multiple data-placeholder="Szukaj urządzenia, serwera, aplikacji…"><?= element_options(document_element_types(), $elements) ?></select></div></div>
-        <div class="col-12"><div class="form-group mb-0"><label for="doc-form-files">Dodaj załączniki</label>
+        <div class="col-md-6"><div class="form-group"><label for="doc-projects"><?= te('Projekty') ?></label>
+            <select class="form-control js-picker" id="doc-projects" name="projects[]" multiple data-placeholder="<?= te('Szukaj projektu…') ?>"><?= project_options($projects) ?></select></div></div>
+        <div class="col-md-6"><div class="form-group"><label for="doc-elements"><?= te('Konkretne urządzenia i inne elementy') ?></label>
+            <select class="form-control js-picker" id="doc-elements" name="elements[]" multiple data-placeholder="<?= te('Szukaj urządzenia, serwera, aplikacji…') ?>"><?= element_options(document_element_types(), $elements) ?></select></div></div>
+        <div class="col-12"><div class="form-group mb-0"><label for="doc-form-files"><?= te('Dodaj załączniki') ?></label>
             <input class="form-control" type="file" id="doc-form-files" name="files[]" multiple>
-            <small class="form-text text-muted">Dowolne pliki i zdjęcia, do <?= e((string) ini_get('upload_max_filesize')) ?> każdy, razem do <?= e((string) ini_get('post_max_size')) ?>. Zapisane pliki są w zakładce „Załączniki”.</small></div></div>
+            <small class="form-text text-muted"><?= te('Dowolne pliki i zdjęcia, do') ?> <?= e((string) ini_get('upload_max_filesize')) ?> <?= te('każdy, razem do') ?> <?= e((string) ini_get('post_max_size')) ?>. <?= te('Zapisane pliki są w zakładce „Załączniki”.') ?></small></div></div>
     </div>
     <?php
     return (string) ob_get_clean();

@@ -1,134 +1,116 @@
 # Agent relay
 
-<!-- grupa: Agenty | strony: relay | opis: Agent w Dockerze: skanuje swoją sieć jak portal i przekazuje wyniki, zlecenia i dane dostępowe. Dwa tryby: serwer i klient. -->
+<!-- grupa: Agenty | strony: relay | opis: Agent w Dockerze w innej sieci: tunel SSH do portalu, skany, zlecenia i konsola do urządzeń za nim. Dwa tryby: serwer i klient. -->
 
-Agent relay to kontener Dockera, który **skanuje swoją sieć tak samo jak portal** i wymienia dane z portalem.
-Działa na Linuksie (`docker compose`, tryb sieci hosta) oraz na Windows i macOS (Docker Desktop, patrz niżej).
+Agent relay to kontener Dockera, który stawiasz w sieci niewidocznej z portalu. Zestawia z portalem **stały tunel SSH** i:
+
+- **sam skanuje** swoją sieć i urządzenia, a wyniki wysyła do portalu po API przez ten tunel,
+- jest **przesiadką (hop)**: konsola SSH/Telnet z portalu idzie tunelem do agenta, a od niego do urządzenia.
+
+Agenci nie rozmawiają ze sobą - każdy ma połączenie tylko z portalem.
 
 ## Dwa tryby
 
-| Tryb | Kto inicjuje połączenie | Kiedy |
+| Tryb | Kto zestawia tunel | Co otworzyć w zaporze |
 |---|---|---|
-| **Serwer** (`listen`) | Portal łączy się z agentem na porcie, który podasz przy pobieraniu | Agent stoi w sieci, do której portal ma dostęp, ale nie odwrotnie |
-| **Klient** (`uplink`) | Agent łączy się z portalem (adres i port portalu) | Agent stoi za NAT / firewallem, portal go nie widzi |
+| **Serwer** | portal łączy się z agentem | port agenta (wybierasz go przy pobieraniu, np. 443 albo 9443) |
+| **Klient** | agent łączy się z portalem | port tunelu portalu (`SYSMON_TUNNEL_PORT` w `.env` portalu, domyślnie 2222) |
 
-Agenci nie rozmawiają ze sobą - każdy komunikuje się tylko z portalem.
+Port tunelu portalu jest osobny od portu strony WWW. Gdy tunel stoi, oba tryby działają tak samo.
+Na wybranym porcie idzie protokół SSH, także gdy to 443 - zapora, która sprawdza treść ruchu, może go zablokować.
 
-## Pobieranie (w portalu: Agent relay → Pobierz agenta)
+## Pobranie i uruchomienie
 
-1. Podaj **nazwę agenta** (litery, cyfry, `.`, `_`, `-`).
-2. Wybierz **tryb**:
-   - *serwer*: podaj **port nasłuchu** agenta (domyślnie 9443). Portal zapyta o adres `https://IP:port` - wpisz go w tabeli agentów.
-   - *klient*: adres portalu jest podpowiadany z przeglądarki (`http://adres:port`). Zmień go, jeśli agent ma połączyć się innym adresem.
-3. Kliknij **Pobierz ZIP**. Chwilę trwa przygotowanie paczki (kółko na przycisku).
-
-Paczka zawiera `docker-compose.yml`, `.env` (klucz **tego** agenta), `config/agent.json`, `start.sh`, `stop.sh`
-oraz kod silnika skanów i agenta. Kod pochodzi z tej samej wersji co portal.
-
-### Klucz każdego agenta
-
-- Każdy agent ma **własny klucz** (losowy, 64 znaki). Portal przechowuje go zaszyfrowany.
-- Klucz **nie jest wspólny** - agent z cudzą paczką albo ze skopiowanym `.env` nie połączy się z portalem.
-- Ponowne pobranie tego samego agenta **wymienia klucz**: stara paczka przestaje działać.
-- Klucz jest w pliku `.env` paczki. Nie udostępniaj tego pliku.
-
-## Uruchomienie
+1. **Ustawienia → Agenty → Agent relay → Pobierz agenta**: nazwa, tryb i adres. W trybie serwer adres agenta możesz wpisać później w tabeli, jako `IP:port`.
+   W trybie klient wpisz adres portalu **widziany z sieci agenta**.
+2. Opcjonalnie podaj **sieci, do których można przez agenta otwierać konsolę**. Puste pole = wszystkie, które agent widzi.
+3. Rozpakuj ZIP na maszynie z Dockerem i uruchom:
 
 ```bash
-unzip sysmon-relay-NAZWA.zip -d sysmon-relay
-cd sysmon-relay
 ./start.sh     # buduje obraz i uruchamia agenta (pierwszy raz kilka minut)
-./stop.sh      # zatrzymuje agenta
-docker compose logs -f   # logi
+./stop.sh      # zatrzymuje
 ```
 
-Linux: agent działa w sieci hosta, widzi Twoją sieć LAN.
-Windows / macOS (Docker Desktop): tryb sieci hosta nie działa - w `docker-compose.yml` zamień `network_mode: host`
-na mapowanie portu (`ports: ["PORT:PORT"]`, PORT z `.env`), a dla trybu klient sprawdź, czy kontener widzi sieć, którą ma skanować.
+Na Windows: `start.bat` i `stop.bat`. Logi: `docker logs -f sysmon-relay-NAZWA`.
 
-## Zarządzanie agentami (w portalu)
+Na Linuksie agent działa w sieci hosta i widzi adresy MAC. Docker Desktop (Windows, macOS) nie daje takiej sieci: skany urządzeń
+i konsola działają, ale wykrywanie sąsiadów widzi tylko wewnętrzną sieć Dockera.
 
-Tabela **Agenty relay** pokazuje każdego agenta: wersję, tryb, adres, stan, ostatni kontakt, wymianę z portalem i liczbę hostów.
+**Masz agenta sprzed wersji 2.0?** W tabeli jest przy nim „stary agent - pobierz nową paczkę”. Zatrzymaj go (`./stop.sh` w jego starym
+katalogu), pobierz paczkę dla tej samej nazwy i uruchom ją w nowym katalogu. Dane dostępowe i wykryte hosty zostają w portalu.
 
-- **Odetnij** - agent zostaje w portalu, ale portal **nie przyjmuje od niego danych** i **nie wysyła mu zleceń ani danych dostępowych**.
-  Agent dostaje odmowę. **Włącz** przywraca go.
-- **Usuń** - kasuje agenta razem z jego kluczem i danymi dostępowymi (dane hostów w ewidencji zostają).
-  Agent przestaje działać, dopóki nie pobierzesz nowej paczki.
-- Agent w trybie serwer: wpisz adres `https://IP:port` i **Zapisz**. Portal odpytuje go co minutę.
+## Aktualizacje
 
-## Co agent robi
+Portal pamięta, jakie skrypty ma każdy agent, i **sam wysyła nowe**, gdy się zmienią. Gdy się nie uda (np. tunel nie stoi), ponawia co minutę.
+Agent przełącza się po zakończeniu skanów i zleceń; otwarte konsole działają dalej. Jeśli nowa wersja się nie uruchomi albo nie dogada się
+z portalem, agent **wraca do poprzedniej**, a tabela pokazuje powód. Portal ponowi próbę po godzinie albo po kliknięciu **Spróbuj ponownie**.
 
-- **Skanuje sieć** tak samo jak portal: ping, ARP, porty TCP z banerami, nazwa DNS, dane z hostów Linux i ESXi (wykryte hosty).
-- **Skanuje urządzenia** z danymi dostępowymi, które portal mu przekazał (tylko własne wpisy agenta).
-- **Wykonuje zlecenia RCE** dla urządzeń, do których ma dostęp, i odsyła wynik.
-- Wyniki trafiają do tych samych tabel co skan portalu: wykryte hosty, porty, urządzenia.
+- **auto: włączone / wyłączone** pod wersją przełącza automat; przy wyłączonym wysyłkę uruchamia przycisk **Aktualizuj**.
+- „pobierz nową paczkę” oznacza zmianę samego kontenera agenta. Zdarza się rzadko i tylko wtedy trzeba coś zrobić na jego maszynie.
 
-- **Otwiera konsole SSH/Telnet** do urządzeń swojej sieci - patrz niżej.
+## Trasa do urządzenia (hop)
 
-## Konsola SSH/Telnet przez agenta
+Przyciski konsoli (**Wykryte hosty** → adres, zakładka **Konsola** urządzenia) mówią, którędy pójdzie połączenie: `SSH 22` wprost
+z portalu, `SSH 22 · nazwa` przez agenta. Portal **pamięta ostatnio użytą trasę** i pokazuje ją jako pierwszą, ciemnym przyciskiem.
 
-Na karcie hosta (**Wykryte hosty**), w zakładce **Konsola** urządzenia i na liście **Wykryte hosty przez agenty** jest osobny
-przycisk na każdą drogę: `SSH 22` łączy portal, `SSH 22 · nazwa-agenta` łączy agent.
+Pole **Trasa** pod przyciskami ustawia ją na stałe, np. „zawsze przez agenta biuro”. Obowiązuje wtedy w konsoli i w skryptach RCE.
+Gdy do adresu prowadzi kilka tras i żadnej jeszcze nie wybrano, skrypt RCE **nie wykona się** i powie dlaczego - ten sam adres w dwóch
+sieciach może być innym urządzeniem.
 
-- **Nie trzeba drugiego portu.** Tryb serwer: portal używa tego samego portu agenta co do danych. Tryb klient: agent sam trzyma
-  połączenie z portalem i odbiera nim polecenia, więc nie ma żadnego otwartego portu.
-- Przycisk pojawia się, gdy agent widzi otwarty port 22 lub 23 albo masz dla niego zapisany login SSH. Dowolnego adresu nie da się wpisać.
-- Potrzebne jest uprawnienie do zarządzania ewidencją. Hasło wpisujesz w terminalu; portal go nie zapisuje.
-- Treść konsoli jest zaszyfrowana kluczem agenta. W **Logach** zostaje, kto, kiedy i przez którego agenta się łączył - bez treści.
-- Najwyżej 8 konsol naraz na agenta; bezczynna zamyka się po 15 minutach. Odcięcie agenta od razu blokuje jego konsole.
-- Wyłączenie na danym agencie: `SYSMON_TERM=0` w jego `.env` i `./start.sh`.
+## Ten sam adres w dwóch sieciach
 
-## Dane dostępowe i wykryte hosty
+Każdy agent ma **osobną sieć**. `192.168.1.1` za agentem A i `192.168.1.1` za agentem B to dwa różne urządzenia: osobno na liście wykrytych
+hostów, w ewidencji, w konsoli i w skryptach. Przy adresie widać wtedy, z której jest sieci.
 
-Dane dostępowe do urządzeń wpisujesz w **Wykryte hosty przez agenty** (osobna strona). Hasło jest szyfrowane kluczem agenta.
-Portal wysyła agentowi tylko jego wpisy.
+Portal uzna je za jedno urządzenie tylko wtedy, gdy zgadza się adres MAC albo numer seryjny.
 
-## Ustawienia (`.env`)
+Jeśli agent stoi w tej samej sieci co portal albo inny agent, ustaw to w tabeli w kolumnie **Sieć**: „ta sama co portalu” lub „ta sama co agenta X”.
+Bez tego hosty, których adresu MAC nie widać, będą na liście podwójnie. Po zmianie portal scala wpisy o tych samych adresach;
+gdy należą do różnych elementów ewidencji, zostają osobno.
+
+Skan głęboki wykonuje portal, więc nie działa dla hostów w sieci agenta. Lista sieci i VLAN-ów jest wspólna: klasa `192.168.1.0/24` używana
+w dwóch miejscach jest w niej jednym wpisem.
+
+## Gdy tunel się zerwie
+
+Agent skanuje dalej z ostatnią listą urządzeń, a wyniki czekają u niego na dysku (do 200 000; potem znikają najstarsze). Po powrocie tunelu
+trafiają do portalu z czasem zebrania, więc na wykresach nie ma dziury. Kolumna **W kolejce** pokazuje, ile wyników czekało przy ostatnim kontakcie.
+
+## Bezpieczeństwo
+
+- Logowanie **tylko kluczami**, bez haseł. Każda paczka ma własne klucze, a obie strony z góry znają klucz drugiej - nikt nie podstawi się w środku.
+- Ponowne pobranie paczki wymienia klucze: stara przestaje działać.
+- Klucz agenta otwiera w portalu wyłącznie tunel do trzech adresów API: wyniki, zlecenia i dane dostępowe **tego** agenta. Nie daje powłoki ani dostępu do panelu.
+- Portal na agencie może tylko: przysłać skrypty, zapytać o stan i otworzyć połączenie do urządzenia w dozwolonych sieciach.
+- Hasła urządzeń do skanów agent trzyma zaszyfrowane w pamięci, nie na dysku. Hasło wpisane w konsoli SSH przechodzi przez agenta zaszyfrowane.
+  Portal nie sprawdza jednak, czy klucz SSH samego urządzenia się nie zmienił. **Telnet nie szyfruje** - od agenta do urządzenia hasło idzie jawnie.
+- **Odetnij** zrywa tunel od razu, razem z otwartymi konsolami. **Usuń** kasuje też klucze i dane dostępowe (wykryte hosty zostają).
+- Połączenia konsoli są w **Logach** (kto, kiedy, dokąd, przez którego agenta) i w logu samego agenta.
+
+Kto przejmie portal, dostanie się też do sieci za agentami. Ogranicz to polem z dozwolonymi sieciami i zaporą między agentem a resztą sieci.
+
+## Ustawienia agenta (`.env` w katalogu agenta, potem `./start.sh`)
 
 | Zmienna | Znaczenie |
 |---|---|
-| `SYSMON_AGENT_ID` | nazwa agenta |
-| `SYSMON_RELAY_SECRET` | klucz **tego** agenta (nie zmieniaj) |
-| `SYSMON_MODE` | `listen` (serwer) albo `uplink` (klient) |
-| `RELAY_PORT` | port nasłuchu (tryb serwer) |
-| `SYSMON_UPSTREAM_URL` | adres portalu (tryb klient) |
-| `SYSMON_INSECURE_TLS` | `1` przy certyfikacie samopodpisanym portalu |
-| `SYSMON_TERM` | `0` wyłącza konsolę SSH/Telnet przez tego agenta |
+| `SYSMON_ALLOW_NETS` | sieci dla konsoli, np. `192.168.1.0/24,10.0.0.0/8`; puste = wszystkie |
+| `SCAN_INTERVAL_SECONDS` | co ile sekund skanować (900 = 15 minut) |
+| `SYSMON_SCAN_WORKERS` | ile urządzeń skanować naraz (10) |
+| `SYSMON_PORTAL_HOST`, `SYSMON_PORTAL_PORT` | adres i port tunelu portalu (tryb klient) |
+| `SYSMON_SSH_PORT` | port agenta (tryb serwer); w Docker Desktop zmień go też w `docker-compose.desktop.yml` |
 
-## Porty i sieć
+`.env` i katalog `config` zawierają klucze - nie udostępniaj ich. W `data` jest kolejka wyników.
 
-- Tryb serwer: port z `RELAY_PORT` musi być otwarty z portalu do agenta (HTTPS, certyfikat samopodpisany tworzony przy starcie).
-- Tryb klient: agent wychodzi do portalu na jego port HTTP(S). Nie potrzebuje otwartych portów przychodzących.
+## Dane dostępowe
 
-## Dane i bezpieczeństwo
-
-- Kolejka i klucze agenta są w `data/` i `config/` obok pliku compose. Nie kasuj ich bez potrzeby - bez nich agent zgubi kolejkę.
-- Odcięcie i usunięcie działają od razu, bez restartu agenta (agent dostaje odmowę przy kolejnym kontakcie).
+Login i hasło do urządzeń wpisujesz w **Wykryte hosty przez agenty**. Agent dostaje tylko swoje wpisy.
 
 ## Rozwiązywanie problemów
 
-- **„Nieznany agent albo agent bez własnego klucza”** - pobierz nową paczkę dla tego agenta i uruchom ją ponownie.
-- **„Agent jest odcięty”** - włącz go w tabeli agentów.
-- **Portal nie łączy się z agentem (tryb serwer)** - sprawdź adres i port w tabeli, zaporę i czy kontener działa (`docker compose logs -f`).
+Kolumna **Tunel** podaje powód braku połączenia:
 
-## Wersje i aktualizacja
-
-Agent ma **własny numer wersji**, niezależny od wersji portalu. Obok numeru jest skrót zawartości (np. `1.1.0 c6d119`) - zmienia się przy
-każdej zmianie kodu agenta, a zmiana samego portalu go nie rusza. Kolumna **Wersja** pokazuje, co ma agent, a nagłówek tabeli - co ma portal.
-
-Nowa wersja instaluje się sama, zwykle w ciągu 1-2 minut:
-
-- tryb klient: agent pobiera paczkę ZIP z portalu,
-- tryb serwer: portal wysyła paczkę ZIP agentowi.
-
-Paczka jest podpisana kluczem agenta. Agent sprawdza ją, rozpakowuje do `data/code` i uruchamia się ponownie, gdy skończą się skany,
-zlecenia i otwarte konsole. Klucz, ustawienia i kolejka zostają. Jeśli nowa wersja nie wstanie albo przez 15 minut nie połączy się
-z portalem, agent **wraca do poprzedniej**, a w tabeli widać powód i przycisk **Spróbuj ponownie**.
-
-**auto: włączone / wyłączone** pod wersją przełącza automat. Przy wyłączonym nową wersję instaluje przycisk **Aktualizuj**.
-
-Ręcznie trzeba zaktualizować tylko w dwóch przypadkach - pobierz paczkę dla tego samego agenta (wymieni klucz), rozpakuj w tym samym
-katalogu i uruchom `./start.sh`:
-
-- wersja **nieznana** - agent sprzed 1.1.0 nie umie się aktualizować,
-- napis **pobierz nową paczkę** - zmienił się obraz Dockera agenta.
+- **agent nie jest połączony** (klient) - sprawdź, czy kontener działa i czy z jego sieci widać port tunelu portalu.
+- **nic nie słucha / brak odpowiedzi** (serwer) - sprawdź adres, port, zaporę i czy kontener działa.
+- **odpowiada ktoś inny niż ten agent** - pod tym adresem jest inna maszyna albo starsza paczka. Uruchom ostatnio pobraną.
+- **agent odrzucił klucz portalu** - portal ma nowe klucze (np. odtworzony bez kopii katalogu `tunnel`). Pobierz paczkę ponownie.
+- **kontener tunelu nie działa** - na portalu uruchom `./run.sh` i zajrzyj do `docker logs sysmon_tunnel`.

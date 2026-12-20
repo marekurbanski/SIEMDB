@@ -5,8 +5,8 @@ $(function () {
 
     var DAY = 86400000;
     var HALF = 1 / 48;
-    var MONTHS = ['sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', 'wrz', 'paź', 'lis', 'gru'];
-    var WEEKDAYS = ['niedz.', 'pon.', 'wt.', 'śr.', 'czw.', 'pt.', 'sob.'];
+    var MONTHS = [T('sty'), T('lut'), T('mar'), T('kwi'), T('maj'), T('cze'), T('lip'), T('sie'), T('wrz'), T('paź'), T('lis'), T('gru')];
+    var WEEKDAYS = [T('niedz.'), T('pon.'), T('wt.'), T('śr.'), T('czw.'), T('pt.'), T('sob.')];
     var SCALES = { hour: 36 * 48, day: 28, week: 9, month: 2.6 };      // szerokość jednego dnia w pikselach
     var MARGIN = { day: 10, week: 21, month: 60 };      // dni zapasu przed pierwszym i za ostatnim zadaniem
     var HOUR_DAYS = 7;                                  // skala godzin pokazuje tydzień naraz - cały projekt miałby setki tysięcy pikseli
@@ -76,11 +76,11 @@ $(function () {
         }
 
         function describe(task) {
-            var lines = [task.title, data.statuses[task.status] + ' · ' + task.progress + '%' + (task.late ? ' · po terminie' : '')];
-            lines.push((task.start || 'bez daty startu') + ' – ' + (task.end || 'bezterminowo'));
-            if (task.parentNames.length) { lines.push('Nadrzędne: ' + task.parentNames.join(', ')); }
-            if (task.people.length) { lines.push('Osoby: ' + task.people.join(', ')); }
-            if (task.devices.length) { lines.push('Urządzenia: ' + task.devices.join(', ')); }
+            var lines = [task.title, data.statuses[task.status] + ' · ' + task.progress + '%' + (task.late ? ' · ' + T('po terminie') : '')];
+            lines.push((task.start || T('bez daty startu')) + ' – ' + (task.end || T('bezterminowo')));
+            if (task.parentNames.length) { lines.push(T('Nadrzędne: {names}', { names: task.parentNames.join(', ') })); }
+            if (task.people.length) { lines.push(T('Osoby: {names}', { names: task.people.join(', ') })); }
+            if (task.devices.length) { lines.push(T('Urządzenia: {names}', { names: task.devices.join(', ') })); }
             return lines.join('\n');
         }
 
@@ -124,13 +124,13 @@ $(function () {
 
         function taskRow(task, width) {
             var $sub = $('<span class="gantt-sub"></span>').text(data.statuses[task.status] + ' · ' + task.progress + '%');
-            if (task.late) { $sub.append(document.createTextNode(' · '), $('<span class="gantt-late">po terminie</span>')); }
+            if (task.late) { $sub.append(document.createTextNode(' · '), $('<span class="gantt-late">' + TE('po terminie') + '</span>')); }
             var more = task.people.concat(task.devices).join(', ');
             if (more) { $sub.append(document.createTextNode(' · ' + more)); }
             var $track = $('<div class="gantt-track"></div>').width(width);
             if (task.from === null && task.to === null) {
                 if (now() >= from && now() < to) {
-                    $('<span class="gantt-nodate">bez dat</span>').toggleClass('gantt-editable', task.canEdit).attr({ 'data-task': task.id, title: task.canEdit ? 'Przeciągnij, aby nadać termin' : '' }).css('left', (now() - from) * px + 8).appendTo($track);
+                    $('<span class="gantt-nodate">' + TE('bez dat') + '</span>').toggleClass('gantt-editable', task.canEdit).attr({ 'data-task': task.id, title: task.canEdit ? T('Przeciągnij, aby nadać termin') : '' }).css('left', (now() - from) * px + 8).appendTo($track);
                 }
             } else {
                 if (shownTo(task) > from && shownFrom(task) < to) {
@@ -141,7 +141,7 @@ $(function () {
             }
             var $name = $('<div class="gantt-name"></div>');
             if (task.canEdit) {
-                $name.append($('<button type="button" class="gantt-grip"><i class="fas fa-grip-vertical"></i></button>').attr({ title: 'Przeciągnij, aby zmienić kolejność', 'aria-label': 'Zmień kolejność: ' + task.title + ' (strzałki w górę i w dół)' }));
+                $name.append($('<button type="button" class="gantt-grip"><i class="fas fa-grip-vertical"></i></button>').attr({ title: T('Przeciągnij, aby zmienić kolejność'), 'aria-label': T('Zmień kolejność:') + ' ' + task.title + ' ' + T('(strzałki w górę i w dół)') }));
             }
             $name.append($('<div class="gantt-text"></div>').append($('<a></a>').attr({ href: task.url, title: task.title }).text(task.order + '. ' + task.title), $sub));
             return $('<div class="gantt-row gantt-task"></div>').attr({ 'data-row': task.id, 'data-project': task.projectId }).append($name, $track);
@@ -175,7 +175,7 @@ $(function () {
                 }
             }
             if (now() >= from && now() < to) { $('<i class="today"></i>').css('left', (now() - from) * px).appendTo($lines); }
-            return [$('<div class="gantt-head"></div>').append('<div class="gantt-name">Zadanie</div>', $track), $lines];
+            return [$('<div class="gantt-head"></div>').append('<div class="gantt-name">' + TE('Zadanie') + '</div>', $track), $lines];
         }
 
         /* Strzałki od końca zadania nadrzędnego do początku zależnego. Gdy nadrzędne jest odfiltrowane, strzałki nie ma. */
@@ -309,7 +309,7 @@ $(function () {
                 tasks.forEach(function (task) { $grid.append(taskRow(task, width)); });
             }
             var top = $scroll.scrollTop();
-            $scroll.empty().append(tasks.length ? $grid : $('<div class="gantt-empty">Żadne zadanie nie pasuje do filtrów.</div>'));
+            $scroll.empty().append(tasks.length ? $grid : $('<div class="gantt-empty">' + TE('Żadne zadanie nie pasuje do filtrów.') + '</div>'));
             if (tasks.length) { arrows($grid, tasks); }
             $root.find('[data-gantt-scale]').each(function () {
                 var on = $(this).data('gantt-scale') === scale;
@@ -330,7 +330,7 @@ $(function () {
         /* ---------- Zapis zmian ---------- */
         function message(text, isError, undo) {
             $status.toggleClass('text-danger', !!isError).text(text);
-            if (undo) { $('<button type="button" class="btn btn-sm btn-default ml-2"><i class="fas fa-undo mr-1"></i>Cofnij</button>').on('click', undo).appendTo($status); }
+            if (undo) { $('<button type="button" class="btn btn-sm btn-default ml-2"><i class="fas fa-undo mr-1"></i>' + TE('Cofnij') + '</button>').on('click', undo).appendTo($status); }
         }
         function send(fields, done) {
             $.ajax({ url: 'index.php?page=gantt', method: 'POST', dataType: 'json', data: $.extend({ csrf: window.SYSMON.csrf }, fields) })
@@ -338,7 +338,7 @@ $(function () {
                 .fail(function (xhr) {
                     data.tasks.forEach(prepare);      // wracają daty sprzed przeciągnięcia
                     render(true);
-                    message((xhr.responseJSON && xhr.responseJSON.error) || 'Nie udało się zapisać zmiany – odśwież stronę.', true);
+                    message((xhr.responseJSON && xhr.responseJSON.error) || T('Nie udało się zapisać zmiany – odśwież stronę.'), true);
                 });
         }
         function saveDates(task, start, end, isUndo) {
@@ -347,7 +347,7 @@ $(function () {
                 $.extend(task, res.task);
                 prepare(task);
                 render(true);
-                message((isUndo ? 'Przywrócono „' : 'Zapisano „') + task.title + '”: ' + (task.start || 'bez startu') + ' – ' + (task.end || 'bezterminowo'), false, isUndo ? null : function () { saveDates(task, old.start, old.end, true); });
+                message((isUndo ? T('Przywrócono „{title}”', { title: task.title }) : T('Zapisano „{title}”', { title: task.title })) + ': ' + (task.start || T('bez startu')) + ' – ' + (task.end || T('bezterminowo')), false, isUndo ? null : function () { saveDates(task, old.start, old.end, true); });
             });
         }
         function saveOrder(task, after, before, isUndo) {
@@ -358,7 +358,7 @@ $(function () {
                 data.tasks.forEach(function (other) { if (res.order[other.id]) { other.order = res.order[other.id]; } });
                 data.tasks.sort(function (a, b) { return a.projectId - b.projectId || a.order - b.order; });
                 render(true);
-                message('„' + task.title + '” ma teraz numer ' + task.order + '.', false, isUndo ? null : function () { saveOrder(task, old.after, old.before, true); });
+                message(T('„{title}” ma teraz numer {n}.', { title: task.title, n: task.order }), false, isUndo ? null : function () { saveOrder(task, old.after, old.before, true); });
                 $scroll.find('[data-row="' + task.id + '"] .gantt-grip').trigger('focus');
             });
         }
@@ -396,7 +396,7 @@ $(function () {
                 placeBar(drag.$el, task);
                 arrows($scroll.find('.gantt-grid'), visible());
             }
-            $hint.text((format(task.from, false) || 'bez startu') + ' – ' + (format(task.to, true) || 'bezterminowo'));
+            $hint.text((format(task.from, false) || T('bez startu')) + ' – ' + (format(task.to, true) || T('bezterminowo')));
         }
 
         function moveRow() {

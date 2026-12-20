@@ -1,4 +1,4 @@
-# Portal SysMon (wszystko poza bazą). Baza ma osobny plik: docker-compose.db.yml.
+# Portal SIEMDB (wszystko poza bazą). Baza ma osobny plik: docker-compose.db.yml.
 # Pierwsze uruchomienie: ./install.sh (tworzy .env, sieć, wolumeny i konto administratora). Potem wystarczy ./run.sh.
 name: ${SYSMON_PREFIX:-sysmon}
 
@@ -13,7 +13,7 @@ services:
     ports:
       - "${SYSMON_HTTP_PORT:-8080}:80"
     environment: &portal-env
-      APP_NAME: "${APP_NAME:-SysMon CMDB}"
+      APP_NAME: "${APP_NAME:-SIEMDB}"
       APP_TZ: "${APP_TZ:-Europe/Warsaw}"
       TZ: "${APP_TZ:-Europe/Warsaw}"
       DB_HOST: "${DB_HOST:-db}"
@@ -21,11 +21,12 @@ services:
       DB_USER: "${DB_USER:-sysmon}"
       DB_PASS: "${DB_PASS:?brak hasla bazy w .env - uruchom ./install.sh}"
       SYSMON_DEMO_DATA: "${SYSMON_DEMO_DATA:-0}"
-      # Wspólny sekret agentów łańcucha (relay); ten sam wpisz w agent.json każdego agenta.
-      SYSMON_RELAY_SECRET: "${SYSMON_RELAY_SECRET:-}"
       # Konsola SSH/Telnet (diagTerm): klucz wspólny z usługą term; adres usługi w sieci Dockera.
       SYSMON_TERM_KEY: "${SYSMON_TERM_KEY:-}"
       SYSMON_TERM_URL: "http://term:7681"
+      # Tunel SSH do agentów relay: adres usługi i port wystawiony na zewnątrz (trafia do paczek agentów).
+      SYSMON_TUNNEL_URL: "http://tunnel:7681"
+      SYSMON_TUNNEL_PORT: "${SYSMON_TUNNEL_PORT:-2222}"
       # 1 = akcje zasilania naprawdę wykonują polecenia (bez tego tylko tryb próbny)
       SYSMON_POWER_ENABLED: "${SYSMON_POWER_ENABLED:-}"
       SCAN_INTERVAL_SECONDS: "${SCAN_INTERVAL_SECONDS:-900}"
@@ -33,10 +34,8 @@ services:
       - ./app:/var/www/app
       - ./public:/var/www/html
       - ./agent:/var/www/agent:ro
-      # Kit agenta relay (Dockerfile, sysmon_relay.py) do paczek ZIP pobieranych z portalu.
+      # Pliki agenta relay do paczek ZIP pobieranych z portalu.
       - ./sysmon-relay:/var/www/sysmon-relay:ro
-      # Kod konsoli wchodzi też do paczki agenta relay.
-      - ./term:/var/www/term:ro
       - ./VERSION:/var/www/VERSION:ro
       # Aktualizacje: portal zostawia prośbę w "in", a stan z "out" tylko czyta.
       - ./update/in:/var/www/update/in
@@ -72,6 +71,25 @@ services:
     restart: unless-stopped
     environment:
       SYSMON_TERM_KEY: "${SYSMON_TERM_KEY:-}"
+
+  # Tunel SSH do agentów relay. Port SSH przyjmuje tylko klucze agentów i tylko tunel (bez powłoki); reszta jest wewnętrzna.
+  # Klucze prywatne są w tunnel/keys - portal ich nie widzi.
+  tunnel:
+    build:
+      context: ./term
+      dockerfile: Dockerfile.tunnel
+    image: ${SYSMON_PREFIX:-sysmon}-tunnel
+    container_name: ${SYSMON_PREFIX:-sysmon}_tunnel
+    restart: unless-stopped
+    ports:
+      - "${SYSMON_TUNNEL_PORT:-2222}:2222"
+    environment:
+      SYSMON_TERM_KEY: "${SYSMON_TERM_KEY:-}"
+      SYSMON_PORTAL_URL: "http://app:80"
+      TUNNEL_INGEST_WORKERS: "${SYSMON_INGEST_WORKERS:-4}"
+      TZ: "${APP_TZ:-Europe/Warsaw}"
+    volumes:
+      - ./tunnel/keys:/keys
 
   # Przycisk "Aktualizuj" w Ustawieniach. Jedyny kontener z dostępem do Dockera; nie ma żadnego portu i nie przyjmuje
   # od portalu nic poza słowami "check" i "update" (pliki w update/in). Pobiera kod wyłącznie z repozytorium z .git/config.

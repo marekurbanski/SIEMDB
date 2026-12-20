@@ -6,7 +6,7 @@
     var S = window.SYSMON = window.SYSMON || {};
     S.prefs = S.prefs || {};
     var PL = { 'ą': 'a', 'ć': 'c', 'ę': 'e', 'ł': 'l', 'ń': 'n', 'ó': 'o', 'ś': 's', 'ź': 'z', 'ż': 'z' };
-    var PAGE_SIZES = [[10, '10'], [25, '25'], [50, '50'], [100, '100'], [250, '250'], [100000, 'wszystkie']];
+    var PAGE_SIZES = [[10, '10'], [25, '25'], [50, '50'], [100, '100'], [250, '250'], [100000, T('wszystkie')]];
     var PDF_SCRIPTS = ['https://cdn.jsdelivr.net/npm/pdfmake@0.2.10/build/pdfmake.min.js', 'https://cdn.jsdelivr.net/npm/pdfmake@0.2.10/build/vfs_fonts.js'];
     var usedViews = {};
 
@@ -56,7 +56,7 @@
             var el = document.createElement('script');
             el.src = src;
             el.onload = resolve;
-            el.onerror = function () { reject(new Error('Nie udało się pobrać ' + src)); };
+            el.onerror = function () { reject(new Error(T('Nie udało się pobrać {file}', { file: src }))); };
             document.head.appendChild(el);
         });
     }
@@ -106,11 +106,11 @@
         }
 
         // ---- Kolumna zaznaczania
-        $headerRow.prepend('<th class="sysmon-col-select"><input type="checkbox" class="js-select-all" title="Zaznacz wszystkie wiersze (po filtrach)" aria-label="Zaznacz wszystkie wiersze"></th>');
+        $headerRow.prepend('<th class="sysmon-col-select"><input type="checkbox" class="js-select-all" title="' + TE('Zaznacz wszystkie wiersze (po filtrach)') + '" aria-label="' + TE('Zaznacz wszystkie wiersze') + '"></th>');
         $tbody.children('tr').each(function () {
             var $cells = $(this).children('td');
             if ($cells.length === cols.length) {
-                $(this).prepend('<td class="sysmon-col-select"><input type="checkbox" class="js-select-row" aria-label="Zaznacz wiersz"></td>');
+                $(this).prepend('<td class="sysmon-col-select"><input type="checkbox" class="js-select-row" aria-label="' + TE('Zaznacz wiersz') + '"></td>');
             } else if ($cells.length === 1 && $cells.attr('colspan')) {
                 $cells.attr('colspan', cols.length + 1);
                 $(this).addClass('sysmon-note-row');
@@ -122,7 +122,7 @@
         cols.forEach(function (col) {
             var $cell = $('<th></th>');
             if (!col.fixed) {
-                $cell.append($('<input>', { type: 'search', 'class': 'form-control form-control-sm sysmon-column-filter', placeholder: col.label, 'aria-label': 'Filtr: ' + col.label }));
+                $cell.append($('<input>', { type: 'search', 'class': 'form-control form-control-sm sysmon-column-filter', placeholder: col.label, 'aria-label': T('Filtr: {name}', { name: col.label }) }));
             }
             $filterRow.append($cell);
         });
@@ -147,11 +147,11 @@
             '<div class="sysmon-table-toolbar">' +
                 '<span class="sysmon-selection text-muted"></span>' +
                 '<button type="button" class="btn btn-xs btn-link js-select-none" hidden>odznacz</button>' +
-                (bulkTarget ? '<button type="button" class="btn btn-xs btn-primary js-bulk" disabled title="Zaznacz wiersze, żeby ustawić im wspólne wartości"><i class="fas fa-layer-group mr-1"></i>Zmień hurtem</button>' : '') +
-                (rceType ? '<button type="button" class="btn btn-xs btn-warning js-rce" disabled title="Zaznacz elementy, żeby uruchomić na nich skrypt RCE"><i class="fas fa-code mr-1"></i>RCE</button>' : '') +
+                (bulkTarget ? '<button type="button" class="btn btn-xs btn-primary js-bulk" disabled title="' + TE('Zaznacz wiersze, żeby ustawić im wspólne wartości') + '"><i class="fas fa-layer-group mr-1"></i>' + TE('Zmień hurtem') + '</button>' : '') +
+                (rceType ? '<button type="button" class="btn btn-xs btn-warning js-rce" disabled title="' + TE('Zaznacz elementy, żeby uruchomić na nich skrypt RCE') + '"><i class="fas fa-code mr-1"></i>RCE</button>' : '') +
                 '<span class="sysmon-toolbar-right">' +
                     '<span class="dropdown">' +
-                        '<button type="button" class="btn btn-xs btn-default dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false"><i class="fas fa-file-export mr-1"></i>Eksport</button>' +
+                        '<button type="button" class="btn btn-xs btn-default dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false"><i class="fas fa-file-export mr-1"></i>' + TE('Eksport') + '</button>' +
                         '<span class="dropdown-menu dropdown-menu-right">' +
                             '<span class="dropdown-header js-export-scope"></span>' +
                             '<button type="button" class="dropdown-item js-export" data-format="xlsx"><i class="fas fa-file-excel mr-2 text-muted"></i>Excel (.xlsx)</button>' +
@@ -160,7 +160,7 @@
                         '</span>' +
                     '</span>' +
                     '<span class="dropdown">' +
-                        '<button type="button" class="btn btn-xs btn-default dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false"><i class="fas fa-columns mr-1"></i>Kolumny</button>' +
+                        '<button type="button" class="btn btn-xs btn-default dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false"><i class="fas fa-columns mr-1"></i>' + TE('Kolumny') + '</button>' +
                         '<span class="dropdown-menu dropdown-menu-right sysmon-columns-menu"></span>' +
                     '</span>' +
                 '</span>' +
@@ -169,7 +169,7 @@
         ($holder.length ? $holder : $table).before($toolbar);
 
         // Stronicowanie nad i pod tabelą: te same przyciski z numerami stron w obu miejscach.
-        var pagerHtml = '<span class="sysmon-table-info text-muted"></span><nav class="sysmon-pager-buttons" aria-label="Strony listy"></nav>';
+        var pagerHtml = '<span class="sysmon-table-info text-muted"></span><nav class="sysmon-pager-buttons" aria-label="' + TE('Strony listy') + '"></nav>';
         var $pagerTop = $('<div class="sysmon-table-pager sysmon-table-pager-top"></div>').html(pagerHtml);
         var $pagerBottom = $('<div class="sysmon-table-pager"></div>').html(pagerHtml);
         $toolbar.after($pagerTop);
@@ -197,21 +197,21 @@
         function renderPager(total, allRows, totalPages) {
             var html = '';
             if (totalPages > 1) {
-                html += '<button type="button" class="btn btn-xs btn-default js-page" data-page="' + (currentPage - 1) + '" aria-label="Poprzednia strona"' + (currentPage <= 1 ? ' disabled' : '') + '><i class="fas fa-chevron-left"></i></button>';
+                html += '<button type="button" class="btn btn-xs btn-default js-page" data-page="' + (currentPage - 1) + '" aria-label="' + TE('Poprzednia strona') + '"' + (currentPage <= 1 ? ' disabled' : '') + '><i class="fas fa-chevron-left"></i></button>';
                 pageNumbers(currentPage, totalPages).forEach(function (page) {
                     if (page === 0) {
                         html += '<span class="sysmon-page-gap" aria-hidden="true">…</span>';
                     } else if (page === currentPage) {
-                        html += '<button type="button" class="btn btn-xs btn-primary sysmon-page-btn" aria-current="page" aria-label="Strona ' + page + ', bieżąca">' + page + '</button>';
+                        html += '<button type="button" class="btn btn-xs btn-primary sysmon-page-btn" aria-current="page" aria-label="' + TE('Strona {n}, bieżąca', { n: page }) + '">' + page + '</button>';
                     } else {
-                        html += '<button type="button" class="btn btn-xs btn-default sysmon-page-btn js-page" data-page="' + page + '" aria-label="Strona ' + page + '">' + page + '</button>';
+                        html += '<button type="button" class="btn btn-xs btn-default sysmon-page-btn js-page" data-page="' + page + '" aria-label="' + TE('Strona {n}', { n: page }) + '">' + page + '</button>';
                     }
                 });
-                html += '<button type="button" class="btn btn-xs btn-default js-page" data-page="' + (currentPage + 1) + '" aria-label="Następna strona"' + (currentPage >= totalPages ? ' disabled' : '') + '><i class="fas fa-chevron-right"></i></button>';
+                html += '<button type="button" class="btn btn-xs btn-default js-page" data-page="' + (currentPage + 1) + '" aria-label="' + TE('Następna strona') + '"' + (currentPage >= totalPages ? ' disabled' : '') + '><i class="fas fa-chevron-right"></i></button>';
             }
             var first = total === 0 ? 0 : (currentPage - 1) * pageSize + 1;
             var last = Math.min(total, currentPage * pageSize);
-            var info = totalPages > 1 ? 'Wiersze ' + first + '–' + last + ' z ' + total : 'Wyniki: ' + total;
+            var info = totalPages > 1 ? T('Wiersze {first}–{last} z {total}', { first: first, last: last, total: total }) : T('Wyniki: {n}', { n: total });
             if (total !== allRows) { info += ' (wszystkich: ' + allRows + ')'; }
             $pagers.find('.sysmon-pager-buttons').html(html);
             $pagers.find('.sysmon-table-info').text(info);
@@ -255,7 +255,7 @@
             $matched.slice(start, start + pageSize).show();
             $tbody.children('.sysmon-empty-row').remove();
             if (total === 0 && $rows.length > 0) {
-                $tbody.append('<tr class="sysmon-empty-row"><td colspan="' + (cols.length + 1) + '" class="text-muted">Brak wyników dla filtrów.</td></tr>');
+                $tbody.append('<tr class="sysmon-empty-row"><td colspan="' + (cols.length + 1) + '" class="text-muted">' + TE('Brak wyników dla filtrów.') + '</td></tr>');
             }
             renderPager(total, $rows.length, totalPages);
             updateSelection();
@@ -265,11 +265,11 @@
             var count = $selected.length;
             var $matched = matchedRows();
             dataRows().each(function () { $(this).toggleClass('sysmon-row-selected', $(this).find('.js-select-row').prop('checked')); });
-            $toolbar.find('.sysmon-selection').text(count ? 'Zaznaczono: ' + count : '');
+            $toolbar.find('.sysmon-selection').text(count ? T('Zaznaczono: {n}', { n: count }) : '');
             $toolbar.find('.js-select-none').prop('hidden', !count);
             $toolbar.find('.js-bulk').prop('disabled', !count);
             $toolbar.find('.js-rce').prop('disabled', !count);
-            $toolbar.find('.js-export-scope').text(count ? 'Zaznaczone wiersze: ' + count : 'Wszystkie wiersze po filtrach: ' + $matched.length);
+            $toolbar.find('.js-export-scope').text(count ? T('Zaznaczone wiersze: {n}', { n: count }) : T('Wszystkie wiersze po filtrach: {n}', { n: $matched.length }));
             var matchedSelected = $matched.filter(function () { return $(this).find('.js-select-row').prop('checked'); }).length;
             $headerRow.find('.js-select-all')
                 .prop('checked', $matched.length > 0 && matchedSelected === $matched.length)
@@ -320,7 +320,7 @@
             $headerRow.children('th').each(function () {
                 var key = $(this).attr('data-col');
                 if (key && byKey[key] && !byKey[key].fixed) {
-                    $(this).addClass('sysmon-sortable').attr('tabindex', '0').attr('title', ($(this).attr('title') ? $(this).attr('title') + ' – ' : '') + 'Kliknij, żeby posortować');
+                    $(this).addClass('sysmon-sortable').attr('tabindex', '0').attr('title', ($(this).attr('title') ? $(this).attr('title') + ' – ' : '') + T('Kliknij, żeby posortować'));
                 }
             });
             $headerRow.on('click keydown', 'th.sysmon-sortable', function (e) {
@@ -404,7 +404,7 @@
             S.prefs[view] = prefs;
             clearTimeout(saveTimer);
             saveTimer = setTimeout(function () {
-                $.post('index.php?page=prefs', { csrf: S.csrf, view: view, prefs: JSON.stringify(prefs) }).fail(function () { flash('Nie udało się zapisać ustawień kolumn – odśwież stronę.'); });
+                $.post('index.php?page=prefs', { csrf: S.csrf, view: view, prefs: JSON.stringify(prefs) }).fail(function () { flash(T('Nie udało się zapisać ustawień kolumn – odśwież stronę.')); });
             }, 350);
         }
         function flash(text) {
@@ -416,18 +416,18 @@
 
         var $menu = $toolbar.find('.sysmon-columns-menu');
         function renderMenu() {
-            var html = '<span class="dropdown-header">Kolumny tej listy – tylko dla Ciebie</span><span class="sysmon-col-list">';
+            var html = '<span class="dropdown-header">' + TE('Kolumny tej listy – tylko dla Ciebie') + '</span><span class="sysmon-col-list">';
             movable().forEach(function (key, i, list) {
                 html += '<span class="sysmon-col-item" draggable="true" data-key="' + key + '">' +
                     '<i class="fas fa-grip-vertical sysmon-col-grip" aria-hidden="true"></i>' +
                     '<label><input type="checkbox" class="js-col-toggle"' + (hidden[key] ? '' : ' checked') + '> <span></span></label>' +
-                    '<button type="button" class="btn btn-xs btn-link js-col-move" data-dir="-1" title="Przesuń wyżej (w lewo)" aria-label="Przesuń wyżej"' + (i === 0 ? ' disabled' : '') + '><i class="fas fa-arrow-up"></i></button>' +
-                    '<button type="button" class="btn btn-xs btn-link js-col-move" data-dir="1" title="Przesuń niżej (w prawo)" aria-label="Przesuń niżej"' + (i === list.length - 1 ? ' disabled' : '') + '><i class="fas fa-arrow-down"></i></button>' +
+                    '<button type="button" class="btn btn-xs btn-link js-col-move" data-dir="-1" title="' + TE('Przesuń wyżej (w lewo)') + '" aria-label="' + TE('Przesuń wyżej') + '"' + (i === 0 ? ' disabled' : '') + '><i class="fas fa-arrow-up"></i></button>' +
+                    '<button type="button" class="btn btn-xs btn-link js-col-move" data-dir="1" title="' + TE('Przesuń niżej (w prawo)') + '" aria-label="' + TE('Przesuń niżej') + '"' + (i === list.length - 1 ? ' disabled' : '') + '><i class="fas fa-arrow-down"></i></button>' +
                     '</span>';
             });
-            html += '</span><span class="sysmon-col-footer"><label>Wierszy na stronę <select class="form-control form-control-sm js-page-size">';
+            html += '</span><span class="sysmon-col-footer"><label>' + TE('Wierszy na stronę') + ' <select class="form-control form-control-sm js-page-size">';
             PAGE_SIZES.forEach(function (size) { html += '<option value="' + size[0] + '"' + (size[0] === pageSize ? ' selected' : '') + '>' + size[1] + '</option>'; });
-            html += '</select></label><button type="button" class="btn btn-xs btn-default js-col-reset"><i class="fas fa-undo mr-1"></i>Domyślne</button></span>';
+            html += '</select></label><button type="button" class="btn btn-xs btn-default js-col-reset"><i class="fas fa-undo mr-1"></i>' + TE('Domyślne') + '</button></span>';
             $menu.html(html);
             $menu.find('.sysmon-col-item').each(function () { $(this).find('label span').text(byKey[$(this).data('key')].label); });
         }
@@ -541,7 +541,7 @@
                 defaultStyle: { fontSize: size },
                 content: [
                     { text: data.title, fontSize: 13, bold: true, margin: [0, 0, 0, 2] },
-                    { text: 'SysMon CMDB · eksport ' + when + ' · wierszy: ' + data.rows.length, color: '#6c757d', margin: [0, 0, 0, 8] },
+                    { text: 'SIEMDB · ' + T('eksport {date} · wierszy: {n}', { date: when, n: data.rows.length }), color: '#6c757d', margin: [0, 0, 0, 8] },
                     {
                         table: {
                             headerRows: 1,
@@ -559,19 +559,19 @@
                 ],
                 footer: function (page, pages) { return { text: page + ' / ' + pages, alignment: 'right', margin: [0, 8, 24, 0], fontSize: 7, color: '#6c757d' }; }
             };
-            window.pdfMake.createPdf(doc).download('sysmon-' + (slug(data.title).replace(/_/g, '-') || 'eksport') + '-' + stamp() + '.pdf');
+            window.pdfMake.createPdf(doc).download('sysmon-' + (slug(data.title).replace(/_/g, '-') || T('eksport')) + '-' + stamp() + '.pdf');
         }
         $toolbar.on('click', '.js-export', function () {
             var format = $(this).data('format');
             var data = exportData();
             if (!data.rows.length) {
-                flash('Brak wierszy do eksportu.');
+                flash(T('Brak wierszy do eksportu.'));
                 return;
             }
             if (format === 'pdf') {
                 var $btn = $(this).prop('disabled', true);
                 ensurePdf().then(function () { exportPdf(data); })
-                    .catch(function () { flash('Nie udało się pobrać biblioteki PDF (brak połączenia z siecią?).'); })
+                    .catch(function () { flash(T('Nie udało się pobrać biblioteki PDF (brak połączenia z siecią?).')); })
                     .then(function () { $btn.prop('disabled', false); });
                 return;
             }
@@ -641,13 +641,13 @@
             var op = $form.find('[name="op"]').val();
             var count = $form.find('.js-bulk-count').text();
             if (op === 'field_set' && $form.find('[name="clear"]').prop('checked')) {
-                return window.confirm('Wyczyścić pole „' + $form.find('[name="field"] option:selected').text() + '” w zaznaczonych wierszach (' + count + ')?');
+                return window.confirm(T('Wyczyścić pole „{field}” w zaznaczonych wierszach ({n})?', { field: $form.find('[name="field"] option:selected').text(), n: count }));
             }
             if (/_set$/.test(op) && !$form.find('[name="' + op.replace('_set', '_from') + '"]').val()) {
-                return window.confirm('Zastąpić wszystkie dotychczasowe przypisania (' + 'projekty' + ') w zaznaczonych wierszach (' + count + ')?');
+                return window.confirm(T('Zastąpić wszystkie dotychczasowe przypisania (projekty) w zaznaczonych wierszach ({n})?', { n: count }));
             }
             if (/_remove$/.test(op)) {
-                return window.confirm('Usunąć to przypisanie z zaznaczonych wierszy (' + count + ')?');
+                return window.confirm(T('Usunąć to przypisanie z zaznaczonych wierszy ({n})?', { n: count }));
             }
             return true;
         });

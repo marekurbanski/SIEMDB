@@ -1,0 +1,23 @@
+/* Flagi, strona „Tłumaczenia” i tryb poprawiania tekstów. */
+.sysmon-lang-item { display: flex; align-items: center; gap: .35rem; padding: 0 .5rem; }
+.sysmon-lang-item form { margin: 0; }
+.sysmon-lang { display: flex; align-items: center; gap: .25rem; }
+.sysmon-lang-btn { display: inline-flex; padding: 3px; border: 1px solid transparent; border-radius: 4px; background: none; opacity: .5; line-height: 1; cursor: pointer; }
+.sysmon-lang-btn:hover, .sysmon-lang-btn:focus { opacity: 1; }
+.sysmon-lang-btn.active { opacity: 1; border-color: #adb5bd; }
+.sysmon-flag { display: block; border-radius: 2px; box-shadow: 0 0 0 1px rgba(0, 0, 0, .2); }
+.nav-sidebar .nav-treeview .nav-treeview > .nav-item > .nav-link { padding-left: 2.5rem; }
+
+.i18n-table td { vertical-align: top; }
+.i18n-table .i18n-source { max-width: 32rem; white-space: normal; overflow-wrap: anywhere; }
+.i18n-table textarea { min-width: 18rem; min-height: 2.2rem; resize: vertical; }
+.i18n-table tr.i18n-changed .i18n-source { box-shadow: inset 3px 0 0 #ffc107; }
+
+.i18n-bar { position: fixed; left: 50%; bottom: 1rem; transform: translateX(-50%); z-index: 2000; display: flex; align-items: center; gap: .75rem; max-width: 92vw; padding: .5rem .9rem; border-radius: 6px; background: #343a40; color: #fff; box-shadow: 0 4px 16px rgba(0, 0, 0, .35); }
+.i18n-bar form { margin: 0; }
+.i18n-hover { outline: 2px dashed #ffc107 !important; outline-offset: 1px; cursor: text !important; }
+.i18n-box { position: absolute; z-index: 2001; width: 26rem; max-width: 94vw; max-height: 70vh; overflow: auto; padding: .9rem; border: 1px solid #ced4da; border-radius: 6px; background: #fff; color: #212529; box-shadow: 0 6px 24px rgba(0, 0, 0, .3); font-size: 14px; white-space: normal; text-align: left; }
+.i18n-box textarea { width: 100%; min-height: 3.6rem; }
+.i18n-item + .i18n-item { margin-top: .9rem; padding-top: .9rem; border-top: 1px solid #dee2e6; }
+.sysmon-lang-toggle { display: inline-flex; align-items: center; gap: .3rem; }
+.sysmon-lang-option { display: flex; align-items: center; gap: .6rem; }

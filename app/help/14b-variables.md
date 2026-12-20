@@ -27,5 +27,5 @@ Skrypt z zmiennymi bez zestawu nie zapisze się.
 ## Bezpieczeństwo
 
 - Podstawienie następuje dopiero przy wykonaniu. W historii zleceń nie ma wartości zmiennych, a wynik urządzenia je maskuje (`***`).
-- Zlecenia dla agentów dostają już podstawioną treść po kanale portal–agent (HTTPS, klucz agenta).
+- Zlecenia dla agentów dostają już podstawioną treść po kanale portal–agent (tunel SSH agenta).
 - Każde wgranie i usunięcie zestawu jest w menu Logi.

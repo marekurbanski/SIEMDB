@@ -1,12 +1,12 @@
 <?php
 
 $metrics = [
-    ['Firmy', 'companies', 'fas fa-building', 'info'],
-    ['Serwerownie', 'data_centers', 'fas fa-map-marker-alt', 'success'],
-    ['Serwery fizyczne', 'physical_servers', 'fas fa-microchip', 'warning'],
-    ['Maszyny VM', 'virtual_machines', 'fas fa-desktop', 'primary'],
-    ['Aplikacje', 'applications', 'fas fa-cubes', 'secondary'],
-    ['Projekty', 'projects', 'fas fa-folder-open', 'danger'],
+    [t('Firmy'), 'companies', 'fas fa-building', 'info'],
+    [t('Serwerownie'), 'data_centers', 'fas fa-map-marker-alt', 'success'],
+    [t('Serwery fizyczne'), 'physical_servers', 'fas fa-microchip', 'warning'],
+    [t('Maszyny VM'), 'virtual_machines', 'fas fa-desktop', 'primary'],
+    [t('Aplikacje'), 'applications', 'fas fa-cubes', 'secondary'],
+    [t('Projekty'), 'projects', 'fas fa-folder-open', 'danger'],
 ];
 
 $projects = db()->query('SELECT p.*, c.name AS company_name FROM projects p LEFT JOIN companies c ON c.id = p.company_id ORDER BY p.name')->fetchAll();
@@ -34,7 +34,7 @@ ob_start();
                     <p><?= e($label) ?></p>
                 </div>
                 <div class="icon"><i class="<?= e($icon) ?>"></i></div>
-                <a href="index.php?page=entity&type=<?= e($table) ?>" class="small-box-footer">Otwórz <i class="fas fa-arrow-circle-right"></i></a>
+                <a href="index.php?page=entity&type=<?= e($table) ?>" class="small-box-footer"><?= te('Otwórz') ?> <i class="fas fa-arrow-circle-right"></i></a>
             </div>
         </div>
     <?php endforeach; ?>
@@ -42,10 +42,11 @@ ob_start();
 
 <div class="card">
     <div class="card-header">
-        <h3 class="card-title">Projekty</h3>
+        <h3 class="card-title"><?= te('Projekty') ?></h3>
         <div class="card-tools">
             <a class="btn btn-sm btn-primary" href="index.php?page=entity&type=projects&action=new">
-                <i class="fas fa-plus mr-1"></i>Dodaj projekt
+                <i class="fas fa-plus mr-1"></i><?= te('Dodaj projekt') ?>
+
             </a>
         </div>
     </div>
@@ -53,11 +54,11 @@ ob_start();
         <table class="table table-hover">
             <thead>
             <tr>
-                <th>Nazwa</th>
-                <th>Firma</th>
-                <th>Właściciel</th>
-                <th>Krytyczność</th>
-                <th class="text-right">Mapa</th>
+                <th><?= te('Nazwa') ?></th>
+                <th><?= te('Firma') ?></th>
+                <th><?= te('Właściciel') ?></th>
+                <th><?= te('Krytyczność') ?></th>
+                <th class="text-right"><?= te('Mapa') ?></th>
             </tr>
             </thead>
             <tbody>
@@ -69,7 +70,8 @@ ob_start();
                     <td><?= criticality_badge($project['criticality']) ?></td>
                     <td class="text-right">
                         <a class="btn btn-sm btn-info" href="index.php?page=project&id=<?= (int) $project['id'] ?>">
-                            <i class="fas fa-project-diagram mr-1"></i>Pokaż
+                            <i class="fas fa-project-diagram mr-1"></i><?= te('Pokaż') ?>
+
                         </a>
                     </td>
                 </tr>
@@ -79,5 +81,5 @@ ob_start();
     </div>
 </div>
 <?php
-render_layout('Dashboard', ob_get_clean(), 'dashboard');
+render_layout(t('Dashboard'), ob_get_clean(), 'dashboard');
 

@@ -5,7 +5,7 @@ API pozwala innym systemom czytać i zapisywać ewidencję, pytać o wersje opro
 
 ## Tokeny
 
-`API → Tokeny i dziennik` (tylko administrator):
+`Ustawienia → API → Tokeny i dziennik` (tylko administrator):
 
 - Każdy klient – zespół, system, agent – dostaje **własny token** z zakresami:
 

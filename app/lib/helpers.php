@@ -13,7 +13,8 @@ function redirect(string $url): never
 
 function app_name(): string
 {
-    return getenv('APP_NAME') ?: 'SysMon CMDB';
+    $name = (string) getenv('APP_NAME');
+    return $name === '' || $name === 'SysMon CMDB' ? 'SIEMDB' : $name;     // dawna nazwa domyślna zostaje w kontenerach do ich ponownego utworzenia
 }
 
 function option_rows(string $table, string $label = 'name'): array
@@ -80,4 +81,39 @@ function sysmon_ascii(string $text): string
         '„' => '', '”' => '', '–' => '-', '—' => '-', '→' => '-', '…' => '',
     ]);
     return (string) preg_replace('/[^\x20-\x7E]/', '', $text);
+}
+
+/** Komunikat do pokazania po przekierowaniu. */
+function flash_set(string $class, string $text): void
+{
+    $_SESSION['page_flash'] = ['class' => $class, 'text' => $text];
+}
+
+function flash_render(): string
+{
+    $flash = $_SESSION['page_flash'] ?? null;
+    unset($_SESSION['page_flash']);
+    return $flash ? '<div class="alert alert-' . e($flash['class']) . '" role="status">' . e($flash['text']) . '</div>' : '';
+}
+
+/** Wspólna obsługa formularza strony: CSRF, komunikat z wyniku albo błędu, powrót pod adres. */
+function page_action(string $back, callable $run): never
+{
+    if (!sysmon_csrf_ok($_POST['csrf'] ?? null)) {
+        flash_set('danger', t('Formularz wygasł - odśwież stronę i spróbuj ponownie.'));
+        redirect($back);
+    }
+    try {
+        $result = (array) $run((string) ($_POST['action'] ?? ''));
+        if (!empty($result[0])) {
+            flash_set('success', $result[0]);
+        }
+        $back = $result[1] ?? $back;
+    } catch (Throwable $e) {
+        if ($e instanceof PDOException) {
+            log_event('system', 'db_error', 'Błąd bazy: ' . $e->getMessage(), 'error');
+        }
+        flash_set('danger', $e instanceof PDOException ? t('Nie udało się zapisać.') : td($e->getMessage()));
+    }
+    redirect($back);
 }

@@ -1,0 +1,15 @@
+FROM python:3.12-slim
+
+# Tunel do agentów relay: serwer SSH (tylko klucze, tylko tunel) i klient SSH. Skrypt działa na samym stdlib Pythona.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends openssh-server openssh-client telnet \
+    && rm -rf /var/lib/apt/lists/* /etc/ssh/ssh_host_* \
+    && useradd -M -d /nonexistent -s /usr/sbin/nologin tunnel \
+    && usermod -p '*' tunnel
+
+COPY sysmon_term.py sysmon_tunnel.py /opt/sysmon/
+RUN printf '#!/bin/sh\nexec /usr/local/bin/python3 /opt/sysmon/sysmon_tunnel.py keys "$1"\n' > /usr/local/bin/sysmon-tunnel-keys \
+    && chmod 755 /usr/local/bin/sysmon-tunnel-keys
+
+EXPOSE 2222 7681
+CMD ["python3", "/opt/sysmon/sysmon_tunnel.py"]

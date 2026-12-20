@@ -46,21 +46,21 @@ function power_enabled(): bool
 function power_entity_types(): array
 {
     return [
-        'virtual_machines' => ['name', 'Maszyna VM'],
-        'hypervisors' => ['name', 'Wirtualizator'],
-        'physical_servers' => ['hostname', 'Serwer fizyczny'],
-        'network_devices' => ['name', 'Urządzenie sieciowe'],
+        'virtual_machines' => ['name', t('Maszyna VM')],
+        'hypervisors' => ['name', t('Wirtualizator')],
+        'physical_servers' => ['hostname', t('Serwer fizyczny')],
+        'network_devices' => ['name', t('Urządzenie sieciowe')],
     ];
 }
 
 function power_action_catalog(): array
 {
     return [
-        'power_on' => ['label' => 'Włącz', 'icon' => 'fas fa-play', 'class' => 'btn-outline-success', 'need_name' => false, 'forced' => false],
-        'shutdown' => ['label' => 'Wyłącz', 'icon' => 'fas fa-power-off', 'class' => 'btn-outline-danger', 'need_name' => true, 'forced' => false],
-        'reboot' => ['label' => 'Restart', 'icon' => 'fas fa-redo', 'class' => 'btn-outline-danger', 'need_name' => true, 'forced' => false],
-        'power_off' => ['label' => 'Wymuś wyłączenie', 'icon' => 'fas fa-plug', 'class' => 'btn-danger', 'need_name' => true, 'forced' => true],
-        'reset' => ['label' => 'Wymuś reset', 'icon' => 'fas fa-bolt', 'class' => 'btn-danger', 'need_name' => true, 'forced' => true],
+        'power_on' => ['label' => t('Włącz'), 'icon' => 'fas fa-play', 'class' => 'btn-outline-success', 'need_name' => false, 'forced' => false],
+        'shutdown' => ['label' => t('Wyłącz'), 'icon' => 'fas fa-power-off', 'class' => 'btn-outline-danger', 'need_name' => true, 'forced' => false],
+        'reboot' => ['label' => t('Restart'), 'icon' => 'fas fa-redo', 'class' => 'btn-outline-danger', 'need_name' => true, 'forced' => false],
+        'power_off' => ['label' => t('Wymuś wyłączenie'), 'icon' => 'fas fa-plug', 'class' => 'btn-danger', 'need_name' => true, 'forced' => true],
+        'reset' => ['label' => t('Wymuś reset'), 'icon' => 'fas fa-bolt', 'class' => 'btn-danger', 'need_name' => true, 'forced' => true],
     ];
 }
 
@@ -184,7 +184,7 @@ function power_reason(): string
 {
     $user = current_user();
     $who = preg_replace('/[^A-Za-z0-9@._ -]/', '', (string) ($user['email'] ?? 'cli'));
-    return 'SysMon - zlecil ' . ($who !== '' ? $who : 'uzytkownik');
+    return 'SIEMDB - zlecil ' . ($who !== '' ? $who : 'uzytkownik');
 }
 
 /**
@@ -268,7 +268,7 @@ function power_plan_host(array $el, array $target, string $action): ?array
         ];
     }
     if ($device === 'windows' && $conn === 'ssh') {
-        $cmd = 'shutdown ' . ($reboot ? '/r' : '/s') . ' /t 5 /c "SysMon"';
+        $cmd = 'shutdown ' . ($reboot ? '/r' : '/s') . ' /t 5 /c "SIEMDB"';
         return ['steps' => [['type' => 'ssh', 'command' => $cmd]], 'summary' => $cmd];
     }
     if ($device === 'esxi' && $conn === 'ssh') {
@@ -370,56 +370,56 @@ function power_actions_for(string $type, int $id): array
         $direct = fn (string $action) => power_first_plan($el, $el['direct_targets'], $action, 'power_plan_host');
 
         if ($state !== 'on') {
-            $add('power_on', $hv('power_on'), 'Maszyna zostanie uruchomiona na wirtualizatorze ' . ($el['hv_name'] ?? '') . '.');
+            $add('power_on', $hv('power_on'), t('Maszyna zostanie uruchomiona na wirtualizatorze') . ' ' . ($el['hv_name'] ?? '') . '.');
         }
         if ($state !== 'off' && $state !== 'suspended') {
-            foreach (['shutdown' => 'System gościa dostanie polecenie zamknięcia - usługi na tej maszynie przestaną działać.', 'reboot' => 'System gościa zostanie zrestartowany - usługi na tej maszynie będą przez chwilę niedostępne.'] as $action => $consequence) {
+            foreach (['shutdown' => t('System gościa dostanie polecenie zamknięcia - usługi na tej maszynie przestaną działać.'), 'reboot' => t('System gościa zostanie zrestartowany - usługi na tej maszynie będą przez chwilę niedostępne.')] as $action => $consequence) {
                 $viaHv = $hv($action);
                 $viaDirect = $direct($action);
                 // Bez narzędzi gościa wirtualizator nie zamknie systemu "grzecznie" - wtedy lepszy jest dostęp bezpośredni.
                 if ($viaHv && !($toolsOff && $viaDirect)) {
-                    $add($action, $viaHv, $consequence, $toolsOff ? 'Narzędzia gościa (VMware Tools / guest agent) nie działają - to polecenie najpewniej się nie powiedzie. Zostaje wymuszone wyłączenie albo dostęp bezpośredni do maszyny.' : 'Wymaga działających narzędzi gościa (VMware Tools / guest agent).');
+                    $add($action, $viaHv, $consequence, $toolsOff ? t('Narzędzia gościa (VMware Tools / guest agent) nie działają - to polecenie najpewniej się nie powiedzie. Zostaje wymuszone wyłączenie albo dostęp bezpośredni do maszyny.') : t('Wymaga działających narzędzi gościa (VMware Tools / guest agent).'));
                 } else {
-                    $add($action, $viaDirect, $consequence, 'Polecenie zostanie wykonane wewnątrz systemu (logowanie bezpośrednio na maszynę).');
+                    $add($action, $viaDirect, $consequence, t('Polecenie zostanie wykonane wewnątrz systemu (logowanie bezpośrednio na maszynę).'));
                 }
             }
         }
         if ($state !== 'off') {
-            $add('power_off', $hv('power_off'), 'Maszyna zostanie natychmiast odcięta od zasilania, bez zamykania systemu. Niezapisane dane przepadną, a system plików lub baza danych mogą ulec uszkodzeniu.', 'Akcja wymuszona - używaj tylko, gdy zwykłe wyłączenie nie działa.');
+            $add('power_off', $hv('power_off'), t('Maszyna zostanie natychmiast odcięta od zasilania, bez zamykania systemu. Niezapisane dane przepadną, a system plików lub baza danych mogą ulec uszkodzeniu.'), t('Akcja wymuszona - używaj tylko, gdy zwykłe wyłączenie nie działa.'));
         }
         if ($state !== 'off' && $state !== 'suspended') {
-            $add('reset', $hv('reset'), 'Twardy reset maszyny (jak przycisk RESET) - bez zamykania systemu. Niezapisane dane przepadną.', 'Akcja wymuszona - używaj tylko, gdy zwykły restart nie działa.');
+            $add('reset', $hv('reset'), t('Twardy reset maszyny (jak przycisk RESET) - bez zamykania systemu. Niezapisane dane przepadną.'), t('Akcja wymuszona - używaj tylko, gdy zwykły restart nie działa.'));
         }
         if (!$out['actions']) {
             $out['hints'][] = (!$el['hv_targets'] && !$el['direct_targets'])
-                ? 'Brak dostępu: ani wirtualizator tej maszyny, ani sama maszyna nie są dodane w „Agentach skanujących”.'
-                : 'Zapisany dostęp nie obsługuje akcji zasilania dla tej maszyny (obsługiwane: ESXi przez SSH, Proxmox przez API/SSH, Linux i Windows przez SSH). Przeskanuj wirtualizator, jeśli brakuje identyfikatora maszyny.';
+                ? t('Brak dostępu: ani wirtualizator tej maszyny, ani sama maszyna nie są dodane w „Agentach skanujących”.')
+                : t('Zapisany dostęp nie obsługuje akcji zasilania dla tej maszyny (obsługiwane: ESXi przez SSH, Proxmox przez API/SSH, Linux i Windows przez SSH). Przeskanuj wirtualizator, jeśli brakuje identyfikatora maszyny.');
         }
     } elseif ($type === 'hypervisors' || $type === 'physical_servers') {
         $hostPlan = fn (string $action) => power_first_plan($el, $el['direct_targets'], $action, 'power_plan_host') ?: power_first_plan($el, $el['hv_targets'], $action, 'power_plan_host');
         $running = isset($el['vm_running']) && $el['vm_running'] !== null ? (int) $el['vm_running'] : null;
-        $vmNote = $running ? ' Działa na nim teraz ' . $running . ' maszyn VM - wszystkie staną.' : '';
-        foreach (['reboot' => 'Cały host zostanie zrestartowany.', 'shutdown' => 'Cały host zostanie wyłączony. Ponowne włączenie wymaga dostępu fizycznego albo iDRAC/iLO/IPMI.'] as $action => $consequence) {
+        $vmNote = $running ? ' ' . t('Działa na nim teraz {running} maszyn VM - wszystkie staną.', ['running' => $running]) : '';
+        foreach (['reboot' => t('Cały host zostanie zrestartowany.'), 'shutdown' => t('Cały host zostanie wyłączony. Ponowne włączenie wymaga dostępu fizycznego albo iDRAC/iLO/IPMI.')] as $action => $consequence) {
             $plan = $hostPlan($action);
             $warning = '';
             if ($plan && $plan['target']['device_type'] === 'esxi') {
-                $warning = 'ESXi wykona to tylko w trybie maintenance (bez działających VM). Jeśli host nie jest w tym trybie, polecenie zostanie odrzucone - to zamierzone zabezpieczenie, SysMon go nie obchodzi.';
+                $warning = t('ESXi wykona to tylko w trybie maintenance (bez działających VM). Jeśli host nie jest w tym trybie, polecenie zostanie odrzucone - to zamierzone zabezpieczenie, SIEMDB go nie obchodzi.');
             }
             $add($action, $plan, $consequence . $vmNote, $warning);
         }
-        $out['hints'][] = 'Włączenie wyłączonego hosta wymaga iDRAC / iLO / IPMI - SysMon tego nie obsługuje (użyj panelu zarządzania z zakładki „Dane”).';
+        $out['hints'][] = t('Włączenie wyłączonego hosta wymaga iDRAC / iLO / IPMI - SIEMDB tego nie obsługuje (użyj panelu zarządzania z zakładki „Dane”).');
         if (!$out['actions']) {
-            array_unshift($out['hints'], (!$el['hv_targets'] && !$el['direct_targets']) ? 'Brak dostępu: ten host nie jest dodany w „Agentach skanujących”.' : 'Zapisany dostęp nie obsługuje restartu / wyłączenia tego hosta.');
+            array_unshift($out['hints'], (!$el['hv_targets'] && !$el['direct_targets']) ? t('Brak dostępu: ten host nie jest dodany w „Agentach skanujących”.') : t('Zapisany dostęp nie obsługuje restartu / wyłączenia tego hosta.'));
         }
     } else {
         $devicePlan = fn (string $action) => power_first_plan($el, $el['direct_targets'], $action, 'power_plan_host');
-        $add('reboot', $devicePlan('reboot'), 'Urządzenie zostanie zrestartowane - ruch sieciowy przez nie stanie na czas startu (zwykle 1-3 minuty).', 'Jeśli przez to urządzenie łączysz się z portalem, stracisz połączenie do czasu jego startu.');
-        $add('shutdown', $devicePlan('shutdown'), 'Urządzenie zostanie wyłączone - ruch sieciowy przez nie stanie. Ponowne włączenie wymaga dostępu fizycznego.', 'Jeśli przez to urządzenie łączysz się z portalem, stracisz połączenie.');
+        $add('reboot', $devicePlan('reboot'), t('Urządzenie zostanie zrestartowane - ruch sieciowy przez nie stanie na czas startu (zwykle 1-3 minuty).'), t('Jeśli przez to urządzenie łączysz się z portalem, stracisz połączenie do czasu jego startu.'));
+        $add('shutdown', $devicePlan('shutdown'), t('Urządzenie zostanie wyłączone - ruch sieciowy przez nie stanie. Ponowne włączenie wymaga dostępu fizycznego.'), t('Jeśli przez to urządzenie łączysz się z portalem, stracisz połączenie.'));
         if (!$out['actions']) {
             $isCisco = (bool) array_filter($el['direct_targets'], fn ($t) => $t['device_type'] === 'cisco');
             $out['hints'][] = $isCisco
-                ? 'Cisco IOS: restart (reload) wymaga interaktywnych potwierdzeń, w tym pytania o zapis konfiguracji - SysMon tego nie wykonuje.'
-                : (!$el['direct_targets'] ? 'Brak dostępu: to urządzenie nie jest dodane w „Agentach skanujących”.' : 'Zapisany dostęp nie obsługuje restartu / wyłączenia tego urządzenia (obsługiwane: MikroTik i FortiGate przez SSH lub API).');
+                ? t('Cisco IOS: restart (reload) wymaga interaktywnych potwierdzeń, w tym pytania o zapis konfiguracji - SIEMDB tego nie wykonuje.')
+                : (!$el['direct_targets'] ? t('Brak dostępu: to urządzenie nie jest dodane w „Agentach skanujących”.') : t('Zapisany dostęp nie obsługuje restartu / wyłączenia tego urządzenia (obsługiwane: MikroTik i FortiGate przez SSH lub API).'));
         }
     }
     return $out;
@@ -636,7 +636,7 @@ function render_power_buttons(string $type, int $id): string
         return '';
     }
     layout_add_style('assets/power.css?v=1');
-    layout_add_script('assets/power.js?v=1');
+    layout_add_script('assets/power.js?v=20261219-lang3');
 
     $modalId = 'power-modal-' . preg_replace('/[^a-z_]/', '', $type) . '-' . $id;
     $enabled = power_enabled();
@@ -646,13 +646,13 @@ function render_power_buttons(string $type, int $id): string
     ?>
     <div class="power-buttons" data-power-modal="#<?= e($modalId) ?>">
         <?php if ($info['actions']): ?>
-            <div class="btn-group btn-group-sm" role="group" aria-label="Akcje zasilania">
+            <div class="btn-group btn-group-sm" role="group" aria-label="<?= te('Akcje zasilania') ?>">
                 <?php foreach ($info['actions'] as $key => $action): ?>
                     <button type="button" class="btn <?= e($action['class']) ?> js-power-btn"
                             data-action="<?= e($key) ?>"
                             data-label="<?= e($action['label']) ?>"
                             data-access="<?= e($action['access']) ?>"
-                            data-command="<?= e($action['plan']['summary']) ?>"
+                            data-command="<?= e(td($action['plan']['summary'])) ?>"
                             data-consequence="<?= e($action['consequence']) ?>"
                             data-warning="<?= e($action['warning']) ?>"
                             data-need-name="<?= $action['need_name'] ? '1' : '0' ?>"
@@ -664,13 +664,13 @@ function render_power_buttons(string $type, int $id): string
             </div>
         <?php else: ?>
             <span class="d-inline-block" tabindex="0" data-toggle="tooltip" title="<?= e($hint) ?>">
-                <button type="button" class="btn btn-sm btn-outline-secondary" disabled style="pointer-events: none"><i class="fas fa-power-off mr-1"></i>Zasilanie niedostępne</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" disabled style="pointer-events: none"><i class="fas fa-power-off mr-1"></i><?= te('Zasilanie niedostępne') ?></button>
             </span>
         <?php endif; ?>
         <?php if (!$enabled && $info['actions']): ?>
-            <span class="badge badge-warning ml-1" data-toggle="tooltip" title="Akcje nie są naprawdę wykonywane: zobaczysz tylko polecenie, które zostałoby wysłane. Prawdziwe wykonanie włącza zmienna SYSMON_POWER_ENABLED=1 w pliku .env."><i class="fas fa-flask mr-1"></i>tryb próbny</span>
+            <span class="badge badge-warning ml-1" data-toggle="tooltip" title="<?= te('Akcje nie są naprawdę wykonywane: zobaczysz tylko polecenie, które zostałoby wysłane. Prawdziwe wykonanie włącza zmienna SYSMON_POWER_ENABLED=1 w pliku .env.') ?>"><i class="fas fa-flask mr-1"></i><?= te('tryb próbny') ?></span>
         <?php endif; ?>
-        <a class="power-log-link small ml-1" href="index.php?page=power&amp;entity_type=<?= e($type) ?>&amp;entity_id=<?= (int) $id ?>" data-toggle="tooltip" title="Dziennik akcji tego elementu"><i class="fas fa-history"></i></a>
+        <a class="power-log-link small ml-1" href="index.php?page=power&amp;entity_type=<?= e($type) ?>&amp;entity_id=<?= (int) $id ?>" data-toggle="tooltip" title="<?= te('Dziennik akcji tego elementu') ?>"><i class="fas fa-history"></i></a>
     </div>
 
     <?php if ($info['actions']): ?>
@@ -684,33 +684,33 @@ function render_power_buttons(string $type, int $id): string
                 <input type="hidden" name="return" value="<?= e((string) ($_SERVER['REQUEST_URI'] ?? '')) ?>">
                 <div class="modal-header">
                     <h5 class="modal-title"><i class="fas fa-exclamation-triangle text-danger mr-1"></i><span class="js-power-title"></span></h5>
-                    <button type="button" class="close" data-dismiss="modal" aria-label="Zamknij"><span aria-hidden="true">&times;</span></button>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="<?= te('Zamknij') ?>"><span aria-hidden="true">&times;</span></button>
                 </div>
                 <div class="modal-body">
                     <dl class="row mb-2">
                         <dt class="col-sm-4"><?= e($el['kind_label']) ?></dt><dd class="col-sm-8"><strong><?= e($el['display']) ?></strong></dd>
-                        <dt class="col-sm-4">Akcja</dt><dd class="col-sm-8 js-power-action"></dd>
-                        <dt class="col-sm-4">Dostęp</dt><dd class="col-sm-8 js-power-access"></dd>
-                        <dt class="col-sm-4">Polecenie</dt><dd class="col-sm-8"><code class="js-power-command text-wrap"></code></dd>
+                        <dt class="col-sm-4"><?= te('Akcja') ?></dt><dd class="col-sm-8 js-power-action"></dd>
+                        <dt class="col-sm-4"><?= te('Dostęp') ?></dt><dd class="col-sm-8 js-power-access"></dd>
+                        <dt class="col-sm-4"><?= te('Polecenie') ?></dt><dd class="col-sm-8"><code class="js-power-command text-wrap"></code></dd>
                     </dl>
                     <div class="alert alert-danger js-power-consequence mb-2"></div>
                     <div class="alert alert-warning js-power-warning mb-2" hidden></div>
                     <div class="form-group js-power-name-group mb-2" hidden>
-                        <label>Żeby potwierdzić, wpisz nazwę: <code><?= e($el['name']) ?></code></label>
+                        <label><?= te('Żeby potwierdzić, wpisz nazwę:') ?> <code><?= e($el['name']) ?></code></label>
                         <input class="form-control js-power-name" name="confirm_name" autocomplete="off" spellcheck="false">
                     </div>
                     <?php if ($enabled): ?>
                         <div class="custom-control custom-checkbox">
                             <input type="checkbox" class="custom-control-input" id="<?= e($modalId) ?>-dry" name="dry_run" value="1">
-                            <label class="custom-control-label" for="<?= e($modalId) ?>-dry">Tylko sprawdź (tryb próbny - nic nie wysyłaj)</label>
+                            <label class="custom-control-label" for="<?= e($modalId) ?>-dry"><?= te('Tylko sprawdź (tryb próbny - nic nie wysyłaj)') ?></label>
                         </div>
                     <?php else: ?>
-                        <div class="small text-muted"><i class="fas fa-flask mr-1"></i>Tryb próbny: polecenie nie zostanie wysłane, zobaczysz tylko, co by się wykonało. Prawdziwe wykonanie włącza <code>SYSMON_POWER_ENABLED=1</code> w <code>docker-compose.yml</code>.</div>
+                        <div class="small text-muted"><i class="fas fa-flask mr-1"></i><?= th('Tryb próbny: polecenie nie zostanie wysłane, zobaczysz tylko, co by się wykonało. Prawdziwe wykonanie włącza <code>SYSMON_POWER_ENABLED=1</code> w <code>docker-compose.yml</code>.') ?></div>
                     <?php endif; ?>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-default" data-dismiss="modal">Anuluj</button>
-                    <button type="submit" class="btn btn-danger js-power-submit" disabled><i class="fas fa-power-off mr-1"></i><span class="js-power-submit-label">Wykonaj</span></button>
+                    <button type="button" class="btn btn-default" data-dismiss="modal"><?= te('Anuluj') ?></button>
+                    <button type="submit" class="btn btn-danger js-power-submit" disabled><i class="fas fa-power-off mr-1"></i><span class="js-power-submit-label"><?= te('Wykonaj') ?></span></button>
                 </div>
             </form>
         </div>

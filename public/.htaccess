@@ -1,7 +1,5 @@
 AddDefaultCharset UTF-8
 RewriteEngine On
-# Agenty relay znają tylko adres portalu i wołają /v1/relay/... - to jest API, nie strona panelu.
-RewriteRule ^v1/relay/(.*)$ api.php/v1/relay/$1 [END]
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteRule ^ index.php [L]

@@ -137,9 +137,9 @@ function vlan_expand_list(string $list, array $known = [], int $maxRange = 64): 
 function vlan_member_label(string $memberType, int $memberId): array
 {
     $map = [
-        'network_device' => ['network_devices', 'name', 'Urządzenie sieciowe'],
-        'physical_server' => ['physical_servers', 'hostname', 'Serwer fizyczny'],
-        'hypervisor' => ['hypervisors', 'name', 'Wirtualizator'],
+        'network_device' => ['network_devices', 'name', t('Urządzenie sieciowe')],
+        'physical_server' => ['physical_servers', 'hostname', t('Serwer fizyczny')],
+        'hypervisor' => ['hypervisors', 'name', t('Wirtualizator')],
         'virtual_machine' => ['virtual_machines', 'name', 'VM'],
     ];
     [$table, $field, $kind] = $map[$memberType] ?? [null, null, $memberType];
@@ -302,7 +302,7 @@ function vlan_list_members(): array
 function render_vlan_list_members(int $vlanId, array $members, int $vmLimit = 6): string
 {
     if (!$members) {
-        return '<span class="text-muted">brak</span>';
+        return '<span class="text-muted">' . te('brak') . '</span>';
     }
     $icons = sysmon_entity_types();
     $parts = [];
@@ -313,13 +313,13 @@ function render_vlan_list_members(int $vlanId, array $members, int $vmLimit = 6)
             $hidden++;
             continue;
         }
-        $title = ($icons[$member['type']][1] ?? '') . ($member['ports'] > 0 ? ' · interfejsów w tym VLAN-ie: ' . $member['ports'] : '') . ($member['modes'] !== '' ? ' · tryb: ' . $member['modes'] : '');
+        $title = ($icons[$member['type']][1] ?? '') . ($member['ports'] > 0 ? ' · ' . t('interfejsów w tym VLAN-ie') . ': ' . $member['ports'] : '') . ($member['modes'] !== '' ? ' · ' . t('tryb') . ': ' . $member['modes'] : '');
         $parts[] = '<span class="text-nowrap mr-2" title="' . e($title) . '"><i class="' . e($icons[$member['type']][2] ?? 'fas fa-cube') . ' text-muted mr-1"></i>'
             . '<a href="' . e(entity_url($member['type'], $member['id'])) . '">' . e($member['name']) . '</a>'
             . ($member['ports'] > 1 ? ' <span class="text-muted small">(' . $member['ports'] . ' interf.)</span>' : '') . '</span>';
     }
     if ($hidden > 0) {
-        $parts[] = '<a class="small text-nowrap" href="' . e(entity_url('vlans', $vlanId, 'vlan-members')) . '">+ ' . $hidden . ' VM więcej</a>';
+        $parts[] = '<a class="small text-nowrap" href="' . e(entity_url('vlans', $vlanId, 'vlan-members')) . '">+ ' . $hidden . ' ' . te('VM więcej') . '</a>';
     }
     return implode(' ', $parts);
 }

@@ -8,10 +8,10 @@ function noc_collect(): array
 {
     $pdo = db();
     $deviceTypes = [
-        'physical_servers' => ['Serwery fizyczne', 'hostname'],
-        'hypervisors' => ['Wirtualizatory', 'name'],
-        'network_devices' => ['Urządzenia sieciowe', 'name'],
-        'virtual_machines' => ['Maszyny VM', 'name'],
+        'physical_servers' => [t('Serwery fizyczne'), 'hostname'],
+        'hypervisors' => [t('Wirtualizatory'), 'name'],
+        'network_devices' => [t('Urządzenia sieciowe'), 'name'],
+        'virtual_machines' => [t('Maszyny VM'), 'name'],
     ];
     // 'off' = maszyna VM świadomie wyłączona (poweredOff) - to nie awaria, więc nie liczy się do "nie odpowiada".
     $states = ['up' => 0, 'down' => 0, 'paused' => 0, 'off' => 0, 'none' => 0];

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Aktualizacja SysMon z repozytorium git. Działa w kontenerze sysmon_updater (przycisk w Ustawieniach albo ./run.sh update).
+# Aktualizacja SIEMDB z repozytorium git. Działa w kontenerze sysmon_updater (przycisk w Ustawieniach albo ./run.sh update).
 #
 #   check    pobiera listę zmian, niczego nie zmienia
 #   update   kopia bazy -> nowe pliki -> obrazy -> migracja bazy -> sprawdzenie; przy błędzie wraca poprzednia wersja i baza
@@ -65,8 +65,12 @@ fetch() {
 
 # Uruchamia kod, który leży na dysku. $1 = "build", gdy zmieniły się obrazy.
 start_app() {
+    # Po powrocie do wersji sprzed 2.0 w pliku nie ma usługi tunnel. Bez zmiany obrazu tunelu nie ruszamy - agenty zostają połączone.
     if [ "$1" = build ]; then
-        compose_app build app scheduler term >> "$OUT/update.log" 2>&1 || return 1
+        tunnel=$(compose_app config --services 2>/dev/null | grep -x tunnel || true)
+        # shellcheck disable=SC2086
+        compose_app build app scheduler term $tunnel >> "$OUT/update.log" 2>&1 || return 1
+        [ -z "$tunnel" ] || { tunnel_ports; compose_app up -d --no-deps tunnel >> "$OUT/update.log" 2>&1 || log "Tunel agentów relay nie wystartował - szczegóły w logu."; }
     fi
     compose_app up -d --no-deps --force-recreate app scheduler term >> "$OUT/update.log" 2>&1 || return 1
 }

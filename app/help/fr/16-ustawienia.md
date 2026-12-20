@@ -1,0 +1,82 @@
+# Paramètres, historique et nettoyage
+<!-- grupa: Administration | opis: Combien de temps conserver l'historique, ce qui se passe à la suppression d'éléments et comment garder la base sous contrôle. -->
+
+## Mise à jour
+
+La carte en haut des `Paramètres` affiche la version et les modifications disponibles (vérifiées automatiquement toutes les 12 heures ou avec le bouton « Rechercher des mises à jour »). **Mettre à jour** télécharge la nouvelle version depuis le dépôt :
+
+- pendant un moment, la page « Mise à jour en cours » remplace le portail, et les scans attendent,
+- une sauvegarde de la base est effectuée avant la modification ; les données, pièces jointes et mots de passe sont conservés,
+- en cas d'échec, la version précédente est restaurée avec la base, et la raison est affichée dans cette carte.
+
+Peu importe le nombre de versions sautées. La même opération depuis le serveur : `./run.sh update`.
+
+## Conservation de l'historique
+
+`Paramètres` (administrateur uniquement) :
+
+- **Valeurs par défaut** en jours (0 = sans limite) pour les graphiques d'utilisation, l'historique de disponibilité et le journal des actions.
+- **Exceptions pour les projets et les étiquettes** – p. ex. projet « Production » 730 jours, étiquette « test » 14 jours. Une exception remplace la valeur par défaut ; lorsque plusieurs correspondent, la durée la plus longue s'applique.
+- **Réduction des graphiques** – passé un certain nombre de jours, un seul échantillon par heure est conservé.
+- **Nombre d'exécutions de scans** (avec journal) conservées par équipement.
+- **Occupation** – nombre de lignes, taille, croissance par jour ; bouton « Nettoyer maintenant ».
+
+Le nettoyage se lance automatiquement une fois par jour.
+
+## Suppression d'éléments
+
+Supprimer un élément supprime tout ce qui n'appartenait qu'à lui – y compris dans les éléments enfants supprimés avec lui (serveur → hyperviseurs → VM → applications ; équipement réseau → interfaces et réseaux WiFi) :
+
+- graphiques d'utilisation, historique de disponibilité, logiciels détectés et historique des versions,
+- photos, accès d'administration, noms personnalisés,
+- affectations aux projets, étiquettes, personnes et VLAN.
+
+Les ressources partagées **sont conservées** (VLAN, réseaux, projets, étiquettes, personnes, licences), tout comme les entrées du journal des actions et – sous forme de description – les étapes des chemins d'accès. L'accès de scan de l'élément supprimé est **désactivé**, pour que le scan suivant ne le recrée pas.
+
+### Entreprise et projet
+
+Avant la suppression, un aperçu s'affiche : ce qui disparaîtra avec l'entrée, ce qui sera conservé et pourquoi. Les éléments appartenant **uniquement** aux projets supprimés sont supprimés avec eux ; un élément également affecté ailleurs est conservé et ne perd que cette affectation. Pour un projet, il existe la variante « supprimer uniquement l'entrée, conserver les éléments ».
+
+## Scan du voisinage et scan approfondi
+
+La carte règle le [scan approfondi](help:otoczenie) des hôtes découverts :
+
+| Paramètre | Signification |
+|---|---|
+| Processus simultanés | nombre d'hôtes scannés en même temps (1–16, 3 par défaut) |
+| Répéter tous les (jours) | à quelle fréquence revenir aux hôtes marqués « Scan approfondi : Oui » (7 par défaut ; 0 = une seule fois et à la demande) |
+| Limite de temps par hôte | passé ce nombre de secondes, un résultat partiel est enregistré (180 par défaut) |
+| Communautés SNMP à tester | 5 noms au maximum ; champ vide = seul SNMP v3 est détecté |
+| Utiliser nmap | reconnaissance des versions des services si nmap est dans l'image ; sans lui, les tests intégrés fonctionnent |
+| Essayer de reconnaître le système (`-O`) | nécessite le droit d'utiliser des paquets bruts ; à défaut, l'étape est ignorée |
+| Ping de diffusion | indique si le scan du voisinage ordinaire doit envoyer un ping à l'adresse de diffusion avant de lire l'ARP |
+
+Les modifications s'appliquent dès le prochain scan, sans redémarrage. Les indicateurs au-dessus du formulaire montrent combien d'hôtes ont le scan activé, combien attendent et si nmap est installé.
+
+> Sous Docker Desktop (macOS, Windows), le conteneur voit le réseau à travers une traduction d'adresses : la reconnaissance des versions des services fonctionne, mais l'empreinte du système (`-O`) décrit alors l'intermédiaire, pas l'hôte. Sur un serveur Linux, cette limite n'existe pas lorsque le portail fonctionne dans le réseau de l'hôte : `./install.sh --network host` (valeur par défaut des nouvelles installations sous Linux).
+
+## Nettoyage après suppression d'éléments
+
+Dans les `Paramètres`, vous pouvez vérifier (à blanc) et supprimer les entrées orphelines – celles qui pointent vers des éléments qui n'existent plus. La même opération est effectuée automatiquement une fois par jour.
+
+## Sauvegardes
+
+- `Paramètres → Export et vidage` crée un fichier avec toute la base, la clé de chiffrement et les pièces jointes. Le téléchargement demande votre mot de passe.
+- Le fichier se charge avec `./run.sh import fichier.tar.gz`. **L'import remplace la base actuelle.**
+- `./run.sh export` fait une copie plus complète : elle contient aussi le fichier `.env` et les clés de tunnel des agents relais.
+- Une copie permet de lire tous les mots de passe enregistrés. Conservez-la en lieu sûr.
+- **La clé de chiffrement des mots de passe** est le fichier `app/storage/scan_secret.key`. Sans lui, les mots de passe enregistrés sont illisibles.
+
+## Vider toute la base
+
+Sur la même page, pour les administrateurs uniquement :
+
+| Mode | Ce qui reste |
+|---|---|
+| Données seulement | utilisateurs, profils, paramètres, notifications, plannings, traductions, jetons API, agents relais |
+| Tout | seulement votre compte, les dictionnaires et le catalogue CVE |
+
+1. Choisissez le mode et saisissez votre mot de passe.
+2. Sur le deuxième écran, vérifiez combien de données vont disparaître, cochez la confirmation et saisissez la phrase indiquée. Vous avez 5 minutes.
+
+Le portail enregistre d'abord lui-même une copie complète sur le serveur. Sans copie réussie, il ne supprime rien. Si un scan est en cours, recommencez le vidage une fois qu'il est terminé.

@@ -267,9 +267,18 @@ function run_migration_steps(PDO $pdo): void
     migrate_relay($pdo);
     migrate_term($pdo);
     migrate_relay_versions($pdo);
+    migrate_relay_tunnel($pdo);
+    migrate_device_routes($pdo);
+    migrate_host_nets($pdo);
+    migrate_i18n($pdo);
     migrate_rce($pdo);
     migrate_rce_variables($pdo);
     migrate_totp($pdo);
+    migrate_profiles($pdo);
+    migrate_passwords($pdo);
+    migrate_messaging($pdo);
+    migrate_notifications($pdo);
+    migrate_monitors($pdo);
     migrate_device_components($pdo);
     migrate_seais_id($pdo);
     migrate_component_raw($pdo);
@@ -285,6 +294,7 @@ function run_migration_steps(PDO $pdo): void
     migrate_cve($pdo);
     migrate_cve_distro($pdo);
     migrate_versions_log($pdo);
+    migrate_rename_siemdb($pdo);
 
     // Przykładowe dane tylko na wyraźne życzenie (SYSMON_DEMO_DATA=1 w .env) - zwykła instalacja startuje pusta.
     if (getenv('SYSMON_DEMO_DATA') !== '1') {
@@ -297,6 +307,18 @@ function run_migration_steps(PDO $pdo): void
 
 
 
+
+/** Portal nazywał się SysMon. Zmieniane są tylko jego własne opisy, nie dane wpisane przez użytkownika. */
+function migrate_rename_siemdb(PDO $pdo): void
+{
+    if ($pdo->query("SELECT 1 FROM sysmon_seed_state WHERE seed_name = 'rename_siemdb'")->fetchColumn()) {
+        return;
+    }
+    $pdo->exec("UPDATE discovered_ports SET seen_from = REPLACE(seen_from, 'portal SysMon', 'portal SIEMDB'), notes = REPLACE(notes, 'portal SysMon', 'portal SIEMDB'), updated_at = updated_at
+        WHERE seen_from LIKE '%portal SysMon%' OR notes LIKE '%portal SysMon%'");
+    $pdo->exec("UPDATE app_settings SET value = 'SIEMDB' WHERE name = 'smtp_from_name' AND value = 'SysMon CMDB'");
+    $pdo->exec("INSERT IGNORE INTO sysmon_seed_state (seed_name) VALUES ('rename_siemdb')");
+}
 
 function migrate_seed_state_table(PDO $pdo): void
 {

@@ -86,7 +86,7 @@ function ipam_states(array $network): array
         $ip = $ensure((string) $m['ip']);
         $states[$ip]['busy'] = true;
         $states[$ip]['members'][] = [
-            'label' => (string) ($m['label'] ?: ($m['type'] === '' ? 'nieznany host' : '')),
+            'label' => (string) ($m['label'] ?: ($m['type'] === '' ? t('nieznany host') : '')),
             'type' => (string) $m['type'],
             'id' => (int) $m['id'],
             'source' => (string) $m['source'],
@@ -222,8 +222,8 @@ function ipam_summary_html(array $row): string
     if ($sum['capacity'] === 0) {
         return '<span class="text-muted">–</span>';
     }
-    return '<span title="zajęte ' . $sum['busy'] . ', zarezerwowane ' . $sum['reserved'] . '">'
-        . e((string) $sum['capacity']) . ' / <strong>' . e((string) $sum['free']) . '</strong></span>';
+    return '<span title="' . tf('zajęte {busy}, zarezerwowane', ['busy' => $sum['busy']]) . ' ' . $sum['reserved'] . '">'
+         . e((string) $sum['capacity']) . ' / <strong>' . e((string) $sum['free']) . '</strong></span>';
 }
 
 /** Rezerwacja, ręczny wpis, komentarz i kasowanie adresów. Zwraca [ok, komunikat]. */
@@ -232,11 +232,11 @@ function ipam_apply_action(array $network, string $action, string $ip, array $fi
     $range = ipam_range((string) $network['cidr']);
     $ip = trim($ip);
     if (!$range || !filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) || !ipv4_in_cidr($ip, (string) $network['cidr'])) {
-        return [false, 'Adres ' . $ip . ' nie należy do tej sieci.'];
+        return [false, t('Adres {ip} nie należy do tej sieci.', ['ip' => $ip])];
     }
     $long = ip2long($ip);
     if ($range['prefix'] <= 30 && ($long === $range['base'] || $long === $range['base'] + $range['size'] - 1)) {
-        return [false, 'Adres sieci i rozgłoszeniowy nie są do przydziału.'];
+        return [false, t('Adres sieci i rozgłoszeniowy nie są do przydziału.')];
     }
     $pdo = db();
     $netId = (int) $network['id'];
@@ -244,11 +244,11 @@ function ipam_apply_action(array $network, string $action, string $ip, array $fi
     $stmt->execute([$netId, $ip]);
     $existing = $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
     $isAdmin = user_is_admin_role();
-    $reservedText = 'Rezerwacja: ' . $user;
+    $reservedText = t('Rezerwacja') . ': ' . $user;
 
     if ($action === 'reserve') {
         if ($existing && $existing['reserved'] && $existing['reserved_by'] !== $user && !$isAdmin) {
-            return [false, 'Adres jest już zarezerwowany przez: ' . $existing['reserved_by'] . '.'];
+            return [false, t('Adres jest już zarezerwowany przez') . ': ' . $existing['reserved_by'] . '.'];
         }
         $pdo->prepare('INSERT INTO network_addresses (network_id, ip, reserved, reserved_by, reserved_at, created_by)
             VALUES (?, ?, 1, ?, NOW(), ?) ON DUPLICATE KEY UPDATE reserved = 1, reserved_by = VALUES(reserved_by), reserved_at = NOW(), updated_at = NOW()')
@@ -256,22 +256,22 @@ function ipam_apply_action(array $network, string $action, string $ip, array $fi
         // Komentarz na start mówi, kto zarezerwował - nie nadpisuje ręcznego komentarza.
         $pdo->prepare('UPDATE network_addresses SET comment = ?, comment_auto = 2 WHERE network_id = ? AND ip = ? AND (comment IS NULL OR TRIM(comment) = \'\' OR comment_auto <> 0)')
             ->execute([$reservedText, $netId, $ip]);
-        return [true, 'Zarezerwowano ' . $ip . ' dla: ' . $user . '.'];
+        return [true, t('Zarezerwowano {ip} dla', ['ip' => $ip]) . ': ' . $user . '.'];
     }
 
     if ($action === 'release') {
         if (!$existing || !$existing['reserved']) {
-            return [false, 'Adres nie jest zarezerwowany.'];
+            return [false, t('Adres nie jest zarezerwowany.')];
         }
         if ($existing['reserved_by'] !== $user && !$isAdmin) {
-            return [false, 'Zwolnić może tylko osoba, która zarezerwowała adres (albo administrator).'];
+            return [false, t('Zwolnić może tylko osoba, która zarezerwowała adres (albo administrator).')];
         }
         $pdo->prepare('UPDATE network_addresses SET reserved = 0, reserved_by = NULL, reserved_at = NULL, updated_at = NOW() WHERE id = ?')
             ->execute([(int) $existing['id']]);
         // Komentarz z rezerwacji znika razem z nią; ręczny i z urządzenia zostają.
         $pdo->prepare('UPDATE network_addresses SET comment = NULL, comment_auto = 0 WHERE id = ? AND comment_auto = 2')
             ->execute([(int) $existing['id']]);
-        return [true, 'Zwolniono rezerwację ' . $ip . '.'];
+        return [true, t('Zwolniono rezerwację') . ' ' . $ip . '.'];
     }
 
     if ($action === 'comment') {
@@ -279,7 +279,7 @@ function ipam_apply_action(array $network, string $action, string $ip, array $fi
         $pdo->prepare('INSERT INTO network_addresses (network_id, ip, comment, comment_auto, reserved, created_by)
             VALUES (?, ?, ?, 0, 0, ?) ON DUPLICATE KEY UPDATE comment = VALUES(comment), comment_auto = 0, updated_at = NOW()')
             ->execute([$netId, $ip, $comment, $user]);
-        return [true, 'Zapisano komentarz dla ' . $ip . '.'];
+        return [true, t('Zapisano komentarz dla') . ' ' . $ip . '.'];
     }
 
     if ($action === 'save') {
@@ -288,12 +288,12 @@ function ipam_apply_action(array $network, string $action, string $ip, array $fi
         $reserve = !empty($fields['reserved']);
         $reservedBy = trim((string) ($fields['reserved_by'] ?? '')) ?: $user;
         if ($reserve && $existing && $existing['reserved'] && $existing['reserved_by'] !== $reservedBy && !$isAdmin && $existing['reserved_by'] !== $user) {
-            return [false, 'Adres jest już zarezerwowany przez: ' . $existing['reserved_by'] . '.'];
+            return [false, t('Adres jest już zarezerwowany przez') . ': ' . $existing['reserved_by'] . '.'];
         }
         // Ręcznie wpisany komentarz ma pierwszeństwo; bez komentarza przy rezerwacji - kto zarezerwował.
         $commentAuto = 0;
         if ($comment === null && $reserve) {
-            $comment = 'Rezerwacja: ' . $reservedBy;
+            $comment = t('Rezerwacja') . ': ' . $reservedBy;
             $commentAuto = 2;
         }
         $pdo->prepare('INSERT INTO network_addresses (network_id, ip, label, comment, comment_auto, reserved, reserved_by, reserved_at, created_by)
@@ -302,18 +302,18 @@ function ipam_apply_action(array $network, string $action, string $ip, array $fi
                 reserved_by = VALUES(reserved_by), reserved_at = VALUES(reserved_at), updated_at = NOW()')
             ->execute([$netId, $ip, $label, $comment, $commentAuto, $reserve ? 1 : 0,
                 $reserve ? $reservedBy : null, $reserve ? date('Y-m-d H:i:s') : null, $user]);
-        return [true, 'Zapisano adres ' . $ip . '.'];
+        return [true, t('Zapisano adres') . ' ' . $ip . '.'];
     }
 
     if ($action === 'delete') {
         if (!$existing) {
-            return [false, 'Nie ma wpisu dla ' . $ip . '.'];
+            return [false, t('Nie ma wpisu dla') . ' ' . $ip . '.'];
         }
         $pdo->prepare('DELETE FROM network_addresses WHERE id = ?')->execute([(int) $existing['id']]);
-        return [true, 'Usunięto wpis ' . $ip . '.'];
+        return [true, t('Usunięto wpis') . ' ' . $ip . '.'];
     }
 
-    return [false, 'Nieznana akcja.'];
+    return [false, t('Nieznana akcja.')];
 }
 
 /** Siatka adresów dla bloku (dla sieci większych niż /24 - wybrany blok /24). */
@@ -341,11 +341,11 @@ function render_ipam_panel(int $networkId, ?int $blockParam = null): string
     }
     $range = ipam_range((string) $network['cidr']);
     if (!$range) {
-        return '<div class="text-muted p-3">Nieprawidłowy CIDR.</div>';
+        return '<div class="text-muted p-3">' . te('Nieprawidłowy CIDR.') . '</div>';
     }
     ipam_sync_comments($network);
     layout_add_style('assets/ipam.css?v=2');
-    layout_add_script('assets/ipam.js?v=3');
+    layout_add_script('assets/ipam.js?v=20261219-lang3');
 
     [$start, $end] = ipam_grid_block($range, $blockParam);
     $states = ipam_states($network);
@@ -366,7 +366,7 @@ function render_ipam_panel(int $networkId, ?int $blockParam = null): string
             'class' => $class,
             'gateway' => (bool) ($info['gateway'] ?? false),
             'members' => array_map(fn ($m) => [
-                'label' => $m['label'] !== '' ? $m['label'] : 'nieznany host',
+                'label' => $m['label'] !== '' ? $m['label'] : t('nieznany host'),
                 'type' => $m['type'],
                 'id' => $m['id'],
                 'source' => $m['source'],
@@ -393,13 +393,13 @@ function render_ipam_panel(int $networkId, ?int $blockParam = null): string
     <div class="ipam" data-network="<?= $networkId ?>" data-csrf="<?= e($csrf) ?>" data-return="<?= e($returnUrl) ?>" data-can-manage="<?= $canManage ? '1' : '0' ?>">
         <?php if ($flash): ?><div class="alert alert-<?= e($flash['class']) ?> py-2"><?= e($flash['text']) ?></div><?php endif; ?>
         <div class="d-flex flex-wrap align-items-center mb-2">
-            <div class="mr-3"><strong>Wolne: <?= e((string) $sum['free']) ?></strong> <span class="text-muted">z <?= e((string) $sum['capacity']) ?> (zajęte <?= e((string) $sum['busy']) ?>, rezerwacje <?= e((string) $sum['reserved']) ?>)</span></div>
+            <div class="mr-3"><strong><?= te('Wolne:') ?> <?= e((string) $sum['free']) ?></strong> <span class="text-muted"><?= te('z') ?> <?= e((string) $sum['capacity']) ?> (<?= te('zajęte') ?> <?= e((string) $sum['busy']) ?>, <?= te('rezerwacje') ?> <?= e((string) $sum['reserved']) ?>)</span></div>
             <?php if ($range['prefix'] < 24): ?>
                 <form method="get" action="index.php" class="form-inline ml-auto js-ipam-block-form">
                     <input type="hidden" name="page" value="entity">
                     <input type="hidden" name="type" value="networks">
                     <input type="hidden" name="id" value="<?= $networkId ?>">
-                    <label class="small mr-2 mb-0">Blok /24:</label>
+                    <label class="small mr-2 mb-0"><?= te('Blok /24:') ?></label>
                     <select class="form-control form-control-sm js-ipam-block" name="block">
                         <?php for ($b = $range['base']; $b < $range['base'] + $range['size']; $b += 256): ?>
                             <option value="<?= $b ?>"<?= $b === $start ? ' selected' : '' ?>><?= e(long2ip($b)) ?>/24</option>
@@ -409,10 +409,14 @@ function render_ipam_panel(int $networkId, ?int $blockParam = null): string
             <?php endif; ?>
         </div>
         <div class="ipam-legend small mb-2">
-            <span class="ipam-chip ipam-free"></span>wolne
-            <span class="ipam-chip ipam-busy ml-2"></span>zajęte
-            <span class="ipam-chip ipam-reserved ml-2"></span>rezerwacja
-            <span class="ipam-chip ipam-edge ml-2"></span>sieć / rozgłoszeniowy
+            <span class="ipam-chip ipam-free"></span><?= te('wolne') ?>
+
+            <span class="ipam-chip ipam-busy ml-2"></span><?= te('zajęte') ?>
+
+            <span class="ipam-chip ipam-reserved ml-2"></span><?= te('rezerwacja') ?>
+
+            <span class="ipam-chip ipam-edge ml-2"></span><?= te('sieć / rozgłoszeniowy') ?>
+
         </div>
         <div class="ipam-grid">
             <?php foreach ($data as $ipStr => $cell): ?>
@@ -425,7 +429,7 @@ function render_ipam_panel(int $networkId, ?int $blockParam = null): string
 
         <?php if ($canManage): ?>
         <div class="card card-outline card-secondary mt-3">
-            <div class="card-header py-2"><strong>Dodaj / zarezerwuj adres ręcznie</strong> <span class="small text-muted">– adres nie musi istnieć w sieci</span></div>
+            <div class="card-header py-2"><strong><?= te('Dodaj / zarezerwuj adres ręcznie') ?></strong> <span class="small text-muted">– <?= te('adres nie musi istnieć w sieci') ?></span></div>
             <div class="card-body py-2">
                 <form method="post" action="network_address.php">
                     <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
@@ -433,19 +437,19 @@ function render_ipam_panel(int $networkId, ?int $blockParam = null): string
                     <input type="hidden" name="action" value="save">
                     <input type="hidden" name="return" value="<?= e($returnUrl) ?>">
                     <div class="form-row align-items-end">
-                        <div class="form-group col-md-2 mb-2"><label class="small mb-0">Adres IP</label>
+                        <div class="form-group col-md-2 mb-2"><label class="small mb-0"><?= te('Adres IP') ?></label>
                             <input class="form-control form-control-sm" name="ip" required placeholder="<?= e(long2ip($range['first'])) ?>"></div>
-                        <div class="form-group col-md-3 mb-2"><label class="small mb-0">Opis (co to jest)</label>
+                        <div class="form-group col-md-3 mb-2"><label class="small mb-0"><?= te('Opis (co to jest)') ?></label>
                             <input class="form-control form-control-sm" name="label" maxlength="190"></div>
-                        <div class="form-group col-md-3 mb-2"><label class="small mb-0">Komentarz</label>
+                        <div class="form-group col-md-3 mb-2"><label class="small mb-0"><?= te('Komentarz') ?></label>
                             <input class="form-control form-control-sm" name="comment"></div>
-                        <div class="form-group col-md-2 mb-2"><label class="small mb-0">Osoba rezerwująca</label>
+                        <div class="form-group col-md-2 mb-2"><label class="small mb-0"><?= te('Osoba rezerwująca') ?></label>
                             <input class="form-control form-control-sm" name="reserved_by" value="<?= e($user) ?>"></div>
                         <div class="form-group col-md-1 mb-2"><div class="custom-control custom-checkbox mt-3">
                             <input class="custom-control-input" type="checkbox" id="ipam-reserve-new" name="reserved" value="1">
-                            <label class="custom-control-label small" for="ipam-reserve-new">Rezerwacja</label></div></div>
+                            <label class="custom-control-label small" for="ipam-reserve-new"><?= te('Rezerwacja') ?></label></div></div>
                     </div>
-                    <button type="submit" class="btn btn-sm btn-primary">Zapisz adres</button>
+                    <button type="submit" class="btn btn-sm btn-primary"><?= te('Zapisz adres') ?></button>
                 </form>
             </div>
         </div>

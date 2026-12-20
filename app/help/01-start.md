@@ -1,12 +1,12 @@
 # Pierwsze kroki
 <!-- grupa: Na początek | strony: dashboard, search | opis: Układ ekranu, wyszukiwarka, filtr globalny i karta elementu. -->
 
-SysMon to ewidencja infrastruktury: firmy, serwerownie, sprzęt, maszyny wirtualne, sieci, projekty i aplikacje – połączone ze sobą i w dużej części uzupełniane automatycznie przez skany. Ten temat pokazuje, jak się po nim poruszać.
+SIEMDB to ewidencja infrastruktury: firmy, serwerownie, sprzęt, maszyny wirtualne, sieci, projekty i aplikacje – połączone ze sobą i w dużej części uzupełniane automatycznie przez skany. Ten temat pokazuje, jak się po nim poruszać.
 
 ## Układ ekranu
 
-- **Menu po lewej** – listy elementów pogrupowane tematycznie (Projekty, Organizacja, Lokalizacje, Serwery fizyczne, Wirtualizacja, Sieć, Aplikacje, Mapy, Słowniki) oraz narzędzia (Agenty skanujące, API, Ustawienia, Pomoc).
-- **Górny pasek** – wyszukiwarka, filtr globalny (Firma, Projekt, Tagi), przyciski `A-` / `A+` zmieniające rozmiar tekstu, ikona `?` otwierająca pomoc do bieżącej strony i wylogowanie.
+- **Menu po lewej** – listy elementów pogrupowane tematycznie (Projekty, Organizacja, Lokalizacje, Serwery fizyczne, Wirtualizacja, Sieć, Aplikacje, Mapy) oraz Ustawienia z podmenu (agenty, użytkownicy, słowniki, API).
+- **Górny pasek** – wyszukiwarka, filtr globalny (Firma, Projekt, Tagi), przyciski `A-` / `A+` zmieniające rozmiar tekstu, flaga z wyborem języka, ikona `?` otwierająca pomoc do bieżącej strony i wylogowanie.
 - **Dashboard** – liczby elementów i skróty do list.
 
 ## Wyszukiwarka

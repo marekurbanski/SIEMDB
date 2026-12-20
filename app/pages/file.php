@@ -16,7 +16,7 @@ $allowed = $file && ($file['entity_type'] === 'documents_draft'
 if (!$allowed || !is_file($path)) {
     http_response_code(404);
     header('Content-Type: text/plain; charset=utf-8');
-    echo 'Brak pliku.';
+    echo t('Brak pliku.');
     return;
 }
 

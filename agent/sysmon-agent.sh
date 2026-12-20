@@ -80,6 +80,11 @@ if [ -z "$agent_uid" ]; then
   fi
 fi
 out_file="${SYS_MON_OUT_FILE}"
+if [ "${SYS_MON_OUTPUT:-}" = "stdout" ]; then
+  # Skan przez SSH: własny plik na każdy przebieg, bo to samo urządzenie mogą skanować naraz portal i agent relay.
+  out_file="${SYS_MON_OUT_DIR}/scan-$$.xml"
+  trap 'rm -f "${out_file}"' EXIT
+fi
 
 if have esxcli; then
   os_name="VMware ESXi"

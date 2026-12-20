@@ -14,14 +14,7 @@ API (JSON, wszystko z kluczem):
   DELETE /sessions/<id>                                                    -> {ok}
   GET    /health                                                           -> {ok}
 
-Konsola przez agenta relay w trybie "klient" (agent sam łączy się z portalem, więc portal nie może zacząć rozmowy):
-portal zostawia polecenie w skrzynce agenta, a agent odbiera je czekającym zapytaniem i odsyła odpowiedź.
-Treść jest zaszyfrowana kluczem agenta - ta usługa tylko ją przekazuje i nie umie jej odczytać.
-  POST   /rpc/<agent>               {payload, wait}                         -> {payload}
-  GET    /rpc/<agent>/next?wait=S                                           -> {commands: [{id, payload}]}
-  POST   /rpc/<agent>/reply         {id, payload}                           -> {ok}
-
-Ten sam plik jest w paczce agenta relay: agent używa z niego sesji (open_session, Session), bez serwera HTTP.
+Ten sam plik wykorzystuje usługa tunelu (sysmon_tunnel.py): bierze z niego sesje i API, a połączenie prowadzi przez agenta.
 """
 
 import base64
@@ -69,9 +62,6 @@ SSH_OPTS = [
 
 SESSIONS = {}
 SESSIONS_LOCK = threading.Lock()
-AGENT_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
-MAX_AGENT_WAIT = 25.0       # najdłuższe czekanie agenta na polecenie
-MAX_AGENT_QUEUE = 100
 
 
 class TermError(Exception):
@@ -79,61 +69,6 @@ class TermError(Exception):
         super().__init__(error)
         self.status = status
         self.error = error
-
-
-class Mailbox:
-    """Skrzynka jednego agenta: polecenia do odebrania i miejsca na odpowiedzi."""
-
-    def __init__(self):
-        self.cond = threading.Condition()
-        self.queue = []
-        self.waiting = {}        # id polecenia -> odpowiedź (None = jeszcze nie ma)
-        self.polling = 0
-        self.last_poll = 0.0
-
-    def call(self, payload, wait):
-        with self.cond:
-            if not self.polling and time.time() - self.last_poll > 10:
-                raise TermError(503, "agent_offline")
-            if len(self.queue) >= MAX_AGENT_QUEUE:
-                raise TermError(429, "agent_busy")
-            cid = uuid.uuid4().hex
-            self.waiting[cid] = None
-            self.queue.append({"id": cid, "payload": payload})
-            self.cond.notify_all()
-            try:
-                if not self.cond.wait_for(lambda: self.waiting[cid] is not None, wait):
-                    self.queue = [c for c in self.queue if c["id"] != cid]
-                    raise TermError(504, "agent_timeout")
-                return self.waiting[cid]
-            finally:
-                del self.waiting[cid]
-
-    def next(self, wait):
-        with self.cond:
-            self.polling += 1
-            try:
-                self.cond.wait_for(lambda: self.queue, wait)
-                out, self.queue = self.queue, []
-                return out
-            finally:
-                self.polling -= 1
-                self.last_poll = time.time()
-
-    def reply(self, cid, payload):
-        with self.cond:
-            if cid in self.waiting:
-                self.waiting[cid] = payload
-                self.cond.notify_all()
-
-
-MAILBOXES = {}
-MAILBOXES_LOCK = threading.Lock()
-
-
-def mailbox(agent):
-    with MAILBOXES_LOCK:
-        return MAILBOXES.setdefault(agent, Mailbox())
 
 
 class Session:
@@ -239,8 +174,8 @@ def valid_host(host):
         return bool(HOST_RE.match(host))
 
 
-def open_session(proto, host, port, user):
-    """Sprawdza dane i otwiera sesję. Używane przez tę usługę i przez agenta relay."""
+def open_session(proto, host, port, user, argv=None):
+    """Sprawdza dane i otwiera sesję. argv(proto, host, port, user) podaje inne polecenie niż połączenie wprost (tunel)."""
     proto, host, user = str(proto or ""), str(host or "").strip(), str(user or "").strip()
     try:
         port = int(port or (22 if proto == "ssh" else 23))
@@ -251,7 +186,7 @@ def open_session(proto, host, port, user):
     with SESSIONS_LOCK:
         if len(SESSIONS) >= MAX_SESSIONS:
             raise TermError(429, "too_many_sessions")
-        s = Session(build_argv(proto, host, port, user))
+        s = Session((argv or build_argv)(proto, host, port, user))
         SESSIONS[s.id] = s
     print(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] konsola: otwarto {proto} {host}:{port} sesja {s.id}", flush=True)
     return s
@@ -299,6 +234,9 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def open(self, body):
+        return open_session(body.get("proto"), body.get("host"), body.get("port"), body.get("user"))
+
     def _authorized(self):
         if not KEY:
             self._send(503, {"ok": False, "error": "term_disabled"})
@@ -307,27 +245,6 @@ class Handler(BaseHTTPRequestHandler):
             self._send(403, {"ok": False, "error": "forbidden"})
             return False
         return True
-
-    def _rpc(self, method, parts, query=None, body=None):
-        """Skrzynka agenta. parts = ["rpc", agent] albo ["rpc", agent, "next" | "reply"]."""
-        if len(parts) < 2 or not AGENT_RE.match(parts[1]):
-            return self._send(400, {"ok": False, "error": "bad_agent"})
-        box = mailbox(parts[1])
-        try:
-            if method == "GET" and parts[2:] == ["next"]:
-                wait = min(MAX_AGENT_WAIT, max(0.0, float((query.get("wait") or ["20"])[0])))
-                return self._send(200, {"ok": True, "commands": box.next(wait)})
-            if method == "POST" and len(parts) == 2:
-                wait = min(30.0, max(1.0, float(body.get("wait", 15))))
-                return self._send(200, {"ok": True, "payload": box.call(str(body.get("payload", "")), wait)})
-            if method == "POST" and parts[2:] == ["reply"]:
-                box.reply(str(body.get("id", "")), str(body.get("payload", "")))
-                return self._send(200, {"ok": True})
-        except TermError as exc:
-            return self._send(exc.status, {"ok": False, "error": exc.error})
-        except (TypeError, ValueError):
-            return self._send(400, {"ok": False, "error": "bad_request"})
-        return self._send(404, {"ok": False, "error": "not_found"})
 
     def _body(self, limit=65536):
         length = int(self.headers.get("Content-Length") or 0)
@@ -347,8 +264,6 @@ class Handler(BaseHTTPRequestHandler):
         if not self._authorized():
             return
         parts = url.path.strip("/").split("/")
-        if parts[0] == "rpc":
-            return self._rpc("GET", parts, query=parse_qs(url.query))
         if len(parts) == 3 and parts[0] == "sessions" and parts[2] == "output":
             s = self._session(parts[1])
             if not s:
@@ -365,14 +280,12 @@ class Handler(BaseHTTPRequestHandler):
             return
         parts = urlparse(self.path).path.strip("/").split("/")
         try:
-            body = self._body(1024 * 1024 if parts[0] == "rpc" else 65536)
+            body = self._body()
         except (ValueError, json.JSONDecodeError):
             return self._send(400, {"ok": False, "error": "bad_json"})
-        if parts[0] == "rpc":
-            return self._rpc("POST", parts, body=body)
         if parts == ["sessions"]:
             try:
-                s = open_session(body.get("proto"), body.get("host"), body.get("port"), body.get("user"))
+                s = self.open(body)
             except TermError as exc:
                 return self._send(exc.status, {"ok": False, "error": exc.error})
             return self._send(200, {"ok": True, "id": s.id})

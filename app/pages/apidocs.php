@@ -13,5 +13,5 @@ if (($_GET['download'] ?? '') === 'openapi') {
 }
 
 layout_add_style('assets/apidocs.css?v=20261201-1');
-layout_add_script('assets/apidocs.js?v=20261201-1');
-render_layout('Dokumentacja API', render_apidocs_page(), 'apidocs');
+layout_add_script('assets/apidocs.js?v=20261219-lang3');
+render_layout(t('Dokumentacja API'), render_apidocs_page(), 'apidocs');

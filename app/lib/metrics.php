@@ -32,7 +32,7 @@ function metric_record(PDO $pdo, string $entityType, int $entityId, array $value
 
 function metric_ranges(): array
 {
-    return ['24h' => ['24 godz.', 'INTERVAL 1 DAY'], '7d' => ['7 dni', 'INTERVAL 7 DAY'], '30d' => ['30 dni', 'INTERVAL 30 DAY'], '1y' => ['rok', 'INTERVAL 365 DAY']];
+    return ['24h' => [t('24 godz.'), 'INTERVAL 1 DAY'], '7d' => [t('7 dni'), 'INTERVAL 7 DAY'], '30d' => [t('30 dni'), 'INTERVAL 30 DAY'], '1y' => [t('rok'), 'INTERVAL 365 DAY']];
 }
 
 function metric_current_range(): string

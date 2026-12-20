@@ -152,17 +152,17 @@ function availability_tracked(string $type): bool
 
 function availability_ranges(): array
 {
-    return ['24h' => ['24 h', 86400, 'ostatnie 24 godziny'], '7d' => ['7 dni', 7 * 86400, 'ostatnie 7 dni'], '30d' => ['30 dni', 30 * 86400, 'ostatnie 30 dni']];
+    return ['24h' => ['24 h', 86400, t('ostatnie 24 godziny')], '7d' => [t('7 dni'), 7 * 86400, t('ostatnie 7 dni')], '30d' => [t('30 dni'), 30 * 86400, t('ostatnie 30 dni')]];
 }
 
 function availability_states(): array
 {
     // [etykieta ogólna, ikona, klasa]
     return [
-        'up' => ['działa', 'fas fa-check-circle', 'up'],
-        'down' => ['nie odpowiada', 'fas fa-times-circle', 'down'],
-        'paused' => ['wstrzymana', 'fas fa-pause-circle', 'paused'],
-        'none' => ['brak danych', 'far fa-question-circle', 'none'],
+        'up' => [t('działa'), 'fas fa-check-circle', 'up'],
+        'down' => [t('nie odpowiada'), 'fas fa-times-circle', 'down'],
+        'paused' => [t('wstrzymana'), 'fas fa-pause-circle', 'paused'],
+        'none' => [t('brak danych'), 'far fa-question-circle', 'none'],
     ];
 }
 
@@ -171,13 +171,13 @@ function availability_state_label(string $type, string $state, ?string $detail =
 {
     $detail = trim((string) $detail);
     if ($state === 'down' && in_array($detail, ['wyłączona', 'brak łącza'], true)) {
-        return $detail;
+        return td($detail);
     }
     $perType = [
-        'scan_targets' => ['up' => 'skan udany', 'down' => 'skan nieudany'],
-        'network_device_interfaces' => ['up' => 'łącze aktywne', 'down' => 'brak łącza'],
-        'discovered_hosts' => ['up' => 'odpowiada', 'down' => 'brak odpowiedzi'],
-        'virtual_machines' => ['up' => 'włączona'],
+        'scan_targets' => ['up' => t('skan udany'), 'down' => t('skan nieudany')],
+        'network_device_interfaces' => ['up' => t('łącze aktywne'), 'down' => t('brak łącza')],
+        'discovered_hosts' => ['up' => t('odpowiada'), 'down' => t('brak odpowiedzi')],
+        'virtual_machines' => ['up' => t('włączona')],
     ];
     return $perType[$type][$state] ?? (availability_states()[$state][0] ?? $state);
 }
@@ -507,16 +507,16 @@ function availability_summarize(array $spans, int $from, int $to): array
 function availability_percent_label(?float $percent): string
 {
     if ($percent === null) {
-        return 'brak danych';
+        return t('brak danych');
     }
     $decimals = ($percent >= 99.95 || $percent < 0.05) ? 0 : 1;
-    return number_format($percent, $decimals, ',', '') . '%';
+    return number_format($percent, $decimals, i18n_dec(), '') . '%';
 }
 
 function availability_duration(int $seconds): string
 {
     if ($seconds < 60) {
-        return $seconds <= 0 ? '0 min' : 'poniżej minuty';
+        return $seconds <= 0 ? '0 min' : t('poniżej minuty');
     }
     if ($seconds < 3600) {
         return intdiv($seconds, 60) . ' min';
@@ -544,7 +544,7 @@ function availability_current(string $type, int $id): array
     $sum = availability_summarize(availability_spans_24h($type, $id), $now - 86400, $now);
     $last = $sum['last'];
     if (!$last) {
-        return ['state' => 'none', 'label' => 'brak danych', 'stale' => true, 'last_ts' => null, 'detail' => '', 'summary' => $sum];
+        return ['state' => 'none', 'label' => t('brak danych'), 'stale' => true, 'last_ts' => null, 'detail' => '', 'summary' => $sum];
     }
     return [
         'state' => (string) $last['state'],
@@ -564,7 +564,7 @@ function availability_assets(bool $withScript = false): void
         layout_add_style('assets/availability.css?v=2');
     }
     if ($withScript && function_exists('layout_add_script')) {
-        layout_add_script('assets/availability.js?v=1');
+        layout_add_script('assets/availability.js?v=20261219-lang3');
     }
 }
 
@@ -605,18 +605,18 @@ function render_availability_strip(string $type, int $id, int $width = 96, int $
 function availability_strip_title(string $type, array $sum, int $now): string
 {
     if (!$sum['last'] || $sum['known'] <= 0) {
-        return 'Ostatnie 24 h: brak sprawdzeń' . ($sum['last'] ? ' (ostatnie: ' . availability_time_label($sum['last']['to_ts'], $now) . ')' : '');
+        return t('Ostatnie 24 h: brak sprawdzeń') . ($sum['last'] ? ' (' . t('ostatnie') . ': ' . availability_time_label($sum['last']['to_ts'], $now) . ')' : '');
     }
-    $parts = ['Ostatnie 24 h: dostępność ' . availability_percent_label($sum['percent'])];
+    $parts = [t('Ostatnie 24 h: dostępność') . ' ' . availability_percent_label($sum['percent'])];
     $outages = count($sum['outages']);
     if ($outages > 0) {
-        $parts[] = 'przerwy: ' . $outages . ' (łącznie ' . availability_duration($sum['seconds']['down'] + $sum['seconds']['paused']) . ')';
+        $parts[] = t('przerwy: {outages} (łącznie', ['outages' => $outages]) . ' ' . availability_duration($sum['seconds']['down'] + $sum['seconds']['paused']) . ')';
     }
     $unknown = 86400 - $sum['known'];
     if ($unknown > 1800) {
-        $parts[] = 'bez sprawdzenia: ' . availability_duration($unknown);
+        $parts[] = t('bez sprawdzenia') . ': ' . availability_duration($unknown);
     }
-    $parts[] = 'ostatnie sprawdzenie ' . availability_time_label($sum['last']['to_ts'], $now) . ' – ' . availability_state_label($type, (string) $sum['last']['state'], $sum['last']['detail'] ?? null);
+    $parts[] = t('ostatnie sprawdzenie') . ' ' . availability_time_label($sum['last']['to_ts'], $now) . ' – ' . availability_state_label($type, (string) $sum['last']['state'], $sum['last']['detail'] ?? null);
     return implode(' · ', $parts);
 }
 
@@ -630,14 +630,14 @@ function render_availability_cell(string $type, int $id): string
 
     if ($type === 'virtual_machines') {
         $power = (string) ($GLOBALS['sysmon_availability_power'][$id] ?? '');
-        $stateHtml = $power !== '' ? power_state_badge($power) : availability_state_icon('none', 'brak danych');
+        $stateHtml = $power !== '' ? power_state_badge($power) : availability_state_icon('none', t('brak danych'));
     } elseif ($current['state'] === 'none') {
-        $stateHtml = availability_state_icon('none', 'brak danych');
+        $stateHtml = availability_state_icon('none', t('brak danych'));
     } else {
         $stateHtml = availability_state_icon($current['state'], $current['label']);
     }
     if ($current['last_ts'] !== null && $current['stale']) {
-        $stateHtml .= '<span class="avail-stale" title="Stan z ostatniego sprawdzenia: ' . e(availability_time_label($current['last_ts'], $now)) . ' – od tego czasu brak nowych danych"><i class="far fa-clock" aria-hidden="true"></i>' . e(availability_time_label($current['last_ts'], $now)) . '</span>';
+        $stateHtml .= '<span class="avail-stale" title="' . tf('Stan z ostatniego sprawdzenia: {now} – od tego czasu brak nowych danych', ['now' => e(availability_time_label($current['last_ts'], $now))]) . '"><i class="far fa-clock" aria-hidden="true"></i>' . e(availability_time_label($current['last_ts'], $now)) . '</span>';
     }
     if (!$sum['last']) {
         return '<span class="avail-cell">' . $stateHtml . '</span>';
@@ -653,7 +653,7 @@ function availability_state_text(string $type, int $id): string
     $label = $current['label'];
     if ($type === 'virtual_machines') {
         $power = strtolower((string) ($GLOBALS['sysmon_availability_power'][$id] ?? ''));
-        $map = ['poweredon' => 'włączona', 'running' => 'włączona', 'poweredoff' => 'wyłączona', 'stopped' => 'wyłączona', 'suspended' => 'wstrzymana', 'paused' => 'wstrzymana'];
+        $map = ['poweredon' => t('włączona'), 'running' => t('włączona'), 'poweredoff' => t('wyłączona'), 'stopped' => t('wyłączona'), 'suspended' => t('wstrzymana'), 'paused' => t('wstrzymana')];
         $label = $map[$power] ?? ($power !== '' ? $power : $label);
     }
     $text = mb_strtoupper(mb_substr($label, 0, 1)) . mb_substr($label, 1);
@@ -662,7 +662,7 @@ function availability_state_text(string $type, int $id): string
         $text .= ' · ' . availability_percent_label($sum['percent']) . ' / 24 h';
     }
     if ($current['last_ts'] !== null && $current['stale']) {
-        $text .= ' · dane z ' . availability_time_label($current['last_ts'], time());
+        $text .= ' · ' . t('dane z') . ' ' . availability_time_label($current['last_ts'], time());
     }
     return $text;
 }
@@ -690,14 +690,14 @@ function render_availability_summary(string $type, int $id): string
     ob_start();
     ?>
     <div class="avail-summary">
-        <span class="avail-summary-label">Dostępność</span>
-        <?= availability_state_icon($current['stale'] ? 'none' : $current['state'], $current['stale'] ? 'brak świeżych danych (ostatnio: ' . $current['label'] . ')' : $current['label']) ?>
+        <span class="avail-summary-label"><?= te('Dostępność') ?> <?= monitor_bell($type, $id, 'avail') ?></span>
+        <?= availability_state_icon($current['stale'] ? 'none' : $current['state'], $current['stale'] ? t('brak świeżych danych (ostatnio') . ': ' . $current['label'] . ')' : $current['label']) ?>
         <?= render_availability_strip($type, $id, 240, 14) ?>
         <span class="avail-summary-text">
-            <?php if ($sum['known'] > 0): ?><strong><?= e(availability_percent_label($sum['percent'])) ?></strong> w ostatnich 24 h · <?php endif; ?>
-            ostatnie sprawdzenie <?= e(availability_time_label($current['last_ts'], $now)) ?>
+            <?php if ($sum['known'] > 0): ?><strong><?= e(availability_percent_label($sum['percent'])) ?></strong> <?= te('w ostatnich 24 h') ?> · <?php endif; ?>
+            <?= te('ostatnie sprawdzenie') ?> <?= e(availability_time_label($current['last_ts'], $now)) ?>
         </span>
-        <a class="avail-summary-link" href="#tab-availability">historia i przerwy</a>
+        <a class="avail-summary-link" href="#tab-availability"><?= te('historia i przerwy') ?></a>
     </div>
     <?php
     return (string) ob_get_clean();
@@ -753,53 +753,53 @@ function render_availability_panel(string $type, int $id, ?string $range = null)
         $longest = max($longest, $o['to'] - $o['from']);
     }
     $currentState = !$last ? 'none' : ($sum['stale'] ? 'none' : (string) $last['state']);
-    $currentLabel = !$last ? 'brak danych' : ($sum['stale'] ? 'brak świeżych danych' : availability_state_label($type, (string) $last['state'], $last['detail'] ?? null));
+    $currentLabel = !$last ? t('brak danych') : ($sum['stale'] ? t('brak świeżych danych') : availability_state_label($type, (string) $last['state'], $last['detail'] ?? null));
 
     ob_start();
     ?>
     <div class="avail-panel" data-avail-url="index.php?page=availability&amp;type=<?= e($type) ?>&amp;id=<?= (int) $id ?>">
         <div class="avail-panel-head">
-            <div class="btn-group btn-group-sm avail-ranges" role="group" aria-label="Zakres czasu">
+            <div class="btn-group btn-group-sm avail-ranges" role="group" aria-label="<?= te('Zakres czasu') ?>">
                 <?php foreach ($ranges as $key => [$label]): ?>
                     <a class="btn btn-default<?= $key === $range ? ' active' : '' ?>" data-avail-range="<?= e($key) ?>" href="<?= e($pageUrl . '&avail=' . $key) ?>#tab-availability"<?= $key === $range ? ' aria-current="true"' : '' ?>><?= e($label) ?></a>
                 <?php endforeach; ?>
             </div>
-            <span class="avail-panel-note">Stan zapisywany przy każdym skanie (co <?= (int) round(availability_interval() / 60) ?> min) i ręcznym „Aktualizuj”.</span>
+            <span class="avail-panel-note"><?= te('Stan zapisywany przy każdym skanie (co') ?> <?= (int) round(availability_interval() / 60) ?> <?= te('min) i ręcznym „Aktualizuj”.') ?></span>
         </div>
 
         <?php if (!$last): ?>
             <div class="avail-empty">
-                <i class="far fa-question-circle mr-1" aria-hidden="true"></i>Brak sprawdzeń w tym zakresie (<?= e($rangeLong) ?>).
-                Historia powstaje, gdy element jest skanowany: przez własny dostęp w „Agenty skanujące”, przez swój wirtualizator (maszyny VM),
-                przez urządzenie sieciowe (interfejsy) albo przez agenta zainstalowanego w systemie.
+                <i class="far fa-question-circle mr-1" aria-hidden="true"></i><?= te('Brak sprawdzeń w tym zakresie') ?> (<?= e($rangeLong) ?>).
+                <?= te('Historia powstaje, gdy element jest skanowany: przez własny dostęp w „Agenty skanujące”, przez swój wirtualizator (maszyny VM), przez urządzenie sieciowe (interfejsy) albo przez agenta zainstalowanego w systemie.') ?>
+
             </div>
         <?php else: ?>
             <div class="avail-tiles">
                 <div class="avail-tile">
-                    <div class="avail-tile-label">Stan teraz</div>
+                    <div class="avail-tile-label"><?= te('Stan teraz') ?></div>
                     <div class="avail-tile-value"><?= availability_state_icon($currentState, $currentLabel) ?></div>
-                    <div class="avail-tile-sub"><?= $sum['stale'] ? 'ostatnio: ' . e(availability_state_label($type, (string) $last['state'], $last['detail'] ?? null)) : 'od ' . e(availability_time_label((int) $last['from_ts'], $now)) ?></div>
+                    <div class="avail-tile-sub"><?= $sum['stale'] ? te('ostatnio') . ': ' . e(availability_state_label($type, (string) $last['state'], $last['detail'] ?? null)) : te('od') . ' ' . e(availability_time_label((int) $last['from_ts'], $now)) ?></div>
                 </div>
                 <div class="avail-tile">
-                    <div class="avail-tile-label">Dostępność · <?= e($rangeLabel) ?></div>
+                    <div class="avail-tile-label"><?= te('Dostępność') ?> · <?= e($rangeLabel) ?></div>
                     <div class="avail-tile-value avail-tile-number"><?= e(availability_percent_label($sum['percent'])) ?></div>
-                    <div class="avail-tile-sub"><?= $sum['known'] > 0 ? 'z ' . e(availability_duration($sum['known'])) . ' objętych sprawdzaniem' : 'brak sprawdzeń' ?></div>
+                    <div class="avail-tile-sub"><?= $sum['known'] > 0 ? tf('z {known} objętych sprawdzaniem', ['known' => e(availability_duration($sum['known']))]) : te('brak sprawdzeń') ?></div>
                 </div>
                 <div class="avail-tile">
-                    <div class="avail-tile-label">Przerwy</div>
+                    <div class="avail-tile-label"><?= te('Przerwy') ?></div>
                     <div class="avail-tile-value avail-tile-number"><?= count($sum['outages']) ?></div>
-                    <div class="avail-tile-sub"><?= $outageSeconds > 0 ? 'łącznie ' . e(availability_duration($outageSeconds)) . ', najdłuższa ' . e(availability_duration($longest)) : 'bez przerw w tym zakresie' ?></div>
+                    <div class="avail-tile-sub"><?= $outageSeconds > 0 ? tf('łącznie {outage_seconds}, najdłuższa', ['outage_seconds' => e(availability_duration($outageSeconds))]) . ' ' . e(availability_duration($longest)) : te('bez przerw w tym zakresie') ?></div>
                 </div>
                 <div class="avail-tile">
-                    <div class="avail-tile-label">Ostatnie sprawdzenie</div>
+                    <div class="avail-tile-label"><?= te('Ostatnie sprawdzenie') ?></div>
                     <div class="avail-tile-value avail-tile-number"><?= e(availability_time_label((int) $last['to_ts'], $now)) ?></div>
-                    <div class="avail-tile-sub"><?= e((string) ($last['source'] ?: 'skan')) ?><?= $rangeSeconds - $sum['known'] > 1800 ? ' · bez danych: ' . e(availability_duration($rangeSeconds - $sum['known'])) : '' ?></div>
+                    <div class="avail-tile-sub"><?= e(td((string) ($last['source'] ?: t('skan')))) ?><?= $rangeSeconds - $sum['known'] > 1800 ? ' · ' . te('bez danych') . ': ' . e(availability_duration($rangeSeconds - $sum['known'])) : '' ?></div>
                 </div>
             </div>
 
             <div class="avail-timeline">
                 <div class="avail-track" role="img" tabindex="0" data-from="<?= $from ?>" data-to="<?= $now ?>"
-                     aria-label="Oś czasu dostępności, <?= e($rangeLong) ?>: dostępność <?= e(availability_percent_label($sum['percent'])) ?>, przerw: <?= count($sum['outages']) ?>">
+                     aria-label="<?= te('Oś czasu dostępności,') ?> <?= e($rangeLong) ?>: <?= te('dostępność') ?> <?= e(availability_percent_label($sum['percent'])) ?>, <?= te('przerw:') ?> <?= count($sum['outages']) ?>">
                     <?php foreach (['up', 'paused', 'down'] as $drawState): ?>
                         <?php foreach ($sum['segments'] as $seg): ?>
                             <?php
@@ -807,14 +807,14 @@ function render_availability_panel(string $type, int $id, ?string $range = null)
                                 continue;
                             }
                             $stateLabel = availability_state_label($type, $seg['state'], $seg['detail']);
-                            $tipWhen = availability_time_label($seg['from'], $now) . ' – ' . ($seg['open'] ? 'teraz' : availability_time_label($seg['to'], $now));
-                            $tipExtra = trim(($seg['detail'] !== '' && $seg['detail'] !== $stateLabel ? $seg['detail'] . ' · ' : '') . 'sprawdzeń: ' . $seg['checks'] . ($seg['source'] !== '' ? ' · ' . $seg['source'] : ''));
+                            $tipWhen = availability_time_label($seg['from'], $now) . ' – ' . ($seg['open'] ? t('teraz') : availability_time_label($seg['to'], $now));
+                            $tipExtra = trim(($seg['detail'] !== '' && td($seg['detail']) !== $stateLabel ? td($seg['detail']) . ' · ' : '') . t('sprawdzeń') . ': ' . $seg['checks'] . ($seg['source'] !== '' ? ' · ' . td($seg['source']) : ''));
                             $left = $position($seg['from']);
                             $widthPct = max(0.0, $position($seg['to']) - $left);
                             ?>
                             <div class="avail-seg avail-seg-<?= e($seg['state']) ?>" style="left: min(<?= $left ?>%, calc(100% - 3px)); width: <?= $widthPct ?>%"
                                  data-state="<?= e($stateLabel) ?>" data-when="<?= e($tipWhen) ?>" data-duration="<?= e(availability_duration(max(0, $seg['to'] - $seg['from']))) ?>" data-extra="<?= e($tipExtra) ?>"
-                                 title="<?= e($stateLabel . ' · ' . $tipWhen . ' (' . availability_duration(max(0, $seg['to'] - $seg['from'])) . ')' . ($seg['detail'] !== '' && $seg['detail'] !== $stateLabel ? ' · ' . $seg['detail'] : '')) ?>"></div>
+                                 title="<?= e($stateLabel . ' · ' . $tipWhen . ' (' . availability_duration(max(0, $seg['to'] - $seg['from'])) . ')' . ($seg['detail'] !== '' && td($seg['detail']) !== $stateLabel ? ' · ' . td($seg['detail']) : '')) ?>"></div>
                         <?php endforeach; ?>
                     <?php endforeach; ?>
                 </div>
@@ -823,35 +823,35 @@ function render_availability_panel(string $type, int $id, ?string $range = null)
                         <?php $tickPos = $position($tickTs); ?>
                         <span class="avail-tick<?= $tickPos < 2.5 || $tickPos > 95 ? ' avail-tick-edge' : '' ?>" style="left: <?= $tickPos ?>%"><?= e($tickLabel) ?></span>
                     <?php endforeach; ?>
-                    <span class="avail-tick avail-tick-now" style="left: 100%">teraz</span>
+                    <span class="avail-tick avail-tick-now" style="left: 100%"><?= te('teraz') ?></span>
                 </div>
             </div>
 
             <div class="avail-legend">
                 <?php foreach (['up', 'down', 'paused'] as $legendState): ?>
                     <?php if ($legendState === 'paused' && $sum['seconds']['paused'] <= 0) { continue; } ?>
-                    <span class="avail-legend-item"><span class="avail-swatch avail-seg-<?= $legendState ?>"></span><i class="<?= e($states[$legendState][1]) ?> avail-icon-<?= $legendState ?>" aria-hidden="true"></i><?= e(availability_state_label($type, $legendState)) ?><?= $legendState === 'down' && $type === 'virtual_machines' ? ' / wyłączona' : '' ?> <span class="avail-legend-time"><?= e(availability_duration($sum['seconds'][$legendState])) ?></span></span>
+                    <span class="avail-legend-item"><span class="avail-swatch avail-seg-<?= $legendState ?>"></span><i class="<?= e($states[$legendState][1]) ?> avail-icon-<?= $legendState ?>" aria-hidden="true"></i><?= e(availability_state_label($type, $legendState)) ?><?= $legendState === 'down' && $type === 'virtual_machines' ? ' / ' . te('wyłączona') : '' ?> <span class="avail-legend-time"><?= e(availability_duration($sum['seconds'][$legendState])) ?></span></span>
                 <?php endforeach; ?>
-                <span class="avail-legend-item"><span class="avail-swatch avail-seg-none"></span><i class="<?= e($states['none'][1]) ?> avail-icon-none" aria-hidden="true"></i>brak sprawdzenia <span class="avail-legend-time"><?= e(availability_duration(max(0, $rangeSeconds - $sum['known']))) ?></span></span>
+                <span class="avail-legend-item"><span class="avail-swatch avail-seg-none"></span><i class="<?= e($states['none'][1]) ?> avail-icon-none" aria-hidden="true"></i><?= te('brak sprawdzenia') ?> <span class="avail-legend-time"><?= e(availability_duration(max(0, $rangeSeconds - $sum['known']))) ?></span></span>
             </div>
 
-            <h6 class="avail-heading">Przerwy w tym zakresie</h6>
+            <h6 class="avail-heading"><?= te('Przerwy w tym zakresie') ?></h6>
             <?php if (!$sum['outages']): ?>
-                <p class="text-muted mb-3"><i class="fas fa-check-circle avail-icon-up mr-1" aria-hidden="true"></i>Żadne sprawdzenie nie wykazało przerwy.</p>
+                <p class="text-muted mb-3"><i class="fas fa-check-circle avail-icon-up mr-1" aria-hidden="true"></i><?= te('Żadne sprawdzenie nie wykazało przerwy.') ?></p>
             <?php else: ?>
                 <div class="table-responsive mb-3">
                     <table class="table table-sm avail-table">
-                        <thead><tr><th>Stan</th><th>Od</th><th>Do</th><th class="text-right">Czas trwania</th><th>Powód</th><th>Źródło</th></tr></thead>
+                        <thead><tr><th><?= te('Stan') ?></th><th><?= te('Od') ?></th><th><?= te('Do') ?></th><th class="text-right"><?= te('Czas trwania') ?></th><th><?= te('Powód') ?></th><th><?= te('Źródło') ?></th></tr></thead>
                         <tbody>
                         <?php foreach (array_reverse($sum['outages']) as $o): ?>
                             <?php $outageLabel = availability_state_label($type, $o['state'], $o['detail']); ?>
                             <tr>
                                 <td><?= availability_state_icon($o['state'], $outageLabel) ?></td>
-                                <td><?= e(availability_time_label($o['from'], $now)) ?><?= $o['span_from'] < $from ? ' <span class="text-muted">(wcześniej)</span>' : '' ?></td>
-                                <td><?= $o['open'] ? '<span class="text-muted">trwa</span>' : e(availability_time_label($o['to'], $now)) ?></td>
+                                <td><?= e(availability_time_label($o['from'], $now)) ?><?= $o['span_from'] < $from ? ' <span class="text-muted">(' . te('wcześniej') . ')</span>' : '' ?></td>
+                                <td><?= $o['open'] ? '<span class="text-muted">' . te('trwa') . '</span>' : e(availability_time_label($o['to'], $now)) ?></td>
                                 <td class="text-right"><?= e(availability_duration(max(0, $o['to'] - $o['from']))) ?></td>
-                                <td class="text-wrap"><?= e($o['detail'] !== '' && $o['detail'] !== $outageLabel ? $o['detail'] : '') ?></td>
-                                <td><?= e($o['source']) ?></td>
+                                <td class="text-wrap"><?= e($o['detail'] !== '' && td($o['detail']) !== $outageLabel ? td($o['detail']) : '') ?></td>
+                                <td><?= e(td($o['source'])) ?></td>
                             </tr>
                         <?php endforeach; ?>
                         </tbody>
@@ -860,10 +860,10 @@ function render_availability_panel(string $type, int $id, ?string $range = null)
             <?php endif; ?>
 
             <details class="avail-all">
-                <summary>Wszystkie okresy w tabeli (<?= count($sum['segments']) ?>)</summary>
+                <summary><?= te('Wszystkie okresy w tabeli') ?> (<?= count($sum['segments']) ?>)</summary>
                 <div class="table-responsive mt-2">
                     <table class="table table-sm avail-table">
-                        <thead><tr><th>Stan</th><th>Pierwsze sprawdzenie</th><th>Ostatnie sprawdzenie</th><th class="text-right">Czas</th><th class="text-right">Sprawdzeń</th><th>Opis</th><th>Źródło</th></tr></thead>
+                        <thead><tr><th><?= te('Stan') ?></th><th><?= te('Pierwsze sprawdzenie') ?></th><th><?= te('Ostatnie sprawdzenie') ?></th><th class="text-right"><?= te('Czas') ?></th><th class="text-right"><?= te('Sprawdzeń') ?></th><th><?= te('Opis') ?></th><th><?= te('Źródło') ?></th></tr></thead>
                         <tbody>
                         <?php foreach (array_reverse($sum['segments']) as $seg): ?>
                             <?php $segLabel = availability_state_label($type, $seg['state'], $seg['detail']); ?>
@@ -873,8 +873,8 @@ function render_availability_panel(string $type, int $id, ?string $range = null)
                                 <td><?= e(availability_time_label($seg['span_to'], $now)) ?></td>
                                 <td class="text-right"><?= e(availability_duration(max(0, $seg['to'] - $seg['from']))) ?></td>
                                 <td class="text-right"><?= (int) $seg['checks'] ?></td>
-                                <td class="text-wrap"><?= e($seg['detail'] !== $segLabel ? $seg['detail'] : '') ?></td>
-                                <td><?= e($seg['source']) ?></td>
+                                <td class="text-wrap"><?= e(td($seg['detail']) !== $segLabel ? td($seg['detail']) : '') ?></td>
+                                <td><?= e(td($seg['source'])) ?></td>
                             </tr>
                         <?php endforeach; ?>
                         </tbody>

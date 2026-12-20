@@ -1,7 +1,7 @@
 # Sondy: sieci bez dostępu z portalu
 <!-- grupa: Skanowanie | strony: | opis: Maszyna w odciętej sieci, która skanuje tamtejsze urządzenia i odsyła wyniki do portalu. -->
 
-Sonda rozwiązuje sytuację: urządzenia są w sieci, do której serwer SysMon nie ma dostępu, ale jest tam maszyna widząca i tę sieć, i portal. Sonda uruchamia **ten sam silnik skanów** co portal i odsyła wyniki przez API. Łączy się wyłącznie wychodząco (HTTPS do portalu) – portal nie musi widzieć tamtej sieci.
+Sonda rozwiązuje sytuację: urządzenia są w sieci, do której serwer SIEMDB nie ma dostępu, ale jest tam maszyna widząca i tę sieć, i portal. Sonda uruchamia **ten sam silnik skanów** co portal i odsyła wyniki przez API. Łączy się wyłącznie wychodząco (HTTPS do portalu) – portal nie musi widzieć tamtej sieci.
 
 ## Jak to działa
 
@@ -14,7 +14,7 @@ Obsługiwane są wszystkie typy urządzeń oraz [skan otoczenia](help:otoczenie)
 
 ## Uruchomienie sondy
 
-1. `Agenty skanujące → Sondy`: wpisz nazwę i wybierz **Dodaj sondę i pokaż token**. Token widać tylko raz.
+1. `Ustawienia → Agenty → Agenty skanujące → Sondy`: wpisz nazwę i wybierz **Dodaj sondę i pokaż token**. Token widać tylko raz.
 2. Na maszynie sondy (Linux z Dockerem) skopiuj katalog projektu i w pliku `docker-compose.probe.yml` wpisz adres portalu (`SYSMON_URL`) oraz token (`SYSMON_PROBE_TOKEN`).
 3. Uruchom:
 
@@ -64,15 +64,7 @@ Kluczem jest nazwa urządzenia albo jego adres. Wpis z pliku ma pierwszeństwo t
 - Akcje zasilania (restart, wyłączenie) wykonuje portal – dla urządzeń osiągalnych tylko przez sondę nie zadziałają.
 - Gdy sonda nie odeśle wyniku w 20 minut, urządzenie wraca do kolejki.
 
-## Łańcuch agentów (relay)
+## Agent relay
 
-Gdy sieci są połączone tylko po kolei (A → B → portal), każdy agent z obrazu `relay/Dockerfile` skanuje swoją sieć,
-przyjmuje dane od agentów za nim i wysyła wszystko do następnego hopa wpisanego w `upstream.url` swojego `agent.json`.
-
-- **ID agenta** i adres następnego hopa ustawiasz w pliku konfiguracyjnym agenta, nie w portalu.
-- **Token** tworzy się sam: HMAC z wspólnego sekretu i godziny (UTC). Sekret wpisujesz w portalu jako `SYSMON_RELAY_SECRET` i w każdym agencie.
-- W portalu agent pojawia się jako sonda „Agent …”, a jego urządzenia są przypisane do tej sondy (kolumna „Kto skanuje”).
-  Trasa paczki (np. `siec-zdalna → siec-biuro → portal`) jest w dzienniku każdego skanu.
-- Wykresy i przejścia po agencie to kolejny krok - na razie dane są zapisane jak z sondy.
-
-Gotowy agent w Dockerze: menu **Agent relay** (instrukcja i zip do pobrania).
+Gdy potrzebujesz też konsoli SSH/Telnet do urządzeń w tamtej sieci albo portal ma sam zestawiać połączenie, użyj **Agenta relay** (menu **Ustawienia → Agenty → Agent relay**).
+W „Agenty skanujące” widać go jako sondę „Agent …”, a jego urządzenia są do niej przypisane.

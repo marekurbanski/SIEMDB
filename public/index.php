@@ -14,6 +14,20 @@ if ($page === 'login_2fa') {
     exit;
 }
 
+if ($page === 'login_reset') {
+    require __DIR__ . '/../app/pages/login_reset.php';
+    exit;
+}
+
+if ($page === 'lang') {
+    // Zmiana języka działa też na stronie logowania.
+    if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && sysmon_csrf_ok($_POST['csrf'] ?? null)) {
+        i18n_set_lang((string) ($_POST['lang'] ?? ''));
+    }
+    $back = (string) ($_POST['back'] ?? '');
+    redirect(str_starts_with($back, 'index.php') ? i18n_back_url((string) substr($back, 10)) : 'index.php');
+}
+
 if ($page === 'logout') {
     logout();
     redirect('index.php?page=login');
@@ -24,7 +38,7 @@ require_login();
 // Dziennik: każde otwarcie strony i każda akcja formularza (tylko nazwy pól, bez wartości).
 $isPost = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST';
 $logCategory = match (true) {
-    $page === 'settings' => 'settings',
+    in_array($page, ['settings', 'messaging', 'profiles', 'notifications', 'schedules', 'backup'], true) => 'settings',
     str_starts_with($page, 'relay') => 'relay',
     $page === 'rce' => 'rce',
     default => $isPost ? 'data' : 'ui',
@@ -35,7 +49,26 @@ log_event($logCategory, $isPost ? 'post' : 'view', ($isPost ? 'Akcja' : 'Otwarci
     'id' => $_GET['id'] ?? $_POST['id'] ?? null,
 ]);
 
+// Menu ukryte w profilu blokuje też wejście z paska adresu i akcje strony. Wyjątek: akcje wołane z karty urządzenia,
+// które mają własne sprawdzenie praw (zapis elementu, zasilanie, skan).
+$menuKey = menu_key_for_page((string) $page, $_GET);
+if ($menuKey !== null && !menu_allowed($menuKey) && !($isPost && in_array($page, ['entity', 'power', 'discovery'], true))) {
+    if ($page === 'dashboard') {
+        redirect(menu_first_url(menu_items()));
+    }
+    render_forbidden(t('Brak dostępu'));
+    exit;
+}
+
 $routes = [
+    'account' => __DIR__ . '/../app/pages/account.php',
+    'alerts' => __DIR__ . '/../app/pages/alerts.php',
+    'monitor' => __DIR__ . '/../app/pages/monitor.php',
+    'notifications' => __DIR__ . '/../app/pages/notifications.php',
+    'schedules' => __DIR__ . '/../app/pages/schedules.php',
+    'messaging' => __DIR__ . '/../app/pages/messaging.php',
+    'profiles' => __DIR__ . '/../app/pages/profiles.php',
+    'backup' => __DIR__ . '/../app/pages/backup.php',
     'dashboard' => __DIR__ . '/../app/pages/dashboard.php',
     'entity' => __DIR__ . '/../app/pages/entity.php',
     'components' => __DIR__ . '/../app/pages/components.php',
@@ -72,15 +105,19 @@ $routes = [
     'api' => __DIR__ . '/../app/pages/api.php',
     'apidocs' => __DIR__ . '/../app/pages/apidocs.php',
     'help' => __DIR__ . '/../app/pages/help.php',
+    'translations' => __DIR__ . '/../app/pages/translations.php',
     'cve' => __DIR__ . '/../app/pages/cve.php',
 ];
 
 if (!isset($routes[$page])) {
     http_response_code(404);
-    $content = '<div class="alert alert-danger">Nie znaleziono strony.</div>';
-    render_layout('Błąd 404', $content);
+    $content = '<div class="alert alert-danger">' . te('Nie znaleziono strony.') . '</div>';
+    render_layout(t('Błąd 404'), $content);
     exit;
 }
+
+// Tryb poprawiania tekstów: zbieramy to, co strona pokazała, żeby dało się kliknąć i zmienić.
+$GLOBALS['sysmon_i18n_collect'] = !$isPost && i18n_edit_mode();
 
 require $routes[$page];
 

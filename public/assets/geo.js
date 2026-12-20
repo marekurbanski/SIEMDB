@@ -29,7 +29,7 @@ $(function () {
     function fill(newLat, newLng) {
         $lat.val(newLat.toFixed(6));
         $lng.val(newLng.toFixed(6));
-        $status.text('Ustawiono ' + newLat.toFixed(5) + ', ' + newLng.toFixed(5) + ' - kliknij „Zapisz” w formularzu.');
+        $status.text(T('Ustawiono {position} - kliknij „Zapisz” w formularzu.', { position: newLat.toFixed(5) + ', ' + newLng.toFixed(5) }));
     }
 
     function init() {
@@ -67,11 +67,11 @@ $(function () {
         var parts = [$('#address').val(), [$('#postal_code').val(), $('#city').val()].join(' '), $('#country').val()];
         var query = $.trim(parts.filter(function (p) { return $.trim(p || '') !== ''; }).join(', ')) || $(this).data('address');
         if (!query) {
-            $status.text('Najpierw wpisz adres albo miasto w formularzu.');
+            $status.text(T('Najpierw wpisz adres albo miasto w formularzu.'));
             return;
         }
         init();
-        $status.text('Szukam: ' + query + '…');
+        $status.text(T('Szukam: {query}…', { query: query }));
         var city = $.trim([$('#city').val(), $('#country').val()].filter(function (p) { return $.trim(p || '') !== ''; }).join(', '));
         $.getJSON('https://nominatim.openstreetmap.org/search', { format: 'json', limit: 1, q: query })
             .done(function (rows) {
@@ -80,21 +80,21 @@ $(function () {
                     return;
                 }
                 if (!city || city === query) {
-                    $status.text('Nie znaleziono adresu „' + query + '”. Kliknij miejsce na mapie ręcznie.');
+                    $status.text(T('Nie znaleziono adresu „{query}”. Kliknij miejsce na mapie ręcznie.', { query: query }));
                     return;
                 }
                 // Dokładny adres nieznany - ustawiamy chociaż miasto, resztę można doprecyzować znacznikiem.
                 $.getJSON('https://nominatim.openstreetmap.org/search', { format: 'json', limit: 1, q: city }).done(function (cityRows) {
                     if (cityRows && cityRows.length) {
                         setPoint(parseFloat(cityRows[0].lat), parseFloat(cityRows[0].lon), 12);
-                        $status.text('Nie znaleziono dokładnego adresu - ustawiono miasto „' + city + '”. Przeciągnij znacznik we właściwe miejsce i zapisz.');
+                        $status.text(T('Nie znaleziono dokładnego adresu - ustawiono miasto „{city}”. Przeciągnij znacznik we właściwe miejsce i zapisz.', { city: city }));
                     } else {
-                        $status.text('Nie znaleziono adresu „' + query + '”. Kliknij miejsce na mapie ręcznie.');
+                        $status.text(T('Nie znaleziono adresu „{query}”. Kliknij miejsce na mapie ręcznie.', { query: query }));
                     }
                 });
             })
             .fail(function () {
-                $status.text('Wyszukiwanie adresu jest teraz niedostępne - wybierz miejsce kliknięciem na mapie.');
+                $status.text(T('Wyszukiwanie adresu jest teraz niedostępne - wybierz miejsce kliknięciem na mapie.'));
             });
     });
 });

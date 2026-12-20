@@ -1,4 +1,4 @@
-# Sonda SysMon: skanuje urządzenia w sieci, której portal nie widzi, i odsyła wyniki przez API.
+# Sonda SIEMDB: skanuje urządzenia w sieci, której portal nie widzi, i odsyła wyniki przez API.
 # Uruchomienie na maszynie widzącej obie sieci:   docker compose -f docker-compose.probe.yml up -d --build
 # Log:                                            docker logs -f sysmon_probe
 # Sonda nie potrzebuje bazy ani otwartych portów - łączy się tylko wychodząco z portalem.

@@ -9,13 +9,12 @@
  *      $type:   nazwa tabeli elementu (virtual_machines, hypervisors, network_devices, physical_servers, ...)
  *  - user_has(string $permission): bool
  *      uprawnienia globalne: 'manage_users' (użytkownicy i uprawnienia), 'manage_inventory' (dodawanie/skanowanie
- *      urządzeń, akceptowanie wykrytych hostów), 'secrets' (widzi hasła gdziekolwiek), 'power' (akcje zasilania gdziekolwiek)
+ *      urządzeń, akceptowanie wykrytych hostów), 'translate' (poprawianie tekstów interfejsu), 'secrets' (widzi hasła gdziekolwiek), 'power' (akcje zasilania gdziekolwiek)
  *  - migrate_permissions(PDO $pdo): void
  *
  * Model:
- *  - rola admin: wszystko;
- *  - rola editor: edycja i usuwanie, viewer: tylko podgląd;
- *  - znaczniki globalne użytkownika: widzi hasła, akcje zasilania, zarządzanie użytkownikami, zarządzanie skanami;
+ *  - profil uprawnień konta (lib/profiles.php): co wolno z każdym rodzajem elementu i które menu widać; profil Administrator: wszystko;
+ *  - znaczniki na koncie dodają prawa ponad profil: widzi hasła, akcje zasilania, zarządzanie użytkownikami, zarządzanie skanami;
  *  - "ograniczony": widzi tylko elementy z przypisanych projektów i tagów;
  *  - nadania (user_grants) per system albo per tag: podgląd / edycja / usuwanie / hasła / zasilanie -
  *    działają na elementy należące do systemu (aplikacje, VM, ich wirtualizatory, serwery, sieci, VLANy, urządzenia)
@@ -81,13 +80,13 @@ function current_user_record(): ?array
 
 function user_is_admin_role(): bool
 {
-    return (current_user_record()['role'] ?? '') === 'admin';
+    return !empty(current_profile()['is_admin']);
 }
 
 function user_is_restricted(): bool
 {
     $user = current_user_record();
-    return $user !== null && $user['role'] !== 'admin' && !empty($user['restricted']);
+    return $user !== null && !user_is_admin_role() && !empty($user['restricted']);
 }
 
 function user_has(string $permission): bool
@@ -96,16 +95,30 @@ function user_has(string $permission): bool
     if (!$user) {
         return false;
     }
-    if ($user['role'] === 'admin') {
+    if (user_is_admin_role()) {
         return true;
     }
-    return match ($permission) {
-        'manage_users' => !empty($user['can_manage_users']),
-        'manage_inventory' => !empty($user['can_manage_inventory']),
-        'secrets' => !empty($user['can_view_secrets']),
-        'power' => !empty($user['can_power']),
-        default => false,
-    };
+    $profile = current_profile();
+    if (isset(PROFILE_FLAGS[$permission])) {
+        return !empty($profile['flags'][$permission]) || !empty($user[PROFILE_FLAGS[$permission]]);
+    }
+    if ($permission === 'secrets' || $permission === 'power') {
+        return !empty($user[$permission === 'secrets' ? 'can_view_secrets' : 'can_power'])
+            || (bool) array_filter($profile['rights'] ?? [], fn ($rights) => !empty($rights[$permission]));
+    }
+    return false;
+}
+
+/** Czy użytkownik w ogóle widzi elementy tego rodzaju (z profilu albo z nadań na projekty i tagi). */
+function user_type_visible(string $type): bool
+{
+    if (user_is_admin_role()) {
+        return true;
+    }
+    if (profile_allows(current_profile(), $type, 'view')) {
+        return true;
+    }
+    return !user_is_restricted() && !empty(user_scope_sets()['view'][$type]);
 }
 
 /** Typy, które należą do zakresu systemu/tagu. */
@@ -218,7 +231,11 @@ function user_scope_sets(bool $refresh = false): array
     return $sets;
 }
 
-function permission_check_scoped(string $action, string $type, int $id): bool
+/**
+ * Sprawdza element należący do projektu / tagu. $rightsType: rodzaj, którego dotyczą prawa z profilu -
+ * inny niż $type przy elementach podrzędnych (zakres liczy się po serwerze, prawa po jego interfejsie).
+ */
+function permission_check_scoped(string $action, string $type, int $id, ?string $rightsType = null): bool
 {
     $user = current_user_record();
     if (!$user) {
@@ -227,15 +244,17 @@ function permission_check_scoped(string $action, string $type, int $id): bool
     $restricted = !empty($user['restricted']);
     $sets = user_scope_sets();
     $in = fn (string $a) => isset($sets[$a][$type][$id]);
-    $visible = !$restricted || $in('view');
+    $profile = current_profile();
+    $byProfile = fn (string $a) => profile_allows($profile, $rightsType ?? $type, $a);
+    $visible = $restricted ? ($in('view') && $byProfile('view')) : ($byProfile('view') || $in('view'));
     if (!$visible) {
         return false;
     }
     return match ($action) {
         'view' => true,
-        'edit', 'delete' => $restricted ? $in($action) : ($user['role'] === 'editor' || $in($action)),
-        'secrets' => !empty($user['can_view_secrets']) || $in('secrets'),
-        'power' => !empty($user['can_power']) || $in('power'),
+        'edit', 'delete' => $restricted ? $in($action) : ($byProfile($action) || $in($action)),
+        'secrets' => !empty($user['can_view_secrets']) || $byProfile('secrets') || $in('secrets'),
+        'power' => !empty($user['can_power']) || $byProfile('power') || $in('power'),
         default => false,
     };
 }
@@ -247,7 +266,7 @@ function user_can(string $action, string $type, int $id): bool
     if (!$user) {
         return false;
     }
-    if ($user['role'] === 'admin') {
+    if (user_is_admin_role()) {
         return true;
     }
     if (in_array($type, permission_scoped_types(), true)) {
@@ -265,15 +284,19 @@ function user_can(string $action, string $type, int $id): bool
         }
         return user_can_row($action, $type, $rows[$key]);
     }
+    $profile = current_profile();
+    if (!profile_allows($profile, $type, 'view')) {
+        return false;
+    }
     if ($type === 'documents' && !empty($user['restricted'])) {
         return document_allowed_scoped($action, $id);
     }
     // Słowniki i typy spoza zakresu systemów (firmy, osoby, projekty, licencje, tagi...)
     return match ($action) {
         'view' => true,
-        'edit', 'delete' => empty($user['restricted']) && $user['role'] === 'editor',
-        'secrets' => !empty($user['can_view_secrets']),
-        'power' => !empty($user['can_power']),
+        'edit', 'delete' => empty($user['restricted']) && profile_allows($profile, $type, $action),
+        'secrets' => !empty($user['can_view_secrets']) || profile_allows($profile, $type, 'secrets'),
+        'power' => !empty($user['can_power']) || profile_allows($profile, $type, 'power'),
         default => false,
     };
 }
@@ -285,7 +308,7 @@ function user_can_row(string $action, string $type, array $row): bool
     if (!$user) {
         return false;
     }
-    if ($user['role'] === 'admin') {
+    if (user_is_admin_role()) {
         return true;
     }
     $parents = permission_child_parents()[$type] ?? null;
@@ -293,7 +316,7 @@ function user_can_row(string $action, string $type, array $row): bool
         return user_can($action, $type, (int) ($row['id'] ?? 0));
     }
     foreach ($parents as $column => $parentType) {
-        if (!empty($row[$column]) && permission_check_scoped($action, $parentType, (int) $row[$column])) {
+        if (!empty($row[$column]) && permission_check_scoped($action, $parentType, (int) $row[$column], $type)) {
             return true;
         }
     }
@@ -306,24 +329,25 @@ function user_can_create(string $type): bool
     if (!$user) {
         return false;
     }
-    if ($user['role'] === 'admin') {
+    if (user_is_admin_role()) {
         return true;
     }
     // Użytkownik ograniczony nie tworzy nowych elementów (nie miałyby jeszcze systemu ani tagu, więc by ich nie widział).
-    return empty($user['restricted']) && $user['role'] === 'editor';
+    return empty($user['restricted']) && profile_allows(current_profile(), $type, 'create');
 }
 
-function render_forbidden(string $title, string $what = 'tej strony', ?string $active = null): void
+function render_forbidden(string $title, ?string $what = null, ?string $active = null): void
 {
+    $what ??= t('tej strony');
     http_response_code(403);
-    render_layout($title, '<div class="alert alert-warning"><i class="fas fa-lock mr-1"></i>Nie masz uprawnień do ' . e($what) . '. Poproś administratora o przypisanie projektu lub tagu.</div>', $active);
+    render_layout($title, '<div class="alert alert-warning"><i class="fas fa-lock mr-1"></i>' . te('Nie masz uprawnień do {what}. Poproś administratora o przypisanie projektu lub tagu.', ['what' => $what]) . '</div>', $active);
 }
 
 /** Strony przekrojowe (mapy, ścieżki, agenty) - niedostępne dla użytkowników ograniczonych do projektów/tagów. */
 function permission_block_restricted(string $title, ?string $active = null): bool
 {
     if (user_is_restricted()) {
-        render_forbidden($title, 'widoków przekrojowych całej infrastruktury', $active);
+        render_forbidden($title, t('widoków przekrojowych całej infrastruktury'), $active);
         return true;
     }
     return false;
@@ -331,7 +355,7 @@ function permission_block_restricted(string $title, ?string $active = null): boo
 
 function permission_action_labels(): array
 {
-    return ['view' => 'Podgląd', 'edit' => 'Edycja', 'delete' => 'Usuwanie', 'secrets' => 'Hasła', 'power' => 'Zasilanie'];
+    return ['view' => t('Podgląd'), 'edit' => t('Edycja'), 'delete' => t('Usuwanie'), 'secrets' => t('Hasła'), 'power' => t('Zasilanie')];
 }
 
 /** Kopiuje uprawnienia (znaczniki, ograniczenie, nadania) z jednego użytkownika na innych. */
@@ -352,11 +376,11 @@ function permissions_clone(int $sourceId, array $targetIds, bool $withRole = fal
         }
         $pdo->beginTransaction();
         try {
-            $sql = 'UPDATE users SET restricted = ?, can_view_secrets = ?, can_power = ?, can_manage_users = ?, can_manage_inventory = ?';
-            $params = [(int) $source['restricted'], (int) $source['can_view_secrets'], (int) $source['can_power'], (int) $source['can_manage_users'], (int) $source['can_manage_inventory']];
+            $sql = 'UPDATE users SET restricted = ?, can_view_secrets = ?, can_power = ?, can_manage_users = ?, can_manage_inventory = ?, can_translate = ?';
+            $params = [(int) $source['restricted'], (int) $source['can_view_secrets'], (int) $source['can_power'], (int) $source['can_manage_users'], (int) $source['can_manage_inventory'], (int) $source['can_translate']];
             if ($withRole) {
-                $sql .= ', role = ?';
-                $params[] = $source['role'];
+                $sql .= ', role = ?, profile_id = ?';
+                array_push($params, $source['role'], $source['profile_id']);
             }
             $params[] = $targetId;
             $pdo->prepare($sql . ' WHERE id = ?')->execute($params);

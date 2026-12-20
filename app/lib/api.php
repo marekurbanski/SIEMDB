@@ -80,11 +80,11 @@ function migrate_api(PDO $pdo): void
 function api_scopes(): array
 {
     return [
-        'read' => 'Odczyt danych',
-        'write' => 'Dodawanie i zmiana elementów',
-        'ingest' => 'Wysyłanie wyników skanów (agenty)',
-        'probe' => 'Sonda: pobiera urządzenia do skanu (z danymi logowania) i odsyła wyniki',
-        'relay' => 'Łańcuch agentów: przyjmuje paczki wyników od innych agentów',
+        'read' => t('Odczyt danych'),
+        'write' => t('Dodawanie i zmiana elementów'),
+        'ingest' => t('Wysyłanie wyników skanów (agenty)'),
+        'probe' => t('Sonda: pobiera urządzenia do skanu (z danymi logowania) i odsyła wyniki'),
+        'relay' => t('Łańcuch agentów: przyjmuje paczki wyników od innych agentów'),
     ];
 }
 
@@ -106,10 +106,10 @@ function api_token_create(string $name, array $scopes, string $source = '', ?str
     $name = mb_substr(trim($name), 0, 120);
     $scopes = array_values(array_intersect(array_keys(api_scopes()), $scopes));
     if ($name === '') {
-        throw new InvalidArgumentException('Podaj nazwę tokenu (kto albo co będzie go używać).');
+        throw new InvalidArgumentException(t('Podaj nazwę tokenu (kto albo co będzie go używać).'));
     }
     if (!$scopes) {
-        throw new InvalidArgumentException('Zaznacz przynajmniej jeden zakres.');
+        throw new InvalidArgumentException(t('Zaznacz przynajmniej jeden zakres.'));
     }
     $source = api_source_slug($source !== '' ? $source : $name);
     if ($source === '') {
@@ -118,7 +118,7 @@ function api_token_create(string $name, array $scopes, string $source = '', ?str
     if ($expiresAt !== null && $expiresAt !== '') {
         $date = DateTime::createFromFormat('Y-m-d', $expiresAt);
         if (!$date || $date->format('Y-m-d') !== $expiresAt) {
-            throw new InvalidArgumentException('Data ważności musi mieć postać RRRR-MM-DD.');
+            throw new InvalidArgumentException(t('Data ważności musi mieć postać RRRR-MM-DD.'));
         }
         $expiresAt .= ' 23:59:59';
     } else {
@@ -920,7 +920,7 @@ function api_handle(): void
         $response = ['ok' => false, 'error' => $e->errorCode, 'message' => $e->getMessage()] + $e->details;
         $ctx['summary'] = $e->errorCode . ': ' . $e->getMessage();
     } catch (Throwable $e) {
-        error_log('SysMon API: ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine());
+        error_log('SIEMDB API: ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine());
         $status = 500;
         $response = ['ok' => false, 'error' => 'server_error', 'message' => 'Błąd po stronie serwera - szczegóły w logu aplikacji.'];
         $ctx['summary'] = 'server_error';

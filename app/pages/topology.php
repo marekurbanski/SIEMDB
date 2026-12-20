@@ -1,6 +1,6 @@
 <?php
 
-if (permission_block_restricted('Mapa warstwowa', 'topology')) {
+if (permission_block_restricted(t('Mapa warstwowa'), 'topology')) {
     return;
 }
 
@@ -16,7 +16,7 @@ if (($_GET['format'] ?? '') === 'json') {
 
 layout_add_style('assets/topology.css?v=4');
 layout_add_script('https://cdn.jsdelivr.net/npm/vis-network@9.1.9/standalone/umd/vis-network.min.js');
-layout_add_script('assets/topology.js?v=7');
+layout_add_script('assets/topology.js?v=20261219-lang3');
 
 $layers = $graph['layers'];
 $kindsByLayer = [];
@@ -35,9 +35,9 @@ foreach ($graph['edges'] as $edge) {
 $large = count($graph['nodes']) > 60;
 $defaultOn = $large ? ['locations', 'servers', 'netdev', 'networks', 'cables'] : ['locations', 'servers', 'netdev', 'networks', 'cables', 'vms', 'vlans', 'systems'];
 $edgeLegend = [
-    'cables' => 'gruba linia: kabel / połączenie urządzeń (porty, VLANy)',
-    'paths' => 'strzałki przerywane: kolejne hopy ścieżki dostępu',
-    'discovered' => 'linia kropkowana: host widziany po MAC przez urządzenie (VLAN albo segment bez tagu)',
+    'cables' => t('gruba linia: kabel / połączenie urządzeń (porty, VLANy)'),
+    'paths' => t('strzałki przerywane: kolejne hopy ścieżki dostępu'),
+    'discovered' => t('linia kropkowana: host widziany po MAC przez urządzenie (VLAN albo segment bez tagu)'),
 ];
 $dataCenters = array_values(array_filter($graph['columns'], fn ($c) => $c['id'] > 0));
 
@@ -45,59 +45,59 @@ ob_start();
 ?>
 <div class="card topo-card">
     <div class="card-header">
-        <h3 class="card-title"><i class="fas fa-layer-group mr-1"></i>Mapa warstwowa infrastruktury</h3>
+        <h3 class="card-title"><i class="fas fa-layer-group mr-1"></i><?= te('Mapa warstwowa infrastruktury') ?></h3>
         <div class="card-tools">
-            <a class="btn btn-sm btn-default" href="index.php?page=maps"><i class="fas fa-map mr-1"></i>Schematy klasyczne</a>
-            <a class="btn btn-sm btn-default" href="index.php?page=paths"><i class="fas fa-shoe-prints mr-1"></i>Ścieżki dostępu</a>
+            <a class="btn btn-sm btn-default" href="index.php?page=maps"><i class="fas fa-map mr-1"></i><?= te('Schematy klasyczne') ?></a>
+            <a class="btn btn-sm btn-default" href="index.php?page=paths"><i class="fas fa-shoe-prints mr-1"></i><?= te('Ścieżki dostępu') ?></a>
         </div>
     </div>
     <div class="card-body">
         <div class="topo-filters form-row align-items-end">
             <div class="col-auto">
-                <label class="small mb-1" for="topo-company">Firma</label>
+                <label class="small mb-1" for="topo-company"><?= te('Firma') ?></label>
                 <select class="form-control form-control-sm" id="topo-company">
-                    <option value="">wszystkie</option>
+                    <option value=""><?= te('wszystkie') ?></option>
                     <?php foreach ($graph['companies'] as $company): ?><option value="<?= (int) $company['id'] ?>"><?= e($company['name']) ?></option><?php endforeach; ?>
                 </select>
             </div>
             <div class="col-auto">
-                <label class="small mb-1" for="topo-dc">Serwerownia</label>
+                <label class="small mb-1" for="topo-dc"><?= te('Serwerownia') ?></label>
                 <select class="form-control form-control-sm" id="topo-dc">
-                    <option value="">wszystkie</option>
+                    <option value=""><?= te('wszystkie') ?></option>
                     <?php foreach ($dataCenters as $dc): ?><option value="<?= (int) $dc['id'] ?>" data-company="<?= (int) $dc['company'] ?>"><?= e($dc['label']) ?></option><?php endforeach; ?>
                 </select>
             </div>
             <?php if ($graph['projects']): ?>
             <div class="col-auto">
-                <label class="small mb-1" for="topo-project">Projekt</label>
+                <label class="small mb-1" for="topo-project"><?= te('Projekt') ?></label>
                 <select class="form-control form-control-sm" id="topo-project">
-                    <option value="">wszystkie</option>
+                    <option value=""><?= te('wszystkie') ?></option>
                     <?php foreach ($graph['projects'] as $project): ?><option value="<?= (int) $project['id'] ?>"><?= e($project['name']) ?></option><?php endforeach; ?>
                 </select>
             </div>
             <?php endif; ?>
             <div class="col-auto">
-                <label class="small mb-1" for="topo-path">Ścieżka</label>
+                <label class="small mb-1" for="topo-path"><?= te('Ścieżka') ?></label>
                 <select class="form-control form-control-sm" id="topo-path" <?= $graph['paths'] ? '' : 'disabled' ?>>
-                    <option value=""><?= $graph['paths'] ? 'nie podświetlaj' : 'brak zdefiniowanych ścieżek' ?></option>
+                    <option value=""><?= $graph['paths'] ? te('nie podświetlaj') : te('brak zdefiniowanych ścieżek') ?></option>
                     <?php foreach ($graph['paths'] as $path): ?><option value="<?= e($path['id']) ?>"><?= e($path['name']) ?></option><?php endforeach; ?>
                 </select>
             </div>
             <div class="col-auto">
-                <label class="small mb-1" for="topo-search">Szukaj elementu</label>
-                <input class="form-control form-control-sm" id="topo-search" type="search" list="topo-search-list" placeholder="nazwa, IP, CIDR…" autocomplete="off">
+                <label class="small mb-1" for="topo-search"><?= te('Szukaj elementu') ?></label>
+                <input class="form-control form-control-sm" id="topo-search" type="search" list="topo-search-list" placeholder="<?= te('nazwa, IP, CIDR…') ?>" autocomplete="off">
                 <datalist id="topo-search-list"></datalist>
             </div>
             <div class="col-auto">
                 <div class="btn-group btn-group-sm">
-                    <button type="button" class="btn btn-default" id="topo-fit" title="Pokaż całą mapę"><i class="fas fa-expand mr-1"></i>Dopasuj</button>
-                    <button type="button" class="btn btn-default" id="topo-relayout" title="Przywróć układ po ręcznym przesuwaniu"><i class="fas fa-th mr-1"></i>Ułóż</button>
+                    <button type="button" class="btn btn-default" id="topo-fit" title="<?= te('Pokaż całą mapę') ?>"><i class="fas fa-expand mr-1"></i><?= te('Dopasuj') ?></button>
+                    <button type="button" class="btn btn-default" id="topo-relayout" title="<?= te('Przywróć układ po ręcznym przesuwaniu') ?>"><i class="fas fa-th mr-1"></i><?= te('Ułóż') ?></button>
                 </div>
             </div>
             <div class="col text-right small text-muted align-self-center" id="topo-counter"></div>
         </div>
 
-        <div class="topo-layers" id="topo-layers" role="group" aria-label="Warstwy mapy">
+        <div class="topo-layers" id="topo-layers" role="group" aria-label="<?= te('Warstwy mapy') ?>">
             <?php foreach ($layers as $key => $layer): ?>
                 <?php $isEdgeLayer = in_array($key, ['cables', 'paths'], true); ?>
                 <label class="topo-layer" data-layer="<?= e($key) ?>">
@@ -117,14 +117,14 @@ ob_start();
 
         <div class="row no-gutters topo-main">
             <div class="col-lg-9">
-                <div id="topo-canvas" class="topo-canvas" aria-label="Mapa infrastruktury"></div>
-                <div class="small text-muted mt-1">Kolumny to serwerownie, wiersze to rodzaje elementów. Przeciągnij tło, żeby przesunąć; kółko myszy przybliża; kliknij element po szczegóły; najechanie podświetla sąsiadów.</div>
+                <div id="topo-canvas" class="topo-canvas" aria-label="<?= te('Mapa infrastruktury') ?>"></div>
+                <div class="small text-muted mt-1"><?= te('Kolumny to serwerownie, wiersze to rodzaje elementów. Przeciągnij tło, żeby przesunąć; kółko myszy przybliża; kliknij element po szczegóły; najechanie podświetla sąsiadów.') ?></div>
             </div>
             <div class="col-lg-3">
                 <div class="topo-panel" id="topo-panel">
                     <div class="text-muted" id="topo-panel-empty">
-                        <p><i class="fas fa-mouse-pointer mr-1"></i>Kliknij element na mapie, żeby zobaczyć jego dane i połączenia.</p>
-                        <p class="small mb-0">Stan na <?= e($graph['generated_at']) ?>: <?= count($graph['nodes']) ?> elementów, <?= count($graph['edges']) ?> powiązań<?= $large ? '. Przy tej liczbie elementów VM, VLANy, systemy i ścieżki są domyślnie wyłączone - włącz je przełącznikami warstw.' : '.' ?></p>
+                        <p><i class="fas fa-mouse-pointer mr-1"></i><?= te('Kliknij element na mapie, żeby zobaczyć jego dane i połączenia.') ?></p>
+                        <p class="small mb-0"><?= te('Stan na') ?> <?= e($graph['generated_at']) ?>: <?= count($graph['nodes']) ?> <?= te('elementów,') ?> <?= count($graph['edges']) ?> <?= te('powiązań') ?><?= $large ? '. ' . te('Przy tej liczbie elementów VM, VLANy, systemy i ścieżki są domyślnie wyłączone - włącz je przełącznikami warstw.') : '.' ?></p>
                     </div>
                     <div id="topo-panel-body" hidden></div>
                 </div>
@@ -134,4 +134,4 @@ ob_start();
 </div>
 <script type="application/json" id="topology-data"><?= json_encode($graph, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
 <?php
-render_layout('Mapa warstwowa', ob_get_clean(), 'topology');
+render_layout(t('Mapa warstwowa'), ob_get_clean(), 'topology');

@@ -21,7 +21,7 @@ const DISCOVERY_MAX_HOSTS = 150;
 const DISCOVERY_PING_BUDGET_SECONDS = 60;
 const DISCOVERY_PORT_HOSTS_PER_RUN = 40;
 const DISCOVERY_PORT_INTERVAL_HOURS = 12;
-const DISCOVERY_PORTAL_LABEL = 'portal SysMon';
+const DISCOVERY_PORTAL_LABEL = 'portal SIEMDB';
 
 function discovery_tcp_ports(): array
 {
@@ -36,9 +36,9 @@ function discovery_tcp_ports(): array
 function discovery_kinds(): array
 {
     return [
-        '' => '- nie wiem -', 'linux' => 'Linux / Unix', 'windows' => 'Windows', 'router' => 'Router', 'switch' => 'Switch', 'firewall' => 'Firewall', 'access_point' => 'Access point',
-        'hypervisor' => 'Wirtualizator', 'vm' => 'Maszyna wirtualna', 'printer' => 'Drukarka', 'camera' => 'Kamera / rejestrator', 'nas' => 'NAS / macierz',
-        'iot' => 'IoT / automatyka', 'phone' => 'Telefon / tablet', 'tv' => 'TV / multimedia', 'other' => 'Inne',
+        '' => '- ' . t('nie wiem') . ' -', 'linux' => 'Linux / Unix', 'windows' => 'Windows', 'router' => t('Router'), 'switch' => t('Switch'), 'firewall' => t('Firewall'), 'access_point' => 'Access point',
+        'hypervisor' => t('Wirtualizator'), 'vm' => t('Maszyna wirtualna'), 'printer' => t('Drukarka'), 'camera' => t('Kamera / rejestrator'), 'nas' => t('NAS / macierz'),
+        'iot' => t('IoT / automatyka'), 'phone' => t('Telefon / tablet'), 'tv' => 'TV / multimedia', 'other' => t('Inne'),
     ];
 }
 
@@ -378,12 +378,12 @@ function discovery_known_facts(string $type, int $id): ?array
 function discovery_link_scanned(PDO $pdo): int
 {
     $allowed = ['virtual_machines', 'physical_servers', 'hypervisors', 'network_devices'];
-    $rows = $pdo->query("SELECT h.id, h.ip, t.linked_type, t.linked_id FROM discovered_hosts h JOIN scan_targets t ON t.host = h.ip
+    $rows = $pdo->query("SELECT h.id, h.ip, h.net, t.probe_id, t.linked_type, t.linked_id FROM discovered_hosts h JOIN scan_targets t ON t.host = h.ip
         WHERE h.entity_type IS NULL AND t.linked_type IS NOT NULL AND t.linked_id IS NOT NULL")->fetchAll();
     $done = 0;
     foreach ($rows as $row) {
-        if (!in_array($row['linked_type'], $allowed, true)) {
-            continue;
+        if (!in_array($row['linked_type'], $allowed, true) || (string) $row['net'] !== host_net_for_probe((int) $row['probe_id'])) {
+            continue;   // ten sam adres w innej sieci to inne urządzenie
         }
         $exists = $pdo->prepare("SELECT 1 FROM {$row['linked_type']} WHERE id = ?");
         $exists->execute([(int) $row['linked_id']]);
@@ -392,7 +392,7 @@ function discovery_link_scanned(PDO $pdo): int
                 ->execute([$row['linked_type'], (int) $row['linked_id'], (int) $row['id']]);
             // Tak samo jak przy ręcznym przypięciu: porty wykryte z zewnątrz i przypisania nadane "na zapas" przechodzą na element.
             $cols = discovery_element_columns(['type' => $row['linked_type'], 'id' => (int) $row['linked_id']]);
-            $pdo->prepare('UPDATE discovered_ports SET virtual_machine_id = ?, physical_server_id = ?, hypervisor_id = ?, network_device_id = ? WHERE source = "scan" AND (discovered_host_id = ? OR ip_address = ?)')
+            $pdo->prepare('UPDATE discovered_ports SET virtual_machine_id = ?, physical_server_id = ?, hypervisor_id = ?, network_device_id = ? WHERE source = "scan" AND (discovered_host_id = ? OR (discovered_host_id IS NULL AND ip_address = ?))')
                 ->execute([$cols['virtual_machine_id'], $cols['physical_server_id'], $cols['hypervisor_id'], $cols['network_device_id'], (int) $row['id'], $row['ip']]);
             if (function_exists('discovery_assign_transfer')) {
                 discovery_assign_transfer($pdo, (int) $row['id'], (string) $row['linked_type'], (int) $row['linked_id']);
@@ -403,14 +403,14 @@ function discovery_link_scanned(PDO $pdo): int
     return $done;
 }
 
-function discovery_match_element(string $ip, string $mac): ?array
+function discovery_match_element(string $ip, string $mac, string $net = ''): ?array
 {
     $known = netdev_known_endpoints();
     $mac = netdev_mac($mac);
-    if ($mac !== '' && isset($known['mac'][$mac])) {
+    if (discovery_mac_usable($mac) && isset($known['mac'][$mac])) {
         return $known['mac'][$mac];
     }
-    return $known['ip'][$ip] ?? null;
+    return host_net_element_for_ip($ip, $net);
 }
 
 /* ====================== Kandydaci: hosty, które urządzenie już widzi ====================== */
@@ -830,25 +830,30 @@ function discovery_run_for_target(array &$ctx, ?array $remote = null): ?array
         scan_log($ctx, 'Skan otoczenia: ping z urządzenia - sprawdzono ' . count($pings) . ', odpowiada ' . count(array_filter($pings, fn ($p) => $p['ok'])) . ' (' . round(microtime(true) - $started, 1) . ' s).');
     }
 
-    $selectHost = $pdo->prepare('SELECT * FROM discovered_hosts WHERE ip = ?');
-    $insertHost = $pdo->prepare('INSERT INTO discovered_hosts (ip, mac, hostname, hostname_source, description, vendor, status, entity_type, entity_id, first_source, first_seen_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+    $selectHost = $pdo->prepare('SELECT * FROM discovered_hosts WHERE net = ? AND ip = ?');
+    $insertHost = $pdo->prepare('INSERT INTO discovered_hosts (ip, net, mac, hostname, hostname_source, description, vendor, status, entity_type, entity_id, first_source, first_seen_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
     $observe = $pdo->prepare('INSERT INTO discovered_host_observations (discovered_host_id, scan_target_id, source_label, ping_ok, ttl, rtt_ms, seen_via, checked_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE scan_target_id = VALUES(scan_target_id), ttl = IF(VALUES(ping_ok) IS NULL, ttl, VALUES(ttl)), rtt_ms = IF(VALUES(ping_ok) IS NULL, rtt_ms, VALUES(rtt_ms)), ping_ok = COALESCE(VALUES(ping_ok), ping_ok), seen_via = COALESCE(VALUES(seen_via), seen_via), checked_at = IF(VALUES(ping_ok) IS NULL, checked_at, VALUES(checked_at))');
 
     $rows = [];
     $new = 0;
+    $baseNet = host_net_for_probe((int) ($target['probe_id'] ?? 0));
+    host_net_element_map(true);
+    // Jeden MAC przy wielu adresach to router odpowiadający za inne hosty (proxy ARP) - nie rozpoznaje pojedynczego hosta.
+    $macUses = array_count_values(array_filter(array_column($candidates, 'mac')));
     foreach ($candidates as $ip => $c) {
-        $element = discovery_match_element($ip, $c['mac']);
-        $selectHost->execute([$ip]);
-        $row = $selectHost->fetch();
-        if (!$row && function_exists('hostmerge_alias_map') && isset(hostmerge_alias_map()[$ip])) {
+        $idMac = ($macUses[$c['mac']] ?? 0) <= 3 ? (string) $c['mac'] : '';
+        $at = host_net_resolve($pdo, (string) $ip, $idMac, $baseNet, $label, (int) $target['id']);
+        $row = $at['row'];
+        $element = discovery_match_element((string) $ip, $c['mac'], $at['net']);
+        if ($at['alias']) {
             // Adres dodatkowy scalonego hosta: nie odtwarzamy dubla, tylko odnotowujemy, że host nadal jest widziany.
-            $pdo->prepare('UPDATE discovered_hosts SET last_seen_at = ? WHERE id = ?')->execute([$now, hostmerge_alias_map()[$ip]]);
+            $pdo->prepare('UPDATE discovered_hosts SET last_seen_at = ? WHERE id = ?')->execute([$now, $at['alias']]);
             continue;
         }
         if (!$row) {
             [$vendor] = discovery_mac_vendor($c['mac']);
-            $insertHost->execute([$ip, $c['mac'] ?: null, $c['hostname'] ?: null, $c['hostname_source'] ?: null, $c['description'] ?: null, $vendor ?: null, $element ? 'known' : 'new', $element['type'] ?? null, $element['id'] ?? null, $label, $now, $now]);
-            $selectHost->execute([$ip]);
+            $insertHost->execute([$ip, $at['net'], $c['mac'] ?: null, $c['hostname'] ?: null, $c['hostname_source'] ?: null, $c['description'] ?: null, $vendor ?: null, $element ? 'known' : 'new', $element['type'] ?? null, $element['id'] ?? null, $label, $now, $now]);
+            $selectHost->execute([$at['net'], $ip]);
             $row = $selectHost->fetch();
             if (!$element) {
                 $new++;
@@ -856,6 +861,7 @@ function discovery_run_for_target(array &$ctx, ?array $remote = null): ?array
         }
         $ping = $pings[$ip] ?? null;
         $observe->execute([(int) $row['id'], (int) $target['id'], $label, $ping === null ? null : ($ping['ok'] ? 1 : 0), $ping['ttl'] ?? null, $ping['rtt'] ?? null, $c['via'] ?: null, $now]);
+        host_net_seen($pdo, (int) $row['id'], (string) $ip, $label, $idMac, $now);
         $rows[$ip] = ['row' => $row, 'candidate' => $c, 'element' => $element, 'ping' => $ping];
     }
 
@@ -864,7 +870,8 @@ function discovery_run_for_target(array &$ctx, ?array $remote = null): ?array
     $cutoff = strtotime($now) - DISCOVERY_PORT_INTERVAL_HOURS * 3600;
     foreach ($rows as $ip => $info) {
         $probedAt = $info['row']['ports_probed_at'] ? strtotime((string) $info['row']['ports_probed_at']) : 0;
-        if ($info['row']['status'] !== 'ignored' && $probedAt < $cutoff) {
+        // Segment rozdzielony po adresach MAC: nie wiadomo, do którego z hostów trafi połączenie, więc portów nie przypisujemy.
+        if ($info['row']['status'] !== 'ignored' && $probedAt < $cutoff && !str_starts_with((string) $info['row']['net'], 'target:')) {
             $due[$ip] = ($info['ping']['ok'] ?? false) ? 0 : 1;
         }
     }
@@ -889,7 +896,7 @@ function discovery_run_for_target(array &$ctx, ?array $remote = null): ?array
     $availabilityPings = [];
     $updateHost = $pdo->prepare('UPDATE discovered_hosts SET mac = COALESCE(?, mac), vendor = COALESCE(?, vendor), ttl = COALESCE(?, ttl), last_ping_ok = COALESCE(?, last_ping_ok), last_ping_at = IF(? IS NULL, last_ping_at, ?), ports_probed_at = IF(? = 1, ?, ports_probed_at), entity_type = ?, entity_id = ?, status = ?, last_seen_at = ? WHERE id = ?');
     $updateGuess = $pdo->prepare('UPDATE discovered_hosts SET hostname = ?, hostname_source = ?, description = COALESCE(?, description), os_guess = ?, device_kind = ?, os_confidence = ?, guess_reason = ? WHERE id = ?');
-    $portsOf = $pdo->prepare('SELECT port, banner FROM discovered_ports WHERE ip_address = ? AND protocol = "tcp" AND state = "open"');
+    $portsOf = $pdo->prepare('SELECT port, banner FROM discovered_ports WHERE ip_address = ? AND protocol = "tcp" AND state = "open" AND (discovered_host_id = ? OR (discovered_host_id IS NULL AND ? = ""))');
 
     foreach ($rows as $ip => $info) {
         $row = $info['row'];
@@ -916,7 +923,7 @@ function discovery_run_for_target(array &$ctx, ?array $remote = null): ?array
             continue;   // potwierdzone przez użytkownika - nie nadpisujemy nazwy ani systemu
         }
 
-        $portsOf->execute([$ip]);
+        $portsOf->execute([$ip, (int) $row['id'], (string) $row['net']]);
         $openPorts = [];
         $banners = [];
         foreach ($portsOf->fetchAll() as $p) {
@@ -981,13 +988,12 @@ function discovery_plan(array $target): ?array
     }
     $pdo = db();
     $cutoff = strtotime(vlan_db_now($pdo)) - DISCOVERY_PORT_INTERVAL_HOURS * 3600;
-    $select = $pdo->prepare('SELECT status, ports_probed_at FROM discovered_hosts WHERE ip = ?');
+    $net = host_net_for_probe((int) ($target['probe_id'] ?? 0));
     $portIps = [];
-    foreach (array_keys($candidates) as $ip) {
-        $select->execute([$ip]);
-        $row = $select->fetch();
+    foreach ($candidates as $ip => $c) {
+        $row = host_net_resolve($pdo, (string) $ip, (string) $c['mac'], $net, (string) $target['name'], (int) $target['id'])['row'];
         $probedAt = $row && $row['ports_probed_at'] ? strtotime((string) $row['ports_probed_at']) : 0;
-        if ((!$row || $row['status'] !== 'ignored') && $probedAt < $cutoff) {
+        if ((!$row || ($row['status'] !== 'ignored' && !str_starts_with((string) $row['net'], 'target:'))) && $probedAt < $cutoff) {
             $portIps[] = (string) $ip;
         }
     }
@@ -1002,7 +1008,7 @@ function discovery_plan(array $target): ?array
  */
 function discovery_scanners_html(PDO $pdo, array $host): string
 {
-    $sql = 'SELECT t.name, t.last_scan_at, t.last_status, p.name AS probe_name, p.relay_agent_id
+    $sql = 'SELECT t.name, t.probe_id, t.host, t.last_scan_at, t.last_status, p.name AS probe_name, p.relay_agent_id
         FROM scan_targets t LEFT JOIN scan_probes p ON p.id = t.probe_id WHERE t.host = ?';
     $params = [$host['ip']];
     if (!empty($host['entity_type'])) {
@@ -1014,42 +1020,65 @@ function discovery_scanners_html(PDO $pdo, array $host): string
     $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
     $lines = [];
     foreach ($rows as $row) {
-        $probe = $row['relay_agent_id'] ? 'agent ' . $row['relay_agent_id'] : ($row['probe_name'] ?: 'portal SysMon');
-        $lines[] = '<strong>' . e($probe) . '</strong> <span class="text-muted">· skan celu: ' . e((string) $row['name']) . ' · '
-            . e((string) ($row['last_scan_at'] ?: 'jeszcze nie')) . ' · ' . e((string) ($row['last_status'] ?: '-')) . '</span>';
+        if ((string) $row['host'] === (string) $host['ip'] && host_net_for_probe((int) $row['probe_id']) !== (string) $host['net']) {
+            continue;   // ten sam adres w innej sieci
+        }
+        $probe = $row['relay_agent_id'] ? 'agent ' . $row['relay_agent_id'] : ($row['probe_name'] ?: 'portal SIEMDB');
+        $lines[] = '<strong>' . e($probe) . '</strong> <span class="text-muted">· ' . te('skan celu') . ': ' . e((string) $row['name']) . ' · '
+             . e((string) ($row['last_scan_at'] ?: t('jeszcze nie'))) . ' · ' . e((string) ($row['last_status'] ?: '-')) . '</span>';
     }
     // Wykrycie otoczenia: host widziany z agenta (ping, ARP) albo z urządzenia skanowanego przez portal.
     $obs = $pdo->prepare('SELECT source_label, seen_via, ping_ok, checked_at FROM discovered_host_observations WHERE discovered_host_id = ? ORDER BY checked_at DESC');
     $obs->execute([(int) $host['id']]);
     foreach ($obs->fetchAll(PDO::FETCH_ASSOC) as $o) {
         $label = (string) $o['source_label'];
-        $who = str_starts_with($label, 'agent ') ? 'agent ' . substr($label, 6) : 'portal SysMon (wykrycie z ' . $label . ')';
-        $lines[] = '<strong>' . e($who) . '</strong> <span class="text-muted">· wykrycie: ' . e((string) $o['seen_via'])
-            . ' · ' . ($o['ping_ok'] === null ? 'bez pingu' : ((int) $o['ping_ok'] === 1 ? 'odpowiada' : 'brak odpowiedzi na ping')) . ' · ' . e((string) $o['checked_at']) . '</span>';
+        $who = str_starts_with($label, 'agent ') ? 'agent ' . substr($label, 6) : t('portal SIEMDB (wykrycie z') . ' ' . $label . ')';
+        $lines[] = '<strong>' . e($who) . '</strong> <span class="text-muted">· ' . te('wykrycie') . ': ' . e((string) $o['seen_via'])
+             . ' · ' . ($o['ping_ok'] === null ? te('bez pingu') : ((int) $o['ping_ok'] === 1 ? te('odpowiada') : te('brak odpowiedzi na ping'))) . ' · ' . e((string) $o['checked_at']) . '</span>';
     }
     if (!$lines) {
-        return '<span class="text-muted">żaden skan ani wykrycie nie obejmuje tego hosta</span>';
+        return '<span class="text-muted">' . te('żaden skan ani wykrycie nie obejmuje tego hosta') . '</span>';
     }
     return implode('<br>', $lines);
 }
 
-function discovery_host_for_ip(string $ip): ?array
+/**
+ * Wykryty host o tym adresie. $nets: sieci w kolejności ważności (host_nets.php); null = sieć portalu, a gdy tam go nie ma - dowolna.
+ * Znany MAC ma pierwszeństwo przed siecią.
+ */
+function discovery_host_for_ip(string $ip, ?array $nets = null, string $mac = ''): ?array
 {
     static $cache = null;
     if ($cache === null) {
         $cache = [];
-        foreach (db()->query('SELECT * FROM discovered_hosts') as $row) {
-            $cache[$row['ip']] = $row;
+        $byId = [];
+        foreach (db()->query('SELECT * FROM discovered_hosts ORDER BY net, id') as $row) {
+            $cache[$row['ip']][$row['net']] = $row;
+            $byId[(int) $row['id']] = $row;
         }
         // adresy dodatkowe scalonych hostów prowadzą do wpisu głównego
-        $byId = array_column($cache, null, 'id');
-        foreach (function_exists('hostmerge_alias_map') ? hostmerge_alias_map() : [] as $aliasIp => $mainId) {
-            if (!isset($cache[$aliasIp]) && isset($byId[$mainId])) {
-                $cache[$aliasIp] = $byId[$mainId];
+        foreach (hostmerge_alias_map() as $net => $aliases) {
+            foreach ($aliases as $aliasIp => $mainId) {
+                if (isset($byId[$mainId])) {
+                    $cache[$aliasIp][$net] ??= $byId[$mainId];
+                }
             }
         }
     }
-    return $cache[$ip] ?? null;
+    $rows = $cache[$ip] ?? [];
+    if ($rows && discovery_mac_usable($mac)) {
+        foreach ($rows as $row) {
+            if (strcasecmp((string) $row['mac'], $mac) === 0) {
+                return $row;
+            }
+        }
+    }
+    foreach ($nets ?? [''] as $net) {
+        if (isset($rows[$net])) {
+            return $rows[$net];
+        }
+    }
+    return $nets === null && $rows ? reset($rows) : null;
 }
 
 function discovery_confidence_badge(array $host): string
@@ -1058,9 +1087,9 @@ function discovery_confidence_badge(array $host): string
         return '';
     }
     if ($host['os_confidence'] === 'confirmed') {
-        return '<span class="badge badge-success" title="' . e((string) $host['guess_reason']) . '"><i class="fas fa-check mr-1"></i>potwierdzone</span>';
+        return '<span class="badge badge-success" title="' . e(td((string) $host['guess_reason'])) . '"><i class="fas fa-check mr-1"></i>' . te('potwierdzone') . '</span>';
     }
-    return '<span class="badge badge-warning" title="' . e((string) $host['guess_reason']) . '"><i class="fas fa-question mr-1"></i>przypuszczenie</span>';
+    return '<span class="badge badge-warning" title="' . e(td((string) $host['guess_reason'])) . '"><i class="fas fa-question mr-1"></i>' . te('przypuszczenie') . '</span>';
 }
 
 function discovery_ping_badge(?array $host): string
@@ -1069,8 +1098,8 @@ function discovery_ping_badge(?array $host): string
         return '';
     }
     return (int) $host['last_ping_ok'] === 1
-        ? '<span class="badge badge-success" title="ostatnio ' . e((string) $host['last_ping_at']) . '"><i class="fas fa-check mr-1"></i>ping' . ($host['ttl'] ? ' · TTL ' . (int) $host['ttl'] : '') . '</span>'
-        : '<span class="badge badge-secondary" title="ostatnio ' . e((string) $host['last_ping_at']) . '"><i class="fas fa-times mr-1"></i>brak odpowiedzi</span>';
+        ? '<span class="badge badge-success" title="' . te('ostatnio') . ' ' . e((string) $host['last_ping_at']) . '"><i class="fas fa-check mr-1"></i>ping' . ($host['ttl'] ? ' · TTL ' . (int) $host['ttl'] : '') . '</span>'
+        : '<span class="badge badge-secondary" title="' . te('ostatnio') . ' ' . e((string) $host['last_ping_at']) . '"><i class="fas fa-times mr-1"></i>' . te('brak odpowiedzi') . '</span>';
 }
 
 /**
@@ -1091,16 +1120,16 @@ function render_discovered_ports_panel(string $type, int $id): string
         $groups[$row['protocol'] . '/' . $row['port']][(int) $row['id']] = $row;
     }
     if (!$groups) {
-        return $deep . '<p class="text-muted mb-0">Brak wykrytych portów. Porty nasłuchujące zbiera agent w systemie, a porty widoczne z sieci - skan otoczenia (Agenty skanujące → „Użyj do skanowania otoczenia”).</p>';
+        return $deep . '<p class="text-muted mb-0">' . te('Brak wykrytych portów. Porty nasłuchujące zbiera agent w systemie, a porty widoczne z sieci - skan otoczenia (Ustawienia → Agenty → Agenty skanujące → „Użyj do skanowania otoczenia”).') . '</p>';
     }
-    $sourceLabels = ['agent' => 'agent w systemie', 'scan' => 'skan otoczenia', 'manual' => 'ręcznie'];
+    $sourceLabels = ['agent' => t('agent w systemie'), 'scan' => t('skan otoczenia'), 'manual' => t('ręcznie')];
 
     ob_start();
     echo $deep;
     ?>
     <div class="table-responsive" id="discovered-ports">
         <table class="table table-sm table-hover mb-0">
-            <thead><tr><th>Port</th><th>Usługa</th><th>Adres</th><th>Widziany z / stan</th><th>Źródło</th><th>Ostatnio</th><th>Uwagi</th></tr></thead>
+            <thead><tr><th><?= te('Port') ?></th><th><?= te('Usługa') ?></th><th><?= te('Adres') ?></th><th><?= te('Widziany z / stan') ?></th><th><?= te('Źródło') ?></th><th><?= te('Ostatnio') ?></th><th><?= te('Uwagi') ?></th></tr></thead>
             <tbody>
             <?php foreach ($groups as $key => $rows): ?>
                 <?php
@@ -1120,24 +1149,24 @@ function render_discovered_ports_panel(string $type, int $id): string
                         <?php foreach ($rows as $row): ?>
                             <div class="text-nowrap">
                                 <?php if ($row['source'] === 'agent'): ?>
-                                    <span class="badge badge-info"><i class="fas fa-headphones mr-1"></i>nasłuchuje lokalnie</span>
+                                    <span class="badge badge-info"><i class="fas fa-headphones mr-1"></i><?= te('nasłuchuje lokalnie') ?></span>
                                 <?php elseif (($row['state'] ?? 'open') === 'closed'): ?>
-                                    <span class="badge badge-secondary"><i class="fas fa-times mr-1"></i>zamknięty z: <?= e((string) ($row['seen_from'] ?: '?')) ?></span>
+                                    <span class="badge badge-secondary"><i class="fas fa-times mr-1"></i><?= te('zamknięty z:') ?> <?= e(td((string) ($row['seen_from'] ?: '?'))) ?></span>
                                 <?php else: ?>
-                                    <span class="badge badge-success"><i class="fas fa-door-open mr-1"></i>otwarty z: <?= e((string) ($row['seen_from'] ?: 'nie podano')) ?></span>
+                                    <span class="badge badge-success"><i class="fas fa-door-open mr-1"></i><?= te('otwarty z:') ?> <?= e(td((string) ($row['seen_from'] ?: t('nie podano')))) ?></span>
                                 <?php endif; ?>
                             </div>
                         <?php endforeach; ?>
                     </td>
                     <td class="small"><?= e(implode(', ', array_unique(array_map(fn ($r) => $sourceLabels[$r['source']] ?? $r['source'], $rows)))) ?></td>
                     <td class="small text-muted text-nowrap"><?= e((string) max(array_column($rows, 'last_seen_at'))) ?></td>
-                    <td class="small text-muted text-wrap"><?php foreach ($rows as $row): ?><?php if ($row['source'] !== 'agent' && $row['notes']): ?><div><?= e((string) $row['notes']) ?></div><?php endif; ?><?php endforeach; ?></td>
+                    <td class="small text-muted text-wrap"><?php foreach ($rows as $row): ?><?php if ($row['source'] !== 'agent' && $row['notes']): ?><div><?= e(td((string) $row['notes'])) ?></div><?php endif; ?><?php endforeach; ?></td>
                 </tr>
             <?php endforeach; ?>
             </tbody>
         </table>
     </div>
-    <p class="small text-muted mt-2 mb-0"><i class="fas fa-info-circle mr-1"></i>„Nasłuchuje lokalnie” to port otwarty w systemie (z agenta). „Otwarty z: …” oznacza, że z tego miejsca sieci dało się z nim połączyć - z innej strony ten sam port może być zablokowany.</p>
+    <p class="small text-muted mt-2 mb-0"><i class="fas fa-info-circle mr-1"></i><?= te('„') ?><?= te('Nasłuchuje lokalnie” to port otwarty w systemie (z agenta). „Otwarty z: …” oznacza, że z tego miejsca sieci dało się z nim połączyć - z innej strony ten sam port może być zablokowany.') ?></p>
     <?php
     return (string) ob_get_clean();
 }

@@ -1,6 +1,13 @@
 <?php
 
+/** Definicje elementów z etykietami w języku użytkownika. */
 function entity_definitions(): array
+{
+    static $cache = [];
+    return $cache[i18n_lang()] ??= i18n_definitions(entity_definitions_source());
+}
+
+function entity_definitions_source(): array
 {
     return [
         'companies' => [

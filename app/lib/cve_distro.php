@@ -411,7 +411,7 @@ function cve_download(string $url, string $name): string
         CURLOPT_CONNECTTIMEOUT => 30,
         CURLOPT_TIMEOUT => 900,
         CURLOPT_ENCODING => '',
-        CURLOPT_USERAGENT => 'SysMon-CMDB',     // bez danych kontaktowych i nazwy instalacji
+        CURLOPT_USERAGENT => 'SIEMDB',     // bez danych kontaktowych i nazwy instalacji
         CURLOPT_FAILONERROR => true,
     ]);
     $done = curl_exec($ch);

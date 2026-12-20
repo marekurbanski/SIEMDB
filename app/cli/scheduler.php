@@ -40,8 +40,9 @@ $nextDeep = time() + 45;
 // Zlecenia RCE (drogą bezpośrednią) w tle; worker sam pilnuje, żeby nie działały dwa naraz.
 $rceWorker = escapeshellarg(__DIR__ . '/rce-worker.php');
 $nextRce = time() + 10;
-$relayPull = escapeshellarg(__DIR__ . '/relay-pull.php');
-$nextRelayPull = time() + 30;
+// Agenty relay: stan tuneli i wysyłka nowych skryptów.
+$relaySync = escapeshellarg(__DIR__ . '/relay-sync.php');
+$nextRelaySync = time() + 10;
 
 printf("[%s] harmonogram uruchomiony: pełny skan co %d s, kolejka zleceń sprawdzana co %d s\n", date('Y-m-d H:i:s'), $interval, $tick);
 while (true) {
@@ -72,9 +73,9 @@ while (true) {
         exec('php ' . $rceWorker . ' >> /proc/1/fd/1 2>&1 &');
         $nextRce = time() + 10;
     }
-    if (time() >= $nextRelayPull) {
-        exec('php ' . $relayPull . ' >> /proc/1/fd/1 2>&1 &');
-        $nextRelayPull = time() + 60;
+    if (time() >= $nextRelaySync) {
+        exec('php ' . $relaySync . ' >> /proc/1/fd/1 2>&1 &');
+        $nextRelaySync = time() + 60;
     }
     sleep($tick);
 }

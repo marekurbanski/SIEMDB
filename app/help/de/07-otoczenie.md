@@ -1,0 +1,132 @@
+# Umgebungsscan und entdeckte Hosts
+<!-- grupa: Scannen | opis: Hosts, die gescannte Geräte im Netzwerk sehen – was über sie bekannt ist und wie daraus Inventarelemente werden. -->
+
+Jedes gescannte Gerät kennt seine Umgebung: ARP-Tabelle, DHCP-Leases, MAC-Tabelle, LLDP-/CDP-Nachbarn. Der Umgebungsscan prüft diese Hosts und sammelt sie in der Liste `Netzwerk → Entdeckte Hosts`.
+
+## So funktioniert es
+
+Ein Gerät mit aktivierter Option „Dieses Gerät für den Umgebungsscan verwenden“ (standardmäßig aktiviert) führt nach jedem Scan Folgendes aus:
+
+- es **sendet einen Ping an die Broadcast-Adresse** seiner Netzwerke und liest die ARP-Tabelle erneut – so werden Hosts sichtbar, mit denen das Gerät lange nicht kommuniziert hat (Linux, Proxmox, ESXi, MikroTik, Cisco, FortiGate – jedes mit seinem eigenen Befehl; Windows liest nur `arp -a`). Das betrifft private Netzwerke der Größe /30 bis /16, höchstens 8 Netzwerke pro Gerät; deaktivieren können Sie es in den [Einstellungen](help:ustawienia),
+- es **pingt von sich aus** die Hosts an, die es selbst sieht (MikroTik, Linux, Proxmox, ESXi, FortiGate über SSH oder Telnet),
+- das Portal – oder eine Sonde – **prüft typische TCP-Ports** (36 Ports, höchstens 40 Hosts pro Durchlauf, jede Adresse höchstens alle 12 Stunden),
+- das System **vermutet Art und System** des Hosts anhand von TTL, offenen Ports, Bannern, Name und Hersteller der Netzwerkkarte.
+
+> Der normale Scan ist bewusst schonend: Er durchsucht keine ganzen Subnetze, betrifft nur private Adressen, verwendet kein UDP und meldet sich nirgends an. Eine genauere Erkennung liefert der Tiefenscan – er wird für ausgewählte Hosts gesondert aktiviert.
+
+Ein offener Port **902 (vmware-auth)** bedeutet einen VMware-ESXi-Hypervisor, auch wenn die übrigen Anzeichen (SSH, TTL 64) auf Linux hindeuten. Ausnahme: ein Host mit Windows-Ports – dort ist 902 VMware Workstation.
+
+## Tiefenscan
+
+Der Tiefenscan untersucht einen einzelnen Host gründlich über das Netzwerk. Jeder Host hat die Einstellung **Tiefenscan** – standardmäßig „Nein“.
+
+| Funktion | Woher die Angaben stammen |
+|---|---|
+| prüft rund 200 TCP-Ports und liest die Begrüßungen der Dienste | eingebaute Prüfung – funktioniert immer |
+| ruft die Startseite von Webdiensten ab: Server, Titel, Zertifikat | eingebaute Prüfung |
+| fragt die VMware-Schnittstelle nach genauer Version und Build-Nummer von ESXi / vCenter | eingebaute Prüfung (Angaben ohne Anmeldung verfügbar) |
+| prüft SNMP: Versionen v1 / v2c / v3 und die Gerätebeschreibung | eingebaute Prüfung; die zu prüfenden *Community*-Namen legen Sie in den Einstellungen fest |
+| erkennt die Versionen von Diensten auf den 1000 häufigsten Ports (`nmap -sV`) und das System anhand der Antworten auf Pakete (`-O --osscan-guess`) | nmap – nur, wenn es im Anwendungs-Image enthalten ist |
+
+So verwenden Sie ihn:
+
+- **Die Spalte „Tiefenscan“** in der Liste: Das Kontrollkästchen schaltet die Wiederholung für den Host ein oder aus, daneben sehen Sie den Status (in der Warteschlange, läuft, Datum des letzten Scans).
+- **Gesammelt**: Zeilen auswählen → „Sammeländerung“ → „Tiefenscan – aktivieren / deaktivieren / jetzt ausführen“.
+- **Jetzt Tiefenscan starten**: eine Schaltfläche in der Zeile, auf der Seite des Hosts und auf der Seite des Inventarelements auf der Registerkarte **Ports** – ein einmaliger Scan, unabhängig von der Einstellung.
+- Das Ergebnis (Ports mit Programmversionen, Webseiten, SNMP, erkanntes System mit Begründung) steht auf der Seite des Hosts und auf der Registerkarte „Ports“ des Elements. Die Ports kommen außerdem mit dem Beobachtungspunkt „Tiefenscan (SIEMDB-Portal)“ in die Portliste.
+
+Das erkannte System ersetzt die gewöhnliche Vermutung, außer Sie haben sie selbst bestätigt oder der Host ist ein bereits gescanntes Inventarelement. Am meisten zählt, was das Gerät über sich selbst angibt (VMware, SNMP), danach die erkannten Dienste und zuletzt der Fingerprint des Netzwerk-Stacks – dieser kann täuschen (ESXi sieht aus wie FreeBSD).
+
+**Erkanntes SNMP.** Wenn ein Host auf SNMP v1 / v2c mit einem der geprüften *Community*-Namen geantwortet hat (standardmäßig `public`; die Liste legen Sie in den Einstellungen fest) und noch nicht gescannt wird, erscheint in der Liste das Kennzeichen **SNMP?**, und die Seite des Hosts fragt, ob er zu `Scan-Agenten` hinzugefügt werden soll. Nach einem Klick auf „Ja, zum Scannen über SNMP hinzufügen“ entsteht ein über SNMP gescanntes Gerät (der Typ wird anhand der Beschreibung gewählt: Cisco, MikroTik, FortiGate oder ein anderes Netzwerkgerät), und der erste Scan startet sofort. Ohne Klick wird nichts hinzugefügt. Für Hosts, die im Inventar ein Server oder eine virtuelle Maschine sind, schlägt das Portal das nicht vor – der SNMP-Scanner beschreibt Netzwerkgeräte.
+
+**Erkennung anhand von Zertifikat und SNMP.** Der Tiefenscan liest den Produktnamen aus dem TLS-Zertifikat (z. B. `OU = FortiAnalyzer`) und aus der SNMP-Beschreibung, sodass ein Gerät wie FortiAnalyzer sein System und seine Art ohne manuelle Korrektur erhält. Der Hersteller allein (z. B. „Fortinet“) ohne Produktnamen legt nur das System fest, nicht die Art. Bei einer virtuellen Maschine, deren Daten nur vom Hypervisor stammen (ohne Agentenscan), hat das Ergebnis des Tiefenscans Vorrang; eine manuelle Bestätigung geht weiterhin vor.
+
+**Mit Daten aus dem Tiefenscan überschreiben.** Wenn ein Host ein Element im Inventar hat und System und Art aus dem Scan stammen sollen, gibt es auf der Seite des Hosts die Schaltfläche „Mit Daten aus dem Tiefenscan überschreiben“ (erfordert ein Scan-Ergebnis). Sie öffnet ein Fenster, in dem Sie nur die Felder sehen, die von den aktuellen abweichen (System, Art, Hersteller aus SNMP, Hostname aus SNMP) – der aktuelle Wert neben dem Wert aus dem Scan. Der Hersteller (aus SNMP oder aus dem Feld O= im TLS-Zertifikat) wird automatisch eingetragen, wenn der Eintrag noch keinen hat; die Seite des Hosts zeigt Hersteller und Modell getrennt. Ausgewählte Felder erhalten den Wert aus dem Scan, nicht ausgewählte bleiben unverändert; das Inventar setzt diese Daten nicht mehr zurück. Die Schaltfläche „Zurück zu den Inventardaten“ stellt die Daten aus dem Inventar wieder her. Das Überschreiben betrifft nur den Eintrag in der Liste der entdeckten Hosts – das Inventarelement selbst (z. B. eine virtuelle Maschine) wird nicht geändert.
+
+Der Tiefenscan läuft in eigenen Prozessen, parallel zu den normalen Scans. Die Anzahl der Prozesse, das Wiederholungsintervall und das Zeitlimit pro Host legen Sie in den [Einstellungen](help:ustawienia) fest. Hosts mit „Ja“ werden im eingestellten Abstand von Tagen erneut gescannt, ignorierte nie.
+
+> Der Tiefenscan ist im Netzwerk und in den Logs der gescannten Geräte deutlich sichtbar (Hunderte Verbindungen in kurzer Zeit). Aktivieren Sie ihn für Geräte, die Sie verwalten. Er funktioniert nur für private IPv4-Adressen, ändert nichts und versucht nicht, sich anzumelden.
+
+## Liste der entdeckten Hosts
+
+Die Liste öffnet sich auf der Registerkarte **Alle**; die übrigen Registerkarten schränken sie auf neue (unbekannte) Hosts, Hosts im Inventar und ignorierte ein.
+
+Die Spalten zeigen Adresse, MAC und Hersteller, den Namen (aus DHCP, DNS, ARP-Kommentaren), die vermutete Art und das System, das Ping-Ergebnis, offene Ports, welches Gerät den Host sieht, sowie die Zuweisung zu Firma, Projekt und Tags.
+
+Mit einem Host können Sie Folgendes tun:
+
+| Aktion | Wirkung |
+|---|---|
+| Vermutung bestätigen | Art und System werden gemerkt – weitere Scans überschreiben sie nicht |
+| Inventarelement erstellen | es entsteht ein Netzwerkgerät, ein Server oder eine VM mit den Daten des Hosts |
+| Mit vorhandenem Element verknüpfen | der Host wird einem Element zugeordnet, das bereits im Inventar ist |
+| Ignorieren | der Host verschwindet aus der Liste der „neuen“ und wird nicht mehr geprüft |
+| Jetzt Tiefenscan starten | ein einmaliger gründlicher Scan des Hosts – siehe „Tiefenscan“ |
+| Zum Scannen hinzufügen | nach Eingabe von Benutzername und Passwort kommt der Host in „Scan-Agenten“ – Typ und Verbindung werden vorgeschlagen |
+
+- Ein Doppelklick auf „Vermutung“ öffnet ein Fenster zum schnellen Bestätigen oder Korrigieren von Art und System.
+- Mehrere Hosts auf einmal: Wählen Sie die Zeilen aus und verwenden Sie „Sammeländerung“.
+
+### Nach dem Hinzufügen zum Scannen
+
+- Wenn der Scan erfolgreich ist, verweist der Host sofort auf das daraus erstellte Element (VM, Server, Gerät) und wechselt auf die Registerkarte „Im Inventar“. Ports und früher vergebene Zuweisungen gehen auf dieses Element über.
+- Der Abschnitt „Scannen dieses Hosts“ in den Details zeigt den Status des letzten Scans. Beim Status **„letzter Scan mit Hinweisen“** steht der Text der Hinweise darunter (z. B. Scan ohne root-Rechte), und die Schaltfläche **Log des letzten Scans** öffnet den vollständigen Ablauf unter „Scan-Agenten“.
+- Die Spalte **CVE** in der Liste und die Zeile „Schwachstellen (CVE)“ in den Details zeigen den Status des Elements, zu dem der Host gehört – siehe [Schwachstellen (CVE)](help:podatnosci). Der Umgebungsscan allein kennt keine Softwareversionen, deshalb hat ein Host ohne Element keinen Status.
+
+## Ein Host, der bereits im Inventar ist
+
+Gehört ein entdeckter Host zu einem bereits gescannten Element (SSH, Telnet, API, SNMP oder Agent), sind keine Vermutungen nötig:
+
+- System, Art, **Hersteller und Modell** stammen vom Element und tragen das Kennzeichen „sicher“ mit der Quelle (z. B. „Gerätescan“),
+- solche Daten ersetzen auch eine manuelle Bestätigung – es ist die Antwort des Geräts selbst, die bei jedem Scan aktualisiert wird,
+- ein Host ohne Namen erhält den Namen des Elements.
+
+Hersteller und Modell stehen unter Art und System in der Liste und auf der Seite des Hosts. Der Hersteller der Netzwerkkarte (aus der MAC-Adresse) bleibt bei der MAC-Adresse.
+
+## Gleiche MAC-Adresse = derselbe Host
+
+Einträge mit gleicher MAC-Adresse sind ein Gerät mit mehreren IP-Adressen: ein Router oder Server in mehreren Netzwerken oder ein Host, der von DHCP eine neue Adresse erhalten hat. Die Liste kennzeichnet sie mit „derselbe Host ×N“, und die Seite des Hosts nennt die übrigen Adressen.
+
+- Ist einer dieser Einträge mit einem Inventarelement verknüpft, werden die übrigen automatisch damit verknüpft.
+- Ist keiner verknüpft und hat einer manuell bestätigte Art und System, übernehmen die übrigen diese.
+
+Eine MAC-Adresse wird nicht berücksichtigt, wenn sie nichts beweist: Adressen virtueller Gateways (VRRP, HSRP, GLBP), Gruppenadressen sowie eine MAC, unter der mehr als 8 Adressen zu sehen sind (ein Router, der für andere Adressen antwortet). Der Abgleich nach MAC funktioniert innerhalb eines Netzwerks – hinter einem Router sieht man die MAC des Routers, nicht die des Hosts.
+
+## Hosts zusammenführen
+
+`Netzwerk → Hosts zusammenführen` sammelt Einträge, die dasselbe Gerät sind, und fasst sie zu einem zusammen.
+
+| Gruppe | Wann sie entsteht | Bewertung |
+|---|---|---|
+| gleiche MAC-Adresse | zwei oder mehr Einträge mit einer MAC | sicher |
+| gleiches Inventarelement | mit einem Element verknüpfte Einträge (Router in mehreren Netzwerken, Server mit mehreren Karten) | sicher |
+| gleicher Hostname | derselbe Name bei verschiedenen MACs | zu prüfen – z. B. sind mehrere Access-Points mit demselben Namen verschiedene Geräte |
+
+So führen Sie Einträge zusammen:
+
+1. Wählen Sie in einer Gruppe die Einträge zum Zusammenführen aus und kennzeichnen Sie den **Haupteintrag** – seine IP-Adresse bleibt die Adresse des Hosts. Das System schlägt den Eintrag vor, der mit einem Element verknüpft ist, auf Ping antwortet und die meisten Daten hat.
+2. **Ausgewählte zusammenführen** fasst die Gruppe zusammen; **Alle sicheren zusammenführen** tut das für alle als sicher bewerteten Gruppen.
+
+Was mit den Daten geschieht:
+
+- leere Felder des Haupteintrags (MAC, Name, Beschreibung, Hersteller, Modell, Firma) werden aus den übrigen ergänzt; ein Name wie „localhost“ weicht einem echten,
+- System und Art stammen vom Eintrag, der durch einen Scan am meisten weiß: sichere Daten aus dem Scan des Elements → Tiefenscan → manuelle Bestätigung → Vermutung; bei gleichem Rang gewinnt die ausführlichere Beschreibung,
+- das neueste Ergebnis des Tiefenscans bleibt erhalten, Notizen werden zusammengefügt, und die Einstellung „Tiefenscan“ bleibt aktiviert, wenn einer der Einträge sie hatte,
+- Ports (unter ihren eigenen Adressen), Beobachtungen der Geräte, Zuweisungen und erkannte Verbindungen gehen auf den Haupteintrag über,
+- unter jeder Gruppe sehen Sie vorab, was ergänzt wird und aus welchem Eintrag.
+
+Die Adressen der entfernten Duplikate werden zu **zusätzlichen Adressen** des Haupteintrags: Sie stehen in der Liste unter der IP-Adresse und auf der Seite des Hosts, und weitere Scans legen dafür keine neuen Einträge an. In der Tabelle „Bereits zusammengeführt“ können Sie eine Adresse **trennen** – sie erscheint wieder als eigener Eintrag, sobald ein Gerät sie erneut sieht. Das Zusammenführen selbst lässt sich nicht rückgängig machen: Die zusammengefügten Daten bleiben beim Haupteintrag.
+
+Eine Gruppe mit Einträgen, die zu **verschiedenen** Inventarelementen gehören, ist als Konflikt gekennzeichnet und lässt sich erst zusammenführen, wenn Sie die Verknüpfungen korrigiert haben.
+
+## Zuweisung zu Firma und Projekt
+
+Ein unbekannter Host merkt sich seine Zuweisung; wenn Sie daraus ein Element erstellen oder ein Scan ihn einem vorhandenen zuordnet, geht die Zuweisung auf dieses Element über. Ein Host, der bereits im Inventar ist, zeigt die Zuweisungen seines Elements.
+
+## Ports und Beobachtungspunkte
+
+Die Registerkarte **Ports** auf der Elementseite und die Liste `Anwendungen → Erkannte Ports und Dienste` zeigen Ports mit der Angabe „Gesehen von“: vom Portal, von einer namentlich genannten Sonde oder vom Agenten auf dem Host selbst gemeldet. Derselbe Port kann aus einem Netzwerk offen und aus einem anderen unsichtbar sein.
+
+## Erkannte Verbindungen
+
+Wenn ein Netzwerkgerät die MAC-Adresse eines Hosts sieht, hält das System fest, über welchen Port und welches VLAN der Host angeschlossen ist. So kommen bekannte Elemente in die richtigen VLANs, unter „Verbindungen (Kabel)“ erscheinen automatische Einträge, und die Ebenenkarte zeichnet diese Verbindungen.

@@ -1,7 +1,0 @@
-{
-  "_opis": "Opcjonalne. Wartości z .env mają pierwszeństwo. Agent nie potrzebuje pliku z celami - wykrywa sieć sam.",
-  "scan": {"interval_seconds": 900, "timeout_seconds": 1800},
-  "forward": {"interval_seconds": 60},
-  "listen": {"host": "0.0.0.0", "port": 8443, "cert": "/config/tls/cert.pem", "key": "/config/tls/key.pem"},
-  "queue_file": "/data/queue.json"
-}

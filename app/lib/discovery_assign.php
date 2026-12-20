@@ -31,8 +31,8 @@ function migrate_discovery_assign(PDO $pdo): void
 function discovery_assign_kinds(): array
 {
     return [
-        'project' => ['projects', 'projekt', 'projekty'],
-        'tag' => ['tags', 'tag', 'tagi'],
+        'project' => ['projects', t('projekt'), t('projekty')],
+        'tag' => ['tags', 'tag', t('tagi')],
     ];
 }
 
@@ -40,19 +40,19 @@ function discovery_assign_kinds(): array
 function discovery_assign_ops(): array
 {
     return [
-        'company_assign' => 'Firma – przypisz',
-        'company_remove' => 'Firma – usuń przypisanie',
-        'project_add' => 'Projekt – przypisz (dopisz)',
-        'project_set' => 'Projekt – zmień (zastąp dotychczasowe)',
-        'project_remove' => 'Projekt – usuń przypisanie',
-        'tag_add' => 'Tagi – dodaj',
-        'tag_remove' => 'Tagi – zdejmij',
-        'guess_confirm' => 'Rodzaj / system – potwierdź przypuszczenie (tak jak jest)',
-        'guess_assign' => 'Rodzaj / system – ustaw i potwierdź',
-        'guess_unconfirm' => 'Rodzaj / system – cofnij potwierdzenie',
-        'deep_on' => 'Skan głęboki – włącz (Tak)',
-        'deep_off' => 'Skan głęboki – wyłącz (Nie)',
-        'deep_now' => 'Skan głęboki – wykonaj teraz (jednorazowo)',
+        'company_assign' => t('Firma – przypisz'),
+        'company_remove' => t('Firma – usuń przypisanie'),
+        'project_add' => t('Projekt – przypisz (dopisz)'),
+        'project_set' => t('Projekt – zmień (zastąp dotychczasowe)'),
+        'project_remove' => t('Projekt – usuń przypisanie'),
+        'tag_add' => t('Tagi – dodaj'),
+        'tag_remove' => t('Tagi – zdejmij'),
+        'guess_confirm' => t('Rodzaj / system – potwierdź przypuszczenie (tak jak jest)'),
+        'guess_assign' => t('Rodzaj / system – ustaw i potwierdź'),
+        'guess_unconfirm' => t('Rodzaj / system – cofnij potwierdzenie'),
+        'deep_on' => t('Skan głęboki – włącz (Tak)'),
+        'deep_off' => t('Skan głęboki – wyłącz (Nie)'),
+        'deep_now' => t('Skan głęboki – wykonaj teraz (jednorazowo)'),
     ];
 }
 
@@ -279,7 +279,7 @@ function render_discovery_company_cell(array $host, array $assigned): string
     }
     $implied = discovery_assign_implied_companies($assigned);
     if ($implied) {
-        return '<span class="text-muted" title="Wynika z przypisanego projektu">' . e(implode(', ', $implied)) . '</span>';
+        return '<span class="text-muted" title="' . te('Wynika z przypisanego projektu') . '">' . e(implode(', ', $implied)) . '</span>';
     }
     return '';
 }
@@ -319,14 +319,14 @@ function discovery_assign_bulk(PDO $pdo, array $ids, string $op, array $post): a
 {
     $result = ['changed' => 0, 'unchanged' => 0, 'skipped' => 0, 'error' => null, 'what' => ''];
     if (!isset(discovery_assign_ops()[$op])) {
-        return ['error' => 'Nieznana operacja.'] + $result;
+        return ['error' => t('Nieznana operacja.')] + $result;
     }
     $ids = array_values(array_unique(array_filter(array_map('intval', $ids), fn ($id) => $id > 0)));
     if (!$ids) {
-        return ['error' => 'Nie zaznaczono żadnego wiersza.'] + $result;
+        return ['error' => t('Nie zaznaczono żadnego wiersza.')] + $result;
     }
     if (count($ids) > 2000) {
-        return ['error' => 'Za dużo wierszy naraz (limit 2000).'] + $result;
+        return ['error' => t('Za dużo wierszy naraz (limit 2000).')] + $result;
     }
     [$kind, $verb] = explode('_', $op, 2);
     $apply = null;
@@ -338,19 +338,19 @@ function discovery_assign_bulk(PDO $pdo, array $ids, string $op, array $post): a
             $newKind = (string) ($post['guess_kind'] ?? '');
             $newOs = trim((string) ($post['guess_os'] ?? ''));
             if (($newKind === '' || !isset(discovery_kinds()[$newKind])) && $newOs === '') {
-                return ['error' => 'Wybierz rodzaj albo wpisz system.'] + $result;
+                return ['error' => t('Wybierz rodzaj albo wpisz system.')] + $result;
             }
             $newKind = $newKind !== '' && isset(discovery_kinds()[$newKind]) ? $newKind : null;     // puste = zostaw dotychczasowy
             $newOs = $newOs !== '' ? $newOs : null;
-            $result['what'] = 'ustawiono i potwierdzono: ' . trim(($newKind !== null ? discovery_kinds()[$newKind] : '') . ($newOs !== null ? ' · ' . $newOs : ''), ' ·');
+            $result['what'] = t('ustawiono i potwierdzono') . ': ' . trim(($newKind !== null ? discovery_kinds()[$newKind] : '') . ($newOs !== null ? ' · ' . $newOs : ''), ' ·');
         } else {
-            $result['what'] = $verb === 'confirm' ? 'potwierdzono przypuszczenia' : 'cofnięto potwierdzenie';
+            $result['what'] = $verb === 'confirm' ? t('potwierdzono przypuszczenia') : t('cofnięto potwierdzenie');
         }
         $apply = fn (array $host): bool => $verb === 'unconfirm' ? discovery_guess_unconfirm($pdo, $host) : discovery_guess_confirm($pdo, $host, $newKind, $newOs);
     } elseif ($kind === 'deep') {
         $requested = [];
         if ($verb === 'now') {
-            $result['what'] = 'zlecono skan głęboki (wyniki pojawią się po kilku minutach)';
+            $result['what'] = t('zlecono skan głęboki (wyniki pojawią się po kilku minutach)');
             $apply = function (array $host) use (&$requested): bool {
                 if (!discovery_scannable_ip((string) $host['ip'])) {
                     return false;
@@ -360,7 +360,7 @@ function discovery_assign_bulk(PDO $pdo, array $ids, string $op, array $post): a
             };
         } else {
             $flag = $verb === 'on' ? 1 : 0;
-            $result['what'] = $flag ? 'włączono skan głęboki' : 'wyłączono skan głęboki';
+            $result['what'] = $flag ? t('włączono skan głęboki') : t('wyłączono skan głęboki');
             $update = $pdo->prepare('UPDATE discovered_hosts SET deep_scan = ? WHERE id = ? AND deep_scan <> ?');
             $apply = function (array $host) use ($update, $flag): bool {
                 if ($flag && !discovery_scannable_ip((string) $host['ip'])) {
@@ -375,11 +375,11 @@ function discovery_assign_bulk(PDO $pdo, array $ids, string $op, array $post): a
         if ($verb === 'assign') {
             $companyId = (int) ($post['company_id'] ?? 0);
             if (!isset(discovery_assign_options('companies')[$companyId])) {
-                return ['error' => 'Wybierz firmę.'] + $result;
+                return ['error' => t('Wybierz firmę.')] + $result;
             }
-            $result['what'] = 'przypisano firmę: ' . discovery_assign_options('companies')[$companyId];
+            $result['what'] = t('przypisano firmę') . ': ' . discovery_assign_options('companies')[$companyId];
         } else {
-            $result['what'] = 'usunięto przypisanie firmy';
+            $result['what'] = t('usunięto przypisanie firmy');
         }
         $update = $pdo->prepare('UPDATE discovered_hosts SET company_id = ? WHERE id = ? AND NOT (company_id <=> ?)');
         $apply = function (array $host) use ($update, $companyId): bool {
@@ -389,21 +389,21 @@ function discovery_assign_bulk(PDO $pdo, array $ids, string $op, array $post): a
     } elseif ($kind === 'tag') {
         $tagIds = array_values(array_intersect(array_map('intval', (array) ($post['tag_ids'] ?? [])), array_map('intval', array_keys(tags_assignable()))));
         if (!$tagIds) {
-            return ['error' => 'Wybierz przynajmniej jeden tag.'] + $result;
+            return ['error' => t('Wybierz przynajmniej jeden tag.')] + $result;
         }
-        $result['what'] = ($verb === 'add' ? 'dodano tagi: ' : 'zdjęto tagi: ') . implode(', ', array_map(fn ($tagId) => tags_all()[$tagId]['name'], $tagIds));
+        $result['what'] = ($verb === 'add' ? t('dodano tagi') . ': ' : t('zdjęto tagi') . ': ') . implode(', ', array_map(fn ($tagId) => tags_all()[$tagId]['name'], $tagIds));
         $apply = fn (array $host): bool => discovery_assign_change($pdo, $host, 'tag', $verb === 'add' ? $tagIds : [], $verb === 'add' ? [] : $tagIds);
     } else {
         [$table, $one, $many] = discovery_assign_kinds()[$kind];
         $targetId = (int) ($post[$kind . '_id'] ?? 0);
         $names = discovery_assign_options($table);
         if (!isset($names[$targetId])) {
-            return ['error' => 'Wybierz ' . $one . '.'] + $result;
+            return ['error' => t('Wybierz') . ' ' . $one . '.'] + $result;
         }
         $result['what'] = match ($verb) {
-            'add' => 'przypisano ' . $one . ': ' . $names[$targetId],
-            'set' => $one . ' zmieniono na „' . $names[$targetId] . '” (zastępując dotychczasowe)',
-            default => 'usunięto ' . $one . ': ' . $names[$targetId],
+            'add' => t('przypisano') . ' ' . $one . ': ' . $names[$targetId],
+            'set' => $one . ' ' . t('zmieniono na „{target_id}” (zastępując dotychczasowe)', ['target_id' => $names[$targetId]]),
+            default => t('usunięto') . ' ' . $one . ': ' . $names[$targetId],
         };
         $apply = function (array $host) use ($pdo, $kind, $verb, $targetId): bool {
             if ($verb === 'remove') {
@@ -438,7 +438,7 @@ function discovery_assign_bulk(PDO $pdo, array $ids, string $op, array $post): a
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
         }
-        return ['changed' => 0, 'unchanged' => 0, 'skipped' => 0, 'error' => 'Zmiana nie została zapisana: ' . $e->getMessage(), 'what' => $result['what']];
+        return ['changed' => 0, 'unchanged' => 0, 'skipped' => 0, 'error' => t('Zmiana nie została zapisana') . ': ' . td($e->getMessage()), 'what' => $result['what']];
     }
     return $result;
 }
@@ -452,7 +452,7 @@ function discovery_assign_save(PDO $pdo, array $host, array $post): void
 
     $linked = discovery_assign_linked($host);
     if ($linked && !user_can('edit', $linked[0], $linked[1])) {
-        throw new RuntimeException('Firma zapisana. Projektów i tagów nie zmieniono - nie masz prawa edycji powiązanego elementu.');
+        throw new RuntimeException(t('Firma zapisana. Projektów i tagów nie zmieniono - nie masz prawa edycji powiązanego elementu.'));
     }
     $current = discovery_assign_current($pdo, $host);
     foreach (discovery_assign_kinds() as $kind => [$table]) {
@@ -487,22 +487,22 @@ function render_discovery_assign_form(array $host, array $assigned, string $csrf
         <input type="hidden" name="host_id" value="<?= (int) $host['id'] ?>">
         <input type="hidden" name="return_status" value="<?= e($returnStatus) ?>">
         <input type="hidden" name="action" value="assign">
-        <h6><i class="fas fa-building mr-1"></i>Firma, projekty, tagi</h6>
+        <h6><i class="fas fa-building mr-1"></i><?= te('Firma, projekty, tagi') ?></h6>
         <div class="form-row">
             <div class="form-group col-md-12">
-                <label class="small mb-1">Firma</label>
+                <label class="small mb-1"><?= te('Firma') ?></label>
                 <select class="form-control form-control-sm" name="company_id">
-                    <option value="0"><?= $implied ? 'wynika z projektu: ' . e(implode(', ', $implied)) : '- brak -' ?></option>
+                    <option value="0"><?= $implied ? te('wynika z projektu') . ': ' . e(implode(', ', $implied)) : '- ' . te('brak') . ' -' ?></option>
                     <?php foreach ($companies as $id => $name): ?><option value="<?= (int) $id ?>" <?= (int) ($host['company_id'] ?? 0) === (int) $id ? 'selected' : '' ?>><?= e((string) $name) ?></option><?php endforeach; ?>
                 </select>
             </div>
-            <?= $boxes('project', 'projects', 'Projekty', 'Brak projektów – <a href="index.php?page=entity&amp;type=projects&amp;action=new">dodaj</a>.') ?>
-            <?= $boxes('tag', 'tags', 'Tagi', 'Brak tagów – <a href="index.php?page=entity&amp;type=tags&amp;action=new">dodaj</a>.') ?>
+            <?= $boxes('project', 'projects', t('Projekty'), te('Brak projektów') . ' – <a href="index.php?page=entity&amp;type=projects&amp;action=new">' . te('dodaj') . '</a>.') ?>
+            <?= $boxes('tag', 'tags', t('Tagi'), te('Brak tagów') . ' – <a href="index.php?page=entity&amp;type=tags&amp;action=new">' . te('dodaj') . '</a>.') ?>
         </div>
-        <button class="btn btn-sm btn-success"><i class="fas fa-save mr-1"></i>Zapisz przypisanie</button>
+        <button class="btn btn-sm btn-success"><i class="fas fa-save mr-1"></i><?= te('Zapisz przypisanie') ?></button>
         <span class="small text-muted ml-2"><?= $linked
-            ? 'Host jest w ewidencji – projekty i tagi zapisują się wprost na elemencie ' . entity_link($linked[0], $linked[1]) . '.'
-            : 'Przypisanie przejdzie na element, gdy utworzysz go z tego hosta albo powiążesz z istniejącym.' ?></span>
+            ? te('Host jest w ewidencji – projekty i tagi zapisują się wprost na elemencie') . ' ' . entity_link($linked[0], $linked[1]) . '.'
+            : te('Przypisanie przejdzie na element, gdy utworzysz go z tego hosta albo powiążesz z istniejącym.') ?></span>
     </form>
     <?php
     return (string) ob_get_clean();
@@ -530,48 +530,48 @@ function render_discovery_bulk_modal(string $csrf, string $returnStatus, int $so
                 <input type="hidden" name="return_source" value="<?= (int) $sourceId ?>">
                 <input type="hidden" name="ids" value="">
                 <div class="modal-header">
-                    <h5 class="modal-title" id="bulk-modal-title"><i class="fas fa-layer-group mr-2"></i>Zmiany hurtowe: wykryte hosty</h5>
-                    <button type="button" class="close" data-dismiss="modal" aria-label="Zamknij"><span aria-hidden="true">&times;</span></button>
+                    <h5 class="modal-title" id="bulk-modal-title"><i class="fas fa-layer-group mr-2"></i><?= te('Zmiany hurtowe: wykryte hosty') ?></h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="<?= te('Zamknij') ?>"><span aria-hidden="true">&times;</span></button>
                 </div>
                 <div class="modal-body">
-                    <p class="mb-3">Zaznaczone hosty: <strong class="js-bulk-count">0</strong>.</p>
+                    <p class="mb-3"><?= te('Zaznaczone hosty:') ?> <strong class="js-bulk-count">0</strong>.</p>
                     <div class="form-group">
-                        <label for="bulk-op">Co zmienić</label>
+                        <label for="bulk-op"><?= te('Co zmienić') ?></label>
                         <select class="form-control" id="bulk-op" name="op" required>
                             <?php foreach (discovery_assign_ops() as $code => $label): ?><option value="<?= e($code) ?>"><?= e($label) ?></option><?php endforeach; ?>
                         </select>
                     </div>
                     <div class="bulk-section" data-bulk-ops="company_assign">
-                        <div class="form-group"><label>Firma</label><?= $select('company_id', discovery_assign_options('companies'), '- wybierz firmę -') ?></div>
+                        <div class="form-group"><label><?= te('Firma') ?></label><?= $select('company_id', discovery_assign_options('companies'), '- ' . t('wybierz firmę') . ' -') ?></div>
                     </div>
                     <div class="bulk-section" data-bulk-ops="project_add project_set project_remove">
-                        <div class="form-group"><label><span class="bulk-only" data-bulk-ops="project_set">Nowy projekt</span><span class="bulk-only" data-bulk-ops="project_add project_remove">Projekt</span></label><?= $select('project_id', discovery_assign_options('projects'), '- wybierz projekt -') ?></div>
+                        <div class="form-group"><label><span class="bulk-only" data-bulk-ops="project_set"><?= te('Nowy projekt') ?></span><span class="bulk-only" data-bulk-ops="project_add project_remove"><?= te('Projekt') ?></span></label><?= $select('project_id', discovery_assign_options('projects'), '- ' . t('wybierz projekt') . ' -') ?></div>
                     </div>
                     <div class="bulk-section" data-bulk-ops="tag_add tag_remove">
-                        <label>Tagi</label>
+                        <label><?= te('Tagi') ?></label>
                         <div class="bulk-tags">
                             <?php foreach ($tags as $tag): ?>
                                 <label class="bulk-tag"><input type="checkbox" name="tag_ids[]" value="<?= (int) $tag['id'] ?>"> <span class="badge badge-<?= e(isset(tag_colors()[$tag['color'] ?? '']) ? $tag['color'] : 'secondary') ?> font-weight-normal"><i class="fas fa-tag mr-1"></i><?= e($tag['name']) ?></span></label>
                             <?php endforeach; ?>
-                            <?php if (!$tags): ?><span class="text-muted">Brak tagów do przypinania – zdefiniuj je w „Słowniki → Tagi”.</span><?php endif; ?>
+                            <?php if (!$tags): ?><span class="text-muted"><?= te('Brak tagów do przypinania – zdefiniuj je w „Ustawienia → Słowniki → Tagi”.') ?></span><?php endif; ?>
                         </div>
                     </div>
                     <div class="bulk-section" data-bulk-ops="guess_assign">
-                        <div class="form-group"><label>Rodzaj</label>
+                        <div class="form-group"><label><?= te('Rodzaj') ?></label>
                             <select class="form-control" name="guess_kind">
-                                <?php foreach (discovery_kinds() as $key => $label): ?><option value="<?= e($key) ?>"><?= e($key === '' ? '- bez zmian -' : $label) ?></option><?php endforeach; ?>
+                                <?php foreach (discovery_kinds() as $key => $label): ?><option value="<?= e($key) ?>"><?= e($key === '' ? '- ' . t('bez zmian') . ' -' : $label) ?></option><?php endforeach; ?>
                             </select>
                         </div>
-                        <div class="form-group"><label>System</label><input class="form-control" name="guess_os" maxlength="120" list="os-list-quick" placeholder="puste = bez zmian"></div>
+                        <div class="form-group"><label><?= te('System') ?></label><input class="form-control" name="guess_os" maxlength="120" list="os-list-quick" placeholder="<?= te('puste = bez zmian') ?>"></div>
                     </div>
                     <div class="bulk-section" data-bulk-ops="guess_confirm guess_assign guess_unconfirm">
-                        <p class="text-muted small mb-0">Potwierdzone dane są zapamiętane – kolejne skany ich nie nadpisują. Hosty, o których nic nie wiadomo, zostają pominięte przy „potwierdź tak jak jest”.</p>
+                        <p class="text-muted small mb-0"><?= te('Potwierdzone dane są zapamiętane – kolejne skany ich nie nadpisują. Hosty, o których nic nie wiadomo, zostają pominięte przy „potwierdź tak jak jest”.') ?></p>
                     </div>
-                    <p class="text-muted small mt-3 mb-0">Hosty nieznane zapamiętują przypisanie i przekazują je elementowi, gdy trafią do ewidencji. Dla hostów już będących w ewidencji projekty i tagi zmieniają się na samym elemencie.</p>
+                    <p class="text-muted small mt-3 mb-0"><?= te('Hosty nieznane zapamiętują przypisanie i przekazują je elementowi, gdy trafią do ewidencji. Dla hostów już będących w ewidencji projekty i tagi zmieniają się na samym elemencie.') ?></p>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-default" data-dismiss="modal">Anuluj</button>
-                    <button type="submit" class="btn btn-primary"><i class="fas fa-check mr-1"></i>Zastosuj do zaznaczonych</button>
+                    <button type="button" class="btn btn-default" data-dismiss="modal"><?= te('Anuluj') ?></button>
+                    <button type="submit" class="btn btn-primary"><i class="fas fa-check mr-1"></i><?= te('Zastosuj do zaznaczonych') ?></button>
                 </div>
             </form>
         </div>
@@ -633,11 +633,11 @@ function scan_assign_from_post(array $post): array
         return $empty;
     }
     if (!isset(discovery_assign_options('companies')[$v['company']])) {
-        throw new RuntimeException('Wybrana firma nie istnieje.');
+        throw new RuntimeException(t('Wybrana firma nie istnieje.'));
     }
     $owners = scan_assign_owners();
     if ($v['project'] && (!isset($owners['project'][$v['project']]) || !in_array($owners['project'][$v['project']], [0, $v['company']], true))) {
-        throw new RuntimeException('Wybrany projekt nie należy do tej firmy.');
+        throw new RuntimeException(t('Wybrany projekt nie należy do tej firmy.'));
     }
     $tags = array_values(array_intersect($v['tags'], array_map('intval', array_keys(tags_all()))));
     return [
@@ -740,7 +740,7 @@ function render_scan_assign_fields(array $form): string
     $owners = scan_assign_owners();
     $tags = tags_all();
     $options = function (string $kind, string $table, int $selected) use ($owners): string {
-        $html = '<option value="0">- bez -</option>';
+        $html = '<option value="0">- ' . te('bez') . ' -</option>';
         foreach (discovery_assign_options($table) as $id => $name) {
             $html .= '<option value="' . (int) $id . '" data-company="' . (int) ($owners[$kind][(int) $id] ?? 0) . '"' . ((int) $id === $selected ? ' selected' : '') . '>' . e((string) $name) . '</option>';
         }
@@ -750,29 +750,29 @@ function render_scan_assign_fields(array $form): string
     ?>
     <div class="border rounded p-3 mb-3" id="scan-assign">
         <div class="form-group mb-0">
-            <label for="scan-assign-company">Firma <small class="text-muted font-weight-normal">(opcjonalnie)</small></label>
+            <label for="scan-assign-company"><?= te('Firma') ?> <small class="text-muted font-weight-normal">(<?= te('opcjonalnie)') ?></small></label>
             <select class="form-control" name="assign_company_id" id="scan-assign-company">
-                <option value="0">- nie przypisuj -</option>
+                <option value="0">- <?= te('nie przypisuj') ?> -</option>
                 <?php foreach (discovery_assign_options('companies') as $id => $name): ?><option value="<?= (int) $id ?>" <?= $v['company'] === (int) $id ? 'selected' : '' ?>><?= e((string) $name) ?></option><?php endforeach; ?>
             </select>
-            <div class="form-help">Wszystko, co ten skan znajdzie – samo urządzenie, jego maszyny VM i hosty wykryte w otoczeniu – dostanie od razu to przypisanie.</div>
+            <div class="form-help"><?= te('Wszystko, co ten skan znajdzie – samo urządzenie, jego maszyny VM i hosty wykryte w otoczeniu – dostanie od razu to przypisanie.') ?></div>
         </div>
         <div id="scan-assign-more" class="mt-3" <?= $v['company'] ? '' : 'style="display: none"' ?>>
             <div class="form-row">
                 <div class="form-group col-md-12">
-                    <label for="scan-assign-project">Projekt <small class="text-muted font-weight-normal">(opcjonalnie)</small></label>
+                    <label for="scan-assign-project"><?= te('Projekt') ?> <small class="text-muted font-weight-normal">(<?= te('opcjonalnie)') ?></small></label>
                     <select class="form-control js-scan-assign-filtered" name="assign_project_id" id="scan-assign-project"><?= $options('project', 'projects', $v['project']) ?></select>
                 </div>
             </div>
             <div class="form-group mb-0">
-                <label>Tagi <small class="text-muted font-weight-normal">(opcjonalnie)</small></label>
+                <label><?= te('Tagi') ?> <small class="text-muted font-weight-normal">(<?= te('opcjonalnie)') ?></small></label>
                 <div class="bulk-tags">
                     <?php foreach ($tags as $tag): ?>
                         <label class="bulk-tag"><input type="checkbox" name="assign_tag_ids[]" value="<?= (int) $tag['id'] ?>" <?= in_array((int) $tag['id'], $v['tags'], true) ? 'checked' : '' ?>> <span class="badge badge-<?= e(isset(tag_colors()[$tag['color'] ?? '']) ? $tag['color'] : 'secondary') ?> font-weight-normal"><i class="fas fa-tag mr-1"></i><?= e($tag['name']) ?></span></label>
                     <?php endforeach; ?>
-                    <?php if (!$tags): ?><span class="text-muted small">Brak tagów – zdefiniuj je w „Słowniki → Tagi”.</span><?php endif; ?>
+                    <?php if (!$tags): ?><span class="text-muted small"><?= te('Brak tagów – zdefiniuj je w „Ustawienia → Słowniki → Tagi”.') ?></span><?php endif; ?>
                 </div>
-                <div class="form-help">Lista projektów pokazuje tylko te z wybranej firmy. Przypisanie jest dopisywane raz – to, co później zmienisz ręcznie, kolejne skany zostawią w spokoju.</div>
+                <div class="form-help"><?= te('Lista projektów pokazuje tylko te z wybranej firmy. Przypisanie jest dopisywane raz – to, co później zmienisz ręcznie, kolejne skany zostawią w spokoju.') ?></div>
             </div>
         </div>
     </div>
@@ -797,7 +797,7 @@ function render_scan_assign_summary(array $target): string
             $parts[] = '<i class="fas fa-tag mr-1"></i>' . e((string) tags_all()[$tagId]['name']);
         }
     }
-    return '<div class="small text-muted" title="Nadawane wszystkiemu, co ten skan znajdzie">' . implode(' · ', $parts) . '</div>';
+    return '<div class="small text-muted" title="' . te('Nadawane wszystkiemu, co ten skan znajdzie') . '">' . implode(' · ', $parts) . '</div>';
 }
 
 
@@ -815,23 +815,23 @@ function render_discovery_guess_modal(string $csrf, string $returnStatus, int $s
                 <input type="hidden" name="return_source" value="<?= (int) $sourceId ?>">
                 <input type="hidden" name="host_id" value="">
                 <div class="modal-header">
-                    <h5 class="modal-title" id="guess-modal-title"><i class="fas fa-check-double mr-2"></i>Potwierdź: <span class="js-guess-host"></span></h5>
-                    <button type="button" class="close" data-dismiss="modal" aria-label="Zamknij"><span aria-hidden="true">&times;</span></button>
+                    <h5 class="modal-title" id="guess-modal-title"><i class="fas fa-check-double mr-2"></i><?= te('Potwierdź:') ?> <span class="js-guess-host"></span></h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="<?= te('Zamknij') ?>"><span aria-hidden="true">&times;</span></button>
                 </div>
                 <div class="modal-body">
                     <p class="mb-3"><span class="js-guess-state"></span> <span class="text-muted small js-guess-reason"></span></p>
-                    <div class="form-group"><label for="guess-kind">Rodzaj</label>
+                    <div class="form-group"><label for="guess-kind"><?= te('Rodzaj') ?></label>
                         <select class="form-control" id="guess-kind" name="device_kind">
                             <?php foreach (discovery_kinds() as $key => $label): ?><option value="<?= e($key) ?>"><?= e($label) ?></option><?php endforeach; ?>
                         </select>
                     </div>
-                    <div class="form-group"><label for="guess-os">System</label><input class="form-control" id="guess-os" name="os_guess" maxlength="120" list="os-list-quick"></div>
-                    <p class="text-muted small mb-0">Zostaw wartości, jeśli przypuszczenie jest trafne, albo popraw je. Po potwierdzeniu kolejne skany ich nie zmienią.</p>
+                    <div class="form-group"><label for="guess-os"><?= te('System') ?></label><input class="form-control" id="guess-os" name="os_guess" maxlength="120" list="os-list-quick"></div>
+                    <p class="text-muted small mb-0"><?= te('Zostaw wartości, jeśli przypuszczenie jest trafne, albo popraw je. Po potwierdzeniu kolejne skany ich nie zmienią.') ?></p>
                 </div>
                 <div class="modal-footer">
-                    <button type="submit" class="btn btn-success order-3" name="action" value="quick_confirm"><i class="fas fa-check mr-1"></i>Potwierdź</button>
-                    <button type="submit" class="btn btn-outline-secondary order-1 mr-auto js-guess-unconfirm" name="action" value="quick_unconfirm"><i class="fas fa-undo mr-1"></i>Cofnij potwierdzenie</button>
-                    <button type="button" class="btn btn-default order-2" data-dismiss="modal">Anuluj</button>
+                    <button type="submit" class="btn btn-success order-3" name="action" value="quick_confirm"><i class="fas fa-check mr-1"></i><?= te('Potwierdź') ?></button>
+                    <button type="submit" class="btn btn-outline-secondary order-1 mr-auto js-guess-unconfirm" name="action" value="quick_unconfirm"><i class="fas fa-undo mr-1"></i><?= te('Cofnij potwierdzenie') ?></button>
+                    <button type="button" class="btn btn-default order-2" data-dismiss="modal"><?= te('Anuluj') ?></button>
                 </div>
             </form>
         </div>
@@ -904,7 +904,7 @@ function discovery_scan_add(PDO $pdo, array $host, array $post): int
 {
     $existing = discovery_scan_target_for($pdo, $host);
     if ($existing) {
-        throw new RuntimeException('Ten adres jest już na liście skanowanych urządzeń („' . $existing['name'] . '”).');
+        throw new RuntimeException(t('Ten adres jest już na liście skanowanych urządzeń („{name}”).', ['name' => $existing['name']]));
     }
     $data = [
         'target_id' => 0,
@@ -931,27 +931,27 @@ function render_discovery_scan_form(PDO $pdo, array $host, array $assigned, arra
     $existing = discovery_scan_target_for($pdo, $host);
     ob_start();
     if ($existing) {
-        $statusText = ['never' => 'jeszcze nie skanowano', 'running' => 'skan w toku', 'ok' => 'ostatni skan OK', 'warning' => 'ostatni skan z uwagami', 'error' => 'ostatni skan nieudany'][$existing['last_status']] ?? $existing['last_status'];
+        $statusText = ['never' => t('jeszcze nie skanowano'), 'running' => t('skan w toku'), 'ok' => t('ostatni skan OK'), 'warning' => t('ostatni skan z uwagami'), 'error' => t('ostatni skan nieudany')][$existing['last_status']] ?? $existing['last_status'];
         $statusClass = ['ok' => 'success', 'warning' => 'warning', 'error' => 'danger', 'running' => 'info'][$existing['last_status']] ?? 'secondary';
         ?>
         <div class="border rounded p-3 mb-3" id="host-scan">
-            <h6><i class="fas fa-satellite-dish mr-1"></i>Skanowanie tego hosta</h6>
-            <p class="mb-2">Host jest na liście skanowanych urządzeń jako <strong><?= e($existing['name']) ?></strong>
-                (<?= e(strtoupper((string) $existing['connection_type'])) ?>, port <?= (int) $existing['port'] ?>, login <?= e((string) $existing['username']) ?>)
-                <?= !empty($existing['scan_requested_at']) ? badge('w kolejce', 'info') : badge($statusText, $statusClass) ?>
+            <h6><i class="fas fa-satellite-dish mr-1"></i><?= te('Skanowanie tego hosta') ?></h6>
+            <p class="mb-2"><?= te('Host jest na liście skanowanych urządzeń jako') ?> <strong><?= e($existing['name']) ?></strong>
+                (<?= e(strtoupper((string) $existing['connection_type'])) ?>, <?= te('port') ?> <?= (int) $existing['port'] ?>, <?= te('login') ?> <?= e((string) $existing['username']) ?>)
+                <?= !empty($existing['scan_requested_at']) ? badge(t('w kolejce'), 'info') : badge($statusText, $statusClass) ?>
                 <?= $existing['last_scan_at'] ? '<span class="small text-muted">' . e(substr((string) $existing['last_scan_at'], 0, 16)) . '</span>' : '' ?></p>
-            <?php if ($existing['last_status'] === 'error' && $existing['last_message']): ?><p class="small text-danger mb-2"><?= e(mb_strimwidth((string) $existing['last_message'], 0, 220, '…')) ?></p><?php endif; ?>
+            <?php if ($existing['last_status'] === 'error' && $existing['last_message']): ?><p class="small text-danger mb-2"><?= e(mb_strimwidth(td((string) $existing['last_message']), 0, 220, '…')) ?></p><?php endif; ?>
             <?php if ($existing['last_status'] === 'warning' && $existing['last_message']): ?>
                 <?php
                 // Wynik skanu ma postać "…podsumowanie… Uwagi: …" - uwagi pokazujemy osobno, bo to o nie chodzi przy tym statusie.
                 $parts = explode('Uwagi:', (string) $existing['last_message'], 2);
                 ?>
-                <?php if (isset($parts[1])): ?><p class="small text-warning-dark mb-1"><i class="fas fa-exclamation-triangle mr-1"></i><strong>Uwagi:</strong> <?= e(trim($parts[1])) ?></p><?php endif; ?>
+                <?php if (isset($parts[1])): ?><p class="small text-warning-dark mb-1"><i class="fas fa-exclamation-triangle mr-1"></i><strong><?= te('Uwagi:') ?></strong> <?= e(trim($parts[1])) ?></p><?php endif; ?>
                 <p class="small text-muted mb-2"><?= e(mb_strimwidth(trim($parts[0]), 0, 400, '…')) ?></p>
             <?php endif; ?>
-            <?php if ($existing['last_scan_at']): ?><a class="btn btn-sm btn-default" href="index.php?page=agents&amp;log=<?= (int) $existing['id'] ?>#scan-log"><i class="fas fa-file-alt mr-1"></i>Log ostatniego skanu</a><?php endif; ?>
-            <a class="btn btn-sm btn-default" href="index.php?page=agents&amp;edit=<?= (int) $existing['id'] ?>#scan-form"><i class="fas fa-pen mr-1"></i>Zmień dostęp</a>
-            <a class="btn btn-sm btn-default" href="index.php?page=agents#scan-targets"><i class="fas fa-list mr-1"></i>Urządzenia skanowane</a>
+            <?php if ($existing['last_scan_at']): ?><a class="btn btn-sm btn-default" href="index.php?page=agents&amp;log=<?= (int) $existing['id'] ?>#scan-log"><i class="fas fa-file-alt mr-1"></i><?= te('Log ostatniego skanu') ?></a><?php endif; ?>
+            <a class="btn btn-sm btn-default" href="index.php?page=agents&amp;edit=<?= (int) $existing['id'] ?>#scan-form"><i class="fas fa-pen mr-1"></i><?= te('Zmień dostęp') ?></a>
+            <a class="btn btn-sm btn-default" href="index.php?page=agents#scan-targets"><i class="fas fa-list mr-1"></i><?= te('Urządzenia skanowane') ?></a>
         </div>
         <?php
         return (string) ob_get_clean();
@@ -968,44 +968,44 @@ function render_discovery_scan_form(PDO $pdo, array $host, array $assigned, arra
         <input type="hidden" name="host_id" value="<?= (int) $host['id'] ?>">
         <input type="hidden" name="return_status" value="<?= e($returnStatus) ?>">
         <input type="hidden" name="action" value="add_scan">
-        <h6><i class="fas fa-satellite-dish mr-1"></i>Dodaj do skanowania (dostęp SSH / API)</h6>
-        <p class="small text-muted mb-2">Podaj dostęp, a host <?= e((string) $host['ip']) ?> trafi na listę skanowanych urządzeń i zostanie zinwentaryzowany przy najbliższym skanie (sprzęt, system, usługi, porty, zużycie).</p>
-        <?php if ($noPort): ?><p class="small text-warning mb-2"><i class="fas fa-exclamation-triangle mr-1"></i>Z portalu nie widać na tym hoście otwartego portu SSH ani API – skan może się nie połączyć.</p><?php endif; ?>
+        <h6><i class="fas fa-satellite-dish mr-1"></i><?= te('Dodaj do skanowania (dostęp SSH / API)') ?></h6>
+        <p class="small text-muted mb-2"><?= te('Podaj dostęp, a host') ?> <?= e((string) $host['ip']) ?> <?= te('trafi na listę skanowanych urządzeń i zostanie zinwentaryzowany przy najbliższym skanie (sprzęt, system, usługi, porty, zużycie).') ?></p>
+        <?php if ($noPort): ?><p class="small text-warning mb-2"><i class="fas fa-exclamation-triangle mr-1"></i><?= te('Z portalu nie widać na tym hoście otwartego portu SSH ani API – skan może się nie połączyć.') ?></p><?php endif; ?>
         <div class="form-row">
-            <div class="form-group col-md-5"><label class="small mb-1">Urządzenie</label>
+            <div class="form-group col-md-5"><label class="small mb-1"><?= te('Urządzenie') ?></label>
                 <select class="form-control form-control-sm" name="device_type" id="scan-device-type">
                     <?php foreach ($types as $key => $type): ?><option value="<?= e($key) ?>" <?= $suggest['device_type'] === $key ? 'selected' : '' ?>><?= e($type['label']) ?></option><?php endforeach; ?>
                 </select>
             </div>
-            <div class="form-group col-md-4"><label class="small mb-1">Połączenie</label>
+            <div class="form-group col-md-4"><label class="small mb-1"><?= te('Połączenie') ?></label>
                 <select class="form-control form-control-sm" name="connection_type" id="scan-connection-type" data-selected="<?= e($suggest['connection_type']) ?>"><option value="ssh">SSH</option><option value="api">API</option></select>
             </div>
-            <div class="form-group col-md-3"><label class="small mb-1">Port</label><input class="form-control form-control-sm" type="number" min="1" max="65535" name="port" id="scan-port" value=""></div>
+            <div class="form-group col-md-3"><label class="small mb-1"><?= te('Port') ?></label><input class="form-control form-control-sm" type="number" min="1" max="65535" name="port" id="scan-port" value=""></div>
         </div>
         <div class="form-row">
-            <div class="form-group col-md-4"><label class="small mb-1">Login</label><input class="form-control form-control-sm" name="username" autocomplete="off"></div>
-            <div class="form-group col-md-4"><label class="small mb-1">Hasło / token</label><input class="form-control form-control-sm" type="password" name="password" required autocomplete="new-password"></div>
-            <div class="form-group col-md-4"><label class="small mb-1">Nazwa na liście</label><input class="form-control form-control-sm" name="name" value="<?= e((string) ($host['hostname'] ?: $host['ip'])) ?>"></div>
+            <div class="form-group col-md-4"><label class="small mb-1"><?= te('Login') ?></label><input class="form-control form-control-sm" name="username" autocomplete="off"></div>
+            <div class="form-group col-md-4"><label class="small mb-1"><?= te('Hasło / token') ?></label><input class="form-control form-control-sm" type="password" name="password" required autocomplete="new-password"></div>
+            <div class="form-group col-md-4"><label class="small mb-1"><?= te('Nazwa na liście') ?></label><input class="form-control form-control-sm" name="name" value="<?= e((string) ($host['hostname'] ?: $host['ip'])) ?>"></div>
         </div>
         <p class="form-help mb-2" id="scan-hint"></p>
         <div class="custom-control custom-checkbox mb-1">
             <input class="custom-control-input" type="checkbox" id="host-scan-discover" name="discover_enabled" value="1" checked>
-            <label class="custom-control-label small" for="host-scan-discover">Użyj tego hosta także do skanowania jego otoczenia</label>
+            <label class="custom-control-label small" for="host-scan-discover"><?= te('Użyj tego hosta także do skanowania jego otoczenia') ?></label>
         </div>
         <?php if ($copy): ?>
             <div class="custom-control custom-checkbox mb-1">
                 <input class="custom-control-input" type="checkbox" id="host-scan-copy" name="copy_assign" value="1" checked>
-                <label class="custom-control-label small" for="host-scan-copy">Ustaw na urządzeniu przypisanie tego hosta (<?= e((string) discovery_assign_options('companies')[$copy['assign_company_id']]) ?><?= $copy['assign_project_id'] ? ' · ' . e((string) discovery_assign_options('projects')[$copy['assign_project_id']]) : '' ?><?= $copy['assign_tag_ids'] ? ' · tagi: ' . count($copy['assign_tag_ids']) : '' ?>) – dostanie je wszystko, co ten skan znajdzie</label>
+                <label class="custom-control-label small" for="host-scan-copy"><?= te('Ustaw na urządzeniu przypisanie tego hosta') ?> (<?= e((string) discovery_assign_options('companies')[$copy['assign_company_id']]) ?><?= $copy['assign_project_id'] ? ' · ' . e((string) discovery_assign_options('projects')[$copy['assign_project_id']]) : '' ?><?= $copy['assign_tag_ids'] ? ' · ' . te('tagi') . ': ' . count($copy['assign_tag_ids']) : '' ?>) – <?= te('dostanie je wszystko, co ten skan znajdzie') ?></label>
             </div>
         <?php endif; ?>
         <div class="custom-control custom-checkbox mb-1" id="scan-verify-tls-wrap">
             <input class="custom-control-input" type="checkbox" id="host-scan-tls" name="verify_tls" value="1">
-            <label class="custom-control-label small" for="host-scan-tls">Weryfikuj certyfikat TLS (API)</label>
+            <label class="custom-control-label small" for="host-scan-tls"><?= te('Weryfikuj certyfikat TLS (API)') ?></label>
         </div>
         <div class="mt-2">
-            <button class="btn btn-sm btn-primary"><i class="fas fa-plus mr-1"></i>Dodaj do skanowania</button>
-            <button class="btn btn-sm btn-success" name="scan_now" value="1"><i class="fas fa-sync-alt mr-1"></i>Dodaj i skanuj teraz</button>
-            <span class="small text-muted ml-2"><i class="fas fa-lock mr-1"></i>Hasło jest szyfrowane w bazie.</span>
+            <button class="btn btn-sm btn-primary"><i class="fas fa-plus mr-1"></i><?= te('Dodaj do skanowania') ?></button>
+            <button class="btn btn-sm btn-success" name="scan_now" value="1"><i class="fas fa-sync-alt mr-1"></i><?= te('Dodaj i skanuj teraz') ?></button>
+            <span class="small text-muted ml-2"><i class="fas fa-lock mr-1"></i><?= te('Hasło jest szyfrowane w bazie.') ?></span>
         </div>
     </form>
     <script>window.SYSMON_SCAN_TYPES = <?= json_encode(scan_types_for_js(), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>;</script>

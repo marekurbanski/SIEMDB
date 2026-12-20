@@ -52,8 +52,8 @@ $(function () {
                 + '<div>' + esc($seg.data('when')) + ' · ' + esc($seg.data('duration')) + '</div>'
                 + ($seg.data('extra') ? '<div class="avail-tip-extra">' + esc($seg.data('extra')) + '</div>' : '');
         } else {
-            html += '<div class="avail-tip-state"><span class="avail-swatch avail-seg-none"></span>brak sprawdzenia</div>'
-                + '<div class="avail-tip-extra">w tym czasie element nie był skanowany</div>';
+            html += '<div class="avail-tip-state"><span class="avail-swatch avail-seg-none"></span>' + TE('brak sprawdzenia') + '</div>'
+                + '<div class="avail-tip-extra">' + TE('w tym czasie element nie był skanowany') + '</div>';
         }
         var $t = tip().html(html).show();
         var w = $t.outerWidth(), h = $t.outerHeight();

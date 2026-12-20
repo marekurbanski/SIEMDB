@@ -12,7 +12,7 @@ $(function () {
         var multiple = select.multiple;
         var $box = $('<div class="sysmon-picker"><div class="sysmon-picker-chips"></div><input type="text" class="form-control" autocomplete="off" role="combobox" aria-expanded="false"><div class="sysmon-picker-list" role="listbox"></div></div>');
         var $chips = $box.find('.sysmon-picker-chips');
-        var $input = $box.find('input').attr('placeholder', $select.data('placeholder') || 'Szukaj…').attr('aria-label', $('label[for="' + select.id + '"]').text() || 'Szukaj');
+        var $input = $box.find('input').attr('placeholder', $select.data('placeholder') || T('Szukaj…')).attr('aria-label', $('label[for="' + select.id + '"]').text() || T('Szukaj'));
         var $list = $box.find('.sysmon-picker-list');
         var items = [];
         $select.find('option').each(function () {
@@ -29,7 +29,7 @@ $(function () {
             items.forEach(function (item) {
                 if (!item.option.selected) { return; }
                 $('<span class="badge badge-light border sysmon-picker-chip"></span>').text(item.text).append(
-                    $('<button type="button" class="close" title="Usuń">&times;</button>').attr('aria-label', 'Usuń ' + item.text).on('click', function () {
+                    $('<button type="button" class="close" title="' + TE('Usuń') + '">&times;</button>').attr('aria-label', T('Usuń {name}', { name: item.text })).on('click', function () {
                         item.option.selected = false;
                         if (!multiple) { select.value = ''; }
                         $select.trigger('change');
@@ -55,8 +55,8 @@ $(function () {
                 }
                 $('<button type="button" class="sysmon-picker-item" role="option" tabindex="-1"></button>').text(item.text).data('item', item).toggleClass('active', shown++ === 0).appendTo($list);
             });
-            if (!found.length) { $('<div class="sysmon-picker-group"></div>').text('Nic nie pasuje').appendTo($list); }
-            if (found.length > 60) { $('<div class="sysmon-picker-group"></div>').text('…i jeszcze ' + (found.length - 60) + ' – zawęź wyszukiwanie').appendTo($list); }
+            if (!found.length) { $('<div class="sysmon-picker-group"></div>').text(T('Nic nie pasuje')).appendTo($list); }
+            if (found.length > 60) { $('<div class="sysmon-picker-group"></div>').text(T('…i jeszcze {n} – zawęź wyszukiwanie', { n: found.length - 60 })).appendTo($list); }
         }
         function choose($item) {
             var item = $item.data('item');
@@ -115,18 +115,18 @@ $(function () {
     /* ---------- Edytor treści dokumentu ---------- */
     var FILE_URL = /^index\.php\?page=file&id=\d+$/;
     var BUTTONS = [
-        ['formatBlock:H2', 'heading', 'Nagłówek'], ['formatBlock:H3', 'heading fa-xs', 'Mniejszy nagłówek'], ['formatBlock:P', 'paragraph', 'Zwykły tekst'], null,
-        ['bold', 'bold', 'Pogrubienie'], ['italic', 'italic', 'Kursywa'], ['underline', 'underline', 'Podkreślenie'], ['strikeThrough', 'strikethrough', 'Przekreślenie'], null,
-        ['insertUnorderedList', 'list-ul', 'Lista punktowana'], ['insertOrderedList', 'list-ol', 'Lista numerowana'], ['formatBlock:BLOCKQUOTE', 'quote-right', 'Cytat'], ['formatBlock:PRE', 'code', 'Kod / polecenia'], null,
-        ['link', 'link', 'Wstaw link'], ['unlink', 'unlink', 'Usuń link'], ['table', 'table', 'Wstaw tabelę'], ['image', 'image', 'Wstaw zdjęcie'], ['insertHorizontalRule', 'minus', 'Linia'], null,
-        ['removeFormat', 'eraser', 'Usuń formatowanie'], ['undo', 'undo', 'Cofnij'], ['redo', 'redo', 'Ponów'], ['source', 'file-code', 'Kod HTML']
+        ['formatBlock:H2', 'heading', T('Nagłówek')], ['formatBlock:H3', 'heading fa-xs', T('Mniejszy nagłówek')], ['formatBlock:P', 'paragraph', T('Zwykły tekst')], null,
+        ['bold', 'bold', T('Pogrubienie')], ['italic', 'italic', T('Kursywa')], ['underline', 'underline', T('Podkreślenie')], ['strikeThrough', 'strikethrough', T('Przekreślenie')], null,
+        ['insertUnorderedList', 'list-ul', T('Lista punktowana')], ['insertOrderedList', 'list-ol', T('Lista numerowana')], ['formatBlock:BLOCKQUOTE', 'quote-right', T('Cytat')], ['formatBlock:PRE', 'code', T('Kod / polecenia')], null,
+        ['link', 'link', T('Wstaw link')], ['unlink', 'unlink', T('Usuń link')], ['table', 'table', T('Wstaw tabelę')], ['image', 'image', T('Wstaw zdjęcie')], ['insertHorizontalRule', 'minus', T('Linia')], null,
+        ['removeFormat', 'eraser', T('Usuń formatowanie')], ['undo', 'undo', T('Cofnij')], ['redo', 'redo', T('Ponów')], ['source', 'file-code', T('Kod HTML')]
     ];
 
     $('.js-doc-editor').each(function () {
         var $root = $(this);
         var $source = $root.find('textarea');
-        var $bar = $('<div class="doc-toolbar" role="toolbar" aria-label="Formatowanie"></div>');
-        var $area = $('<div class="doc-content doc-area" contenteditable="true" role="textbox" aria-multiline="true"></div>').attr('aria-label', $('label[for="' + $source.attr('id') + '"]').text() || 'Treść');
+        var $bar = $('<div class="doc-toolbar" role="toolbar" aria-label="' + TE('Formatowanie') + '"></div>');
+        var $area = $('<div class="doc-content doc-area" contenteditable="true" role="textbox" aria-multiline="true"></div>').attr('aria-label', $('label[for="' + $source.attr('id') + '"]').text() || T('Treść'));
         var $status = $('<div class="small text-muted mt-1" aria-live="polite"></div>');
         var $file = $('<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden>');
         var saved = null;
@@ -162,10 +162,10 @@ $(function () {
                 data.append('csrf', $root.data('csrf'));
                 data.append('file', file, file.name || 'zrzut.png');
                 uploading++;
-                $status.text('Wgrywam zdjęcie…');
+                $status.text(T('Wgrywam zdjęcie…'));
                 $.ajax({ url: $root.data('upload'), method: 'POST', data: data, processData: false, contentType: false, dataType: 'json' })
                     .done(function (res) { insert('<img src="' + esc(res.url) + '" alt="' + esc(file.name || '').replace(/"/g, '&quot;') + '">'); $status.text(''); })
-                    .fail(function (xhr) { $status.text((xhr.responseJSON && xhr.responseJSON.error) || 'Nie udało się wgrać zdjęcia.'); })
+                    .fail(function (xhr) { $status.text((xhr.responseJSON && xhr.responseJSON.error) || T('Nie udało się wgrać zdjęcia.')); })
                     .always(function () { uploading--; });
             });
         }
@@ -183,18 +183,18 @@ $(function () {
             }
             if (command[0] === 'link') {
                 remember();
-                var url = window.prompt('Adres linku:', 'https://');
+                var url = window.prompt(T('Adres linku:'), 'https://');
                 if (url && /^(https?:\/\/|mailto:|index\.php\?)/i.test(url)) {
                     restore();
                     if (window.getSelection().isCollapsed) { insert('<a href="' + esc(url).replace(/"/g, '&quot;') + '">' + esc(url) + '</a>'); } else { document.execCommand('createLink', false, url); }
                 } else if (url && url !== 'https://') {
-                    $status.text('Link musi zaczynać się od https://, http:// albo mailto:');
+                    $status.text(T('Link musi zaczynać się od https://, http:// albo mailto:'));
                 }
                 return;
             }
             if (command[0] === 'table') {
                 remember();
-                var size = (window.prompt('Rozmiar tabeli (wiersze x kolumny):', '3x3') || '').match(/(\d+)\s*[x×*]\s*(\d+)/i);
+                var size = (window.prompt(T('Rozmiar tabeli (wiersze x kolumny):'), '3x3') || '').match(/(\d+)\s*[x×*]\s*(\d+)/i);
                 if (size) {
                     var rows = Math.min(50, +size[1]);
                     var cols = Math.min(12, +size[2]);
@@ -239,7 +239,7 @@ $(function () {
                 var doc = new DOMParser().parseFromString(html, 'text/html');
                 var before = doc.body.querySelectorAll('img').length;
                 clean(doc.body);
-                if (before > doc.body.querySelectorAll('img').length) { $status.text('Obrazki z wklejonego tekstu pominięto – wstaw je przyciskiem „Wstaw zdjęcie” albo wklej pojedynczo.'); }
+                if (before > doc.body.querySelectorAll('img').length) { $status.text(T('Obrazki z wklejonego tekstu pominięto – wstaw je przyciskiem „Wstaw zdjęcie” albo wklej pojedynczo.')); }
                 document.execCommand('insertHTML', false, doc.body.innerHTML);
             }
         }).on('drop', function (e) {
@@ -250,7 +250,7 @@ $(function () {
         $root.closest('form').on('submit', function (e) {
             if (uploading > 0) {
                 e.preventDefault();
-                $status.text('Poczekaj, aż zdjęcie się wgra, i zapisz ponownie.');
+                $status.text(T('Poczekaj, aż zdjęcie się wgra, i zapisz ponownie.'));
                 return;
             }
             if (!sourceMode) { $source.val($area.html()); }

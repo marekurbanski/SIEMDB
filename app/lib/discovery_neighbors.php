@@ -18,7 +18,7 @@ function discovery_broadcast_enabled(): bool
     return setting_get('discovery_broadcast_ping', '1') === '1';
 }
 
-/** Adres rozgłoszeniowy podsieci zapisanej jako "10.1.0.86/24" (tylko prywatne IPv4, maska /16../30) albo null. */
+/** Adres rozgłoszeniowy podsieci zapisanej jako "192.0.2.86/24" (tylko prywatne IPv4, maska /16../30) albo null. */
 function discovery_broadcast_of(string $cidr): ?string
 {
     if (!preg_match('/^(\d+\.\d+\.\d+\.\d+)\/(\d+)$/', trim($cidr), $m) || !discovery_private_ipv4($m[1])) {

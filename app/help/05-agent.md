@@ -7,7 +7,7 @@ Agent to skrypt uruchamiany na hoście: `sysmon-agent.sh` dla Linuksa, ESXi i Pr
 
 ## Uruchomienie (Linux, ESXi, Proxmox)
 
-1. Utwórz token z zakresem `ingest` w `API → Tokeny i dziennik` (widać go tylko raz).
+1. Utwórz token z zakresem `ingest` w `Ustawienia → API → Tokeny i dziennik` (widać go tylko raz).
 2. Skopiuj skrypt na host – można go pobrać z adresu `…/agent.php?download`.
 3. Uruchom:
 
@@ -44,7 +44,7 @@ Z listy pakietów powstaje [lista oprogramowania z wersjami](help:wersje). Na De
 
 ## Agent Windows
 
-Skrypt PowerShell pobierzesz z `Agenty skanujące → Agent Windows` albo z adresu `…/agent.php?download=windows`. Działa w Windows PowerShell 5.1 i nowszych.
+Skrypt PowerShell pobierzesz z `Ustawienia → Agenty → Agenty skanujące → Agent Windows` albo z adresu `…/agent.php?download=windows`. Działa w Windows PowerShell 5.1 i nowszych.
 
 Jednorazowe uruchomienie:
 
@@ -74,7 +74,7 @@ Agent Windows zbiera: system z numerem kompilacji, CPU, RAM, dyski, interfejsy i
 
 ## Host bez dostępu do portalu
 
-Agent zawsze zapisuje raport do pliku: `/var/tmp/sysmon-agent/sysmon-agent.xml` na Linuksie, `%ProgramData%\SysMon\sysmon-agent.json` na Windows. Plik można przenieść i wgrać albo wkleić w `Agenty skanujące → Import pliku agenta`.
+Agent zawsze zapisuje raport do pliku: `/var/tmp/sysmon-agent/sysmon-agent.xml` na Linuksie, `%ProgramData%\SysMon\sysmon-agent.json` na Windows. Plik można przenieść i wgrać albo wkleić w `Ustawienia → Agenty → Agenty skanujące → Import pliku agenta`.
 
 ## Rozpoznawanie hosta i blokada
 

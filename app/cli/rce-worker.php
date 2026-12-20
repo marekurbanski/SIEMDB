@@ -11,6 +11,9 @@ if (PHP_SAPI !== 'cli') {
     exit("CLI only\n");
 }
 
+// Monitorowanie i wysyłka wiadomości jadą na tym samym, kilkusekundowym budziku (osobny proces z własną blokadą).
+exec('php ' . escapeshellarg(__DIR__ . '/notify.php') . ' >> /proc/1/fd/1 2>&1 &');
+
 require_once __DIR__ . '/../bootstrap.php';
 
 $lockFile = dirname(__DIR__) . '/storage/rce-worker.lock';

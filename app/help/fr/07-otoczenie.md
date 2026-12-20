@@ -1,0 +1,132 @@
+# Scan du voisinage et hôtes découverts
+<!-- grupa: Scan | opis: Hôtes que les équipements scannés voient dans le réseau – ce que l'on en sait et comment en faire des éléments de l'inventaire. -->
+
+Chaque équipement scanné connaît son voisinage : table ARP, baux DHCP, table MAC, voisins LLDP/CDP. Le scan du voisinage vérifie ces hôtes et les réunit dans la liste `Réseau → Hôtes découverts`.
+
+## Fonctionnement
+
+Un équipement dont l'option « Utiliser cet équipement pour le scan du voisinage » est cochée (par défaut) effectue après chaque scan les opérations suivantes :
+
+- il **pingue l'adresse de diffusion** de ses réseaux et relit la table ARP – cela révèle des hôtes avec lesquels l'équipement n'a pas communiqué depuis longtemps (Linux, Proxmox, ESXi, MikroTik, Cisco, FortiGate – chacun avec sa propre commande ; Windows lit seulement `arp -a`). Cela concerne les réseaux privés de /30 à /16, au plus 8 réseaux par équipement ; vous pouvez le désactiver dans les [Paramètres](help:ustawienia),
+- il **pingue de son côté** les hôtes qu'il voit lui-même (MikroTik, Linux, Proxmox, ESXi, FortiGate par SSH ou Telnet),
+- le portail – ou une sonde – **vérifie les ports TCP courants** (36 ports, au plus 40 hôtes par passage, chaque adresse au plus une fois toutes les 12 heures),
+- le système **devine le type et le système** de l'hôte d'après le TTL, les ports ouverts, les bannières, le nom et le fabricant de la carte réseau.
+
+> Le scan ordinaire est volontairement discret : il ne parcourt pas des sous-réseaux entiers, ne touche qu'aux adresses privées, n'utilise pas UDP et ne se connecte nulle part. Le scan approfondi fournit une reconnaissance plus précise – il s'active séparément pour les hôtes choisis.
+
+Un port **902 (vmware-auth)** ouvert désigne un hyperviseur VMware ESXi, même si les autres indices (SSH, TTL 64) pointent vers Linux. Exception : un hôte avec des ports Windows – le 902 y correspond à VMware Workstation.
+
+## Scan approfondi
+
+Le scan approfondi examine un hôte en détail depuis le réseau. Chaque hôte a un réglage **Scan approfondi** – « Non » par défaut.
+
+| Ce que ça fait | D'où vient l'information |
+|---|---|
+| vérifie environ 200 ports TCP et lit les bannières des services | sonde intégrée – fonctionne toujours |
+| récupère la page principale des services web : serveur, titre, certificat | sonde intégrée |
+| demande à l'interface VMware la version exacte et le numéro de build d'ESXi / vCenter | sonde intégrée (information disponible sans authentification) |
+| vérifie SNMP : versions v1 / v2c / v3 et description de l'équipement | sonde intégrée ; les noms de *communauté* à vérifier se définissent dans les Paramètres |
+| identifie les versions des services sur les 1000 ports les plus courants (`nmap -sV`) et le système d'après ses réponses aux paquets (`-O --osscan-guess`) | nmap – uniquement s'il est présent dans l'image de l'application |
+
+Utilisation :
+
+- **La colonne « Scan approfondi »** de la liste : la case active ou désactive la répétition pour un hôte, et l'état s'affiche à côté (en file d'attente, en cours, date du dernier scan).
+- **En masse** : sélectionnez des lignes → « Modification groupée » → « Scan approfondi – activer / désactiver / lancer maintenant ».
+- **Lancer un scan approfondi** : un bouton dans la ligne, sur la fiche de l'hôte et sur celle de l'élément de l'inventaire dans l'onglet **Ports** – un scan unique, quel que soit le réglage.
+- Le résultat (ports avec versions des programmes, pages web, SNMP, système identifié avec sa justification) se trouve sur la fiche de l'hôte et dans l'onglet Ports de l'élément. Les ports sont aussi ajoutés à la liste des ports avec le point de vue « scan approfondi (portail SIEMDB) ».
+
+Le système identifié remplace la supposition ordinaire, sauf si vous l'avez confirmée vous-même ou si l'hôte est un élément de l'inventaire déjà scanné. Ce que l'équipement dit de lui-même (VMware, SNMP) compte le plus, puis viennent les services identifiés, et enfin l'empreinte de la pile réseau – qui peut être trompeuse (ESXi ressemble à FreeBSD).
+
+**SNMP détecté.** Si un hôte a répondu au SNMP v1 / v2c avec l'un des noms de *communauté* vérifiés (`public` par défaut ; la liste se définit dans les Paramètres) et n'est pas encore scanné, un badge **SNMP ?** apparaît dans la liste, et la fiche de l'hôte propose de l'ajouter à `Agents de scan`. Un clic sur « Oui, ajouter aux scans par SNMP » crée un équipement scanné par SNMP (le type est choisi d'après la description : Cisco, MikroTik, FortiGate ou autre équipement réseau), et le premier scan démarre aussitôt. Rien n'est ajouté sans un clic. Pour les hôtes qui sont un serveur ou une machine virtuelle dans l'inventaire, le portail ne le propose pas – le scanner SNMP décrit des équipements réseau.
+
+**Reconnaissance d'après le certificat et SNMP.** Le scan approfondi lit le nom du produit dans le certificat TLS (p. ex. `OU = FortiAnalyzer`) et dans la description SNMP, si bien qu'un équipement comme FortiAnalyzer reçoit son système et son type sans correction manuelle. Le fabricant seul (p. ex. « Fortinet »), sans nom de produit, ne définit que le système, pas le type. Une machine virtuelle dont les données viennent uniquement de l'hyperviseur (sans scan par agent) cède la priorité au résultat du scan approfondi ; une confirmation manuelle l'emporte toujours.
+
+**Écraser avec les données du scan approfondi.** Lorsqu'un hôte a un élément dans l'inventaire et que vous voulez que le système et le type proviennent du scan, la fiche de l'hôte comporte le bouton « Écraser avec les données du scan approfondi » (un résultat de scan est nécessaire). Il ouvre une fenêtre où ne figurent que les champs qui diffèrent des valeurs actuelles (Système, Type, Fabricant d'après SNMP, Nom d'hôte d'après SNMP) – la valeur actuelle à côté de celle du scan. Le fabricant (d'après SNMP ou le champ O= du certificat TLS) est rempli automatiquement si l'entrée n'en a pas encore ; la fiche de l'hôte affiche séparément Fabricant et Modèle. Les champs cochés prennent la valeur du scan, les autres restent inchangés ; l'inventaire ne rétablit plus ces données. Le bouton « Revenir aux données de l'inventaire » restaure les données de l'inventaire. L'écrasement ne concerne que l'entrée de la liste des hôtes découverts - l'élément de l'inventaire lui-même (p. ex. une machine virtuelle) n'est pas modifié.
+
+Le scan approfondi s'exécute dans des processus distincts, en parallèle des scans ordinaires. Le nombre de processus, l'intervalle de répétition et la limite de temps par hôte se définissent dans les [Paramètres](help:ustawienia). Les hôtes réglés sur « Oui » sont scannés à nouveau au bout du nombre de jours défini ; les hôtes ignorés – jamais.
+
+> Le scan approfondi est nettement visible dans le réseau et dans les journaux des équipements scannés (des centaines de connexions en peu de temps). Activez-le pour les équipements que vous gérez. Il ne fonctionne que pour les adresses IPv4 privées, ne modifie rien et n'essaie pas de s'authentifier.
+
+## Liste des hôtes découverts
+
+La liste s'ouvre sur l'onglet **Tous** ; les autres onglets la limitent aux nouveaux hôtes (inconnus), aux hôtes présents dans l'inventaire et aux hôtes ignorés.
+
+Les colonnes affichent l'adresse, la MAC et le fabricant, le nom (issu de DHCP, DNS, des commentaires ARP), le type et le système supposés, le résultat du ping, les ports ouverts, l'équipement qui voit l'hôte, ainsi que l'affectation à une entreprise, un projet et des étiquettes.
+
+Avec un hôte, vous pouvez :
+
+| Action | Effet |
+|---|---|
+| Confirmer la supposition | le type et le système sont mémorisés – les scans suivants ne les écrasent pas |
+| Créer un élément | un équipement réseau, un serveur ou une VM est créé avec les données de l'hôte |
+| Associer à un élément existant | l'hôte est rattaché à un élément déjà présent dans l'inventaire |
+| Ignorer | l'hôte disparaît de la liste des « nouveaux » et n'est plus vérifié |
+| Lancer un scan approfondi | un scan unique et détaillé de l'hôte – voir « Scan approfondi » |
+| Ajouter aux scans | une fois l'identifiant et le mot de passe saisis, l'hôte passe dans « Agents de scan » – le type et la connexion sont proposés |
+
+- Un double-clic sur « supposition » ouvre une fenêtre pour confirmer ou corriger rapidement le type et le système.
+- Plusieurs hôtes à la fois : sélectionnez des lignes et utilisez « Modification groupée ».
+
+### Après l'ajout aux scans
+
+- Si le scan réussit, l'hôte renvoie aussitôt à l'élément créé à partir de lui (VM, serveur, équipement) et passe dans l'onglet « Dans l'inventaire ». Les ports et les affectations attribués auparavant sont transférés à cet élément.
+- L'encadré « Scan de cet hôte » dans les détails indique l'état du dernier scan. Avec le statut **« dernier scan avec remarques »**, le texte des remarques figure en dessous (p. ex. scan sans droits root), et le bouton **Journal du dernier scan** ouvre le déroulement complet dans « Agents de scan ».
+- La colonne **CVE** de la liste et la ligne « Vulnérabilités (CVE) » des détails montrent le statut de l'élément auquel appartient l'hôte – voir [Vulnérabilités (CVE)](help:podatnosci). Le scan du voisinage seul ne connaît pas les versions des logiciels, un hôte sans élément n'a donc pas de statut.
+
+## Un hôte déjà présent dans l'inventaire
+
+Lorsqu'un hôte découvert appartient à un élément qui a été scanné (SSH, Telnet, API, SNMP ou agent), les suppositions sont inutiles :
+
+- le système, le type, **le fabricant et le modèle** proviennent de l'élément et portent la mention « certain » avec la source (p. ex. « scan de l'équipement »),
+- ces données remplacent aussi une confirmation manuelle – c'est la réponse de l'équipement lui-même, actualisée à chaque scan,
+- un hôte sans nom reçoit le nom de l'élément.
+
+Le fabricant et le modèle s'affichent sous le type et le système dans la liste et sur la fiche de l'hôte. Le fabricant de la carte réseau (d'après l'adresse MAC) reste à côté de l'adresse MAC.
+
+## Même adresse MAC = même hôte
+
+Les entrées ayant la même adresse MAC sont un seul équipement sous plusieurs adresses IP : un routeur ou un serveur présent dans plusieurs réseaux, ou un hôte qui a reçu une nouvelle adresse par DHCP. La liste les signale par « même hôte ×N », et la fiche de l'hôte indique les autres adresses.
+
+- Si l'une de ces entrées est associée à un élément de l'inventaire, les autres y sont associées automatiquement.
+- Si aucune n'est associée et que l'une a un type et un système confirmés manuellement, les autres en héritent.
+
+Une adresse MAC n'est pas prise en compte lorsqu'elle ne prouve rien : adresses de passerelles virtuelles (VRRP, HSRP, GLBP), adresses de groupe, ainsi qu'une MAC sous laquelle plus de 8 adresses sont vues (routeur répondant pour d'autres adresses). La correspondance par MAC fonctionne au sein d'un même réseau – derrière un routeur, on voit la MAC du routeur, pas celle de l'hôte.
+
+## Fusionner les hôtes
+
+`Réseau → Fusionner les hôtes` réunit les entrées qui correspondent au même équipement et les fusionne en une seule.
+
+| Groupe | Quand il est créé | Évaluation |
+|---|---|---|
+| même adresse MAC | deux entrées ou plus avec la même MAC | certain |
+| même élément d'inventaire | entrées associées à un seul élément (routeur dans plusieurs réseaux, serveur à plusieurs cartes) | certain |
+| même nom d'hôte | même nom avec des MAC différentes | à vérifier – p. ex. plusieurs points d'accès portant le même nom sont des équipements différents |
+
+Comment fusionner :
+
+1. Dans un groupe, sélectionnez les entrées à fusionner et désignez l'entrée **principale** – son adresse IP reste l'adresse de l'hôte. Le système propose l'entrée associée à un élément, qui répond au ping et contient le plus de données.
+2. **Fusionner la sélection** fusionne le groupe ; **Fusionner tous les groupes certains** le fait pour tous les groupes évalués comme certains.
+
+Ce qu'il advient des données :
+
+- les champs vides de l'entrée principale (MAC, nom, description, fabricant, modèle, entreprise) sont complétés à partir des autres entrées ; un nom comme « localhost » cède la place à un vrai nom,
+- le système et le type proviennent de l'entrée la mieux renseignée par un scan : données certaines du scan de l'élément → scan approfondi → confirmation manuelle → supposition ; à rang égal, la description la plus complète l'emporte,
+- le résultat de scan approfondi le plus récent est conservé, les notes sont réunies, et le réglage « Scan approfondi » reste activé s'il l'était pour l'une des entrées,
+- les ports (sur leurs propres adresses), les observations des équipements, les affectations et les liaisons détectées sont transférés vers l'entrée principale,
+- sous chaque groupe, vous voyez à l'avance ce qui sera complété et à partir de quelle entrée.
+
+Les adresses des doublons supprimés deviennent des **adresses supplémentaires** de l'entrée principale : elles s'affichent dans la liste sous l'adresse IP et sur la fiche de l'hôte, et les scans suivants ne créent pas de nouvelles entrées pour elles. Le tableau « Déjà fusionnées » permet de **détacher** une adresse – elle revient comme entrée distincte lorsqu'un équipement la voit à nouveau. La fusion elle-même est irréversible : les données réunies restent dans l'entrée principale.
+
+Un groupe dont les entrées appartiennent à des éléments d'inventaire **différents** est signalé comme conflit et ne peut pas être fusionné tant que vous n'avez pas corrigé les liens.
+
+## Affectation à une entreprise et à un projet
+
+Un hôte inconnu mémorise son affectation ; lorsque vous créez un élément à partir de lui ou qu'un scan l'associe à un élément existant, l'affectation passe à cet élément. Un hôte déjà présent dans l'inventaire affiche les affectations de son élément.
+
+## Ports et points de vue
+
+L'onglet **Ports** de la fiche d'un élément et la liste `Applications → Ports et services détectés` affichent les ports avec l'information « vu depuis » : depuis le portail, depuis une sonde nommée, ou signalé par un agent sur l'hôte lui-même. Un même port peut être ouvert depuis un réseau et invisible depuis un autre.
+
+## Liaisons détectées
+
+Lorsqu'un équipement réseau voit l'adresse MAC d'un hôte, le système note par quel port et quel VLAN l'hôte est connecté. Les éléments connus sont ainsi affectés aux bons VLAN, des entrées automatiques apparaissent dans « Liaisons (câbles) », et la carte en couches dessine ces liaisons.

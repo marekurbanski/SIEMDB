@@ -13,7 +13,8 @@
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 
-$deny = function (string $message = 'Brak uprawnień do podglądu tego hasła.', int $code = 403): void {
+$deny = function (?string $message = null, int $code = 403): void {
+    $message ??= t('Brak uprawnień do podglądu tego hasła.');
     http_response_code($code);
     echo json_encode(['ok' => false, 'error' => $message], JSON_UNESCAPED_UNICODE);
 };
@@ -67,5 +68,5 @@ try {
     }
     echo json_encode(['ok' => true, 'secret' => secret_plain($stored)], JSON_UNESCAPED_UNICODE);
 } catch (Throwable $e) {
-    $deny($e->getMessage(), 500);
+    $deny(td($e->getMessage()), 500);
 }

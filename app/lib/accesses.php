@@ -95,9 +95,9 @@ function secret_mask(bool $hasSecret, string $url, bool $allowed): string
         return '<span class="text-muted">-</span>';
     }
     if (!$allowed) {
-        return '<span class="text-muted" title="Brak uprawnienia „Widzi hasła” dla tego elementu"><i class="fas fa-lock mr-1"></i>••••••••</span>';
+        return '<span class="text-muted" title="' . te('Brak uprawnienia „Widzi hasła” dla tego elementu') . '"><i class="fas fa-lock mr-1"></i>••••••••</span>';
     }
-    return '<span class="text-nowrap"><code class="js-secret" data-url="' . e($url) . '">••••••••</code> <button type="button" class="btn btn-xs btn-default js-secret-show"><i class="fas fa-eye mr-1"></i>Pokaż</button></span>';
+    return '<span class="text-nowrap"><code class="js-secret" data-url="' . e($url) . '">••••••••</code> <button type="button" class="btn btn-xs btn-default js-secret-show"><i class="fas fa-eye mr-1"></i>' . te('Pokaż') . '</button></span>';
 }
 
 function account_secret_mask(string $table, array $row): string
@@ -143,7 +143,7 @@ function access_save(string $type, int $id, array $post): void
         $fields['secret_enc'] = null;
     }
     if (!array_filter($fields, fn ($v) => $v !== null) && !$accessId) {
-        throw new RuntimeException('Podaj przynajmniej adres albo login.');
+        throw new RuntimeException(t('Podaj przynajmniej adres albo login.'));
     }
 
     $pdo = db();
@@ -188,16 +188,16 @@ function render_accesses_panel(string $type, int $id, array $row, bool $canEdit)
     ?>
     <div class="card card-outline card-warning" id="management">
         <div class="card-header">
-            <h3 class="card-title"><i class="fas fa-key mr-1"></i>Dostępy do zarządzania <span class="badge badge-light border"><?= count($accesses) ?></span></h3>
-            <div class="card-tools small text-muted"><i class="fas fa-lock mr-1"></i>hasła szyfrowane, widoczne po kliknięciu<?= $canSecrets ? '' : ' (nie masz uprawnienia „Widzi hasła”)' ?></div>
+            <h3 class="card-title"><i class="fas fa-key mr-1"></i><?= te('Dostępy do zarządzania') ?> <span class="badge badge-light border"><?= count($accesses) ?></span></h3>
+            <div class="card-tools small text-muted"><i class="fas fa-lock mr-1"></i><?= te('hasła szyfrowane, widoczne po kliknięciu') ?><?= $canSecrets ? '' : ' (' . te('nie masz uprawnienia „Widzi hasła”') . ')' ?></div>
         </div>
         <div class="card-body table-responsive p-0">
             <table class="table table-sm table-hover mb-0">
-                <thead><tr><th>Dostęp</th><th>Tryb</th><th>Adres</th><th>Login</th><th>Hasło</th><th>Uwagi</th><th class="text-right">Akcje</th></tr></thead>
+                <thead><tr><th><?= te('Dostęp') ?></th><th><?= te('Tryb') ?></th><th><?= te('Adres') ?></th><th><?= te('Login') ?></th><th><?= te('Hasło') ?></th><th><?= te('Uwagi') ?></th><th class="text-right"><?= te('Akcje') ?></th></tr></thead>
                 <tbody>
                 <?php foreach ($accesses as $access): ?>
                     <tr class="<?= $edit && (int) $edit['id'] === (int) $access['id'] ? 'table-warning' : '' ?>">
-                        <td><?= e((string) ($access['label'] ?: 'Dostęp')) ?></td>
+                        <td><?= e((string) ($access['label'] ?: t('Dostęp'))) ?></td>
                         <td><?= e($protocols[$access['protocol'] ?? ''] ?? '') ?></td>
                         <td>
                             <?php if (!empty($access['url'])): ?>
@@ -205,19 +205,19 @@ function render_accesses_panel(string $type, int $id, array $row, bool $canEdit)
                             <?php endif; ?>
                             <?= $access['port'] ? '<span class="text-muted">port ' . (int) $access['port'] . '</span>' : '' ?>
                         </td>
-                        <td><?= $access['login'] ? '<code class="js-copy" title="Kliknij, aby skopiować">' . e($access['login']) . '</code>' : '' ?></td>
+                        <td><?= $access['login'] ? '<code class="js-copy" title="' . te('Kliknij, aby skopiować') . '">' . e($access['login']) . '</code>' : '' ?></td>
                         <td><?= secret_mask(!empty($access['secret_enc']), 'index.php?page=secret&kind=access&id=' . (int) $access['id'], $canSecrets) ?></td>
                         <td class="small text-muted text-wrap"><?= e((string) $access['notes']) ?></td>
                         <td class="text-right text-nowrap">
                             <?php if ($canEdit): ?>
                                 <a class="btn btn-xs btn-default" href="<?= e($base . '&action=edit&access_edit=' . (int) $access['id']) ?>#management"><i class="fas fa-edit"></i></a>
-                                <a class="btn btn-xs btn-danger" href="<?= e($base . '&action=access_delete&access_id=' . (int) $access['id']) ?>" onclick="return confirm('Usunąć ten dostęp?')"><i class="fas fa-trash"></i></a>
+                                <a class="btn btn-xs btn-danger" href="<?= e($base . '&action=access_delete&access_id=' . (int) $access['id']) ?>" onclick="return confirm(<?= tj('Usunąć ten dostęp?') ?>)"><i class="fas fa-trash"></i></a>
                             <?php endif; ?>
                         </td>
                     </tr>
                 <?php endforeach; ?>
                 <?php if (!$accesses): ?>
-                    <tr><td colspan="7" class="text-muted">Brak dostępów. Dodaj poniżej (np. iDRAC, panel WWW, SSH, API). Loginy i hasła wpisane w <a href="index.php?page=agents">Agentach skanujących</a> służą tylko do skanowania i tutaj się nie pojawiają.</td></tr>
+                    <tr><td colspan="7" class="text-muted"><?= te('Brak dostępów. Dodaj poniżej (np. iDRAC, panel WWW, SSH, API). Loginy i hasła wpisane w') ?> <a href="index.php?page=agents"><?= te('Agentach skanujących') ?></a> <?= te('służą tylko do skanowania i tutaj się nie pojawiają.') ?></td></tr>
                 <?php endif; ?>
                 </tbody>
             </table>
@@ -227,24 +227,24 @@ function render_accesses_panel(string $type, int $id, array $row, bool $canEdit)
             <form method="post" action="<?= e($base . '&action=access_save') ?>" autocomplete="off">
                 <input type="hidden" name="access_id" value="<?= (int) ($edit['id'] ?? 0) ?>">
                 <div class="form-row">
-                    <div class="form-group col-md-2 mb-2"><label class="small mb-1">Nazwa dostępu</label><input class="form-control form-control-sm" name="label" value="<?= e((string) ($edit['label'] ?? '')) ?>" placeholder="np. iDRAC, API, SSH root"></div>
-                    <div class="form-group col-md-2 mb-2"><label class="small mb-1">Tryb</label>
+                    <div class="form-group col-md-2 mb-2"><label class="small mb-1"><?= te('Nazwa dostępu') ?></label><input class="form-control form-control-sm" name="label" value="<?= e((string) ($edit['label'] ?? '')) ?>" placeholder="<?= te('np. iDRAC, API, SSH root') ?>"></div>
+                    <div class="form-group col-md-2 mb-2"><label class="small mb-1"><?= te('Tryb') ?></label>
                         <select class="form-control form-control-sm" name="protocol">
                             <option value="">-</option>
                             <?php foreach ($protocols as $key => $label): ?><option value="<?= e($key) ?>" <?= ($edit['protocol'] ?? '') === $key ? 'selected' : '' ?>><?= e($label) ?></option><?php endforeach; ?>
                         </select>
                     </div>
-                    <div class="form-group col-md-3 mb-2"><label class="small mb-1">Adres (URL albo host)</label><input class="form-control form-control-sm" name="url" value="<?= e((string) ($edit['url'] ?? '')) ?>" placeholder="<?= e($suggest) ?>"></div>
-                    <div class="form-group col-md-1 mb-2"><label class="small mb-1">Port</label><input class="form-control form-control-sm" type="number" min="1" max="65535" name="port" value="<?= e((string) ($edit['port'] ?? '')) ?>"></div>
-                    <div class="form-group col-md-2 mb-2"><label class="small mb-1">Login</label><input class="form-control form-control-sm" name="login" value="<?= e((string) ($edit['login'] ?? '')) ?>" autocomplete="off"></div>
-                    <div class="form-group col-md-2 mb-2"><label class="small mb-1">Hasło</label><input class="form-control form-control-sm" type="password" name="password" autocomplete="new-password" placeholder="<?= $edit && !empty($edit['secret_enc']) ? 'bez zmian' : '' ?>"></div>
+                    <div class="form-group col-md-3 mb-2"><label class="small mb-1"><?= te('Adres (URL albo host)') ?></label><input class="form-control form-control-sm" name="url" value="<?= e((string) ($edit['url'] ?? '')) ?>" placeholder="<?= e($suggest) ?>"></div>
+                    <div class="form-group col-md-1 mb-2"><label class="small mb-1"><?= te('Port') ?></label><input class="form-control form-control-sm" type="number" min="1" max="65535" name="port" value="<?= e((string) ($edit['port'] ?? '')) ?>"></div>
+                    <div class="form-group col-md-2 mb-2"><label class="small mb-1"><?= te('Login') ?></label><input class="form-control form-control-sm" name="login" value="<?= e((string) ($edit['login'] ?? '')) ?>" autocomplete="off"></div>
+                    <div class="form-group col-md-2 mb-2"><label class="small mb-1"><?= te('Hasło') ?></label><input class="form-control form-control-sm" type="password" name="password" autocomplete="new-password" placeholder="<?= $edit && !empty($edit['secret_enc']) ? te('bez zmian') : '' ?>"></div>
                 </div>
                 <div class="form-row align-items-center">
-                    <div class="col-md-8"><input class="form-control form-control-sm" name="notes" value="<?= e((string) ($edit['notes'] ?? '')) ?>" placeholder="Uwagi (np. tylko z sieci MGMT, konto tylko do odczytu)"></div>
+                    <div class="col-md-8"><input class="form-control form-control-sm" name="notes" value="<?= e((string) ($edit['notes'] ?? '')) ?>" placeholder="<?= te('Uwagi (np. tylko z sieci MGMT, konto tylko do odczytu)') ?>"></div>
                     <div class="col-md-4 text-right">
-                        <?php if ($edit && !empty($edit['secret_enc'])): ?><label class="small mb-0 mr-2"><input type="checkbox" name="clear_password" value="1"> usuń hasło</label><?php endif; ?>
-                        <?php if ($edit): ?><a class="btn btn-sm btn-default" href="<?= e($base . '&action=edit') ?>#management">Anuluj</a><?php endif; ?>
-                        <button class="btn btn-sm btn-primary"><i class="fas fa-<?= $edit ? 'save' : 'plus' ?> mr-1"></i><?= $edit ? 'Zapisz dostęp' : 'Dodaj dostęp' ?></button>
+                        <?php if ($edit && !empty($edit['secret_enc'])): ?><label class="small mb-0 mr-2"><input type="checkbox" name="clear_password" value="1"> <?= te('usuń hasło') ?></label><?php endif; ?>
+                        <?php if ($edit): ?><a class="btn btn-sm btn-default" href="<?= e($base . '&action=edit') ?>#management"><?= te('Anuluj') ?></a><?php endif; ?>
+                        <button class="btn btn-sm btn-primary"><i class="fas fa-<?= $edit ? 'save' : 'plus' ?> mr-1"></i><?= $edit ? te('Zapisz dostęp') : te('Dodaj dostęp') ?></button>
                     </div>
                 </div>
             </form>

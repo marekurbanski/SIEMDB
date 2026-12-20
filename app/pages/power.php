@@ -33,18 +33,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $back = $return !== '' ? $return : 'index.php?page=power';
 
     if (!hash_equals($csrf, (string) ($_POST['csrf'] ?? ''))) {
-        power_flash('danger', 'Formularz wygasł - odśwież stronę elementu i spróbuj ponownie. Nic nie wykonano.');
+        power_flash('danger', t('Formularz wygasł - odśwież stronę elementu i spróbuj ponownie. Nic nie wykonano.'));
         redirect($back);
     }
     if (!isset(power_entity_types()[$type]) || $id <= 0 || !isset(power_action_catalog()[$action])) {
-        power_flash('danger', 'Nieprawidłowe żądanie akcji. Nic nie wykonano.');
+        power_flash('danger', t('Nieprawidłowe żądanie akcji. Nic nie wykonano.'));
         redirect($back);
     }
 
     $result = power_execute($type, $id, $action, $_POST['confirm_name'] ?? null, !empty($_POST['dry_run']));
     $class = ['ok' => 'success', 'dry_run' => 'info', 'denied' => 'warning', 'error' => 'danger'][$result['status']] ?? 'danger';
-    $prefix = ['ok' => 'Wykonano', 'dry_run' => 'Tryb próbny', 'denied' => 'Odmowa', 'error' => 'Błąd'][$result['status']] ?? 'Błąd';
-    power_flash($class, $prefix . ' - ' . power_action_label($action) . ': ' . $result['message']);
+    $prefix = ['ok' => t('Wykonano'), 'dry_run' => t('Tryb próbny'), 'denied' => t('Odmowa'), 'error' => t('Błąd')][$result['status']] ?? t('Błąd');
+    power_flash($class, $prefix . ' - ' . power_action_label($action) . ': ' . td($result['message']));
 
     // Po prawdziwej albo próbnej akcji pokazujemy wpis w dzienniku; po błędzie formularza wracamy do elementu.
     redirect($result['log_id'] ? 'index.php?page=power&entry=' . (int) $result['log_id'] . ($return !== '' ? '&return=' . rawurlencode($return) : '') : $back);
@@ -60,7 +60,7 @@ if (!empty($_SESSION['power_flash'])) {
 }
 
 $types = power_entity_types();
-$statuses = ['ok' => ['success', 'wykonano'], 'error' => ['danger', 'błąd'], 'dry_run' => ['info', 'tryb próbny'], 'denied' => ['warning', 'odmowa']];
+$statuses = ['ok' => ['success', t('wykonano')], 'error' => ['danger', t('błąd')], 'dry_run' => ['info', t('tryb próbny')], 'denied' => ['warning', t('odmowa')]];
 $seeAll = user_has('power') || user_has('manage_users');
 
 $where = [];
@@ -107,59 +107,58 @@ ob_start();
 ?>
 <?= $message ?>
 <?php if ($return !== ''): ?>
-    <p><a class="btn btn-sm btn-default" href="<?= e($return) ?>"><i class="fas fa-chevron-left mr-1"></i>Wróć do elementu</a></p>
+    <p><a class="btn btn-sm btn-default" href="<?= e($return) ?>"><i class="fas fa-chevron-left mr-1"></i><?= te('Wróć do elementu') ?></a></p>
 <?php endif; ?>
 
 <?php if (!power_enabled()): ?>
     <div class="callout callout-warning">
-        <h6><i class="fas fa-flask mr-1"></i>Akcje zasilania działają w trybie próbnym</h6>
-        <p class="mb-0">Przyciski pokazują i zapisują w dzienniku polecenie, które zostałoby wysłane, ale <strong>niczego nie wykonują</strong> na urządzeniach.
-            Żeby włączyć prawdziwe wykonanie, dopisz w pliku <code>.env</code> na serwerze <code>SYSMON_POWER_ENABLED=1</code> i uruchom <code>./run.sh</code>.</p>
+        <h6><i class="fas fa-flask mr-1"></i><?= te('Akcje zasilania działają w trybie próbnym') ?></h6>
+        <p class="mb-0"><?= th('Przyciski pokazują i zapisują w dzienniku polecenie, które zostałoby wysłane, ale <strong>niczego nie wykonują</strong> na urządzeniach. Żeby włączyć prawdziwe wykonanie, dopisz w pliku <code>.env</code> na serwerze <code>SYSMON_POWER_ENABLED=1</code> i uruchom <code>./run.sh</code>.') ?></p>
     </div>
 <?php endif; ?>
 
 <div class="card">
     <div class="card-header">
-        <h3 class="card-title"><i class="fas fa-history mr-1"></i>Dziennik akcji zasilania<?= $seeAll ? '' : ' (Twoje akcje)' ?></h3>
+        <h3 class="card-title"><i class="fas fa-history mr-1"></i><?= te('Dziennik akcji zasilania') ?><?= $seeAll ? '' : ' (' . te('Twoje akcje') . ')' ?></h3>
     </div>
     <div class="card-body">
         <form method="get" class="form-row align-items-end mb-3">
             <input type="hidden" name="page" value="power">
             <div class="col-auto">
-                <label class="small mb-1">Wynik</label>
+                <label class="small mb-1"><?= te('Wynik') ?></label>
                 <select class="form-control form-control-sm" name="status">
-                    <option value="">wszystkie</option>
+                    <option value=""><?= te('wszystkie') ?></option>
                     <?php foreach ($statuses as $key => [, $label]): ?><option value="<?= e($key) ?>" <?= $fStatus === $key ? 'selected' : '' ?>><?= e($label) ?></option><?php endforeach; ?>
                 </select>
             </div>
             <div class="col-auto">
-                <label class="small mb-1">Rodzaj elementu</label>
+                <label class="small mb-1"><?= te('Rodzaj elementu') ?></label>
                 <select class="form-control form-control-sm" name="entity_type">
-                    <option value="">wszystkie</option>
+                    <option value=""><?= te('wszystkie') ?></option>
                     <?php foreach ($types as $key => [, $label]): ?><option value="<?= e($key) ?>" <?= $fType === $key ? 'selected' : '' ?>><?= e($label) ?></option><?php endforeach; ?>
                 </select>
             </div>
             <div class="col-auto">
-                <label class="small mb-1">Akcja</label>
+                <label class="small mb-1"><?= te('Akcja') ?></label>
                 <select class="form-control form-control-sm" name="action_key">
-                    <option value="">wszystkie</option>
+                    <option value=""><?= te('wszystkie') ?></option>
                     <?php foreach (power_action_catalog() as $key => $def): ?><option value="<?= e($key) ?>" <?= $fAction === $key ? 'selected' : '' ?>><?= e($def['label']) ?></option><?php endforeach; ?>
                 </select>
             </div>
             <div class="col-auto">
-                <label class="small mb-1">Szukaj</label>
-                <input class="form-control form-control-sm" type="search" name="q" value="<?= e($fText) ?>" placeholder="element, użytkownik, komunikat">
+                <label class="small mb-1"><?= te('Szukaj') ?></label>
+                <input class="form-control form-control-sm" type="search" name="q" value="<?= e($fText) ?>" placeholder="<?= te('element, użytkownik, komunikat') ?>">
             </div>
             <?php if (isset($types[$fType]) && !empty($_GET['entity_id'])): ?><input type="hidden" name="entity_id" value="<?= (int) $_GET['entity_id'] ?>"><?php endif; ?>
             <div class="col-auto">
-                <button class="btn btn-sm btn-primary"><i class="fas fa-filter mr-1"></i>Filtruj</button>
-                <a class="btn btn-sm btn-default" href="index.php?page=power">Wyczyść</a>
+                <button class="btn btn-sm btn-primary"><i class="fas fa-filter mr-1"></i><?= te('Filtruj') ?></button>
+                <a class="btn btn-sm btn-default" href="index.php?page=power"><?= te('Wyczyść') ?></a>
             </div>
         </form>
 
         <div class="table-responsive">
-            <table class="table table-sm table-hover mb-0 power-log sysmon-data-table" data-view="action-log" data-title="Dziennik akcji">
-                <thead><tr><th>Czas</th><th>Użytkownik</th><th>Element</th><th>Akcja</th><th>Wynik</th><th>Polecenie</th><th>Komunikat</th><th>IP</th></tr></thead>
+            <table class="table table-sm table-hover mb-0 power-log sysmon-data-table" data-view="action-log" data-title="<?= te('Dziennik akcji') ?>">
+                <thead><tr><th><?= te('Czas') ?></th><th><?= te('Użytkownik') ?></th><th><?= te('Element') ?></th><th><?= te('Akcja') ?></th><th><?= te('Wynik') ?></th><th><?= te('Polecenie') ?></th><th><?= te('Komunikat') ?></th><th>IP</th></tr></thead>
                 <tbody>
                 <?php foreach ($rows as $row): ?>
                     <?php [$badgeClass, $badgeLabel] = $statuses[$row['status']] ?? ['secondary', $row['status']]; ?>
@@ -173,11 +172,11 @@ ob_start();
                         <td class="text-nowrap"><?= e(power_action_label((string) $row['action'])) ?></td>
                         <td><span class="badge badge-<?= e($badgeClass) ?>"><?= e($badgeLabel) ?></span></td>
                         <td><code class="text-wrap"><?= e((string) $row['command_summary']) ?></code></td>
-                        <td class="text-wrap"><?= e((string) $row['message']) ?></td>
+                        <td class="text-wrap"><?= e(td((string) $row['message'])) ?></td>
                         <td class="text-nowrap text-muted small"><?= e((string) $row['ip']) ?></td>
                     </tr>
                 <?php endforeach; ?>
-                <?php if (!$rows): ?><tr><td colspan="8" class="text-muted">Brak wpisów. Akcje zasilania uruchamia się przyciskami w nagłówku strony wirtualizatora, maszyny VM, serwera albo urządzenia sieciowego.</td></tr><?php endif; ?>
+                <?php if (!$rows): ?><tr><td colspan="8" class="text-muted"><?= te('Brak wpisów. Akcje zasilania uruchamia się przyciskami w nagłówku strony wirtualizatora, maszyny VM, serwera albo urządzenia sieciowego.') ?></td></tr><?php endif; ?>
                 </tbody>
             </table>
         </div>
@@ -185,4 +184,4 @@ ob_start();
 </div>
 <?php
 layout_add_style('assets/power.css?v=1');
-render_layout('Dziennik akcji', ob_get_clean(), 'power');
+render_layout(t('Dziennik akcji'), ob_get_clean(), 'power');

@@ -52,7 +52,7 @@ $payload = [
     'states' => [$s['up'], $s['down'], $s['paused'], $s['off'], $s['none']],
     'typeLabels' => $typeLabels,
     'typeUp' => $typeUp, 'typeDown' => $typeDown, 'typePaused' => $typePaused, 'typeOff' => $typeOff, 'typeNone' => $typeNone,
-    'sevLabels' => array_keys($sev),
+    'sevLabels' => array_map('t', array_keys($sev)),
     'sevValues' => array_values($sev),
     'netLabels' => array_map(fn ($n) => $n['name'], $d['networks_top']),
     'netValues' => array_map(fn ($n) => $n['addrs'], $d['networks_top']),
@@ -60,30 +60,30 @@ $payload = [
 
 $wrap = '<div class="noc-wrap">
   <div class="d-flex justify-content-between align-items-center mb-2">
-    <div class="small text-muted">Stan na: ' . e($d['generated']) . ' · odświeżanie co minutę w tle</div>
-    <div class="small text-muted"><i class="fas fa-sync-alt mr-1"></i>automatycznie</div>
+    <div class="small text-muted">' . te('Stan na') . ': ' . e($d['generated']) . ' · ' . te('odświeżanie co minutę w tle') . '</div>
+    <div class="small text-muted"><i class="fas fa-sync-alt mr-1"></i>' . te('automatycznie') . '</div>
   </div>
   <div class="noc-tiles">'
-    . $tile('Urządzenia razem', (string) $d['devices_total'], $s['up'] . ' działa · ' . $s['down'] . ' nie odpowiada · ' . $s['off'] . ' VM wyłączonych', 'info')
-    . $tile('Działa', $pct . '%', $s['up'] . ' z ' . $expected . ' (bez wyłączonych VM)', 'up')
-    . $tile('Nie odpowiadają', (string) $d['down_count'], 'urządzeń w tym momencie', $d['down_count'] > 0 ? 'down' : 'up')
-    . $tile('CVE krytyczne i wysokie', (string) $critHigh, $sev['CRITICAL'] . ' krytycznych · ' . $sev['HIGH'] . ' wysokich', $critHigh > 0 ? 'down' : 'up')
-    . $tile('CVE w KEV (aktywnie wykorzystywane)', (string) $d['cve_kev'], 'wpisy na liście CISA KEV', $d['cve_kev'] > 0 ? 'warn' : 'up')
-    . $tile('Sieci', (string) $d['networks_total'], $d['addresses_total'] . ' adresów · ' . $d['vlans_total'] . ' VLANów', 'info')
-    . '</div>
+     . $tile(t('Urządzenia razem'), (string) $d['devices_total'], $s['up'] . ' ' . t('działa') . ' · ' . $s['down'] . ' ' . t('nie odpowiada') . ' · ' . $s['off'] . ' ' . t('VM wyłączonych'), 'info')
+     . $tile(t('Działa'), $pct . '%', $s['up'] . ' ' . t('z {expected} (bez wyłączonych VM)', ['expected' => $expected]), 'up')
+     . $tile(t('Nie odpowiadają'), (string) $d['down_count'], t('urządzeń w tym momencie'), $d['down_count'] > 0 ? 'down' : 'up')
+     . $tile(t('CVE krytyczne i wysokie'), (string) $critHigh, $sev['CRITICAL'] . ' ' . t('krytycznych') . ' · ' . $sev['HIGH'] . ' ' . t('wysokich'), $critHigh > 0 ? 'down' : 'up')
+     . $tile(t('CVE w KEV (aktywnie wykorzystywane)'), (string) $d['cve_kev'], t('wpisy na liście CISA KEV'), $d['cve_kev'] > 0 ? 'warn' : 'up')
+     . $tile(t('Sieci'), (string) $d['networks_total'], $d['addresses_total'] . ' ' . t('adresów') . ' · ' . $d['vlans_total'] . ' ' . t('VLANów'), 'info')
+     . '</div>
   <div class="noc-grid">
-    <div class="noc-card noc-span-3"><h3>Stan urządzeń</h3><div class="noc-chart"><canvas id="noc-state"></canvas></div></div>
-    <div class="noc-card noc-span-5"><h3>Stan wg rodzaju</h3><div class="noc-chart"><canvas id="noc-type"></canvas></div></div>
-    <div class="noc-card noc-span-4"><h3>Zagrożenia CVE wg wagi</h3><div class="noc-chart"><canvas id="noc-cve"></canvas></div></div>
-    <div class="noc-card noc-span-4"><h3>Nie odpowiadają (' . (int) $d['down_count'] . ')</h3>'
-    . ($downRows !== '' ? '<ul class="noc-list">' . $downRows . '</ul>' : '<div class="text-muted">Wszystko odpowiada.</div>') . '</div>
-    <div class="noc-card noc-span-4"><h3>Najwięcej alertów CVE (urządzenia)</h3>'
-    . ($cveRows !== '' ? '<table class="table table-sm mb-0"><tbody>' . $cveRows . '</tbody></table>' : '<div class="text-muted">Brak alertów.</div>') . '</div>
-    <div class="noc-card noc-span-4"><h3>Najczęściej występujące CVE</h3>'
-    . ($freqRows !== '' ? '<table class="table table-sm mb-0"><thead><tr><th>CVE</th><th>Waga</th><th class="text-right">Urządzeń</th></tr></thead><tbody>' . $freqRows . '</tbody></table>' : '<div class="text-muted">Brak trafień CVE.</div>') . '</div>
-    <div class="noc-card noc-span-8"><h3>Adresy w sieciach (największe)</h3><div class="noc-chart"><canvas id="noc-net"></canvas></div></div>
-    <div class="noc-card noc-span-4"><h3>Sieci</h3>'
-    . ($netRows !== '' ? '<table class="table table-sm mb-0"><thead><tr><th>Nazwa</th><th>CIDR</th><th class="text-right">Adresy</th></tr></thead><tbody>' . $netRows . '</tbody></table>' : '<div class="text-muted">Brak sieci.</div>') . '</div>
+    <div class="noc-card noc-span-3"><h3>' . te('Stan urządzeń') . '</h3><div class="noc-chart"><canvas id="noc-state"></canvas></div></div>
+    <div class="noc-card noc-span-5"><h3>' . te('Stan wg rodzaju') . '</h3><div class="noc-chart"><canvas id="noc-type"></canvas></div></div>
+    <div class="noc-card noc-span-4"><h3>' . te('Zagrożenia CVE wg wagi') . '</h3><div class="noc-chart"><canvas id="noc-cve"></canvas></div></div>
+    <div class="noc-card noc-span-4"><h3>' . te('Nie odpowiadają') . ' (' . (int) $d['down_count'] . ')</h3>'
+     . ($downRows !== '' ? '<ul class="noc-list">' . $downRows . '</ul>' : '<div class="text-muted">' . te('Wszystko odpowiada.') . '</div>') . '</div>
+    <div class="noc-card noc-span-4"><h3>' . te('Najwięcej alertów CVE (urządzenia)') . '</h3>'
+     . ($cveRows !== '' ? '<table class="table table-sm mb-0"><tbody>' . $cveRows . '</tbody></table>' : '<div class="text-muted">' . te('Brak alertów.') . '</div>') . '</div>
+    <div class="noc-card noc-span-4"><h3>' . te('Najczęściej występujące CVE') . '</h3>'
+     . ($freqRows !== '' ? '<table class="table table-sm mb-0"><thead><tr><th>CVE</th><th>Waga</th><th class="text-right">' . te('Urządzeń') . '</th></tr></thead><tbody>' . $freqRows . '</tbody></table>' : '<div class="text-muted">' . te('Brak trafień CVE.') . '</div>') . '</div>
+    <div class="noc-card noc-span-8"><h3>' . te('Adresy w sieciach (największe)') . '</h3><div class="noc-chart"><canvas id="noc-net"></canvas></div></div>
+    <div class="noc-card noc-span-4"><h3>' . te('Sieci') . '</h3>'
+     . ($netRows !== '' ? '<table class="table table-sm mb-0"><thead><tr><th>' . te('Nazwa') . '</th><th>CIDR</th><th class="text-right">' . te('Adresy') . '</th></tr></thead><tbody>' . $netRows . '</tbody></table>' : '<div class="text-muted">' . te('Brak sieci.') . '</div>') . '</div>
   </div>
 </div>';
 
@@ -127,20 +127,20 @@ window.NOC = ' . json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | J
     charts.forEach(function (id) { var c = Chart.getChart(document.getElementById(id)); if (c) { c.destroy(); } });
     var N = window.NOC;
     function bar(id, cfg) { var el = document.getElementById(id); if (el) { new Chart(el, cfg); } }
-    bar("noc-state", { type: "doughnut", data: { labels: ["działa", "nie odpowiada", "wstrzymana", "wyłączona (VM)", "brak danych"],
+    bar("noc-state", { type: "doughnut", data: { labels: [' . json_encode(t('działa'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . ', ' . json_encode(t('nie odpowiada'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . ', ' . json_encode(t('wstrzymana'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . ', ' . json_encode(t('wyłączona (VM)'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . ', ' . json_encode(t('brak danych'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . '],
       datasets: [{ data: N.states, backgroundColor: ["#28a745", "#dc3545", "#ffc107", "#6c8ebf", "#adb5bd"] }] },
       options: { maintainAspectRatio: false, animation: false, plugins: { legend: { position: "bottom" } } } });
     bar("noc-type", { type: "bar", data: { labels: N.typeLabels, datasets: [
-        { label: "działa", data: N.typeUp, backgroundColor: "#28a745" },
-        { label: "nie odpowiada", data: N.typeDown, backgroundColor: "#dc3545" },
-        { label: "wstrzymana", data: N.typePaused, backgroundColor: "#ffc107" },
-        { label: "wyłączona (VM)", data: N.typeOff, backgroundColor: "#6c8ebf" },
-        { label: "brak danych", data: N.typeNone, backgroundColor: "#adb5bd" }] },
+        { label: ' . json_encode(t('działa'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . ', data: N.typeUp, backgroundColor: "#28a745" },
+        { label: ' . json_encode(t('nie odpowiada'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . ', data: N.typeDown, backgroundColor: "#dc3545" },
+        { label: ' . json_encode(t('wstrzymana'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . ', data: N.typePaused, backgroundColor: "#ffc107" },
+        { label: ' . json_encode(t('wyłączona (VM)'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . ', data: N.typeOff, backgroundColor: "#6c8ebf" },
+        { label: ' . json_encode(t('brak danych'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . ', data: N.typeNone, backgroundColor: "#adb5bd" }] },
       options: { maintainAspectRatio: false, animation: false, scales: { x: { stacked: true, grid: grid }, y: { stacked: true, grid: grid } }, plugins: { legend: { position: "bottom" } } } });
-    bar("noc-cve", { type: "bar", data: { labels: N.sevLabels, datasets: [{ label: "trafienia", data: N.sevValues,
+    bar("noc-cve", { type: "bar", data: { labels: N.sevLabels, datasets: [{ label: ' . json_encode(t('trafienia'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . ', data: N.sevValues,
         backgroundColor: ["#7b1fa2", "#dc3545", "#fd7e14", "#ffc107", "#adb5bd"] }] },
       options: { maintainAspectRatio: false, animation: false, indexAxis: "y", scales: { x: { grid: grid } }, plugins: { legend: { display: false } } } });
-    bar("noc-net", { type: "bar", data: { labels: N.netLabels, datasets: [{ label: "adresy", data: N.netValues, backgroundColor: "#17a2b8" }] },
+    bar("noc-net", { type: "bar", data: { labels: N.netLabels, datasets: [{ label: ' . json_encode(t('adresy'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . ', data: N.netValues, backgroundColor: "#17a2b8" }] },
       options: { maintainAspectRatio: false, animation: false, indexAxis: "y", scales: { x: { grid: grid } }, plugins: { legend: { display: false } } } });
   }
   function refresh() {
@@ -160,4 +160,4 @@ window.NOC = ' . json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | J
 })();
 </script>';
 
-render_layout('Monitor', $html, 'noc');
+render_layout(t('Monitor'), $html, 'noc');

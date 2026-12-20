@@ -13,18 +13,18 @@ function device_component_types(): array
     return [
         'cpu' => 'CPU',
         'ram' => 'RAM',
-        'disk' => 'Dysk',
-        'raid' => 'Kontroler RAID / HBA',
-        'nic' => 'Karta sieciowa',
-        'transceiver' => 'Wkładka SFP / optyka',
-        'sim' => 'Karta SIM',
-        'gpu' => 'Karta graficzna',
-        'psu' => 'Zasilacz',
-        'fan' => 'Wentylator',
-        'module' => 'Moduł / karta',
-        'sensor' => 'Czujnik (temperatura, napięcie)',
-        'chassis' => 'Obudowa / płyta',
-        'other' => 'Inny',
+        'disk' => t('Dysk'),
+        'raid' => t('Kontroler RAID / HBA'),
+        'nic' => t('Karta sieciowa'),
+        'transceiver' => t('Wkładka SFP / optyka'),
+        'sim' => t('Karta SIM'),
+        'gpu' => t('Karta graficzna'),
+        'psu' => t('Zasilacz'),
+        'fan' => t('Wentylator'),
+        'module' => t('Moduł / karta'),
+        'sensor' => t('Czujnik (temperatura, napięcie)'),
+        'chassis' => t('Obudowa / płyta'),
+        'other' => t('Inny'),
     ];
 }
 
@@ -289,13 +289,14 @@ function device_components_render(string $ownerCol, int $ownerId): string
     $stmt->execute([$ownerId]);
     $rows = $stmt->fetchAll();
     if (!$rows) {
-        return '<p class="text-muted small mb-0">Brak komponentów. Pojawią się po następnym skanie (SSH) albo dodaj je ręcznie w menu „Komponenty urządzeń”.</p>';
+        return '<p class="text-muted small mb-0">' . te('Brak komponentów. Pojawią się po następnym skanie (SSH) albo dodaj je ręcznie w menu „Komponenty urządzeń”.') . '</p>';
     }
     $vlanMap = $ownerCol === 'network_device_id' ? netdev_interface_vlans($ownerId) : [];
     $types = device_component_types();
+    $ownerType = $ownerCol === 'network_device_id' ? 'network_devices' : 'physical_servers';
     $html = '<div class="table-responsive"><table class="table table-sm table-striped mb-0"><thead><tr>'
-        . '<th>Typ</th><th>Nazwa</th><th>Model / PID</th><th>Serial</th><th>Gniazdo / port</th><th>Parametry</th><th>Temp. °C</th><th>Stan</th><th>Źródło</th><th>Ostatnio widziano</th>'
-        . '</tr></thead><tbody>';
+         . '<th>' . te('Typ') . '</th><th>' . te('Nazwa') . '</th><th>Model / PID</th><th>Serial</th><th>' . te('Gniazdo / port') . '</th><th>' . te('Parametry') . '</th><th>Temp. °C</th><th>' . te('Stan') . '</th><th>' . te('Źródło') . '</th><th>' . te('Ostatnio widziano') . '</th>'
+         . '</tr></thead><tbody>';
     foreach ($rows as $r) {
         $shown = $r['custom_name'] !== null && $r['custom_name'] !== '' ? $r['custom_name'] : $r['name'];
         $html .= '<tr>'
@@ -305,9 +306,9 @@ function device_components_render(string $ownerCol, int $ownerId): string
             . '<td><code>' . e((string) $r['serial_number']) . '</code></td>'
             . '<td>' . e((string) ($r['interface_name'] ?: $r['slot'])) . device_components_vlan_hint($vlanMap, (string) $r['interface_name']) . '</td>'
             . '<td>' . e((string) $r['capacity']) . '</td>'
-            . '<td>' . ($r['temperature_c'] !== null ? e(rtrim(rtrim((string) $r['temperature_c'], '0'), '.')) : '') . '</td>'
-            . '<td>' . e((string) $r['status']) . '</td>'
-            . '<td>' . ($r['source'] === 'scan' ? '<span class="badge badge-info">skan</span>' : '<span class="badge badge-secondary">ręcznie</span>') . '</td>'
+            . '<td>' . ($r['temperature_c'] !== null ? e(rtrim(rtrim((string) $r['temperature_c'], '0'), '.')) . ' ' . monitor_bell($ownerType, $ownerId, 'c:' . $r['id'] . ':temp') : '') . '</td>'
+            . '<td>' . e((string) $r['status']) . ' ' . monitor_bell($ownerType, $ownerId, 'c:' . $r['id'] . ':status') . '</td>'
+            . '<td>' . ($r['source'] === 'scan' ? '<span class="badge badge-info">' . te('skan') . '</span>' : '<span class="badge badge-secondary">' . te('ręcznie') . '</span>') . '</td>'
             . '<td class="small text-nowrap">' . e((string) $r['last_seen_at']) . '</td>'
             . '</tr>';
     }

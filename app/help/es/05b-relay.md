@@ -1,0 +1,116 @@
+# Agente relay
+
+<!-- grupa: Agentes | opis: Un agente en Docker en otra red: túnel SSH al portal, escaneos, trabajos y consola a los dispositivos que hay detrás. Dos modos: servidor y cliente. -->
+
+Un agente relay es un contenedor Docker que se instala en una red que el portal no ve. Mantiene un **túnel SSH permanente** con el portal y:
+
+- **escanea** su propia red y sus dispositivos, y envía los resultados al portal por la API a través de este túnel,
+- es un **salto**: la consola SSH/Telnet del portal va por el túnel hasta el agente y, desde él, al dispositivo.
+
+Los agentes no se comunican entre sí: cada uno está conectado solo al portal.
+
+## Dos modos
+
+| Modo | Quién establece el túnel | Qué abrir en el firewall |
+|---|---|---|
+| **Servidor** | el portal se conecta al agente | el puerto del agente (se elige al descargarlo, p. ej. 443 o 9443) |
+| **Cliente** | el agente se conecta al portal | el puerto del túnel del portal (`SYSMON_TUNNEL_PORT` en el `.env` del portal, 2222 de forma predeterminada) |
+
+El puerto del túnel del portal es distinto del puerto de la página web. Una vez establecido el túnel, ambos modos funcionan igual.
+Por el puerto elegido va el protocolo SSH, aunque sea el 443: un firewall que inspeccione el contenido del tráfico puede bloquearlo.
+
+## Descarga e inicio
+
+1. **Configuración → Agentes → Agente relay → Descargar agente**: nombre, modo y dirección. En el modo servidor puede indicar la dirección del agente más tarde en la tabla, como `IP:puerto`.
+   En el modo cliente indique la dirección del portal **tal como se ve desde la red del agente**.
+2. Opcionalmente, indique las **redes para las que se puede abrir la consola a través del agente**. Campo vacío = todas las que ve el agente.
+3. Descomprima el ZIP en una máquina con Docker y ejecute:
+
+```bash
+./start.sh     # builds the image and starts the agent (the first time takes a few minutes)
+./stop.sh      # stops it
+```
+
+En Windows: `start.bat` y `stop.bat`. Registros: `docker logs -f sysmon-relay-NAME`.
+
+En Linux el agente funciona en la red del host y ve las direcciones MAC. Docker Desktop (Windows, macOS) no ofrece esa red: los escaneos de dispositivos
+y la consola funcionan, pero el descubrimiento de vecinos solo ve la red interna de Docker.
+
+**¿Tiene un agente anterior a la versión 2.0?** En la tabla lleva la nota «agente antiguo: descargue un paquete nuevo». Deténgalo (`./stop.sh` en su directorio
+antiguo), descargue un paquete con el mismo nombre e inícielo en un directorio nuevo. Las credenciales y los hosts descubiertos se conservan en el portal.
+
+## Actualizaciones
+
+El portal recuerda qué scripts tiene cada agente y **envía los nuevos por sí solo** cuando cambian. Si no lo consigue (p. ej. el túnel está caído), lo reintenta cada minuto.
+El agente cambia de versión tras terminar los escaneos y trabajos; las consolas abiertas siguen funcionando. Si la nueva versión no se inicia o no puede comunicarse
+con el portal, el agente **vuelve a la anterior**, y la tabla muestra el motivo. El portal lo intenta de nuevo al cabo de una hora o cuando haga clic en **Intentar de nuevo**.
+
+- **auto: activado / desactivado** bajo la versión cambia el modo automático; si está desactivado, el envío se inicia con el botón **Actualizar**.
+- «descargue un paquete nuevo» significa que ha cambiado el propio contenedor del agente. Ocurre pocas veces, y solo entonces hay que hacer algo en su máquina.
+
+## Ruta al dispositivo (salto)
+
+Los botones de consola (**Hosts descubiertos** → dirección, pestaña **Consola** del dispositivo) indican por dónde irá la conexión: `SSH 22` directamente
+desde el portal, `SSH 22 · nombre` a través de un agente. El portal **recuerda la última ruta usada** y la muestra en primer lugar, como botón oscuro.
+
+El campo **Ruta** bajo los botones la fija de forma permanente, p. ej. «siempre a través del agente oficina». Se aplica entonces a la consola y a los scripts RCE.
+Si a una dirección llevan varias rutas y aún no se ha elegido ninguna, el script RCE **no se ejecuta** e indica el motivo: la misma dirección en dos
+redes puede ser otro dispositivo.
+
+## La misma dirección en dos redes
+
+Cada agente tiene una **red separada**. `192.168.1.1` detrás del agente A y `192.168.1.1` detrás del agente B son dos dispositivos distintos: separados en la lista de hosts
+descubiertos, en el inventario, en la consola y en los scripts. Junto a la dirección se ve entonces de qué red procede.
+
+El portal los considera un solo dispositivo únicamente si coincide la dirección MAC o el número de serie.
+
+Si un agente está en la misma red que el portal u otro agente, indíquelo en la columna **Red** de la tabla: «la misma que el portal» o «la misma que el agente X».
+Sin esto, los hosts cuya dirección MAC no se ve aparecerán dos veces en la lista. Tras el cambio, el portal une las entradas con las mismas direcciones;
+si pertenecen a distintos elementos del inventario, se mantienen separadas.
+
+El escaneo profundo lo hace el portal, así que no funciona para los hosts de la red de un agente. La lista de redes y VLAN es común: la clase `192.168.1.0/24` usada
+en dos lugares es allí una sola entrada.
+
+## Si se corta el túnel
+
+El agente sigue escaneando con la última lista de dispositivos, y los resultados esperan en su disco (hasta 200 000; después desaparecen los más antiguos). Cuando vuelve el túnel,
+llegan al portal con la hora en que se recogieron, así que los gráficos no tienen huecos. La columna **En cola** muestra cuántos resultados esperaban en el último contacto.
+
+## Seguridad
+
+- Inicio de sesión **solo con claves**, sin contraseñas. Cada paquete tiene sus propias claves, y ambas partes conocen de antemano la clave de la otra: nadie puede interponerse.
+- Al descargar el paquete de nuevo se cambian las claves: el anterior deja de funcionar.
+- La clave del agente abre en el portal únicamente un túnel a tres direcciones de la API: resultados, trabajos y credenciales de **este** agente. No da acceso al shell ni al panel.
+- En el agente, el portal solo puede: enviar scripts, preguntar por el estado y abrir una conexión a un dispositivo de las redes permitidas.
+- El agente guarda las contraseñas de los dispositivos para los escaneos cifradas en memoria, no en el disco. Una contraseña escrita en la consola SSH pasa cifrada por el agente.
+  Sin embargo, el portal no comprueba si ha cambiado la clave SSH del propio dispositivo. **Telnet no está cifrado**: del agente al dispositivo, la contraseña va en texto claro.
+- **Bloquear** cierra el túnel de inmediato, junto con las consolas abiertas. **Eliminar** borra además las claves y las credenciales (los hosts descubiertos se conservan).
+- Las conexiones de consola quedan en los **Registros** (quién, cuándo, adónde, a través de qué agente) y en el registro del propio agente.
+
+Quien tome el control del portal llegará también a las redes que hay detrás de los agentes. Limítelo con el campo de redes permitidas y con un firewall entre el agente y el resto de la red.
+
+## Configuración del agente (`.env` en el directorio del agente; después `./start.sh`)
+
+| Variable | Significado |
+|---|---|
+| `SYSMON_ALLOW_NETS` | redes para la consola, p. ej. `192.168.1.0/24,10.0.0.0/8`; vacío = todas |
+| `SCAN_INTERVAL_SECONDS` | cada cuánto escanear, en segundos (900 = 15 minutos) |
+| `SYSMON_SCAN_WORKERS` | cuántos dispositivos escanear a la vez (10) |
+| `SYSMON_PORTAL_HOST`, `SYSMON_PORTAL_PORT` | dirección y puerto del túnel del portal (modo cliente) |
+| `SYSMON_SSH_PORT` | puerto del agente (modo servidor); en Docker Desktop cámbielo también en `docker-compose.desktop.yml` |
+
+`.env` y el directorio `config` contienen claves: no los comparta. `data` guarda la cola de resultados.
+
+## Credenciales
+
+El usuario y la contraseña de los dispositivos se introducen en **Hosts descubiertos por agentes**. Cada agente recibe solo sus propias entradas.
+
+## Si algo no funciona
+
+La columna **Túnel** indica el motivo de la falta de conexión:
+
+- **el agente no está conectado** (cliente): compruebe que el contenedor está en ejecución y que desde su red se ve el puerto del túnel del portal.
+- **nada escucha / sin respuesta** (servidor): compruebe la dirección, el puerto, el firewall y que el contenedor está en ejecución.
+- **responde alguien distinto de este agente**: en esta dirección hay otra máquina o un paquete más antiguo. Inicie el último descargado.
+- **el agente rechazó la clave del portal**: el portal tiene claves nuevas (p. ej. se restauró sin copia del directorio `tunnel`). Descargue el paquete de nuevo.
+- **el contenedor del túnel no está en ejecución**: ejecute `./run.sh` en el portal y consulte `docker logs sysmon_tunnel`.

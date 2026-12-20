@@ -15,15 +15,16 @@ function search_menu_paths(): array
         return $paths;
     }
     $paths = [];
-    foreach (menu_items() as $item) {
-        if (is_array($item[3])) {
-            foreach ($item[3] as $sub) {
-                $paths[$sub[0]] = ['path' => $item[1] . ' → ' . $sub[1], 'url' => $sub[3], 'icon' => $sub[2], 'label' => $sub[1]];
+    $walk = function (array $items, string $prefix) use (&$walk, &$paths): void {
+        foreach ($items as $item) {
+            if (is_array($item[3])) {
+                $walk($item[3], $prefix . $item[1] . ' → ');
+            } else {
+                $paths[$item[0]] = ['path' => $prefix . $item[1], 'url' => $item[3], 'icon' => $item[2], 'label' => $item[1]];
             }
-        } else {
-            $paths[$item[0]] = ['path' => $item[1], 'url' => $item[3], 'icon' => $item[2], 'label' => $item[1]];
         }
-    }
+    };
+    $walk(menu_items(), '');
     return $paths;
 }
 
@@ -31,19 +32,19 @@ function search_menu_paths(): array
 function search_child_map(): array
 {
     return [
-        'virtual_machine_networks' => [['virtual_machine_id', 'virtual_machines', 'vm-network', 'Sieć']],
-        'virtual_machine_partitions' => [['virtual_machine_id', 'virtual_machines', 'vm-disks', 'Dyski']],
-        'virtual_machine_users' => [['virtual_machine_id', 'virtual_machines', 'resource-access', 'Konta i dostępy']],
-        'physical_server_networks' => [['physical_server_id', 'physical_servers', 'form', 'Interfejsy']],
-        'physical_server_partitions' => [['physical_server_id', 'physical_servers', 'vm-disks', 'Dyski']],
-        'server_components' => [['physical_server_id', 'physical_servers', 'form', 'Komponenty urządzeń'], ['network_device_id', 'network_devices', 'form', 'Komponenty urządzeń']],
-        'network_device_interfaces' => [['network_device_id', 'network_devices', 'nd-interfaces', 'Interfejsy']],
-        'network_device_users' => [['network_device_id', 'network_devices', 'resource-access', 'Konta i dostępy']],
-        'hypervisor_users' => [['hypervisor_id', 'hypervisors', 'resource-access', 'Konta i dostępy']],
-        'application_users' => [['application_id', 'applications', 'resource-access', 'Konta i dostępy']],
-        'project_users' => [['project_id', 'projects', 'resource-access', 'Konta i dostępy']],
-        'physical_server_users' => [['physical_server_id', 'physical_servers', 'resource-access', 'Konta i dostępy']],
-        'discovered_ports' => [['virtual_machine_id', 'virtual_machines', 'vm-ports', 'Porty i usługi'], ['physical_server_id', 'physical_servers', 'ports', 'Porty'], ['hypervisor_id', 'hypervisors', 'ports', 'Porty'], ['network_device_id', 'network_devices', 'ports', 'Porty']],
+        'virtual_machine_networks' => [['virtual_machine_id', 'virtual_machines', 'vm-network', t('Sieć')]],
+        'virtual_machine_partitions' => [['virtual_machine_id', 'virtual_machines', 'vm-disks', t('Dyski')]],
+        'virtual_machine_users' => [['virtual_machine_id', 'virtual_machines', 'resource-access', t('Konta i dostępy')]],
+        'physical_server_networks' => [['physical_server_id', 'physical_servers', 'form', t('Interfejsy')]],
+        'physical_server_partitions' => [['physical_server_id', 'physical_servers', 'vm-disks', t('Dyski')]],
+        'server_components' => [['physical_server_id', 'physical_servers', 'form', t('Komponenty urządzeń')], ['network_device_id', 'network_devices', 'form', t('Komponenty urządzeń')]],
+        'network_device_interfaces' => [['network_device_id', 'network_devices', 'nd-interfaces', t('Interfejsy')]],
+        'network_device_users' => [['network_device_id', 'network_devices', 'resource-access', t('Konta i dostępy')]],
+        'hypervisor_users' => [['hypervisor_id', 'hypervisors', 'resource-access', t('Konta i dostępy')]],
+        'application_users' => [['application_id', 'applications', 'resource-access', t('Konta i dostępy')]],
+        'project_users' => [['project_id', 'projects', 'resource-access', t('Konta i dostępy')]],
+        'physical_server_users' => [['physical_server_id', 'physical_servers', 'resource-access', t('Konta i dostępy')]],
+        'discovered_ports' => [['virtual_machine_id', 'virtual_machines', 'vm-ports', t('Porty i usługi')], ['physical_server_id', 'physical_servers', 'ports', t('Porty')], ['hypervisor_id', 'hypervisors', 'ports', t('Porty')], ['network_device_id', 'network_devices', 'ports', t('Porty')]],
     ];
 }
 
@@ -51,19 +52,19 @@ function search_child_map(): array
 function search_type_tabs(): array
 {
     return [
-        'hypervisors' => ['overview' => 'Przegląd', 'form' => 'Dane', 'projects' => 'Projekty', 'hv-vms' => 'Maszyny VM', 'hv-network' => 'Sieć wirtualna', 'hv-storage' => 'Datastore\'y', 'vlans' => 'VLANy'],
-        'virtual_machines' => ['overview' => 'Przegląd', 'form' => 'Dane', 'projects' => 'Projekty', 'vm-network' => 'Sieć', 'vm-ports' => 'Porty', 'vm-disks' => 'Dyski'],
-        'physical_servers' => ['overview' => 'Przegląd', 'form' => 'Dane', 'projects' => 'Projekty', 'ps-virt' => 'Wirtualizacja i VM', 'vm-disks' => 'Dyski'],
-        'network_devices' => ['overview' => 'Przegląd', 'form' => 'Dane', 'projects' => 'Projekty', 'nd-interfaces' => 'Interfejsy', 'nd-routing' => 'Routing', 'nd-neighbors' => 'Urządzenia w sieci', 'nd-links' => 'Połączenia', 'vlans' => 'VLANy'],
-        'networks' => ['network-members' => 'Adresy w sieci', 'form' => 'Dane', 'projects' => 'Projekty'],
-        'vlans' => ['vlan-members' => 'Urządzenia', 'vlan-networks' => 'Sieci i połączenia', 'form' => 'Dane', 'projects' => 'Projekty'],
-        'applications' => ['form' => 'Dane', 'projects' => 'Projekty', 'resource-access' => 'Konta i dostępy'],
-        'racks' => ['rack-layout' => 'Układ szafy', 'form' => 'Dane', 'photos' => 'Zdjęcia'],
-        'data_centers' => ['form' => 'Dane', 'dc-racks' => 'Szafy i sieci', 'projects' => 'Projekty'],
-        'companies' => ['form' => 'Dane', 'company-people' => 'Osoby kontaktowe', 'company-resources' => 'Zasoby firmy'],
-        'projects' => ['linked' => 'Elementy', 'members' => 'Uczestnicy', 'tasks' => 'Zadania', 'documents' => 'Dokumentacja', 'form' => 'Dane'],
-        'sim_cards' => ['form' => 'Dane', 'projects' => 'Projekty'],
-        'documents' => ['view' => 'Treść', 'files' => 'Załączniki', 'form' => 'Edycja'],
+        'hypervisors' => ['overview' => t('Przegląd'), 'form' => t('Dane'), 'projects' => t('Projekty'), 'hv-vms' => t('Maszyny VM'), 'hv-network' => t('Sieć wirtualna'), 'hv-storage' => t('Datastore\'y'), 'vlans' => 'VLANy'],
+        'virtual_machines' => ['overview' => t('Przegląd'), 'form' => t('Dane'), 'projects' => t('Projekty'), 'vm-network' => t('Sieć'), 'vm-ports' => t('Porty'), 'vm-disks' => t('Dyski')],
+        'physical_servers' => ['overview' => t('Przegląd'), 'form' => t('Dane'), 'projects' => t('Projekty'), 'ps-virt' => t('Wirtualizacja i VM'), 'vm-disks' => t('Dyski')],
+        'network_devices' => ['overview' => t('Przegląd'), 'form' => t('Dane'), 'projects' => t('Projekty'), 'nd-interfaces' => t('Interfejsy'), 'nd-routing' => t('Routing'), 'nd-neighbors' => t('Urządzenia w sieci'), 'nd-links' => t('Połączenia'), 'vlans' => 'VLANy'],
+        'networks' => ['network-members' => t('Adresy w sieci'), 'form' => t('Dane'), 'projects' => t('Projekty')],
+        'vlans' => ['vlan-members' => t('Urządzenia'), 'vlan-networks' => t('Sieci i połączenia'), 'form' => t('Dane'), 'projects' => t('Projekty')],
+        'applications' => ['form' => t('Dane'), 'projects' => t('Projekty'), 'resource-access' => t('Konta i dostępy')],
+        'racks' => ['rack-layout' => t('Układ szafy'), 'form' => t('Dane'), 'photos' => t('Zdjęcia')],
+        'data_centers' => ['form' => t('Dane'), 'dc-racks' => t('Szafy i sieci'), 'projects' => t('Projekty')],
+        'companies' => ['form' => t('Dane'), 'company-people' => t('Osoby kontaktowe'), 'company-resources' => t('Zasoby firmy')],
+        'projects' => ['linked' => t('Elementy'), 'members' => t('Uczestnicy'), 'tasks' => t('Zadania'), 'documents' => t('Dokumentacja'), 'form' => t('Dane')],
+        'sim_cards' => ['form' => t('Dane'), 'projects' => t('Projekty')],
+        'documents' => ['view' => t('Treść'), 'files' => t('Załączniki'), 'form' => t('Edycja')],
     ];
 }
 
@@ -157,7 +158,7 @@ function search_run(string $q, int $limit = 60, int $perSource = 12): array
             'type' => $type,
             'id' => $id,
             'menu' => $menuPath,
-            'path' => $menuPath . ' → ' . ($display !== '' ? $display : '#' . $id) . ($tabLabel !== '' ? ' → zakładka „' . $tabLabel . '”' : ''),
+            'path' => $menuPath . ' → ' . ($display !== '' ? $display : '#' . $id) . ($tabLabel !== '' ? ' → ' . t('zakładka „{tab_label}”', ['tab_label' => $tabLabel]) : ''),
             'tab' => $tab,
             'tab_label' => $tabLabel,
             'url' => entity_url($type, $id, $tab !== '' ? 'tab-' . $tab : ''),
@@ -170,7 +171,7 @@ function search_run(string $q, int $limit = 60, int $perSource = 12): array
     // --- 1. Pozycje menu
     foreach ($menu as $key => $m) {
         if (mb_stripos($m['label'], $q) !== false) {
-            $push(['title' => $m['label'], 'kind' => 'Menu', 'menu' => $m['path'], 'path' => 'Menu → ' . $m['path'], 'url' => $m['url'], 'score' => search_score($m['label'], $q, 45)]);
+            $push(['title' => $m['label'], 'kind' => t('Menu'), 'menu' => $m['path'], 'path' => 'Menu → ' . $m['path'], 'url' => $m['url'], 'score' => search_score($m['label'], $q, 45)]);
         }
     }
 
@@ -189,7 +190,7 @@ function search_run(string $q, int $limit = 60, int $perSource = 12): array
     $stmt = $pdo->prepare('SELECT entity_type, entity_id, alias FROM entity_aliases WHERE alias LIKE ? LIMIT 20');
     $stmt->execute([$like]);
     foreach ($stmt as $row) {
-        $element((string) $row['entity_type'], (int) $row['entity_id'], null, search_score((string) $row['alias'], $q, 60), 'Własna nazwa', (string) $row['alias']);
+        $element((string) $row['entity_type'], (int) $row['entity_id'], null, search_score((string) $row['alias'], $q, 60), t('Własna nazwa'), (string) $row['alias']);
     }
 
     // --- 3. Wszystkie listy (definicje encji): pola tekstowe, adresy, numery
@@ -206,7 +207,7 @@ function search_run(string $q, int $limit = 60, int $perSource = 12): array
             }
         }
         if ($type === 'documents') {
-            $columns['content_text'] = 'Treść';
+            $columns['content_text'] = t('Treść');
         }
         unset($columns['license_key']);
         if (!$columns) {
@@ -288,11 +289,11 @@ function search_run(string $q, int $limit = 60, int $perSource = 12): array
         }
         $inv = json_decode((string) $h['inventory_json'], true) ?: [];
         foreach ([
-            ['vswitches', ['name'], 'hv-network', 'Sieć wirtualna', 'vSwitch'],
-            ['portgroups', ['name'], 'hv-network', 'Sieć wirtualna', 'Portgrupa'],
-            ['pnics', ['name', 'mac', 'description'], 'hv-network', 'Sieć wirtualna', 'Karta fizyczna'],
-            ['vmkernel', ['name', 'ip', 'mac'], 'hv-network', 'Sieć wirtualna', 'VMkernel'],
-            ['datastores', ['name', 'uuid'], 'hv-storage', 'Datastore\'y', 'Datastore'],
+            ['vswitches', ['name'], 'hv-network', t('Sieć wirtualna'), 'vSwitch'],
+            ['portgroups', ['name'], 'hv-network', t('Sieć wirtualna'), t('Portgrupa')],
+            ['pnics', ['name', 'mac', 'description'], 'hv-network', t('Sieć wirtualna'), t('Karta fizyczna')],
+            ['vmkernel', ['name', 'ip', 'mac'], 'hv-network', t('Sieć wirtualna'), 'VMkernel'],
+            ['datastores', ['name', 'uuid'], 'hv-storage', t('Datastore\'y'), t('Datastore')],
         ] as [$section, $keys, $tab, $tabLabel, $what]) {
             if ($hits = $inJson($inv[$section] ?? [], $keys)) {
                 $element('hypervisors', (int) $h['id'], (string) $h['name'], 34, $what, implode(', ', $hits), $tab, $tabLabel);
@@ -305,13 +306,13 @@ function search_run(string $q, int $limit = 60, int $perSource = 12): array
         }
         $inv = json_decode((string) $d['inventory_json'], true) ?: [];
         foreach ([
-            ['routes', ['dst', 'destination', 'gateway', 'comment'], 'nd-routing', 'Routing', 'Trasa'],
-            ['tunnels', ['name', 'remote', 'remote-address', 'comment', 'endpoint'], 'nd-vpn', 'VPN i tunele', 'Tunel'],
-            ['bonds', ['name', 'slaves'], 'nd-l2', 'Bonding / agregacje', 'Agregacja'],
-            ['dhcp_leases', ['hostname', 'ip', 'mac', 'comment'], 'nd-neighbors', 'Urządzenia w sieci', 'Dzierżawa DHCP'],
-            ['neighbors', ['device', 'ip', 'mac'], 'nd-neighbors', 'Urządzenia w sieci', 'Sąsiad'],
-            ['host_names', ['name', 'ip'], 'nd-neighbors', 'Urządzenia w sieci', 'Nazwa hosta'],
-            ['services', ['name', 'port'], 'nd-services', 'Usługi zarządzania', 'Usługa'],
+            ['routes', ['dst', 'destination', 'gateway', 'comment'], 'nd-routing', t('Routing'), t('Trasa')],
+            ['tunnels', ['name', 'remote', 'remote-address', 'comment', 'endpoint'], 'nd-vpn', t('VPN i tunele'), t('Tunel')],
+            ['bonds', ['name', 'slaves'], 'nd-l2', t('Bonding / agregacje'), t('Agregacja')],
+            ['dhcp_leases', ['hostname', 'ip', 'mac', 'comment'], 'nd-neighbors', t('Urządzenia w sieci'), t('Dzierżawa DHCP')],
+            ['neighbors', ['device', 'ip', 'mac'], 'nd-neighbors', t('Urządzenia w sieci'), t('Sąsiad')],
+            ['host_names', ['name', 'ip'], 'nd-neighbors', t('Urządzenia w sieci'), t('Nazwa hosta')],
+            ['services', ['name', 'port'], 'nd-services', t('Usługi zarządzania'), t('Usługa')],
         ] as [$section, $keys, $tab, $tabLabel, $what]) {
             if ($hits = $inJson($inv[$section] ?? [], $keys)) {
                 $element('network_devices', (int) $d['id'], (string) $d['name'], 32, $what, implode(', ', $hits), $tab, $tabLabel);
@@ -323,7 +324,7 @@ function search_run(string $q, int $limit = 60, int $perSource = 12): array
     foreach ($stmt as $vm) {
         $stats = json_decode((string) $vm['stats_json'], true) ?: [];
         if ($hits = $inJson($stats['nics'] ?? [], ['network', 'vswitch', 'mac', 'ip'])) {
-            $element('virtual_machines', (int) $vm['id'], (string) $vm['name'], 32, 'Karta sieciowa', implode(', ', $hits), 'vm-network', 'Sieć');
+            $element('virtual_machines', (int) $vm['id'], (string) $vm['name'], 32, t('Karta sieciowa'), implode(', ', $hits), 'vm-network', t('Sieć'));
         }
     }
 
@@ -331,7 +332,7 @@ function search_run(string $q, int $limit = 60, int $perSource = 12): array
     $stmt = $pdo->prepare('SELECT * FROM management_accesses WHERE label LIKE ? OR url LIKE ? OR login LIKE ? OR notes LIKE ? LIMIT 20');
     $stmt->execute([$like, $like, $like, $like]);
     foreach ($stmt as $row) {
-        $element((string) $row['entity_type'], (int) $row['entity_id'], null, 30, 'Dostęp do zarządzania', search_snippet(trim($row['label'] . ' ' . $row['url'] . ' ' . $row['login']), $q), 'form', 'Dane i edycja');
+        $element((string) $row['entity_type'], (int) $row['entity_id'], null, 30, t('Dostęp do zarządzania'), search_snippet(trim($row['label'] . ' ' . $row['url'] . ' ' . $row['login']), $q), 'form', t('Dane i edycja'));
     }
 
     // --- 5b. Numer telefonu SIM wpisany z innymi odstępami, nazwy załączników, osoby przypisane do zadań
@@ -340,19 +341,19 @@ function search_run(string $q, int $limit = 60, int $perSource = 12): array
         $stmt = $pdo->prepare("SELECT id, label, phone_number, iccid FROM sim_cards WHERE REGEXP_REPLACE(phone_number, '[^0-9]', '') LIKE ? OR iccid LIKE ? LIMIT 12");
         $stmt->execute(['%' . $digits . '%', '%' . $digits . '%']);
         foreach ($stmt as $row) {
-            $element('sim_cards', (int) $row['id'], (string) $row['label'], 70, 'Numer', trim($row['phone_number'] . ' · ' . $row['iccid'], ' ·'));
+            $element('sim_cards', (int) $row['id'], (string) $row['label'], 70, t('Numer'), trim($row['phone_number'] . ' · ' . $row['iccid'], ' ·'));
         }
     }
     $stmt = $pdo->prepare("SELECT entity_type, entity_id, file_name, caption FROM attachments WHERE entity_type <> 'documents_draft' AND (file_name LIKE ? OR caption LIKE ?) LIMIT 30");
     $stmt->execute([$like, $like]);
     foreach ($stmt as $row) {
         $isDocument = $row['entity_type'] === 'documents';
-        $element((string) $row['entity_type'], (int) $row['entity_id'], null, 36, $isDocument ? 'Załącznik' : 'Zdjęcie', trim($row['file_name'] . ' · ' . $row['caption'], ' ·'), $isDocument ? 'files' : 'photos', $isDocument ? 'Załączniki' : 'Zdjęcia');
+        $element((string) $row['entity_type'], (int) $row['entity_id'], null, 36, $isDocument ? t('Załącznik') : t('Zdjęcie'), trim($row['file_name'] . ' · ' . $row['caption'], ' ·'), $isDocument ? 'files' : 'photos', $isDocument ? t('Załączniki') : t('Zdjęcia'));
     }
     $stmt = $pdo->prepare("SELECT a.task_id, COALESCE(c.name, u.name) AS person FROM task_assignees a LEFT JOIN contacts c ON a.person_type = 'contact' AND c.id = a.person_id LEFT JOIN users u ON a.person_type = 'user' AND u.id = a.person_id WHERE c.name LIKE ? OR u.name LIKE ? LIMIT 20");
     $stmt->execute([$like, $like]);
     foreach ($stmt as $row) {
-        $element('tasks', (int) $row['task_id'], null, 34, 'Osoba', (string) $row['person']);
+        $element('tasks', (int) $row['task_id'], null, 34, t('Osoba'), (string) $row['person']);
     }
 
     // Zadania znalezione po nazwie urządzenia, którego dotyczą (także po własnej nazwie).
@@ -361,7 +362,7 @@ function search_run(string $q, int $limit = 60, int $perSource = 12): array
         foreach ($devices as [$deviceType, $deviceId]) {
             $name = user_can('view', $deviceType, $deviceId) ? task_device_name($deviceType, $deviceId) : '';
             if ($name !== '' && mb_stripos($name, $q) !== false && $found < 20) {
-                $element('tasks', $taskId, null, 33, 'Urządzenie', $name);
+                $element('tasks', $taskId, null, 33, t('Urządzenie'), $name);
                 $found++;
                 break;
             }
@@ -381,9 +382,9 @@ function search_run(string $q, int $limit = 60, int $perSource = 12): array
                 }
                 $title = (string) ($h['hostname'] ?: $h['ip']);
                 $push([
-                    'title' => $title . ($h['hostname'] ? ' (' . $h['ip'] . ')' : ''), 'kind' => 'Wykryty host', 'menu' => $menu['discovery']['path'] ?? 'Sieć → Wykryte hosty',
-                    'path' => ($menu['discovery']['path'] ?? 'Sieć → Wykryte hosty') . ' → ' . $title, 'url' => 'index.php?page=discovery&host=' . (int) $h['id'] . '#host-form',
-                    'field' => 'IP / MAC / nazwa', 'snippet' => trim($h['ip'] . ' · ' . $h['mac'] . ' · ' . $h['os_guess'], ' ·'), 'score' => search_score($title, $q, 38),
+                    'title' => $title . ($h['hostname'] ? ' (' . $h['ip'] . ')' : ''), 'kind' => t('Wykryty host'), 'menu' => $menu['discovery']['path'] ?? t('Sieć → Wykryte hosty'),
+                    'path' => ($menu['discovery']['path'] ?? t('Sieć → Wykryte hosty')) . ' → ' . $title, 'url' => 'index.php?page=discovery&host=' . (int) $h['id'] . '#host-form',
+                    'field' => t('IP / MAC / nazwa'), 'snippet' => implode(' · ', array_filter([$h['ip'], host_net_label((string) $h['net']), $h['mac'], td($h['os_guess'])])), 'score' => search_score($title, $q, 38),
                 ]);
             }
         } catch (Throwable $e) {
@@ -394,9 +395,9 @@ function search_run(string $q, int $limit = 60, int $perSource = 12): array
             $stmt->execute([$like, $like, $like, $like, $like]);
             foreach ($stmt as $p) {
                 $push([
-                    'title' => (string) $p['name'], 'kind' => 'Ścieżka dostępu', 'menu' => $menu['paths']['path'] ?? 'Projekty → Ścieżki dostępu',
-                    'path' => ($menu['paths']['path'] ?? 'Projekty → Ścieżki dostępu') . ' → ' . $p['name'], 'url' => 'index.php?page=paths&id=' . (int) $p['id'],
-                    'field' => mb_stripos((string) $p['name'], $q) === false ? 'Hop / opis' : '', 'snippet' => mb_stripos((string) $p['name'], $q) === false ? search_snippet((string) $p['description'], $q) : '', 'score' => search_score((string) $p['name'], $q, 40),
+                    'title' => (string) $p['name'], 'kind' => t('Ścieżka dostępu'), 'menu' => $menu['paths']['path'] ?? t('Projekty → Ścieżki dostępu'),
+                    'path' => ($menu['paths']['path'] ?? t('Projekty → Ścieżki dostępu')) . ' → ' . $p['name'], 'url' => 'index.php?page=paths&id=' . (int) $p['id'],
+                    'field' => mb_stripos((string) $p['name'], $q) === false ? t('Hop / opis') : '', 'snippet' => mb_stripos((string) $p['name'], $q) === false ? search_snippet((string) $p['description'], $q) : '', 'score' => search_score((string) $p['name'], $q, 40),
                 ]);
             }
         } catch (Throwable $e) {
@@ -407,9 +408,9 @@ function search_run(string $q, int $limit = 60, int $perSource = 12): array
             $stmt->execute([$like, $like]);
             foreach ($stmt as $t) {
                 $push([
-                    'title' => (string) $t['name'], 'kind' => 'Urządzenie skanowane', 'menu' => $menu['agent_hosts']['path'] ?? 'Agenty skanujące',
-                    'path' => ($menu['agent_hosts']['path'] ?? 'Agenty skanujące') . ' → ' . $t['name'], 'url' => 'index.php?page=agents&edit=' . (int) $t['id'] . '#scan-form',
-                    'field' => 'Adres', 'snippet' => $t['host'] . ' · ' . $t['device_type'], 'score' => search_score((string) $t['name'], $q, 36),
+                    'title' => (string) $t['name'], 'kind' => t('Urządzenie skanowane'), 'menu' => $menu['agent_hosts']['path'] ?? t('Agenty skanujące'),
+                    'path' => ($menu['agent_hosts']['path'] ?? t('Agenty skanujące')) . ' → ' . $t['name'], 'url' => 'index.php?page=agents&edit=' . (int) $t['id'] . '#scan-form',
+                    'field' => t('Adres'), 'snippet' => $t['host'] . ' · ' . $t['device_type'], 'score' => search_score((string) $t['name'], $q, 36),
                 ]);
             }
         }
@@ -419,8 +420,8 @@ function search_run(string $q, int $limit = 60, int $perSource = 12): array
         $stmt->execute([$like, $like]);
         foreach ($stmt as $u) {
             $push([
-                'title' => (string) $u['name'], 'kind' => 'Użytkownik', 'menu' => $menu['users']['path'] ?? 'Użytkownicy i uprawnienia',
-                'path' => ($menu['users']['path'] ?? 'Użytkownicy i uprawnienia') . ' → ' . $u['name'], 'url' => 'index.php?page=users&action=edit&id=' . (int) $u['id'],
+                'title' => (string) $u['name'], 'kind' => t('Użytkownik'), 'menu' => $menu['users']['path'] ?? t('Użytkownicy i uprawnienia'),
+                'path' => ($menu['users']['path'] ?? t('Użytkownicy i uprawnienia')) . ' → ' . $u['name'], 'url' => 'index.php?page=users&action=edit&id=' . (int) $u['id'],
                 'field' => 'E-mail', 'snippet' => (string) $u['email'], 'score' => search_score((string) $u['name'], $q, 36),
             ]);
         }
@@ -430,8 +431,8 @@ function search_run(string $q, int $limit = 60, int $perSource = 12): array
     foreach (help_search($q, $perSource) as $hit) {
         $title = $hit['title'] . ($hit['section'] !== '' ? ' → ' . $hit['section'] : '');
         $push([
-            'title' => $title, 'kind' => 'Pomoc', 'menu' => 'Pomoc', 'path' => 'Pomoc → ' . $title, 'url' => help_url($hit['topic'], $hit['anchor']),
-            'field' => 'Treść', 'snippet' => $hit['snippet'], 'score' => min(70, 20 + $hit['score']),
+            'title' => $title, 'kind' => t('Pomoc'), 'menu' => t('Pomoc'), 'path' => t('Pomoc') . ' → ' . $title, 'url' => help_url($hit['topic'], $hit['anchor']),
+            'field' => t('Treść'), 'snippet' => $hit['snippet'], 'score' => min(70, 20 + $hit['score']),
         ]);
     }
     $apiGroups = apidocs_groups();
@@ -443,8 +444,8 @@ function search_run(string $q, int $limit = 60, int $perSource = 12): array
         }
         $apiFound++;
         $push([
-            'title' => $apiTitle, 'kind' => 'API', 'menu' => 'API → Dokumentacja API', 'path' => 'API → Dokumentacja API → ' . $apiGroups[$op['group']][0], 'url' => 'index.php?page=apidocs#op-' . $op['id'],
-            'field' => mb_stripos($apiTitle, $q) === false ? 'Opis' : '', 'snippet' => mb_stripos($apiTitle, $q) === false ? search_snippet($op['description'], $q) : 'zakres: ' . $op['scope'], 'score' => search_score($op['path'] . ' ' . $op['summary'], $q, 30),
+            'title' => $apiTitle, 'kind' => 'API', 'menu' => t('Ustawienia → API → Dokumentacja API'), 'path' => t('Ustawienia → API → Dokumentacja API') . ' → ' . $apiGroups[$op['group']][0], 'url' => 'index.php?page=apidocs#op-' . $op['id'],
+            'field' => mb_stripos($apiTitle, $q) === false ? t('Opis') : '', 'snippet' => mb_stripos($apiTitle, $q) === false ? search_snippet($op['description'], $q) : t('zakres') . ': ' . $op['scope'], 'score' => search_score($op['path'] . ' ' . $op['summary'], $q, 30),
         ]);
     }
 

@@ -13,26 +13,26 @@ function relay_download_fail(int $code, string $message): never
 }
 
 if (!current_user()) {
-    relay_download_fail(401, 'Zaloguj się.');
+    relay_download_fail(401, t('Zaloguj się.'));
 }
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
-    relay_download_fail(405, 'Tylko POST.');
+    relay_download_fail(405, t('Tylko POST.'));
 }
 $csrf = $_POST['csrf'] ?? ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? null);
 if (!sysmon_csrf_ok($csrf)) {
-    relay_download_fail(403, 'Formularz wygasł - odśwież stronę.');
+    relay_download_fail(403, t('Formularz wygasł - odśwież stronę.'));
 }
 if (!user_has('manage_inventory')) {
-    relay_download_fail(403, 'Brak uprawnienia do zarządzania agentami.');
+    relay_download_fail(403, t('Brak uprawnienia do zarządzania agentami.'));
 }
 
 try {
     $agent = relay_prepare_agent($_POST, (string) (current_user()['name'] ?? ''));
     $zipPath = relay_build_zip($agent);
 } catch (InvalidArgumentException $e) {
-    relay_download_fail(400, $e->getMessage());
+    relay_download_fail(400, td($e->getMessage()));
 } catch (Throwable $e) {
-    relay_download_fail(503, 'Nie udało się przygotować paczki: ' . $e->getMessage());
+    relay_download_fail(503, t('Nie udało się przygotować paczki') . ': ' . td($e->getMessage()));
 }
 
 $name = 'sysmon-relay-' . $agent['agent_id'] . '.zip';

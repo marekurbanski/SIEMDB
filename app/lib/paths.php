@@ -160,7 +160,7 @@ function access_paths_import_legacy(PDO $pdo): int
 /** typ (tabela) => [pole etykiety, nazwa rodzaju, ikona, klasa koloru] */
 function access_path_hop_types(): array
 {
-    $types = ['projects' => ['name', 'Projekt', 'fas fa-project-diagram', 'system']];
+    $types = ['projects' => ['name', t('Projekt'), 'fas fa-project-diagram', 'system']];
     $colors = [
         'applications' => 'app', 'virtual_machines' => 'vm', 'hypervisors' => 'hv', 'physical_servers' => 'server',
         'network_devices' => 'netdev', 'networks' => 'network', 'vlans' => 'vlan',
@@ -176,7 +176,7 @@ function access_path_hop_types(): array
 
 function access_path_methods(): array
 {
-    return ['routing', 'switching', 'NAT', 'VPN', 'tunel SSH', 'PDMenu', 'RDP', 'jump host', 'proxy', 'load balancer', 'bezpośrednio'];
+    return [t('routing'), 'switching', 'NAT', 'VPN', t('tunel SSH'), 'PDMenu', 'RDP', 'jump host', 'proxy', 'load balancer', t('bezpośrednio')];
 }
 
 function access_path_entity_url(string $type, int $id): string
@@ -193,7 +193,7 @@ function access_path_hop_view(array $hop): array
     $id = (int) ($hop['entity_id'] ?? 0);
 
     if ($type === '' || !isset($types[$type]) || $id <= 0) {
-        return ['title' => (string) ($hop['label'] ?? '') !== '' ? (string) $hop['label'] : '(bez nazwy)', 'subtitle' => '', 'icon' => 'fas fa-user-tag', 'url' => null, 'kind' => 'Opis', 'color' => 'free', 'missing' => false];
+        return ['title' => (string) ($hop['label'] ?? '') !== '' ? (string) $hop['label'] : '(' . t('bez nazwy') . ')', 'subtitle' => '', 'icon' => 'fas fa-user-tag', 'url' => null, 'kind' => t('Opis'), 'color' => 'free', 'missing' => false];
     }
     $key = $type . ':' . $id;
     if (!isset($cache[$key])) {
@@ -218,7 +218,7 @@ function access_path_hop_view(array $hop): array
     }
     $data = $cache[$key];
     return [
-        'title' => $data['row'] ? ($data['title'] !== '' ? $data['title'] : '#' . $id) : ((string) ($hop['label'] ?? '') !== '' ? (string) $hop['label'] : 'usunięty element #' . $id),
+        'title' => $data['row'] ? ($data['title'] !== '' ? $data['title'] : '#' . $id) : ((string) ($hop['label'] ?? '') !== '' ? (string) $hop['label'] : t('usunięty element') . ' #' . $id),
         'subtitle' => $data['subtitle'],
         'icon' => $types[$type][2],
         'url' => $data['row'] ? access_path_entity_url($type, $id) : null,
@@ -347,7 +347,7 @@ function access_path_hop_input(array $post): array
     }
     $label = trim((string) ($post['label'] ?? ''));
     if (!$entityType && $label === '') {
-        throw new RuntimeException('Wybierz element z listy albo wpisz własny opis hopa.');
+        throw new RuntimeException(t('Wybierz element z listy albo wpisz własny opis hopa.'));
     }
     $port = (int) ($post['port'] ?? 0);
     $text = fn (string $key, int $max) => ($v = trim((string) ($post[$key] ?? ''))) !== '' ? mb_substr($v, 0, $max) : null;
@@ -458,7 +458,7 @@ function render_access_path_chain(int $pathId, bool $editable = false): string
 {
     $hops = access_path_hops($pathId);
     if (!$hops) {
-        return '<div class="ap-empty text-muted">Ta ścieżka nie ma jeszcze żadnego hopa.' . ($editable ? ' Dodaj pierwszy w formularzu poniżej.' : '') . '</div>';
+        return '<div class="ap-empty text-muted">' . te('Ta ścieżka nie ma jeszcze żadnego hopa.') . ($editable ? ' ' . te('Dodaj pierwszy w formularzu poniżej.') : '') . '</div>';
     }
     $csrf = (string) ($_SESSION['csrf'] ?? '');
     $base = 'index.php?page=paths&id=' . $pathId;
@@ -487,11 +487,11 @@ function render_access_path_chain(int $pathId, bool $editable = false): string
                             <form method="post" action="<?= e($base) ?>&amp;edit=1">
                                 <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
                                 <input type="hidden" name="hop_id" value="<?= (int) $hop['id'] ?>">
-                                <button class="btn btn-xs btn-default" name="action" value="move_up" title="Przesuń wcześniej" <?= $index === 0 ? 'disabled' : '' ?>><i class="fas fa-arrow-left"></i></button>
-                                <button class="btn btn-xs btn-default" name="action" value="move_down" title="Przesuń dalej" <?= $index === $total - 1 ? 'disabled' : '' ?>><i class="fas fa-arrow-right"></i></button>
-                                <a class="btn btn-xs btn-default" href="<?= e($base) ?>&amp;edit=1&amp;insert_before=<?= $index + 1 ?>#hop-form" title="Wstaw hop przed tym"><i class="fas fa-plus"></i></a>
-                                <a class="btn btn-xs btn-default" href="<?= e($base) ?>&amp;edit=1&amp;hop=<?= (int) $hop['id'] ?>#hop-form" title="Edytuj hop"><i class="fas fa-pen"></i></a>
-                                <button class="btn btn-xs btn-danger" name="action" value="delete_hop" title="Usuń hop" onclick="return confirm('Usunąć ten hop?')"><i class="fas fa-trash"></i></button>
+                                <button class="btn btn-xs btn-default" name="action" value="move_up" title="<?= te('Przesuń wcześniej') ?>" <?= $index === 0 ? 'disabled' : '' ?>><i class="fas fa-arrow-left"></i></button>
+                                <button class="btn btn-xs btn-default" name="action" value="move_down" title="<?= te('Przesuń dalej') ?>" <?= $index === $total - 1 ? 'disabled' : '' ?>><i class="fas fa-arrow-right"></i></button>
+                                <a class="btn btn-xs btn-default" href="<?= e($base) ?>&amp;edit=1&amp;insert_before=<?= $index + 1 ?>#hop-form" title="<?= te('Wstaw hop przed tym') ?>"><i class="fas fa-plus"></i></a>
+                                <a class="btn btn-xs btn-default" href="<?= e($base) ?>&amp;edit=1&amp;hop=<?= (int) $hop['id'] ?>#hop-form" title="<?= te('Edytuj hop') ?>"><i class="fas fa-pen"></i></a>
+                                <button class="btn btn-xs btn-danger" name="action" value="delete_hop" title="<?= te('Usuń hop') ?>" onclick="return confirm(<?= tj('Usunąć ten hop?') ?>)"><i class="fas fa-trash"></i></button>
                             </form>
                         </div>
                     <?php endif; ?>
@@ -501,7 +501,7 @@ function render_access_path_chain(int $pathId, bool $editable = false): string
         <?php if ($editable): ?>
             <div class="ap-step ap-step-add">
                 <div class="ap-link"><div class="ap-link-method">&nbsp;</div><div class="ap-link-line"><i class="fas fa-chevron-right"></i></div><div class="ap-link-proto">&nbsp;</div></div>
-                <a class="ap-node ap-node-add" href="<?= e($base) ?>&amp;edit=1#hop-form"><i class="fas fa-plus mr-1"></i>Dodaj hop</a>
+                <a class="ap-node ap-node-add" href="<?= e($base) ?>&amp;edit=1#hop-form"><i class="fas fa-plus mr-1"></i><?= te('Dodaj hop') ?></a>
             </div>
         <?php endif; ?>
     </div>
@@ -527,7 +527,7 @@ function render_access_path_table(int $pathId): string
     ?>
     <div class="table-responsive">
         <table class="table table-sm table-hover mb-0">
-            <thead><tr><th style="width: 3rem">#</th><th>Element</th><th>Rodzaj</th><th>Jak się tu dostajemy</th><th>Protokół / port</th><th>Opis</th></tr></thead>
+            <thead><tr><th style="width: 3rem">#</th><th><?= te('Element') ?></th><th><?= te('Rodzaj') ?></th><th><?= te('Jak się tu dostajemy') ?></th><th><?= te('Protokół / port') ?></th><th><?= te('Opis') ?></th></tr></thead>
             <tbody>
             <?php foreach ($hops as $index => $hop): ?>
                 <?php $view = access_path_hop_view($hop); ?>
@@ -536,7 +536,7 @@ function render_access_path_table(int $pathId): string
                     <td><i class="<?= e($view['icon']) ?> mr-1 text-muted"></i><?php if ($view['url']): ?><a href="<?= e($view['url']) ?>"><?= e($view['title']) ?></a><?php else: ?><?= e($view['title']) ?><?php endif; ?>
                         <?= $view['subtitle'] !== '' ? '<br><small class="text-muted">' . e($view['subtitle']) . '</small>' : '' ?></td>
                     <td><?= e($view['kind']) ?></td>
-                    <td><?= $index === 0 ? '<span class="text-muted">początek</span>' : e((string) $hop['method']) ?></td>
+                    <td><?= $index === 0 ? '<span class="text-muted">' . te('początek') . '</span>' : e((string) $hop['method']) ?></td>
                     <td><?= e(trim((string) $hop['protocol'] . (!empty($hop['port']) ? ' / ' . (int) $hop['port'] : ''))) ?></td>
                     <td class="text-wrap"><?= nl2br(e((string) $hop['notes'])) ?></td>
                 </tr>

@@ -2,7 +2,7 @@
 
 // Ustawienia: jak długo przechowywać historię (domyślnie oraz wyjątki dla projektów i tagów), zajętość bazy.
 if (!user_is_admin_role()) {
-    render_forbidden('Ustawienia', 'ustawień aplikacji', 'settings');
+    render_forbidden(t('Ustawienia'), t('ustawień aplikacji'), 'settings');
     return;
 }
 
@@ -18,7 +18,7 @@ $daysInput = function (mixed $raw, bool $allowEmpty): int|null|false {
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = (string) ($_POST['action'] ?? '');
     if (!sysmon_csrf_ok($_POST['csrf'] ?? null)) {
-        $_SESSION['settings_error'] = 'Sesja formularza wygasła – spróbuj ponownie.';
+        $_SESSION['settings_error'] = t('Sesja formularza wygasła – spróbuj ponownie.');
         redirect('index.php?page=settings');
     }
     try {
@@ -27,14 +27,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             foreach ($kinds as $kind => $def) {
                 $days = $daysInput($_POST['days'][$kind] ?? '', false);
                 if ($days === false) {
-                    throw new RuntimeException($def['label'] . ': podaj liczbę dni (0 = bez limitu).');
+                    throw new RuntimeException($def['label'] . ': ' . t('podaj liczbę dni (0 = bez limitu).'));
                 }
                 $values[$def['setting']] = $days;
             }
             $thin = $daysInput($_POST['metrics_thin_after_days'] ?? '0', false);
             $keep = (int) ($_POST['scan_runs_keep'] ?? 20);
             if ($thin === false || $keep < 5 || $keep > 1000) {
-                throw new RuntimeException('Przerzedzanie: liczba dni (0 = wyłączone); przebiegi skanów: od 5 do 1000.');
+                throw new RuntimeException(t('Przerzedzanie: liczba dni (0 = wyłączone); przebiegi skanów: od 5 do 1000.'));
             }
             foreach ($values as $name => $days) {
                 setting_set($name, (string) $days);
@@ -44,57 +44,68 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             setting_set('metrics_thin_after_days', (string) $thin);
             setting_set('scan_runs_keep', (string) $keep);
-            $_SESSION['settings_notice'] = 'Zapisano ustawienia. Zaczną działać przy najbliższym porządkowaniu (raz na dobę albo przyciskiem „Uporządkuj teraz”).';
+            $_SESSION['settings_notice'] = t('Zapisano ustawienia. Zaczną działać przy najbliższym porządkowaniu (raz na dobę albo przyciskiem „Uporządkuj teraz”).');
         } elseif ($action === 'save_logs') {
             $host = trim((string) ($_POST['syslog_host'] ?? ''));
             $port = (int) ($_POST['syslog_port'] ?? 514);
             $proto = ($_POST['syslog_proto'] ?? 'udp') === 'tcp' ? 'tcp' : 'udp';
             $logDays = $daysInput($_POST['log_retention_days'] ?? '', false);
             if ($host !== '' && !preg_match('/^[A-Za-z0-9._-]+$/', $host)) {
-                throw new RuntimeException('Serwer syslog: sam adres lub nazwa hosta, bez schematu i portu.');
+                throw new RuntimeException(t('Serwer syslog: sam adres lub nazwa hosta, bez schematu i portu.'));
             }
             if ($port < 1 || $port > 65535) {
                 throw new RuntimeException('Port syslog: liczba 1-65535.');
             }
             if ($logDays === false) {
-                throw new RuntimeException('Archiwum logów: liczba dni (0 = bez limitu).');
+                throw new RuntimeException(t('Archiwum logów: liczba dni (0 = bez limitu).'));
             }
             setting_set('syslog_host', $host === '' ? null : $host);
             setting_set('syslog_port', (string) $port);
             setting_set('syslog_proto', $proto);
             setting_set('log_retention_days', (string) $logDays);
             log_event('settings', 'logs_save', 'Zmieniono ustawienia logów: syslog ' . ($host === '' ? 'wyłączony' : $proto . '://' . $host . ':' . $port) . ', archiwum ' . $logDays . ' dni');
-            $_SESSION['settings_notice'] = 'Zapisano ustawienia logów.';
+            $_SESSION['settings_notice'] = t('Zapisano ustawienia logów.');
+        } elseif ($action === 'save_passwords') {
+            $min = (int) ($_POST['password_min_length'] ?? 12);
+            if ($min < 8 || $min > 64) {
+                throw new RuntimeException(t('Najmniejsza długość hasła: od 8 do 64 znaków.'));
+            }
+            setting_set('password_min_length', (string) $min);
+            foreach (['upper', 'lower', 'digit', 'special'] as $rule) {
+                setting_set('password_' . $rule, !empty($_POST['password_' . $rule]) ? '1' : '0');
+            }
+            log_event('settings', 'passwords_save', 'Zmieniono wymagania dla haseł', 'warning');
+            $_SESSION['settings_notice'] = t('Zapisano wymagania dla haseł. Obowiązują przy każdym nowym haśle; obecne hasła działają dalej.');
         } elseif ($action === 'rule_save') {
             [$scopeType, $scopeId] = array_pad(explode(':', (string) ($_POST['scope'] ?? ''), 2), 2, '0');
             $scopeId = (int) $scopeId;
             if (!in_array($scopeType, ['project', 'tag'], true) || retention_scope_label($scopeType, $scopeId) === null) {
-                throw new RuntimeException('Wybierz projekt albo tag.');
+                throw new RuntimeException(t('Wybierz projekt albo tag.'));
             }
             $metrics = $daysInput($_POST['metrics_days'] ?? '', true);
             $availability = $daysInput($_POST['availability_days'] ?? '', true);
             if ($metrics === false || $availability === false) {
-                throw new RuntimeException('Okres podaj w dniach (0 = bez limitu, puste = jak domyślnie).');
+                throw new RuntimeException(t('Okres podaj w dniach (0 = bez limitu, puste = jak domyślnie).'));
             }
             if ($metrics === null && $availability === null) {
-                throw new RuntimeException('Podaj okres przynajmniej dla jednego rodzaju historii.');
+                throw new RuntimeException(t('Podaj okres przynajmniej dla jednego rodzaju historii.'));
             }
             db()->prepare('INSERT INTO retention_rules (scope_type, scope_id, metrics_days, availability_days, note) VALUES (?, ?, ?, ?, ?)
                 ON DUPLICATE KEY UPDATE metrics_days = VALUES(metrics_days), availability_days = VALUES(availability_days), note = VALUES(note)')
                 ->execute([$scopeType, $scopeId, $metrics, $availability, mb_substr(trim((string) ($_POST['note'] ?? '')), 0, 255) ?: null]);
-            $_SESSION['settings_notice'] = 'Zapisano wyjątek dla: ' . retention_scope_label($scopeType, $scopeId) . '.';
+            $_SESSION['settings_notice'] = t('Zapisano wyjątek dla') . ': ' . retention_scope_label($scopeType, $scopeId) . '.';
         } elseif ($action === 'rule_delete') {
             db()->prepare('DELETE FROM retention_rules WHERE id = ?')->execute([(int) ($_POST['rule_id'] ?? 0)]);
-            $_SESSION['settings_notice'] = 'Usunięto wyjątek – elementy wracają do wartości domyślnych.';
+            $_SESSION['settings_notice'] = t('Usunięto wyjątek – elementy wracają do wartości domyślnych.');
         } elseif ($action === 'orphans_check' || $action === 'orphans_clean') {
             $done = cleanup_orphans(db(), $action === 'orphans_check');
-            $_SESSION['settings_notice'] = ($action === 'orphans_check' ? 'Sprawdzenie (nic nie usunięto): ' : 'Usunięto osierocone wpisy: ') . cleanup_orphans_text($done) . '.';
+            $_SESSION['settings_notice'] = ($action === 'orphans_check' ? t('Sprawdzenie (nic nie usunięto)') . ': ' : t('Usunięto osierocone wpisy') . ': ') . cleanup_orphans_text($done) . '.';
         } elseif ($action === 'save_deepscan') {
             $workers = (int) ($_POST['deep_scan_workers'] ?? 3);
             $days = (int) ($_POST['deep_scan_interval_days'] ?? 7);
             $timeout = (int) ($_POST['deep_scan_host_timeout'] ?? 180);
             if ($workers < 1 || $workers > 16 || $days < 0 || $days > 365 || $timeout < 30 || $timeout > 900) {
-                throw new RuntimeException('Skan głęboki: procesów od 1 do 16, odstęp od 0 do 365 dni, limit czasu od 30 do 900 sekund.');
+                throw new RuntimeException(t('Skan głęboki: procesów od 1 do 16, odstęp od 0 do 365 dni, limit czasu od 30 do 900 sekund.'));
             }
             $communities = array_slice(preg_split('/[\s,;]+/', (string) ($_POST['deep_scan_snmp_communities'] ?? ''), -1, PREG_SPLIT_NO_EMPTY) ?: [], 0, 5);
             setting_set('deep_scan_workers', (string) $workers);
@@ -105,18 +116,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             setting_set('deep_scan_snmp_communities', mb_substr(implode(' ', $communities), 0, 200));
             setting_set('discovery_broadcast_ping', !empty($_POST['discovery_broadcast_ping']) ? '1' : '0');
             deepscan_kick();
-            $_SESSION['settings_notice'] = 'Zapisano ustawienia skanowania otoczenia. Działają od najbliższego skanu, bez restartu.';
+            $_SESSION['settings_notice'] = t('Zapisano ustawienia skanowania otoczenia. Działają od najbliższego skanu, bez restartu.');
         } elseif ($action === 'update_check' || $action === 'update_run') {
             update_request($action === 'update_run' ? 'update' : 'check');
             if ($action === 'update_run') {
-                log_event('settings', 'update', 'Uruchomiono aktualizację SysMon z wersji ' . app_version());
+                log_event('settings', 'update', 'Uruchomiono aktualizację SIEMDB z wersji ' . app_version());
             }
         } elseif ($action === 'run_now') {
             $result = retention_run('ręcznie');
-            $_SESSION[$result['error'] ? 'settings_error' : 'settings_notice'] = 'Porządkowanie: ' . retention_result_text($result) . '.';
+            $_SESSION[$result['error'] ? 'settings_error' : 'settings_notice'] = t('Porządkowanie') . ': ' . retention_result_text($result) . '.';
         }
     } catch (Throwable $e) {
-        $_SESSION['settings_error'] = $e->getMessage();
+        $_SESSION['settings_error'] = td($e->getMessage());
     }
     redirect('index.php?page=settings');
 }
@@ -127,7 +138,7 @@ $lastRun = json_decode((string) setting_get('retention_last_run', ''), true);
 $projects = array_column(option_rows('projects'), 'label', 'id');
 $tags = array_column(option_rows('tags'), 'label', 'id');
 $csrf = sysmon_csrf();
-$presets = [7 => '7 dni', 14 => '14 dni', 30 => '30 dni', 90 => '90 dni', 180 => '180 dni', 365 => '1 rok', 730 => '2 lata', 1825 => '5 lat', 0 => 'bez limitu'];
+$presets = [7 => t('7 dni'), 14 => t('14 dni'), 30 => t('30 dni'), 90 => t('90 dni'), 180 => t('180 dni'), 365 => '1 rok', 730 => t('2 lata'), 1825 => t('5 lat'), 0 => t('bez limitu')];
 
 ob_start();
 ?>
@@ -143,80 +154,81 @@ ob_start();
 <div class="row">
     <div class="col-xl-6">
         <div class="card">
-            <div class="card-header"><h3 class="card-title"><i class="fas fa-history mr-2"></i>Przechowywanie historii – wartości domyślne</h3></div>
+            <div class="card-header"><h3 class="card-title"><i class="fas fa-history mr-2"></i><?= te('Przechowywanie historii – wartości domyślne') ?></h3></div>
             <form method="post" action="index.php?page=settings">
                 <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
                 <input type="hidden" name="action" value="save_defaults">
                 <div class="card-body">
-                    <p class="text-muted">Każdy skan dopisuje historię. Tu ustawiasz, po ilu dniach stare wpisy są usuwane. <strong>0</strong> = bez limitu.</p>
+                    <p class="text-muted"><?= th('Każdy skan dopisuje historię. Tu ustawiasz, po ilu dniach stare wpisy są usuwane. <strong>0</strong> = bez limitu.') ?></p>
                     <?php foreach ($kinds as $kind => $def): ?>
                         <div class="form-group row align-items-center">
                             <label class="col-sm-7 col-form-label" for="days-<?= e($kind) ?>"><?= e($def['label']) ?><span class="d-block text-muted small font-weight-normal"><?= e($def['hint']) ?></span></label>
                             <div class="col-sm-5">
                                 <div class="input-group">
                                     <input class="form-control" type="number" min="0" max="36500" list="retention-presets" id="days-<?= e($kind) ?>" name="days[<?= e($kind) ?>]" value="<?= (int) retention_days($kind) ?>" required>
-                                    <div class="input-group-append"><span class="input-group-text">dni</span></div>
+                                    <div class="input-group-append"><span class="input-group-text"><?= te('dni') ?></span></div>
                                 </div>
                             </div>
                         </div>
                     <?php endforeach; ?>
                     <hr>
                     <div class="form-group row align-items-center">
-                        <label class="col-sm-7 col-form-label" for="thin-days">Przerzedzanie wykresów zużycia<span class="d-block text-muted small font-weight-normal">Po tylu dniach zostaje jedna próbka na godzinę zamiast każdej (przy skanie co 15 min to 4× mniej danych). 0 = wyłączone.</span></label>
+                        <label class="col-sm-7 col-form-label" for="thin-days"><?= te('Przerzedzanie wykresów zużycia') ?><span class="d-block text-muted small font-weight-normal"><?= te('Po tylu dniach zostaje jedna próbka na godzinę zamiast każdej (przy skanie co 15 min to 4× mniej danych). 0 = wyłączone.') ?></span></label>
                         <div class="col-sm-5">
                             <div class="input-group">
                                 <input class="form-control" type="number" min="0" max="36500" id="thin-days" name="metrics_thin_after_days" value="<?= (int) setting_int('metrics_thin_after_days', 0) ?>" required>
-                                <div class="input-group-append"><span class="input-group-text">dni</span></div>
+                                <div class="input-group-append"><span class="input-group-text"><?= te('dni') ?></span></div>
                             </div>
                         </div>
                     </div>
                     <div class="form-group row align-items-center mb-0">
-                        <label class="col-sm-7 col-form-label" for="scan-keep">Dziennik przebiegów skanów<span class="d-block text-muted small font-weight-normal">Ile ostatnich przebiegów (z pełnym logiem) zostaje na każde skanowane urządzenie.</span></label>
+                        <label class="col-sm-7 col-form-label" for="scan-keep"><?= te('Dziennik przebiegów skanów') ?><span class="d-block text-muted small font-weight-normal"><?= te('Ile ostatnich przebiegów (z pełnym logiem) zostaje na każde skanowane urządzenie.') ?></span></label>
                         <div class="col-sm-5">
                             <div class="input-group">
                                 <input class="form-control" type="number" min="5" max="1000" id="scan-keep" name="scan_runs_keep" value="<?= (int) setting_int('scan_runs_keep', 20) ?>" required>
-                                <div class="input-group-append"><span class="input-group-text">szt.</span></div>
+                                <div class="input-group-append"><span class="input-group-text"><?= te('szt.') ?></span></div>
                             </div>
                         </div>
                     </div>
                 </div>
-                <div class="card-footer"><button type="submit" class="btn btn-primary"><i class="fas fa-save mr-1"></i>Zapisz</button></div>
+                <div class="card-footer"><button type="submit" class="btn btn-primary"><i class="fas fa-save mr-1"></i><?= te('Zapisz') ?></button></div>
             </form>
         </div>
     </div>
 
     <div class="col-xl-6">
         <div class="card">
-            <div class="card-header"><h3 class="card-title"><i class="fas fa-database mr-2"></i>Zajętość bazy przez historię</h3></div>
+            <div class="card-header"><h3 class="card-title"><i class="fas fa-database mr-2"></i><?= te('Zajętość bazy przez historię') ?></h3></div>
             <div class="card-body table-responsive p-0">
                 <table class="table table-sm mb-0">
-                    <thead><tr><th>Rodzaj</th><th class="text-right">Wierszy</th><th class="text-right">Rozmiar</th><th class="text-right">Przyrost / dobę</th><th>Najstarszy wpis</th><th class="text-right" title="Szacunek przy obecnym tempie i domyślnym okresie – bez wyjątków i przerzedzania">Docelowo ok.</th></tr></thead>
+                    <thead><tr><th><?= te('Rodzaj') ?></th><th class="text-right"><?= te('Wierszy') ?></th><th class="text-right"><?= te('Rozmiar') ?></th><th class="text-right"><?= te('Przyrost / dobę') ?></th><th><?= te('Najstarszy wpis') ?></th><th class="text-right" title="<?= te('Szacunek przy obecnym tempie i domyślnym okresie – bez wyjątków i przerzedzania') ?>"><?= te('Docelowo ok.') ?></th></tr></thead>
                     <tbody>
                     <?php foreach ($stats['tables'] as $kind => $table): ?>
                         <tr>
                             <td><?= e($table['label']) ?></td>
-                            <td class="text-right"><?= number_format($table['rows'], 0, ',', ' ') ?></td>
+                            <td class="text-right"><?= number_format($table['rows'], 0, i18n_dec(), ' ') ?></td>
                             <td class="text-right"><?= e(format_bytes_short($table['bytes'])) ?></td>
-                            <td class="text-right"><?= number_format($table['per_day'], 0, ',', ' ') ?></td>
+                            <td class="text-right"><?= number_format($table['per_day'], 0, i18n_dec(), ' ') ?></td>
                             <td><?= $table['oldest'] ? e(substr((string) $table['oldest'], 0, 16)) : '<span class="text-muted">–</span>' ?></td>
-                            <td class="text-right"><?= $table['projected'] !== null ? e(format_bytes_short($table['projected'])) : '<span class="text-muted">' . (retention_days($kind) === 0 ? 'bez limitu' : '–') . '</span>' ?></td>
+                            <td class="text-right"><?= $table['projected'] !== null ? e(format_bytes_short($table['projected'])) : '<span class="text-muted">' . (retention_days($kind) === 0 ? te('bez limitu') : '–') . '</span>' ?></td>
                         </tr>
                     <?php endforeach; ?>
                     </tbody>
-                    <tfoot><tr><th colspan="2">Cała baza SysMon</th><th class="text-right"><?= e(format_bytes_short($stats['total'])) ?></th><th colspan="3"></th></tr></tfoot>
+                    <tfoot><tr><th colspan="2"><?= te('Cała baza SIEMDB') ?></th><th class="text-right"><?= e(format_bytes_short($stats['total'])) ?></th><th colspan="3"></th></tr></tfoot>
                 </table>
             </div>
             <div class="card-footer d-flex flex-wrap align-items-center">
-                <form method="post" action="index.php?page=settings" class="mr-3" onsubmit="return confirm('Usunąć historię starszą niż ustawione okresy? Tej operacji nie da się cofnąć.')">
+                <form method="post" action="index.php?page=settings" class="mr-3" onsubmit="return confirm(<?= tj('Usunąć historię starszą niż ustawione okresy? Tej operacji nie da się cofnąć.') ?>)">
                     <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
                     <input type="hidden" name="action" value="run_now">
-                    <button type="submit" class="btn btn-default"><i class="fas fa-broom mr-1"></i>Uporządkuj teraz</button>
+                    <button type="submit" class="btn btn-default"><i class="fas fa-broom mr-1"></i><?= te('Uporządkuj teraz') ?></button>
                 </form>
                 <span class="text-muted small">
                     <?php if (is_array($lastRun) && !empty($lastRun['at'])): ?>
-                        Ostatnie porządkowanie: <?= e(substr((string) $lastRun['at'], 0, 16)) ?> (<?= e((string) ($lastRun['trigger'] ?? '')) ?>) – <?= e(retention_result_text($lastRun)) ?>.
+                        <?= te('Ostatnie porządkowanie:') ?> <?= e(substr((string) $lastRun['at'], 0, 16)) ?> (<?= e((string) ($lastRun['trigger'] ?? '')) ?>) – <?= e(retention_result_text($lastRun)) ?>.
                     <?php else: ?>
-                        Porządkowanie uruchamia się samo raz na dobę razem ze skanami; jeszcze nie było wykonywane.
+                        <?= te('Porządkowanie uruchamia się samo raz na dobę razem ze skanami; jeszcze nie było wykonywane.') ?>
+
                     <?php endif; ?>
                 </span>
             </div>
@@ -229,8 +241,23 @@ $deepConfig = deepscan_config();
 $deepStats = db()->query("SELECT SUM(deep_scan = 1) AS enabled, SUM(deep_status = 'running') AS running, SUM(deep_requested_at IS NOT NULL) AS requested, MAX(deep_scanned_at) AS last_at FROM discovered_hosts")->fetch() ?: [];
 $deepDue = deepscan_due_count(db(), $deepConfig);
 ?>
+<?php $policy = password_policy(); ?>
+<div class="card" id="password-settings">
+    <div class="card-header"><h3 class="card-title"><i class="fas fa-key mr-2"></i><?= te('Wymagania dla haseł') ?></h3></div>
+    <form method="post" action="index.php?page=settings">
+        <input type="hidden" name="csrf" value="<?= e($csrf) ?>"><input type="hidden" name="action" value="save_passwords">
+        <div class="card-body">
+            <div class="form-group" style="max-width: 16rem"><label for="pw-min"><?= te('Najmniejsza długość') ?></label><div class="input-group"><input class="form-control" type="number" id="pw-min" name="password_min_length" min="8" max="64" value="<?= $policy['min'] ?>" required><div class="input-group-append"><span class="input-group-text"><?= te('znaków') ?></span></div></div></div>
+            <?php foreach (['upper' => t('wielka litera'), 'lower' => t('mała litera'), 'digit' => t('cyfra'), 'special' => t('znak specjalny, np. ! # % -')] as $rule => $label): ?>
+                <div class="custom-control custom-checkbox"><input type="checkbox" class="custom-control-input" id="pw-<?= $rule ?>" name="password_<?= $rule ?>" value="1"<?= $policy[$rule] ? ' checked' : '' ?>><label class="custom-control-label" for="pw-<?= $rule ?>"><?= e($label) ?></label></div>
+            <?php endforeach; ?>
+            <p class="text-muted small mt-2 mb-0"><?= te('Hasło nie może też zawierać loginu. Sprawdzane przy nowym koncie, zmianie w panelu i resecie z e-maila.') ?></p>
+        </div>
+        <div class="card-footer"><button type="submit" class="btn btn-primary"><i class="fas fa-save mr-1"></i><?= te('Zapisz') ?></button></div>
+    </form>
+</div>
 <div class="card" id="logs-settings">
-    <div class="card-header"><h3 class="card-title"><i class="fas fa-scroll mr-2"></i>Logi i syslog</h3></div>
+    <div class="card-header"><h3 class="card-title"><i class="fas fa-scroll mr-2"></i><?= te('Logi i syslog') ?></h3></div>
     <form method="post" action="index.php?page=settings">
         <input type="hidden" name="csrf" value="<?= e(sysmon_csrf()) ?>">
         <input type="hidden" name="action" value="save_logs">
@@ -238,168 +265,163 @@ $deepDue = deepscan_due_count(db(), $deepConfig);
             <p class="small text-muted mb-2"><?= e(logs_destination_text()) ?></p>
             <div class="form-row">
                 <div class="form-group col-md-4">
-                    <label class="mb-1">Serwer syslog (puste = wyłączony)</label>
-                    <input class="form-control" name="syslog_host" placeholder="np. 192.168.0.10" value="<?= e((string) setting_get('syslog_host', '')) ?>">
+                    <label class="mb-1"><?= te('Serwer syslog (puste = wyłączony)') ?></label>
+                    <input class="form-control" name="syslog_host" placeholder="<?= te('np. 192.168.0.10') ?>" value="<?= e((string) setting_get('syslog_host', '')) ?>">
                 </div>
                 <div class="form-group col-md-2">
-                    <label class="mb-1">Port</label>
+                    <label class="mb-1"><?= te('Port') ?></label>
                     <input type="number" class="form-control" name="syslog_port" min="1" max="65535" value="<?= setting_int('syslog_port', 514) ?>">
                 </div>
                 <div class="form-group col-md-2">
-                    <label class="mb-1">Protokół</label>
+                    <label class="mb-1"><?= te('Protokół') ?></label>
                     <select class="form-control" name="syslog_proto">
                         <option value="udp"<?= setting_get('syslog_proto', 'udp') !== 'tcp' ? ' selected' : '' ?>>UDP</option>
                         <option value="tcp"<?= setting_get('syslog_proto', 'udp') === 'tcp' ? ' selected' : '' ?>>TCP</option>
                     </select>
                 </div>
                 <div class="form-group col-md-4">
-                    <label class="mb-1">Archiwum lokalne – dni (0 = bez limitu)</label>
+                    <label class="mb-1"><?= te('Archiwum lokalne – dni (0 = bez limitu)') ?></label>
                     <input type="number" class="form-control" name="log_retention_days" min="0" max="36500" value="<?= setting_int('log_retention_days', 30) ?>">
                 </div>
             </div>
-            <p class="small text-muted mb-0">Starsze wpisy są usuwane przy porządkowaniu (raz na dobę albo przyciskiem „Uporządkuj teraz”).</p>
+            <p class="small text-muted mb-0"><?= te('Starsze wpisy są usuwane przy porządkowaniu (raz na dobę albo przyciskiem „Uporządkuj teraz”).') ?></p>
         </div>
-        <div class="card-footer"><button type="submit" class="btn btn-primary"><i class="fas fa-save mr-1"></i>Zapisz</button></div>
+        <div class="card-footer"><button type="submit" class="btn btn-primary"><i class="fas fa-save mr-1"></i><?= te('Zapisz') ?></button></div>
     </form>
 </div>
 <div class="card" id="deep-scan-settings">
-    <div class="card-header"><h3 class="card-title"><i class="fas fa-search-location mr-2"></i>Skanowanie otoczenia i skan głęboki</h3></div>
+    <div class="card-header"><h3 class="card-title"><i class="fas fa-search-location mr-2"></i><?= te('Skanowanie otoczenia i skan głęboki') ?></h3></div>
     <form method="post" action="index.php?page=settings">
         <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
         <input type="hidden" name="action" value="save_deepscan">
         <div class="card-body">
-            <p class="mb-2">Skan głęboki dokładnie rozpoznaje host z sieci: szeroka lista portów, wersje usług, strony WWW i certyfikaty, wersja VMware, SNMP.
-                Jest wyłączony dla każdego hosta, dopóki nie włączysz go w <a href="index.php?page=discovery">Wykrytych hostach</a> (pojedynczo albo hurtem) lub nie użyjesz przycisku „Skanuj głęboko teraz”.
-                Działa w osobnych procesach, niezależnie od zwykłych skanów, i tylko pod prywatne adresy.</p>
+            <p class="mb-2"><?= te('Skan głęboki dokładnie rozpoznaje host z sieci: szeroka lista portów, wersje usług, strony WWW i certyfikaty, wersja VMware, SNMP. Jest wyłączony dla każdego hosta, dopóki nie włączysz go w') ?> <a href="index.php?page=discovery"><?= te('Wykrytych hostach') ?></a> (<?= te('pojedynczo albo hurtem) lub nie użyjesz przycisku „Skanuj głęboko teraz”. Działa w osobnych procesach, niezależnie od zwykłych skanów, i tylko pod prywatne adresy.') ?></p>
             <p class="mb-3">
-                <span class="badge badge-light border">hosty z włączonym skanem: <?= (int) ($deepStats['enabled'] ?? 0) ?></span>
-                <span class="badge badge-light border">czeka w kolejce: <?= (int) $deepDue ?></span>
-                <span class="badge badge-light border">w trakcie: <?= (int) ($deepStats['running'] ?? 0) ?></span>
-                <span class="badge badge-light border">ostatni skan: <?= e($deepStats['last_at'] ? substr((string) $deepStats['last_at'], 0, 16) : 'jeszcze nie było') ?></span>
+                <span class="badge badge-light border"><?= te('hosty z włączonym skanem:') ?> <?= (int) ($deepStats['enabled'] ?? 0) ?></span>
+                <span class="badge badge-light border"><?= te('czeka w kolejce:') ?> <?= (int) $deepDue ?></span>
+                <span class="badge badge-light border"><?= te('w trakcie:') ?> <?= (int) ($deepStats['running'] ?? 0) ?></span>
+                <span class="badge badge-light border"><?= te('ostatni skan:') ?> <?= e($deepStats['last_at'] ? substr((string) $deepStats['last_at'], 0, 16) : t('jeszcze nie było')) ?></span>
                 <?php if (deepscan_nmap_path() !== ''): ?>
-                    <span class="badge badge-success">program nmap: zainstalowany</span>
+                    <span class="badge badge-success"><?= te('program nmap: zainstalowany') ?></span>
                 <?php else: ?>
-                    <span class="badge badge-warning">program nmap: brak w obrazie – działają sondy wbudowane</span>
+                    <span class="badge badge-warning"><?= te('program nmap: brak w obrazie – działają sondy wbudowane') ?></span>
                 <?php endif; ?>
             </p>
             <div class="form-row">
                 <div class="form-group col-md-3">
-                    <label for="deep-workers">Procesów naraz</label>
+                    <label for="deep-workers"><?= te('Procesów naraz') ?></label>
                     <input type="number" class="form-control" id="deep-workers" name="deep_scan_workers" min="1" max="16" value="<?= (int) $deepConfig['workers'] ?>" required>
-                    <small class="text-muted">Ile hostów skanować równocześnie (1–16).</small>
+                    <small class="text-muted"><?= te('Ile hostów skanować równocześnie (1–16).') ?></small>
                 </div>
                 <div class="form-group col-md-3">
-                    <label for="deep-days">Powtarzaj co (dni)</label>
+                    <label for="deep-days"><?= te('Powtarzaj co (dni)') ?></label>
                     <input type="number" class="form-control" id="deep-days" name="deep_scan_interval_days" min="0" max="365" value="<?= (int) $deepConfig['interval_days'] ?>" required>
-                    <small class="text-muted">Dla hostów z „Tak”. 0 = tylko raz i na żądanie.</small>
+                    <small class="text-muted"><?= te('Dla hostów z „Tak”. 0 = tylko raz i na żądanie.') ?></small>
                 </div>
                 <div class="form-group col-md-3">
-                    <label for="deep-timeout">Limit czasu na host (s)</label>
+                    <label for="deep-timeout"><?= te('Limit czasu na host (s)') ?></label>
                     <input type="number" class="form-control" id="deep-timeout" name="deep_scan_host_timeout" min="30" max="900" value="<?= (int) $deepConfig['host_timeout'] ?>" required>
-                    <small class="text-muted">Po tym czasie zapisywany jest wynik częściowy.</small>
+                    <small class="text-muted"><?= te('Po tym czasie zapisywany jest wynik częściowy.') ?></small>
                 </div>
                 <div class="form-group col-md-3">
-                    <label for="deep-communities">SNMP community do sprawdzenia</label>
+                    <label for="deep-communities"><?= te('SNMP community do sprawdzenia') ?></label>
                     <input type="text" class="form-control" id="deep-communities" name="deep_scan_snmp_communities" value="<?= e(implode(' ', $deepConfig['communities'])) ?>" autocomplete="off">
-                    <small class="text-muted">Najwyżej 5, oddzielone spacją. Puste = tylko wykrycie SNMP v3.</small>
+                    <small class="text-muted"><?= te('Najwyżej 5, oddzielone spacją. Puste = tylko wykrycie SNMP v3.') ?></small>
                 </div>
             </div>
             <div class="custom-control custom-checkbox mb-1">
                 <input type="checkbox" class="custom-control-input" id="deep-nmap" name="deep_scan_use_nmap" value="1" <?= $deepConfig['use_nmap'] ? 'checked' : '' ?>>
-                <label class="custom-control-label" for="deep-nmap">Używaj programu nmap do rozpoznawania wersji usług (<code>-sV</code>), jeśli jest zainstalowany</label>
+                <label class="custom-control-label" for="deep-nmap"><?= th('Używaj programu nmap do rozpoznawania wersji usług (<code>-sV</code>), jeśli jest zainstalowany') ?></label>
             </div>
             <div class="custom-control custom-checkbox mb-1">
                 <input type="checkbox" class="custom-control-input" id="deep-os" name="deep_scan_os_detect" value="1" <?= $deepConfig['os_detect'] ? 'checked' : '' ?>>
-                <label class="custom-control-label" for="deep-os">Próbuj też rozpoznać system po odpowiedziach na pakiety (<code>-O --osscan-guess</code>) – wymaga uprawnień do surowych pakietów; gdy ich nie ma, ten krok jest pomijany</label>
+                <label class="custom-control-label" for="deep-os"><?= th('Próbuj też rozpoznać system po odpowiedziach na pakiety (<code>-O --osscan-guess</code>) – wymaga uprawnień do surowych pakietów; gdy ich nie ma, ten krok jest pomijany') ?></label>
             </div>
             <div class="custom-control custom-checkbox">
                 <input type="checkbox" class="custom-control-input" id="broadcast-ping" name="discovery_broadcast_ping" value="1" <?= discovery_broadcast_enabled() ? 'checked' : '' ?>>
-                <label class="custom-control-label" for="broadcast-ping">Zwykły skan otoczenia: przed odczytem tablicy ARP wyślij ping na adres rozgłoszeniowy sieci (z urządzeń, do których jest dostęp)</label>
+                <label class="custom-control-label" for="broadcast-ping"><?= te('Zwykły skan otoczenia: przed odczytem tablicy ARP wyślij ping na adres rozgłoszeniowy sieci (z urządzeń, do których jest dostęp)') ?></label>
             </div>
         </div>
-        <div class="card-footer"><button type="submit" class="btn btn-primary"><i class="fas fa-save mr-1"></i>Zapisz</button></div>
+        <div class="card-footer"><button type="submit" class="btn btn-primary"><i class="fas fa-save mr-1"></i><?= te('Zapisz') ?></button></div>
     </form>
 </div>
 
 <div class="card">
-    <div class="card-header"><h3 class="card-title"><i class="fas fa-broom mr-2"></i>Porządek po usuniętych elementach</h3></div>
+    <div class="card-header"><h3 class="card-title"><i class="fas fa-broom mr-2"></i><?= te('Porządek po usuniętych elementach') ?></h3></div>
     <div class="card-body">
-        <p class="mb-2">Usunięcie elementu (serwera, wirtualizatora, VM, urządzenia sieciowego...) usuwa też wszystko, co należało tylko do niego: interfejsy, sieci WiFi, wykresy, historię dostępności,
-            zdjęcia, dostępy oraz przypisania do projektów, tagów i osób – również dla elementów podrzędnych usuwanych razem z nim.</p>
-        <p class="text-muted mb-3">Zostają zasoby współdzielone: VLANy, sieci IP, projekty, tagi, osoby, licencje i wykryte hosty (znika tylko powiązanie). Hop ścieżki dostępu zostaje jako opis z nazwą elementu,
-            dziennik akcji zostaje jako ślad, a dostęp skanujący jest wyłączany i odpinany, żeby skan nie odtworzył usuniętego elementu.</p>
+        <p class="mb-2"><?= te('Usunięcie elementu (serwera, wirtualizatora, VM, urządzenia sieciowego...) usuwa też wszystko, co należało tylko do niego: interfejsy, sieci WiFi, wykresy, historię dostępności, zdjęcia, dostępy oraz przypisania do projektów, tagów i osób – również dla elementów podrzędnych usuwanych razem z nim.') ?></p>
+        <p class="text-muted mb-3"><?= te('Zostają zasoby współdzielone: VLANy, sieci IP, projekty, tagi, osoby, licencje i wykryte hosty (znika tylko powiązanie). Hop ścieżki dostępu zostaje jako opis z nazwą elementu, dziennik akcji zostaje jako ślad, a dostęp skanujący jest wyłączany i odpinany, żeby skan nie odtworzył usuniętego elementu.') ?></p>
         <form method="post" action="index.php?page=settings" class="d-inline">
             <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
-            <button type="submit" name="action" value="orphans_check" class="btn btn-default"><i class="fas fa-search mr-1"></i>Sprawdź osierocone wpisy</button>
-            <button type="submit" name="action" value="orphans_clean" class="btn btn-default ml-2" onclick="return confirm('Usunąć wpisy wskazujące na elementy, których już nie ma?')"><i class="fas fa-broom mr-1"></i>Usuń osierocone wpisy</button>
+            <button type="submit" name="action" value="orphans_check" class="btn btn-default"><i class="fas fa-search mr-1"></i><?= te('Sprawdź osierocone wpisy') ?></button>
+            <button type="submit" name="action" value="orphans_clean" class="btn btn-default ml-2" onclick="return confirm(<?= tj('Usunąć wpisy wskazujące na elementy, których już nie ma?') ?>)"><i class="fas fa-broom mr-1"></i><?= te('Usuń osierocone wpisy') ?></button>
         </form>
-        <span class="text-muted small ml-2">To samo wykonuje się automatycznie raz na dobę.</span>
+        <span class="text-muted small ml-2"><?= te('To samo wykonuje się automatycznie raz na dobę.') ?></span>
     </div>
 </div>
 
 <div class="card">
-    <div class="card-header"><h3 class="card-title"><i class="fas fa-sliders-h mr-2"></i>Wyjątki dla projektów i tagów</h3></div>
+    <div class="card-header"><h3 class="card-title"><i class="fas fa-sliders-h mr-2"></i><?= te('Wyjątki dla projektów i tagów') ?></h3></div>
     <div class="card-body">
-        <p class="text-muted mb-3">Wyjątek zastępuje wartość domyślną dla wszystkich elementów projektu albo elementów oznaczonych tagiem.
-            Gdy element pasuje do kilku wyjątków, obowiązuje <strong>najdłuższy</strong> okres. Przykład: projekt „Produkcja” – 730 dni, tag „test” – 14 dni.</p>
+        <p class="text-muted mb-3"><?= th('Wyjątek zastępuje wartość domyślną dla wszystkich elementów projektu albo elementów oznaczonych tagiem. Gdy element pasuje do kilku wyjątków, obowiązuje <strong>najdłuższy</strong> okres. Przykład: projekt „Produkcja” – 730 dni, tag „test” – 14 dni.') ?></p>
         <form method="post" action="index.php?page=settings" class="form-row align-items-end">
             <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
             <input type="hidden" name="action" value="rule_save">
             <div class="form-group col-lg-3 col-md-6">
-                <label for="rule-scope">Projekt albo tag</label>
+                <label for="rule-scope"><?= te('Projekt albo tag') ?></label>
                 <select class="form-control" id="rule-scope" name="scope" required>
-                    <option value="">- wybierz -</option>
-                    <optgroup label="Projekty"><?php foreach ($projects as $id => $label): ?><option value="project:<?= (int) $id ?>"><?= e((string) $label) ?></option><?php endforeach; ?></optgroup>
-                    <optgroup label="Tagi"><?php foreach ($tags as $id => $label): ?><option value="tag:<?= (int) $id ?>"><?= e((string) $label) ?></option><?php endforeach; ?></optgroup>
+                    <option value="">- <?= te('wybierz') ?> -</option>
+                    <optgroup label="<?= te('Projekty') ?>"><?php foreach ($projects as $id => $label): ?><option value="project:<?= (int) $id ?>"><?= e((string) $label) ?></option><?php endforeach; ?></optgroup>
+                    <optgroup label="<?= te('Tagi') ?>"><?php foreach ($tags as $id => $label): ?><option value="tag:<?= (int) $id ?>"><?= e((string) $label) ?></option><?php endforeach; ?></optgroup>
                 </select>
             </div>
             <div class="form-group col-lg-2 col-md-3">
-                <label for="rule-metrics">Wykresy zużycia (dni)</label>
-                <input class="form-control" type="number" min="0" max="36500" list="retention-presets" id="rule-metrics" name="metrics_days" placeholder="domyślnie">
+                <label for="rule-metrics"><?= te('Wykresy zużycia (dni)') ?></label>
+                <input class="form-control" type="number" min="0" max="36500" list="retention-presets" id="rule-metrics" name="metrics_days" placeholder="<?= te('domyślnie') ?>">
             </div>
             <div class="form-group col-lg-2 col-md-3">
-                <label for="rule-availability">Dostępność (dni)</label>
-                <input class="form-control" type="number" min="0" max="36500" list="retention-presets" id="rule-availability" name="availability_days" placeholder="domyślnie">
+                <label for="rule-availability"><?= te('Dostępność (dni)') ?></label>
+                <input class="form-control" type="number" min="0" max="36500" list="retention-presets" id="rule-availability" name="availability_days" placeholder="<?= te('domyślnie') ?>">
             </div>
             <div class="form-group col-lg-3 col-md-8">
-                <label for="rule-note">Uwagi</label>
-                <input class="form-control" type="text" maxlength="255" id="rule-note" name="note" placeholder="np. wymóg audytu">
+                <label for="rule-note"><?= te('Uwagi') ?></label>
+                <input class="form-control" type="text" maxlength="255" id="rule-note" name="note" placeholder="<?= te('np. wymóg audytu') ?>">
             </div>
             <div class="form-group col-lg-2 col-md-4">
-                <button type="submit" class="btn btn-primary btn-block"><i class="fas fa-plus mr-1"></i>Dodaj / zmień</button>
+                <button type="submit" class="btn btn-primary btn-block"><i class="fas fa-plus mr-1"></i><?= te('Dodaj / zmień') ?></button>
             </div>
         </form>
-        <?php if (!$projects && !$tags): ?><p class="text-muted small mb-0">Nie ma jeszcze projektów ani tagów – dodaj je w „Organizacja → Projekty” i „Słowniki → Tagi”.</p><?php endif; ?>
+        <?php if (!$projects && !$tags): ?><p class="text-muted small mb-0"><?= te('Nie ma jeszcze projektów ani tagów – dodaj je w „Projekty → Projekty” i „Ustawienia → Słowniki → Tagi”.') ?></p><?php endif; ?>
     </div>
     <div class="card-body table-responsive p-0 border-top">
         <table class="table table-hover mb-0">
-            <thead><tr><th>Zakres</th><th>Wykresy zużycia</th><th>Historia dostępności</th><th class="text-right">Elementów</th><th>Uwagi</th><th class="text-right">Akcje</th></tr></thead>
+            <thead><tr><th><?= te('Zakres') ?></th><th><?= te('Wykresy zużycia') ?></th><th><?= te('Historia dostępności') ?></th><th class="text-right"><?= te('Elementów') ?></th><th><?= te('Uwagi') ?></th><th class="text-right"><?= te('Akcje') ?></th></tr></thead>
             <tbody>
             <?php foreach ($rules as $rule): ?>
                 <?php $label = retention_scope_label((string) $rule['scope_type'], (int) $rule['scope_id']); ?>
                 <tr>
                     <td>
-                        <i class="fas <?= $rule['scope_type'] === 'project' ? 'fa-folder-open' : 'fa-tag' ?> text-muted mr-1"></i><?= $rule['scope_type'] === 'project' ? 'Projekt' : 'Tag' ?>:
-                        <?php if ($label !== null): ?><a href="<?= e(entity_url($rule['scope_type'] === 'project' ? 'projects' : 'tags', (int) $rule['scope_id'])) ?>"><?= e($label) ?></a><?php else: ?><span class="text-muted">(usunięty)</span><?php endif; ?>
+                        <i class="fas <?= $rule['scope_type'] === 'project' ? 'fa-folder-open' : 'fa-tag' ?> text-muted mr-1"></i><?= $rule['scope_type'] === 'project' ? te('Projekt') : 'Tag' ?>:
+                        <?php if ($label !== null): ?><a href="<?= e(entity_url($rule['scope_type'] === 'project' ? 'projects' : 'tags', (int) $rule['scope_id'])) ?>"><?= e($label) ?></a><?php else: ?><span class="text-muted">(<?= te('usunięty)') ?></span><?php endif; ?>
                     </td>
                     <td><?= e(retention_days_label($rule['metrics_days'] === null ? null : (int) $rule['metrics_days'])) ?></td>
                     <td><?= e(retention_days_label($rule['availability_days'] === null ? null : (int) $rule['availability_days'])) ?></td>
                     <td class="text-right"><?= $label !== null ? (int) retention_rule_size($rule) : 0 ?></td>
                     <td class="text-wrap"><?= e((string) $rule['note']) ?></td>
                     <td class="text-right">
-                        <form method="post" action="index.php?page=settings" class="d-inline" onsubmit="return confirm('Usunąć ten wyjątek?')">
+                        <form method="post" action="index.php?page=settings" class="d-inline" onsubmit="return confirm(<?= tj('Usunąć ten wyjątek?') ?>)">
                             <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
                             <input type="hidden" name="action" value="rule_delete">
                             <input type="hidden" name="rule_id" value="<?= (int) $rule['id'] ?>">
-                            <button type="submit" class="btn btn-xs btn-danger" title="Usuń wyjątek" aria-label="Usuń wyjątek"><i class="fas fa-trash"></i></button>
+                            <button type="submit" class="btn btn-xs btn-danger" title="<?= te('Usuń wyjątek') ?>" aria-label="<?= te('Usuń wyjątek') ?>"><i class="fas fa-trash"></i></button>
                         </form>
                     </td>
                 </tr>
             <?php endforeach; ?>
-            <?php if (!$rules): ?><tr><td colspan="6" class="text-muted">Brak wyjątków – wszystko przechowywane według wartości domyślnych.</td></tr><?php endif; ?>
+            <?php if (!$rules): ?><tr><td colspan="6" class="text-muted"><?= te('Brak wyjątków – wszystko przechowywane według wartości domyślnych.') ?></td></tr><?php endif; ?>
             </tbody>
         </table>
     </div>
 </div>
 <?php
-render_layout('Ustawienia', ob_get_clean(), 'settings');
+render_layout(t('Ustawienia'), ob_get_clean(), 'settings');

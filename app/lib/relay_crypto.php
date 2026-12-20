@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Szyfrowanie haseł w łańcuchu agentów (transport). Wspólny szyfr dla wszystkich: klucz z SYSMON_RELAY_SECRET.
+ * Szyfrowanie haseł urządzeń wysyłanych do agenta relay. Klucz: SYSMON_RELAY_SECRET, inny dla każdego agenta.
  * Konstrukcja tylko z HMAC-SHA256 (strumień CTR + znacznik MAC, encrypt-then-MAC), więc da się ją odtworzyć
  * w Pythonie bez zewnętrznych bibliotek. Format: "v2:" + base64(nonce[16] | szyfrogram | tag[32]).
  */
@@ -23,7 +23,7 @@ function relay_crypto_stream(string $key, string $nonce, int $length): string
     return substr($out, 0, $length);
 }
 
-/** Szyfruje tekst hasła kluczem łańcucha (wspólnym dla wszystkich agentów). */
+/** Szyfruje tekst hasła kluczem agenta. */
 function relay_pack_secret(string $plain, string $secret): string
 {
     [$encKey, $macKey] = relay_crypto_keys($secret);

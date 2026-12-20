@@ -148,14 +148,14 @@ function agent_remove(PDO $pdo, int $agentId, string $reason, bool $deleteRow = 
     }
     $notes = [];
     agent_block_add($pdo, (string) ($agent['agent_uid'] ?? ''), (string) $agent['hostname'], (string) $agent['ip_address'], $reason);
-    $notes[] = 'Agent „' . $agent['hostname'] . '” został usunięty i zablokowany – jego dane będą odrzucane, dopóki go nie odblokujesz albo nie dodasz urządzenia ponownie.';
+    $notes[] = t('Agent „{hostname}” został usunięty i zablokowany – jego dane będą odrzucane, dopóki go nie odblokujesz albo nie dodasz urządzenia ponownie.', ['hostname' => $agent['hostname']]);
 
     try {
         $targets = $pdo->prepare("SELECT id, name FROM scan_targets WHERE enabled = 1 AND device_type IN ('linux', 'esxi', 'proxmox', 'windows') AND (id = ? OR (host = ? AND ? <> ''))");
         $targets->execute([(int) ($agent['scan_target_id'] ?? 0), (string) $agent['ip_address'], (string) $agent['ip_address']]);
         foreach ($targets->fetchAll() as $target) {
             $pdo->prepare("UPDATE scan_targets SET enabled = 0, last_message = 'Wyłączony: raport agenta z tego urządzenia został usunięty w panelu. Włącz ponownie i kliknij Aktualizuj, żeby wznowić.' WHERE id = ?")->execute([(int) $target['id']]);
-            $notes[] = 'Skanowanie „' . $target['name'] . '” zostało wyłączone, bo to ono dostarczało ten raport.';
+            $notes[] = t('Skanowanie „{name}” zostało wyłączone, bo to ono dostarczało ten raport.', ['name' => $target['name']]);
         }
     } catch (Throwable $e) {
         // brak tabeli dostępów skanujących

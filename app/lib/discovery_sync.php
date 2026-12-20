@@ -42,7 +42,8 @@ function discovery_mac_usable(string $mac): bool
         return false;   // adres grupowy (multicast)
     }
     // Adresy wirtualne bramy: VRRP (00:00:5e:00:01:xx, 00:00:5e:00:02:xx), HSRP (00:00:0c:07:ac:xx, 00:00:0c:9f:fx:xx), GLBP (00:07:b4:00:xx:xx)
-    foreach (['00:00:5e:00:01:', '00:00:5e:00:02:', '00:00:0c:07:ac:', '00:00:0c:9f:f', '00:07:b4:00:'] as $prefix) {
+    // oraz 02:42:… - Docker wylicza go z adresu IP, więc powtarza się na różnych komputerach.
+    foreach (['02:42:', '00:00:5e:00:01:', '00:00:5e:00:02:', '00:00:0c:07:ac:', '00:00:0c:9f:f', '00:07:b4:00:'] as $prefix) {
         if (str_starts_with($mac, $prefix)) {
             return false;
         }
@@ -153,7 +154,7 @@ function discovery_sync_mac_siblings(PDO $pdo): int
                 [$type, $id] = reset($elements);
                 $pdo->prepare("UPDATE discovered_hosts SET entity_type = ?, entity_id = ?, status = IF(status = 'ignored', 'ignored', 'known') WHERE id = ? AND entity_type IS NULL")->execute([$type, $id, (int) $row['id']]);
                 $cols = discovery_element_columns(['type' => $type, 'id' => $id]);
-                $pdo->prepare('UPDATE discovered_ports SET virtual_machine_id = ?, physical_server_id = ?, hypervisor_id = ?, network_device_id = ? WHERE source = "scan" AND (discovered_host_id = ? OR ip_address = ?)')
+                $pdo->prepare('UPDATE discovered_ports SET virtual_machine_id = ?, physical_server_id = ?, hypervisor_id = ?, network_device_id = ? WHERE source = "scan" AND (discovered_host_id = ? OR (discovered_host_id IS NULL AND ip_address = ?))')
                     ->execute([$cols['virtual_machine_id'], $cols['physical_server_id'], $cols['hypervisor_id'], $cols['network_device_id'], (int) $row['id'], $row['ip']]);
                 if (function_exists('discovery_assign_transfer')) {
                     discovery_assign_transfer($pdo, (int) $row['id'], $type, $id);

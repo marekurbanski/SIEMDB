@@ -19,8 +19,8 @@ if ((int) db()->query('SELECT COUNT(*) FROM users')->fetchColumn() > 0) {
 }
 $email = (string) ($argv[1] ?? '');
 $password = (string) getenv('SYSMON_ADMIN_PASSWORD');
-if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($password) < 12) {
-    fwrite(STDERR, "Podaj poprawny adres e-mail i hasło (co najmniej 12 znaków).\n");
+if (!filter_var($email, FILTER_VALIDATE_EMAIL) || password_problems($password, $email)) {
+    fwrite(STDERR, "Podaj poprawny adres e-mail i hasło (wymagania: " . implode(', ', array_column(password_rules(), 0)) . ").\n");
     exit(2);
 }
 db()->prepare("INSERT INTO users (name, email, password_hash, role) VALUES ('Administrator', ?, ?, 'admin')")

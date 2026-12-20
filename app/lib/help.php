@@ -6,6 +6,8 @@
  * druga - komentarz z opisem:  <!-- grupa: Skanowanie | strony: agent_hosts, discovery | opis: jedno zdanie -->
  * "strony" to klucze pozycji menu / typy list, z których ikona "?" w górnym pasku prowadzi do tego tematu.
  * Dopisanie tematu = dodanie pliku; pojawia się w menu Pomocy i w wyszukiwarce bez zmian w kodzie.
+ * Tłumaczenie: app/help/<język>/<ta sama nazwa pliku>, z tą samą liczbą nagłówków w tej samej kolejności - identyfikatory
+ * sekcji (odnośniki "help:temat#sekcja") i "strony" są zawsze z wersji polskiej. Bez pliku tłumaczenia temat jest po polsku.
  */
 
 function help_slugify(string $text): string
@@ -24,10 +26,17 @@ function help_topics(): array
     $files = glob(dirname(__DIR__) . '/help/*.md') ?: [];
     sort($files);
     foreach ($files as $file) {
-        $markdown = (string) file_get_contents($file);
+        $source = (string) file_get_contents($file);
+        $markdown = $source;
+        foreach (i18n_lang() !== 'pl' ? [i18n_lang(), 'en'] : [] as $lang) {
+            if (is_file($translated = dirname($file) . '/' . $lang . '/' . basename($file))) {
+                $markdown = (string) file_get_contents($translated);
+                break;
+            }
+        }
         $slug = (string) preg_replace('/^\d+[a-z]?-/', '', basename($file, '.md'));
         $title = preg_match('/^#\s+(.+)$/m', $markdown, $m) ? trim($m[1]) : $slug;
-        $meta = ['grupa' => 'Pomoc', 'strony' => '', 'opis' => ''];
+        $meta = ['grupa' => t('Pomoc'), 'strony' => '', 'opis' => ''];
         if (preg_match('/<!--(.*?)-->/s', $markdown, $m)) {
             foreach (explode('|', $m[1]) as $part) {
                 if (str_contains($part, ':')) {
@@ -36,13 +45,33 @@ function help_topics(): array
                 }
             }
         }
+        if ($markdown !== $source && preg_match('/<!--.*?\bstrony:([^|]*)\|/s', $source, $m)) {
+            $meta['strony'] = trim($m[1]);
+        }
         $body = (string) preg_replace('/<!--.*?-->\s*/s', '', (string) preg_replace('/^#[ \t]+[^\n]+\n/m', '', $markdown, 1), 1);
         $topics[$slug] = [
             'slug' => $slug, 'title' => $title, 'group' => $meta['grupa'], 'summary' => $meta['opis'],
             'pages' => array_values(array_filter(array_map('trim', explode(',', $meta['strony'])))), 'markdown' => trim($body),
+            'ids' => $markdown !== $source ? help_heading_ids($source) : [],
         ];
     }
     return $topics;
+}
+
+/** Identyfikatory nagłówków ## i ### w kolejności (z polskiej wersji tematu), poza blokami kodu. */
+function help_heading_ids(string $markdown): array
+{
+    $ids = [];
+    $markdown = (string) preg_replace('/^```.*?^```/ms', '', str_replace("\r", '', $markdown));
+    preg_match_all('/^#{2,3}[ \t]+(.+)$/m', $markdown, $m);
+    foreach ($m[1] as $title) {
+        $id = help_slugify(trim($title)) ?: 'sekcja';
+        while (in_array($id, $ids, true)) {
+            $id .= '-2';
+        }
+        $ids[] = $id;
+    }
+    return $ids;
 }
 
 function help_url(string $slug = '', string $anchor = ''): string
@@ -92,7 +121,7 @@ function help_inline(string $text): string
  * Markdown → HTML (podzbiór używany w Pomocy: nagłówki ## i ###, akapity, listy z jednym poziomem zagnieżdżenia,
  * tabele, bloki kodu, cytat jako wyróżniona uwaga). Zwraca [html, sekcje], sekcje: [['id', 'title', 'level', 'text']].
  */
-function help_render(string $markdown): array
+function help_render(string $markdown, array $ids = []): array
 {
     // Jawne \n zamiast \R: w trybie bajtowym \R łapie też bajt 0x85, czyli drugą połowę litery "ą".
     $lines = explode("\n", str_replace(["\r\n", "\r"], "\n", $markdown));
@@ -149,7 +178,7 @@ function help_render(string $markdown): array
             $flushList();
             $level = strlen($m[1]);
             $title = trim($m[2]);
-            $id = help_slugify($title) ?: 'sekcja';
+            $id = $ids[count($sections) - 1] ?? (help_slugify($title) ?: 'sekcja');
             while (isset($usedIds[$id])) {
                 $id .= '-2';
             }
@@ -255,7 +284,7 @@ function help_search(string $q, int $limit = 20): array
     $stems = array_map(fn ($word) => mb_strlen($word) >= 5 ? mb_substr($word, 0, -1) : $word, $words);
     $results = [];
     foreach (help_topics() as $topic) {
-        [, $sections] = help_render($topic['markdown']);
+        [, $sections] = help_render($topic['markdown'], $topic['ids']);
         $topicTitle = mb_strtolower($topic['title']);
         $summary = mb_strtolower($topic['summary']);
         foreach ($sections as $section) {
@@ -314,8 +343,8 @@ function render_help_page(string $slug, string $q): string
                     <form method="get" action="index.php" role="search" class="mb-2">
                         <input type="hidden" name="page" value="help">
                         <div class="input-group input-group-sm">
-                            <input class="form-control" type="search" name="q" value="<?= e($q) ?>" placeholder="Szukaj w pomocy…" aria-label="Szukaj w pomocy">
-                            <div class="input-group-append"><button class="btn btn-default" aria-label="Szukaj"><i class="fas fa-search"></i></button></div>
+                            <input class="form-control" type="search" name="q" value="<?= e($q) ?>" placeholder="<?= te('Szukaj w pomocy…') ?>" aria-label="<?= te('Szukaj w pomocy') ?>">
+                            <div class="input-group-append"><button class="btn btn-default" aria-label="<?= te('Szukaj') ?>"><i class="fas fa-search"></i></button></div>
                         </div>
                     </form>
                     <?php foreach ($groups as $groupName => $items): ?>
@@ -331,7 +360,7 @@ function render_help_page(string $slug, string $q): string
             <?php if ($q !== ''): ?>
                 <?php $found = help_search($q, 40); ?>
                 <div class="card">
-                    <div class="card-header"><h3 class="card-title">Wyniki dla „<?= e($q) ?>”: <?= count($found) ?></h3></div>
+                    <div class="card-header"><h3 class="card-title"><?= te('Wyniki dla') ?> <?= te('„') ?><?= e($q) ?><?= te('”') ?>: <?= count($found) ?></h3></div>
                     <div class="card-body">
                         <?php foreach ($found as $hit): ?>
                             <div class="help-hit">
@@ -339,11 +368,11 @@ function render_help_page(string $slug, string $q): string
                                 <div class="text-muted small"><?= help_highlight($hit['snippet'], $q) ?></div>
                             </div>
                         <?php endforeach; ?>
-                        <?php if (!$found): ?><p class="text-muted mb-0">Nic nie znaleziono. Spróbuj krótszego słowa albo przejrzyj tematy po lewej.</p><?php endif; ?>
+                        <?php if (!$found): ?><p class="text-muted mb-0"><?= te('Nic nie znaleziono. Spróbuj krótszego słowa albo przejrzyj tematy po lewej.') ?></p><?php endif; ?>
                     </div>
                 </div>
             <?php elseif ($topic): ?>
-                <?php [$html, $sections] = help_render($topic['markdown']); $toc = array_values(array_filter($sections, fn ($section) => $section['level'] === 2)); ?>
+                <?php [$html, $sections] = help_render($topic['markdown'], $topic['ids']); $toc = array_values(array_filter($sections, fn ($section) => $section['level'] === 2)); ?>
                 <div class="card">
                     <div class="card-body help-content">
                         <div class="d-flex flex-wrap align-items-start mb-2">
@@ -358,7 +387,7 @@ function render_help_page(string $slug, string $q): string
                             </div>
                         </div>
                         <?php if (count($toc) > 2): ?>
-                            <div class="help-toc"><strong>W tym temacie:</strong>
+                            <div class="help-toc"><strong><?= te('W tym temacie:') ?></strong>
                                 <?php foreach ($toc as $index => $section): ?><?= $index ? ' · ' : ' ' ?><a href="#<?= e($section['id']) ?>"><?= e(help_plain($section['title'])) ?></a><?php endforeach; ?>
                             </div>
                         <?php endif; ?>
@@ -368,8 +397,8 @@ function render_help_page(string $slug, string $q): string
             <?php else: ?>
                 <div class="card">
                     <div class="card-body help-content">
-                        <h2 class="help-title">Pomoc</h2>
-                        <p class="text-muted">Dokumentacja wszystkich części systemu: co do czego służy i jak tego użyć. Ikona <i class="far fa-question-circle"></i> w górnym pasku otwiera temat pasujący do strony, na której jesteś, a wyszukiwarka u góry (skrót <code>/</code>) przeszukuje także Pomoc.</p>
+                        <h2 class="help-title"><?= te('Pomoc') ?></h2>
+                        <p class="text-muted"><?= te('Dokumentacja wszystkich części systemu: co do czego służy i jak tego użyć. Ikona') ?> <i class="far fa-question-circle"></i> <?= th('w górnym pasku otwiera temat pasujący do strony, na której jesteś, a wyszukiwarka u góry (skrót <code>/</code>) przeszukuje także Pomoc.') ?></p>
                         <?php foreach ($groups as $groupName => $items): ?>
                             <h4><?= e($groupName) ?></h4>
                             <div class="row">

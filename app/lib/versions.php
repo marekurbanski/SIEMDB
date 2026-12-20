@@ -15,10 +15,10 @@
 function versions_types(): array
 {
     return [
-        'network_devices' => 'Urządzenie sieciowe',
-        'physical_servers' => 'Serwer fizyczny',
-        'hypervisors' => 'Wirtualizator',
-        'virtual_machines' => 'Maszyna VM',
+        'network_devices' => t('Urządzenie sieciowe'),
+        'physical_servers' => t('Serwer fizyczny'),
+        'hypervisors' => t('Wirtualizator'),
+        'virtual_machines' => t('Maszyna VM'),
     ];
 }
 
@@ -744,7 +744,7 @@ function versions_sync_host(PDO $pdo, ?int $vmId, ?int $physicalId, ?int $hyperv
             versions_store($pdo, $type, (int) $id, $entries, $sources);
         }
     } catch (Throwable $e) {
-        error_log('SysMon: zapis wersji hosta nie powiódł się: ' . $e->getMessage());
+        error_log('SIEMDB: zapis wersji hosta nie powiódł się: ' . $e->getMessage());
     }
 }
 
@@ -770,7 +770,7 @@ function versions_sync_network_device(PDO $pdo, int $deviceId, array $dev): void
         $sources = array_values(array_unique(array_merge((array) ($dev['software_sources'] ?? []), array_column($software, 'source'))));
         versions_store($pdo, 'network_devices', $deviceId, $software, $sources);
     } catch (Throwable $e) {
-        error_log('SysMon: zapis wersji urządzenia sieciowego nie powiódł się: ' . $e->getMessage());
+        error_log('SIEMDB: zapis wersji urządzenia sieciowego nie powiódł się: ' . $e->getMessage());
     }
 }
 
@@ -814,7 +814,7 @@ function versions_sync_guest(PDO $pdo, int $vmId, array $vm): void
             ]], ['wirtualizator']);
         }
     } catch (Throwable $e) {
-        error_log('SysMon: zapis wersji maszyny z wirtualizatora nie powiódł się: ' . $e->getMessage());
+        error_log('SIEMDB: zapis wersji maszyny z wirtualizatora nie powiódł się: ' . $e->getMessage());
     }
 }
 

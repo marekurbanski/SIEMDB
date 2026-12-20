@@ -1,9 +1,9 @@
 #!/bin/sh
-# SysMon - portal w Dockerze. Uruchamia wszystko jednym poleceniem.
+# SIEMDB - portal w Dockerze. Uruchamia wszystko jednym poleceniem.
 #
 #   ./run.sh            zbuduj i uruchom (to samo co ./install.sh - istniejących danych nie zmienia)
 #   ./run.sh update     pobierz i zainstaluj najnowszą wersję (to samo co przycisk w Ustawieniach)
-#   ./run.sh stop       zatrzymaj kontenery SysMon (projekt + ewentualne pozostałe kontenery sysmon*)
+#   ./run.sh stop       zatrzymaj kontenery SIEMDB (projekt + ewentualne pozostałe kontenery sysmon*)
 #   ./run.sh stop --docker   j.w. oraz zatrzymaj usługę Dockera na tym komputerze (pyta o potwierdzenie)
 #   ./run.sh logs       logi na żywo
 #   ./run.sh status     stan kontenerów
@@ -45,6 +45,11 @@ export_backup() {
     fi
     if [ -d app/storage/uploads ]; then
         cp -R app/storage/uploads "$work/uploads"
+    fi
+    # Klucze tunelu: bez nich agenty relay nie rozpoznałyby odtworzonego portalu.
+    if docker exec "${P}_tunnel" tar -cf - -C /keys . > "$work/tunnel-keys.tar" 2>/dev/null; then :; else
+        rm -f "$work/tunnel-keys.tar"
+        echo "UWAGA: kontener ${P}_tunnel nie działa - w kopii nie ma kluczy tunelu agentów relay." >&2
     fi
     mkdir -p backups
     out="$(pwd)/backups/sysmon-backup-$stamp.tar.gz"
@@ -108,13 +113,18 @@ import_backup() {
     if [ -f "$work/env" ]; then
         # Hasła bazy, porty i ścieżki należą do tego hosta; z kopii bierzemy tylko klucze współdzielone z agentami.
         cp .env .env.bak
-        for key in SYSMON_RELAY_SECRET SYSMON_TERM_KEY; do
+        for key in SYSMON_TERM_KEY; do
             value=$(sed -n "s/^$key=//p" "$work/env" | tail -n 1)
             [ -z "$value" ] || env_set "$key" "$value"
         done
         echo "Przywrócono klucze agentów do .env (poprzedni: .env.bak)."
     fi
     ./install.sh
+    if [ -f "$work/tunnel-keys.tar" ]; then
+        docker exec -i "${P}_tunnel" tar -xf - -C /keys < "$work/tunnel-keys.tar"
+        docker restart "${P}_tunnel" >/dev/null
+        echo "Przywrócono klucze tunelu agentów relay."
+    fi
     echo "Import zakończony. Sprawdź: ./run.sh status"
 }
 
@@ -122,14 +132,14 @@ stop_stack() {
     need_docker
     compose_app down
     compose_db down
-    # Kontenery SysMon spoza projektu compose (np. uruchomione ręcznie albo z innego katalogu).
+    # Kontenery SIEMDB spoza projektu compose (np. uruchomione ręcznie albo z innego katalogu).
     stray=$(docker ps -a --format '{{.Names}}' | grep "^${P}_" || true)
     if [ -n "$stray" ]; then
-        echo "Zatrzymuję pozostałe kontenery SysMon: $stray"
+        echo "Zatrzymuję pozostałe kontenery SIEMDB: $stray"
         # shellcheck disable=SC2086
         docker stop $stray >/dev/null
     fi
-    echo "Kontenery SysMon zatrzymane. Dane (wolumeny) zostają."
+    echo "Kontenery SIEMDB zatrzymane. Dane (wolumeny) zostają."
 }
 
 stop_docker_service() {

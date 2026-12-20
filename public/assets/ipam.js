@@ -3,7 +3,7 @@
     if (typeof $ === 'undefined') {
         return;
     }
-    var labels = { busy: 'zajęty', reserved: 'zarezerwowany', free: 'wolny', edge: 'adres sieci / rozgłoszeniowy (nie do przydziału)' };
+    var labels = { busy: T('zajęty'), reserved: T('zarezerwowany'), free: T('wolny'), edge: T('adres sieci / rozgłoszeniowy (nie do przydziału)') };
 
     function dataFor($ipam) {
         try {
@@ -28,7 +28,7 @@
         $tip.empty();
         $tip.append($('<div class="font-weight-bold mb-1">').append($('<code>').text(info.ip)).append(' · ' + (labels[info.class] || info.class)));
         if (info.gateway) {
-            $tip.append($('<div class="small">').text('Brama domyślna'));
+            $tip.append($('<div class="small">').text(T('Brama domyślna')));
         }
         (info.members || []).forEach(function (m) {
             var line = $('<div class="small">');
@@ -41,10 +41,10 @@
             $tip.append(line);
         });
         if (info.manual && (info.label || info.comment)) {
-            $tip.append($('<div class="small mt-1">').text('Ręczny wpis: ' + (info.label || '') + (info.comment ? ' – ' + info.comment : '')));
+            $tip.append($('<div class="small mt-1">').text(T('Ręczny wpis') + ': ' + (info.label || '') + (info.comment ? ' – ' + info.comment : '')));
         }
         if (info.reserved) {
-            $tip.append($('<div class="small mt-1">').text('Rezerwacja: ' + (info.reservedBy || '?') + (info.reservedAt ? ', ' + info.reservedAt : '')));
+            $tip.append($('<div class="small mt-1">').text(T('Rezerwacja') + ': ' + (info.reservedBy || '?') + (info.reservedAt ? ', ' + info.reservedAt : '')));
         }
         if (info.canComment) {
             var $cform = $('<form method="post" action="network_address.php" class="mt-2">');
@@ -53,20 +53,20 @@
             $cform.append($('<input type="hidden" name="return">').val($ipam.data('return')));
             $cform.append($('<input type="hidden" name="ip">').val(info.ip));
             $cform.append($('<input type="hidden" name="action" value="comment">'));
-            $cform.append($('<label class="small mb-0">').text('Komentarz'));
+            $cform.append($('<label class="small mb-0">').text(T('Komentarz')));
             $cform.append($('<div class="input-group input-group-sm">')
                 .append($('<input type="text" name="comment" class="form-control" maxlength="500">').val(info.comment || ''))
-                .append($('<div class="input-group-append">').append($('<button type="submit" class="btn btn-default">').text('Zapisz')))
+                .append($('<div class="input-group-append">').append($('<button type="submit" class="btn btn-default">').text(T('Zapisz'))))
             );
             $tip.append($cform);
         }
         if (info.canReserve || info.canRelease) {
             var $actions = $('<div class="mt-2">');
             if (info.canReserve) {
-                $actions.append(actionForm($ipam, 'reserve', info.ip, 'Rezerwuj', 'btn-primary'));
+                $actions.append(actionForm($ipam, 'reserve', info.ip, T('Rezerwuj'), 'btn-primary'));
             }
             if (info.canRelease) {
-                $actions.append(actionForm($ipam, 'release', info.ip, 'Zwolnij rezerwację', 'btn-outline-secondary'));
+                $actions.append(actionForm($ipam, 'release', info.ip, T('Zwolnij rezerwację'), 'btn-outline-secondary'));
             }
             $tip.append($actions);
         }

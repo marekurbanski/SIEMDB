@@ -23,22 +23,22 @@ function rce_element_link(string $type, int $id, string $name): string
 function render_rce_runs_table(array $runs, bool $showElement = true): string
 {
     if (!$runs) {
-        return '<div class="p-3 text-muted">Brak zleceń.</div>';
+        return '<div class="p-3 text-muted">' . te('Brak zleceń.') . '</div>';
     }
     ob_start();
     ?>
     <div class="table-responsive">
         <table class="table table-sm table-hover mb-0">
             <thead><tr>
-                <th>Kiedy</th><th>Skrypt</th>
-                <?php if ($showElement): ?><th>Element</th><?php endif; ?>
-                <th>Droga</th><th>Status</th><th>Wynik</th><th>Kto zlecił</th>
+                <th><?= te('Kiedy') ?></th><th><?= te('Skrypt') ?></th>
+                <?php if ($showElement): ?><th><?= te('Element') ?></th><?php endif; ?>
+                <th><?= te('Droga') ?></th><th><?= te('Status') ?></th><th><?= te('Wynik') ?></th><th><?= te('Kto zlecił') ?></th>
             </tr></thead>
             <tbody>
             <?php foreach ($runs as $run): ?>
                 <tr>
                     <td class="text-nowrap small"><?= e((string) $run['requested_at']) ?>
-                        <?php if (!empty($run['finished_at'])): ?><div class="text-muted">koniec <?= e((string) $run['finished_at']) ?></div><?php endif; ?></td>
+                        <?php if (!empty($run['finished_at'])): ?><div class="text-muted"><?= te('koniec') ?> <?= e((string) $run['finished_at']) ?></div><?php endif; ?></td>
                     <td>
                         <a href="index.php?page=rce&script=<?= (int) $run['script_id'] ?>"><?= e((string) $run['script_name']) ?></a>
                         <div class="small text-muted"><?= e(RCE_KINDS[$run['device_kind']] ?? (string) $run['device_kind']) ?> · <?= e(RCE_CONNECTIONS[$run['script_connection']] ?? (string) $run['script_connection']) ?></div>
@@ -49,10 +49,10 @@ function render_rce_runs_table(array $runs, bool $showElement = true): string
                     <?php endif; ?>
                     <td class="small"><?= rce_route_label($run) ?><?= $run['port'] ? '<div class="text-muted">port ' . (int) $run['port'] . '</div>' : '' ?></td>
                     <td><?= rce_status_badge((string) $run['status']) ?>
-                        <?php if (!empty($run['message'])): ?><div class="small text-muted"><?= e((string) $run['message']) ?></div><?php endif; ?></td>
+                        <?php if (!empty($run['message'])): ?><div class="small text-muted"><?= e(td((string) $run['message'])) ?></div><?php endif; ?></td>
                     <td style="min-width:220px">
                         <?php if ((string) $run['output'] !== ''): ?>
-                            <details><summary class="small">pokaż wynik</summary>
+                            <details><summary class="small"><?= te('pokaż wynik') ?></summary>
                                 <pre class="small bg-light p-2 mb-0" style="max-height:320px;overflow:auto;white-space:pre-wrap"><?= e((string) $run['output']) ?></pre>
                             </details>
                         <?php else: ?><span class="small text-muted">-</span><?php endif; ?>
@@ -71,10 +71,10 @@ function render_rce_runs_table(array $runs, bool $showElement = true): string
 function render_rce_device_panel(string $type, int $id): string
 {
     if (!user_has('manage_inventory')) {
-        return '<div class="p-3 text-muted">Brak uprawnienia do RCE.</div>';
+        return '<div class="p-3 text-muted">' . te('Brak uprawnienia do RCE.') . '</div>';
     }
     $runs = rce_history_for($type, $id);
     $button = '<div class="p-3 border-bottom"><a class="btn btn-sm btn-warning" href="' . e(rce_pick_url($type, [$id])) . '">'
-        . '<i class="fas fa-code mr-1"></i>Uruchom skrypt RCE na tym elemencie</a></div>';
+         . '<i class="fas fa-code mr-1"></i>' . te('Uruchom skrypt RCE na tym elemencie') . '</a></div>';
     return $button . render_rce_runs_table($runs, false);
 }

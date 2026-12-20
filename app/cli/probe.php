@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Sonda SysMon: skanuje urządzenia w sieci, której portal nie widzi, i odsyła wyniki przez API.
+ * Sonda SIEMDB: skanuje urządzenia w sieci, której portal nie widzi, i odsyła wyniki przez API.
  *
  *   SYSMON_URL="https://adres-portalu" SYSMON_PROBE_TOKEN="smk_..." php app/cli/probe.php [--once]
  *
@@ -10,7 +10,7 @@
  *
  * Zmienne:
  *   SYSMON_URL                 adres portalu (bez /api.php)
- *   SYSMON_PROBE_TOKEN         token sondy (z „Agenty skanujące → Sondy”) albo SYSMON_PROBE_TOKEN_FILE = plik z tokenem
+ *   SYSMON_PROBE_TOKEN         token sondy (z „Ustawienia → Agenty → Agenty skanujące → Sondy”) albo SYSMON_PROBE_TOKEN_FILE = plik z tokenem
  *   SYSMON_PROBE_SECRETS       plik JSON z hasłami trzymanymi tylko na sondzie: {"nazwa albo adres": {"username": "...", "password": "..."}}
  *   SYSMON_INSECURE_TLS=1      nie sprawdzaj certyfikatu portalu (tylko dla certyfikatów samopodpisanych)
  *   --once                     jeden obieg i koniec (np. z crona)
@@ -38,7 +38,7 @@ function probe_say(string $line): void
 }
 
 if ($probeUrl === '' || $probeToken === '') {
-    fwrite(STDERR, "Ustaw SYSMON_URL (adres portalu) i SYSMON_PROBE_TOKEN (token sondy z panelu: Agenty skanujące → Sondy).\n");
+    fwrite(STDERR, "Ustaw SYSMON_URL (adres portalu) i SYSMON_PROBE_TOKEN (token sondy z panelu: Ustawienia → Agenty → Agenty skanujące → Sondy).\n");
     exit(2);
 }
 if (!function_exists('curl_init')) {
@@ -172,7 +172,7 @@ function probe_run_job(array $job): void
     probe_say(sprintf('%-28s %-8s %5.1fs  %s', mb_substr((string) $target['name'], 0, 28), $sent['error'] !== '' ? 'błąd' : (string) ($reply['status'] ?? $status), $duration / 1000, mb_substr(trim($final), 0, 300)));
 }
 
-probe_say('sonda SysMon ' . PROBE_VERSION . ' → ' . $probeUrl . ($probeOnce ? ' (jeden obieg)' : ''));
+probe_say('sonda SIEMDB ' . PROBE_VERSION . ' → ' . $probeUrl . ($probeOnce ? ' (jeden obieg)' : ''));
 $failures = 0;
 while (true) {
     $poll = probe_call('GET', '/probe/jobs?' . http_build_query(['version' => PROBE_VERSION, 'hostname' => (string) gethostname()]));

@@ -15,9 +15,9 @@ function scope_filter_dimensions(): array
 {
     // kod => [tabela, etykieta przycisku, "wszystkie ...", ikona]
     return [
-        'company' => ['companies', 'Firma', 'wszystkie firmy', 'fas fa-building'],
-        'project' => ['projects', 'Projekt', 'wszystkie projekty', 'fas fa-folder'],
-        'tag' => ['tags', 'Tagi', 'wszystkie tagi', 'fas fa-tag'],
+        'company' => ['companies', t('Firma'), t('wszystkie firmy'), 'fas fa-building'],
+        'project' => ['projects', t('Projekt'), t('wszystkie projekty'), 'fas fa-folder'],
+        'tag' => ['tags', t('Tagi'), t('wszystkie tagi'), 'fas fa-tag'],
     ];
 }
 
@@ -353,23 +353,23 @@ function render_scope_filter_bar(): string
             ?>
             <div class="dropdown scope-filter-item">
                 <button type="button" class="btn btn-sm <?= $chosen ? 'btn-primary' : 'btn-outline-secondary' ?> dropdown-toggle" data-toggle="dropdown" data-display="static" aria-haspopup="true" aria-expanded="false"
-                        title="<?= e($chosen ? $label . ': ' . implode(', ', array_map(fn ($id) => $options[$id], $chosen)) : 'Filtr: ' . $label . ' – ' . $allLabel) ?>">
+                        title="<?= e($chosen ? $label . ': ' . implode(', ', array_map(fn ($id) => $options[$id], $chosen)) : t('Filtr') . ': ' . $label . ' – ' . $allLabel) ?>">
                     <i class="<?= e($icon) ?>"></i><span class="scope-filter-label ml-1"><?= e($text) ?></span>
                 </button>
                 <div class="dropdown-menu scope-filter-menu" data-scope-dim="<?= e($dim) ?>">
-                    <?php if (count($options) > 8): ?><input type="search" class="form-control form-control-sm scope-filter-search" placeholder="Szukaj…" aria-label="Szukaj na liście: <?= e($label) ?>"><?php endif; ?>
+                    <?php if (count($options) > 8): ?><input type="search" class="form-control form-control-sm scope-filter-search" placeholder="<?= te('Szukaj…') ?>" aria-label="<?= te('Szukaj na liście:') ?> <?= e($label) ?>"><?php endif; ?>
                     <label class="scope-filter-option scope-filter-all"><input type="checkbox" class="js-scope-all" <?= $chosen ? '' : 'checked' ?>> <strong><?= e($allLabel) ?></strong></label>
                     <div class="scope-filter-options">
                         <?php foreach ($options as $id => $name): ?>
                             <label class="scope-filter-option"><input type="checkbox" name="<?= e($dim) ?>[]" value="<?= (int) $id ?>" <?= in_array($id, $chosen, true) ? 'checked' : '' ?>> <span><?= e($name) ?></span></label>
                         <?php endforeach; ?>
-                        <?php if (!$options): ?><span class="text-muted small d-block px-2 py-1">Brak pozycji do wyboru.</span><?php endif; ?>
+                        <?php if (!$options): ?><span class="text-muted small d-block px-2 py-1"><?= te('Brak pozycji do wyboru.') ?></span><?php endif; ?>
                     </div>
-                    <div class="scope-filter-actions"><button type="submit" class="btn btn-sm btn-primary btn-block"><i class="fas fa-filter mr-1"></i>Zastosuj</button></div>
+                    <div class="scope-filter-actions"><button type="submit" class="btn btn-sm btn-primary btn-block"><i class="fas fa-filter mr-1"></i><?= te('Zastosuj') ?></button></div>
                 </div>
             </div>
         <?php endforeach; ?>
-        <?php if ($active): ?><button type="submit" name="clear" value="1" class="btn btn-sm btn-link scope-filter-clear" title="Wyłącz filtr – pokaż wszystko"><i class="fas fa-times"></i></button><?php endif; ?>
+        <?php if ($active): ?><button type="submit" name="clear" value="1" class="btn btn-sm btn-link scope-filter-clear" title="<?= te('Wyłącz filtr – pokaż wszystko') ?>"><i class="fas fa-times"></i></button><?php endif; ?>
     </form>
     <?php
     return (string) ob_get_clean();
@@ -385,12 +385,12 @@ function render_scope_filter_notice(): string
     foreach (scope_filter_dimensions() as $dim => [$table, $label, $allLabel, $icon]) {
         $options = scope_filter_options($dim);
         foreach (scope_filter_get()[$dim] as $id) {
-            $chips .= '<button type="submit" name="remove" value="' . e($dim . ':' . $id) . '" class="scope-chip" title="Zdejmij z filtra"><i class="' . e($icon) . ' mr-1"></i>' . e($label . ': ' . $options[$id]) . ' <i class="fas fa-times ml-1"></i></button>';
+            $chips .= '<button type="submit" name="remove" value="' . e($dim . ':' . $id) . '" class="scope-chip" title="' . te('Zdejmij z filtra') . '"><i class="' . e($icon) . ' mr-1"></i>' . e($label . ': ' . $options[$id]) . ' <i class="fas fa-times ml-1"></i></button>';
         }
     }
     return '<form class="scope-filter-notice" method="post" action="index.php?page=scope">'
-        . '<input type="hidden" name="csrf" value="' . e(sysmon_csrf()) . '"><input type="hidden" name="back" value="' . e(scope_filter_current_url()) . '">'
-        . '<span class="scope-filter-notice-label"><i class="fas fa-filter mr-1"></i>Widok zawężony do:</span> ' . $chips
-        . ' <button type="submit" name="clear" value="1" class="btn btn-xs btn-outline-secondary ml-1">pokaż wszystko</button>'
-        . '<span class="scope-filter-notice-hint">Listy i widoki pokazują tylko pasujące elementy.</span></form>';
+         . '<input type="hidden" name="csrf" value="' . e(sysmon_csrf()) . '"><input type="hidden" name="back" value="' . e(scope_filter_current_url()) . '">'
+         . '<span class="scope-filter-notice-label"><i class="fas fa-filter mr-1"></i>' . te('Widok zawężony do') . ':</span> ' . $chips
+         . ' <button type="submit" name="clear" value="1" class="btn btn-xs btn-outline-secondary ml-1">' . te('pokaż wszystko') . '</button>'
+         . '<span class="scope-filter-notice-hint">' . te('Listy i widoki pokazują tylko pasujące elementy.') . '</span></form>';
 }

@@ -4,7 +4,7 @@
  * Agent relay: wykonuje jedno zlecenie RCE na urządzeniu za agentem, tym samym kodem co portal.
  * Wejście (stdin, JSON): {"target": {"device_type", "host", "port", "connection_type", "username", "password_enc"},
  *                         "script": {"connection", "device_kind", "body"}}
- * Hasło jest zaszyfrowane szyfrem łańcucha (SYSMON_RELAY_SECRET w środowisku). Wynik: JSON na stdout.
+ * Hasło jest zaszyfrowane kluczem tego agenta (SYSMON_RELAY_SECRET w środowisku). Wynik: JSON na stdout.
  */
 
 if (PHP_SAPI !== 'cli') {

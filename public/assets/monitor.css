@@ -1,0 +1,23 @@
+.monitor-bell, .monitor-star { background: none; border: 0; padding: 2px 5px; color: #868e96; line-height: 1; border-radius: 4px; }
+.monitor-bell:hover:not(:disabled), .monitor-star:hover { color: #343a40; background: rgba(0, 0, 0, .07); }
+.monitor-bell.is-ok { color: #1e7e34; }
+.monitor-bell.is-new { color: #007bff; }
+.monitor-bell.is-alert { color: #c82333; }
+.monitor-star.is-set { color: #d39e00; }
+.monitor-table td { vertical-align: middle; overflow-wrap: anywhere; }
+.monitor-popup { position: fixed; z-index: 1080; width: 340px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); overflow: auto; background: #fff; color: #212529; border: 1px solid #ced4da; border-radius: 6px; box-shadow: 0 8px 28px rgba(0, 0, 0, .25); padding: 12px 14px; text-align: left; font-size: .9rem; font-weight: 400; }
+.monitor-form-title { font-weight: 600; margin: 8px 0 4px; }
+.monitor-op { display: grid; grid-template-columns: 1fr 130px; gap: 8px; align-items: center; margin-bottom: 6px; }
+.monitor-sign { display: inline-block; width: 1.1em; font-weight: 700; }
+.monitor-ref { background: #f8f9fa; border-radius: 4px; padding: 8px; overflow-wrap: anywhere; }
+.monitor-notifications, .notification-users { max-height: 170px; overflow: auto; }
+.notification-users { border: 1px solid #ced4da; border-radius: 4px; padding: 8px 10px; }
+.schedule-week { border-collapse: separate; border-spacing: 2px; font-size: .75rem; }
+.schedule-week th { font-weight: 400; text-align: center; white-space: nowrap; color: #6c757d; }
+.schedule-week td, .schedule-legend { width: 20px; height: 18px; background: #e9ecef; border-radius: 2px; }
+.schedule-week td.on, .schedule-legend.on { background: #28a745; }
+.schedule-week td.part, .schedule-legend.part { background: #a3d9b1; }
+.schedule-legend { display: inline-block; width: 14px; height: 14px; margin-right: 4px; vertical-align: -2px; }
+.schedule-builder { border: 1px solid #dee2e6; border-radius: 4px; padding: 8px 12px; }
+.schedule-builder legend { font-size: .9rem; width: auto; padding: 0 4px; margin: 0; }
+[hidden] { display: none !important; }

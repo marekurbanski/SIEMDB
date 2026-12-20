@@ -27,7 +27,7 @@ $say = function (string $line): void {
 };
 
 if (isset($options['host'])) {
-    $stmt = $pdo->prepare('SELECT * FROM discovered_hosts WHERE ip = ?');
+    $stmt = $pdo->prepare('SELECT * FROM discovered_hosts WHERE ip = ? AND net = ""');
     $stmt->execute([(string) $options['host']]);
     $host = $stmt->fetch();
     if (!$host) {

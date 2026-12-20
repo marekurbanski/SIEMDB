@@ -75,6 +75,9 @@ foreach (array_filter($targets) as $target) {
         $failed++;
     }
     printf("[%s] %-24s %-7s %5.1fs  %s\n", date('Y-m-d H:i:s'), $target['name'], $result['status'], microtime(true) - $started, $result['message']);
+    // Pełny przebieg trwa nieraz kilkanaście minut i harmonogram na niego czeka, więc alarmy i wiadomości idą po każdym urządzeniu.
+    // Zamknięte deskryptory: proces w tle nie może trzymać blokady tego skanu.
+    exec('php ' . escapeshellarg(__DIR__ . '/notify.php') . ' 3>&- 4>&- 5>&- 6>&- 7>&- 8>&- 9>&- >> /proc/1/fd/1 2>&1 &');
 }
 
 // Komentarze z urządzeń przepisywane do adresów IPAM (tylko gdy adres nie ma ręcznego komentarza).

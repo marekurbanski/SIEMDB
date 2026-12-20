@@ -7,12 +7,12 @@ $range = (string) ($_GET['range'] ?? '24h');
 
 if ($id <= 0 || !availability_tracked($type) || !entity_definition($type)) {
     http_response_code(404);
-    echo 'Nieznany element.';
+    echo t('Nieznany element.');
     return;
 }
 if (!user_can('view', $type, $id)) {
     http_response_code(403);
-    echo 'Brak uprawnień do tego elementu.';
+    echo t('Brak uprawnień do tego elementu.');
     return;
 }
 

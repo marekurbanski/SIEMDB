@@ -1,0 +1,132 @@
+# Escaneo del entorno y hosts descubiertos
+<!-- grupa: Escaneo | opis: Hosts que los dispositivos escaneados ven en la red: qué se sabe de ellos y cómo convertirlos en elementos del inventario. -->
+
+Cada dispositivo escaneado conoce su entorno: la tabla ARP, las concesiones DHCP, la tabla MAC, los vecinos LLDP/CDP. El escaneo del entorno comprueba esos hosts y los reúne en la lista `Red → Hosts descubiertos`.
+
+## Cómo funciona
+
+Un dispositivo con la opción «Usar este dispositivo para escanear el entorno» marcada (activada de forma predeterminada) hace lo siguiente después de cada escaneo:
+
+- **hace ping a la dirección de broadcast** de sus redes y vuelve a leer la tabla ARP; así se descubren hosts con los que el dispositivo no se comunicaba desde hace tiempo (Linux, Proxmox, ESXi, MikroTik, Cisco, FortiGate, cada uno con su propio comando; Windows solo lee `arp -a`). Afecta a redes privadas de tamaño /30 a /16, como máximo 8 redes por dispositivo; se puede desactivar en [Configuración](help:ustawienia),
+- **hace ping desde su lado** a los hosts que ve (MikroTik, Linux, Proxmox, ESXi, FortiGate por SSH o Telnet),
+- el portal, o una sonda, **comprueba los puertos TCP habituales** (36 puertos, como máximo 40 hosts por pasada, cada dirección no más de una vez cada 12 horas),
+- el sistema **supone el tipo y el sistema** del host a partir del TTL, los puertos abiertos, los banners, el nombre y el fabricante de la tarjeta de red.
+
+> El escaneo normal es deliberadamente suave: no recorre subredes enteras, solo toca direcciones privadas, no usa UDP y no inicia sesión en ningún sitio. Un reconocimiento más preciso lo ofrece el escaneo profundo, que se activa aparte para los hosts elegidos.
+
+Un puerto **902 (vmware-auth)** abierto indica un hipervisor VMware ESXi, aunque los demás indicios (SSH, TTL 64) apunten a Linux. Excepción: un host con puertos de Windows; ahí el 902 es VMware Workstation.
+
+## Escaneo profundo
+
+El escaneo profundo examina a fondo un host desde la red. Cada host tiene el ajuste **Escaneo profundo**, que de forma predeterminada es «No».
+
+| Qué hace | De dónde procede la información |
+|---|---|
+| comprueba unos 200 puertos TCP y lee los saludos de los servicios | prueba integrada; funciona siempre |
+| descarga la página principal de los servicios web: servidor, título, certificado | prueba integrada |
+| pregunta a la interfaz de VMware la versión exacta y el número de compilación de ESXi / vCenter | prueba integrada (información disponible sin iniciar sesión) |
+| comprueba SNMP: versiones v1 / v2c / v3 y la descripción del dispositivo | prueba integrada; los nombres de *community* que se comprueban se establecen en Configuración |
+| reconoce las versiones de los servicios en los 1000 puertos más comunes (`nmap -sV`) y el sistema por su forma de responder a los paquetes (`-O --osscan-guess`) | nmap, solo si está en la imagen de la aplicación |
+
+Cómo usarlo:
+
+- **Columna «Escaneo profundo»** de la lista: la casilla activa o desactiva la repetición para el host, y al lado se ve el estado (en cola, en curso, fecha del último escaneo).
+- **De forma masiva**: seleccione filas → «Cambio masivo» → «Escaneo profundo – activar / desactivar / ejecutar ahora».
+- **Escanear a fondo ahora**: botón en la fila, en la ficha del host y en la ficha del elemento del inventario, pestaña **Puertos**; es un escaneo único, independiente del ajuste.
+- El resultado (puertos con versiones de programas, páginas web, SNMP, el sistema reconocido con su justificación) está en la ficha del host y en la pestaña Puertos del elemento. Los puertos pasan también a la lista de puertos con el punto de observación «escaneo profundo (portal SIEMDB)».
+
+El sistema reconocido sustituye a la suposición normal, salvo que lo haya confirmado usted o que el host sea un elemento del inventario ya escaneado. Lo que más cuenta es lo que el dispositivo dice de sí mismo (VMware, SNMP), después los servicios reconocidos y, por último, la huella de la pila de red, que puede engañar (ESXi se parece a FreeBSD).
+
+**SNMP detectado.** Si un host respondió a SNMP v1 / v2c con uno de los nombres de *community* comprobados (`public` de forma predeterminada; la lista se establece en Configuración) y aún no se escanea, en la lista aparece la marca **¿SNMP?**, y la ficha del host pregunta si se quiere añadir a `Agentes de escaneo`. Al hacer clic en «Sí, añadir» se crea un dispositivo escaneado por SNMP (el tipo se elige según la descripción: Cisco, MikroTik, FortiGate u otro dispositivo de red) y se inicia de inmediato el primer escaneo. Sin un clic no se añade nada. Para los hosts que en el inventario son un servidor o una máquina virtual, el portal no lo propone: el escáner SNMP describe dispositivos de red.
+
+**Reconocimiento por certificado y SNMP.** El escaneo profundo lee el nombre del producto del certificado TLS (p. ej. `OU = FortiAnalyzer`) y de la descripción SNMP, así que un dispositivo como FortiAnalyzer obtiene su sistema y tipo sin corrección manual. El fabricante por sí solo (p. ej. «Fortinet»), sin nombre de producto, establece solo el sistema, no el tipo. Una máquina virtual cuyos datos proceden solo del hipervisor (sin escaneo con agente) cede ante el resultado del escaneo profundo; la confirmación manual sigue teniendo prioridad.
+
+**Sobrescribir con datos del escaneo profundo.** Si un host tiene un elemento en el inventario y quiere que el sistema y el tipo procedan del escaneo, en la ficha del host está el botón «Sobrescribir con datos del escaneo profundo» (requiere un resultado de escaneo). Abre una ventana donde solo se ven los campos distintos de los actuales (Sistema, Tipo, Fabricante por SNMP, Nombre de host (SNMP)): el valor actual junto al valor del escaneo. El fabricante (de SNMP o del campo O= del certificado TLS) se rellena solo si la entrada aún no lo tiene; la ficha del host muestra Fabricante y Modelo por separado. Los campos marcados reciben el valor del escaneo y los no marcados no cambian; el inventario ya no revierte estos datos. El botón «Volver a los datos del inventario» restaura los datos del inventario. La sobrescritura afecta solo a la entrada de la lista de hosts descubiertos: el propio elemento del inventario (p. ej. una máquina virtual) no cambia.
+
+El escaneo profundo se ejecuta en procesos aparte, en paralelo con los escaneos normales. El número de procesos, el intervalo de repetición y el límite de tiempo por host se establecen en [Configuración](help:ustawienia). Los hosts con «Sí» se vuelven a escanear cada cierto número de días; los ignorados, nunca.
+
+> El escaneo profundo es claramente visible en la red y en los registros de los dispositivos escaneados (cientos de conexiones en poco tiempo). Actívelo para los dispositivos que administra. Solo funciona con direcciones IPv4 privadas, no cambia nada y no intenta iniciar sesión.
+
+## Lista de hosts descubiertos
+
+La lista se abre en la pestaña **Todos**; las demás la limitan a los hosts nuevos (desconocidos), los que están en el inventario y los ignorados.
+
+Las columnas muestran la dirección, la MAC y el fabricante, el nombre (de DHCP, DNS, comentarios ARP), el tipo y el sistema supuestos, el resultado del ping, los puertos abiertos, qué dispositivo ve el host y la asignación a empresa, proyecto y etiquetas.
+
+Con un host se puede:
+
+| Acción | Efecto |
+|---|---|
+| Confirmar la suposición | el tipo y el sistema se recuerdan: los siguientes escaneos no los sobrescriben |
+| Crear un elemento | se crea un dispositivo de red, un servidor o una VM con los datos del host |
+| Vincular a uno existente | el host se vincula a un elemento que ya está en el inventario |
+| Ignorar | el host desaparece de la lista de «nuevos» y deja de comprobarse |
+| Escanear a fondo ahora | un escaneo único y a fondo del host; véase «Escaneo profundo» |
+| Añadir al escaneo | tras introducir el usuario y la contraseña, el host pasa a «Agentes de escaneo»; el tipo y la conexión se sugieren |
+
+- Un doble clic en «suposición» abre una ventana para confirmar o corregir rápidamente el tipo y el sistema.
+- Varios hosts a la vez: seleccione filas y use «Cambio masivo».
+
+### Después de añadir al escaneo
+
+- Si el escaneo termina bien, el host apunta de inmediato al elemento creado a partir de él (VM, servidor, dispositivo) y pasa a la pestaña «En el inventario». Los puertos y las asignaciones dadas antes pasan a ese elemento.
+- La tarjeta «Escaneo de este host» de los detalles muestra el estado del último escaneo. Con el estado **«último escaneo con observaciones»** se ve debajo el texto de las observaciones (p. ej. un escaneo sin permisos de root), y el botón **Registro del último escaneo** abre la ejecución completa en «Agentes de escaneo».
+- La columna **CVE** de la lista y la fila «Vulnerabilidades (CVE)» de los detalles muestran el estado del elemento al que pertenece el host; véase [Vulnerabilidades (CVE)](help:podatnosci). El escaneo del entorno por sí solo no conoce las versiones del software, así que un host sin elemento no tiene estado.
+
+## Un host que ya está en el inventario
+
+Si un host descubierto pertenece a un elemento que se ha escaneado (SSH, Telnet, API, SNMP o agente), las suposiciones no hacen falta:
+
+- el sistema, el tipo, **el fabricante y el modelo** proceden del elemento y llevan la marca «seguro» con el origen (p. ej. «escaneo del dispositivo»),
+- esos datos sustituyen también a una confirmación manual: son la respuesta del propio dispositivo, actualizada en cada escaneo,
+- un host sin nombre recibe el nombre del elemento.
+
+El fabricante y el modelo se ven bajo el tipo y el sistema en la lista y en la ficha del host. El fabricante de la tarjeta de red (por la dirección MAC) se mantiene junto a la dirección MAC.
+
+## La misma dirección MAC = el mismo host
+
+Las entradas con la misma dirección MAC son un solo dispositivo con varias direcciones IP: un router o servidor en varias redes, o un host que recibió una dirección nueva por DHCP. La lista las marca con «mismo host ×N», y la ficha del host indica las demás direcciones.
+
+- Si una de estas entradas está vinculada a un elemento del inventario, las demás se vinculan a él automáticamente.
+- Si ninguna está vinculada y una tiene el tipo y el sistema confirmados manualmente, las demás los heredan.
+
+Una dirección MAC no se tiene en cuenta cuando no demuestra nada: direcciones de puertas de enlace virtuales (VRRP, HSRP, GLBP), direcciones de grupo y una MAC con la que se ven más de 8 direcciones (un router que responde por otras direcciones). La coincidencia por MAC funciona dentro de una misma red: desde detrás de un router se ve la MAC del router, no la del host.
+
+## Unir hosts
+
+`Red → Unir hosts` reúne las entradas que son el mismo dispositivo y las une en una sola.
+
+| Grupo | Cuándo se crea | Valoración |
+|---|---|---|
+| misma dirección MAC | dos o más entradas con una misma MAC | seguro |
+| mismo elemento del inventario | entradas vinculadas a un mismo elemento (un router en varias redes, un servidor con varias tarjetas) | seguro |
+| mismo nombre de host | el mismo nombre con distintas MAC | por comprobar; p. ej., varios puntos de acceso con el mismo nombre son dispositivos distintos |
+
+Cómo unir:
+
+1. En un grupo seleccione las entradas que quiere unir y marque la **principal**: su dirección IP será la dirección del host. El sistema sugiere la entrada vinculada a un elemento, que responde al ping y que tiene más datos.
+2. **Unir seleccionados** une el grupo; **Unir todos los seguros** lo hace con todos los grupos valorados como seguros.
+
+Qué ocurre con los datos:
+
+- los campos vacíos de la entrada principal (MAC, nombre, descripción, fabricante, modelo, empresa) se completan con las demás entradas; un nombre como «localhost» cede ante uno real,
+- el sistema y el tipo proceden de la entrada que más sabe por un escaneo: datos seguros del escaneo de un elemento → escaneo profundo → confirmación manual → suposición; a igual rango gana la descripción más completa,
+- se conserva el resultado más reciente del escaneo profundo, las notas se combinan y el ajuste «Escaneo profundo» sigue activado si lo tenía alguna de las entradas,
+- los puertos (en sus propias direcciones), las observaciones de los dispositivos, las asignaciones y las conexiones detectadas pasan a la entrada principal,
+- bajo cada grupo se ve de antemano qué se completará y desde qué entrada.
+
+Las direcciones de los duplicados eliminados se convierten en **direcciones adicionales** de la entrada principal: se ven en la lista bajo la dirección IP y en la ficha del host, y los siguientes escaneos no crean entradas nuevas para ellas. La tabla «Ya unidos» permite **separar** una dirección: volverá como entrada independiente cuando un dispositivo la vea de nuevo. La unión en sí no se puede deshacer: los datos combinados se quedan en la entrada principal.
+
+Un grupo con entradas que pertenecen a **distintos** elementos del inventario se marca como conflicto y no se puede unir hasta que se corrijan los vínculos.
+
+## Asignación a empresa y proyecto
+
+Un host desconocido recuerda su asignación; cuando se crea un elemento a partir de él o un escaneo lo relaciona con uno existente, la asignación pasa a ese elemento. Un host que ya está en el inventario muestra las asignaciones de su elemento.
+
+## Puertos y puntos de observación
+
+La pestaña **Puertos** de la ficha del elemento y la lista `Aplicaciones → Puertos y servicios detectados` muestran los puertos con la información «visto desde»: desde el portal, desde una sonda concreta o notificado por un agente en el propio host. El mismo puerto puede estar abierto desde una red y no verse desde otra.
+
+## Conexiones detectadas
+
+Cuando un dispositivo de red ve la dirección MAC de un host, el sistema registra por qué puerto y VLAN está conectado el host. Así, los elementos conocidos quedan en las VLAN correctas, en «Conexiones (cables)» aparecen entradas automáticas y el mapa por capas dibuja esas conexiones.

@@ -643,7 +643,7 @@ function snmp_collect(array &$session, string $deviceType, ?callable $log = null
     if (!$sys) {
         throw new RuntimeException($session['version'] === '3'
             ? 'Urządzenie przyjęło logowanie SNMP v3, ale nie zwróciło danych systemu (konto bez prawa odczytu?).'
-            : 'Urządzenie nie odpowiada na SNMP v' . $session['version'] . ' – sprawdź community, wersję i to, czy adres serwera SysMon ma prawo odczytu.');
+            : 'Urządzenie nie odpowiada na SNMP v' . $session['version'] . ' – sprawdź community, wersję i to, czy adres serwera SIEMDB ma prawo odczytu.');
     }
     $descr = snmp_text($sys['1.3.6.1.2.1.1.1.0'] ?? '');
     $objectId = (string) ($sys['1.3.6.1.2.1.1.2.0'] ?? '');

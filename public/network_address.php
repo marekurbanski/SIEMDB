@@ -20,11 +20,11 @@ $networkId = (int) ($_POST['network_id'] ?? 0);
 $fallback = 'index.php?page=entity&type=networks&id=' . $networkId . '#network-members';
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || !sysmon_csrf_ok($_POST['csrf'] ?? null)) {
-    $_SESSION['ipam_flash'] = ['class' => 'danger', 'text' => 'Formularz wygasł - odśwież stronę i spróbuj ponownie.'];
+    $_SESSION['ipam_flash'] = ['class' => 'danger', 'text' => t('Formularz wygasł - odśwież stronę i spróbuj ponownie.')];
     ipam_back($return, $fallback);
 }
 if (!user_has('manage_inventory') || !user_can('edit', 'networks', $networkId)) {
-    $_SESSION['ipam_flash'] = ['class' => 'danger', 'text' => 'Brak uprawnienia do edycji tej sieci.'];
+    $_SESSION['ipam_flash'] = ['class' => 'danger', 'text' => t('Brak uprawnienia do edycji tej sieci.')];
     ipam_back($return, $fallback);
 }
 $stmt = db()->prepare('SELECT * FROM networks WHERE id = ?');

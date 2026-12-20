@@ -40,7 +40,7 @@
                 }
             });
             if (emptyOption) {
-                emptyOption.textContent = '— wybierz —';
+                emptyOption.textContent = '— ' + T('wybierz') + ' —';
             }
             elementSelect.value = current && current.indexOf(type + ':') === 0 ? current : '';
             if (!elementSelect.value) {

@@ -407,6 +407,12 @@ body,
 .usage-bar span { font-size: .8rem; width: 2.4rem; text-align: right; color: #212529; }
 
 .facts dt { color: #6c757d; font-weight: 400; }
+/* Długie nazwy pól (np. po niemiecku) nie mogą się łamać w środku słowa bez łącznika. */
+.facts dt { hyphens: auto; -webkit-hyphens: auto; }
+@media (min-width: 576px) {
+    .facts.row > dt { min-width: 7.5rem; }
+    .facts.row > dd { flex: 1 0 60%; max-width: calc(100% - 7.5rem); }
+}
 .facts dd { margin-bottom: .45rem; }
 
 .metric-chart-card { border: 1px solid #dee2e6; border-radius: 6px; padding: .75rem .9rem; margin-bottom: 1rem; background: #fcfcfb; }
@@ -643,3 +649,15 @@ th.sysmon-sort-desc::after { content: "\25BC"; opacity: .9; }
 .doc-file-preview { display: flex; align-items: center; justify-content: center; height: 110px; margin-bottom: .4rem; background: #f4f6f9; border-radius: .2rem; overflow: hidden; font-size: 2.4rem; color: #6c757d; }
 .doc-file-preview img { width: 100%; height: 100%; object-fit: cover; }
 .doc-file-name { font-size: .85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Profile uprawnień, hasła, kopie bazy */
+.profile-menu { list-style: none; padding-left: 0; margin-bottom: .5rem; }
+.profile-menu .profile-menu { padding-left: 1.5rem; margin-bottom: .25rem; }
+.profile-rights .profile-group th { background: #f4f6f9; }
+.profile-rights thead th { position: sticky; top: 0; background: #fff; z-index: 1; vertical-align: middle; }
+.backup-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 16px; border-bottom: 1px solid #e9ecef; }
+.backup-row .backup-name { flex: 1 1 220px; min-width: 0; }
+.backup-row input { max-width: 150px; }
+
+/* Kolumna akcji zostaje widoczna, gdy tabela jest szersza niż okno. */
+.sticky-actions > * > tr > :last-child:not([colspan]) { position: sticky; right: 0; z-index: 1; background: #fff; box-shadow: -6px 0 6px -6px rgba(0, 0, 0, .25); }

@@ -897,9 +897,11 @@ function import_network_device_scan(array &$ctx, array $dev): array
         $deviceId = $stmt->fetchColumn() ?: null;
     }
     if (!$deviceId) {
-        $stmt = $pdo->prepare('SELECT id FROM network_devices WHERE management_ip = ? OR name = ? OR hostname = ? ORDER BY (management_ip = ?) DESC LIMIT 1');
-        $stmt->execute([$target['host'], $hostname, $hostname, $target['host']]);
-        $deviceId = $stmt->fetchColumn() ?: null;
+        // Ten sam adres albo nazwa w innej sieci to inne urządzenie - chyba że zgadza się numer seryjny lub MAC.
+        $stmt = $pdo->prepare('SELECT id, COALESCE(name = ? OR hostname = ?, 0) AS same_name FROM network_devices WHERE management_ip = ? OR name = ? OR hostname = ? ORDER BY (management_ip <=> ?) DESC, id LIMIT 50');
+        $stmt->execute([$hostname, $hostname, $target['host'], $hostname, $hostname, $target['host']]);
+        $deviceId = host_net_pick_element($pdo, 'network_devices', $stmt->fetchAll(PDO::FETCH_KEY_PAIR), host_net_for_probe((int) ($target['probe_id'] ?? 0)),
+            ['serial' => (string) ($dev['serial'] ?? ''), 'macs' => array_column($dev['interfaces'], 'mac')]);
     }
 
     $inventory = json_encode([
@@ -914,9 +916,11 @@ function import_network_device_scan(array &$ctx, array $dev): array
         $pdo->prepare('UPDATE network_devices SET hostname = ?, type = COALESCE(type, ?), vendor = COALESCE(NULLIF(?, ""), vendor), model = COALESCE(NULLIF(?, ""), model), serial_number = COALESCE(NULLIF(?, ""), serial_number), firmware = NULLIF(?, ""), uptime = NULLIF(?, ""), management_ip = COALESCE(management_ip, ?), inventory_json = ?, last_scan_at = NOW() WHERE id = ?')
             ->execute([$hostname, $dev['type'], $dev['vendor'], $dev['model'], $dev['serial'], $dev['firmware'], mb_substr($dev['uptime'], 0, 120), $target['host'], $inventory, (int) $deviceId]);
     } else {
-        $pdo->prepare('INSERT INTO network_devices (rack_id, name, hostname, type, vendor, model, serial_number, firmware, uptime, management_ip, notes, inventory_json, last_scan_at) VALUES (NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())')
-            ->execute([$hostname, $hostname, $dev['type'], $dev['vendor'], $dev['model'] ?: null, $dev['serial'] ?: null, $dev['firmware'] ?: null, mb_substr($dev['uptime'], 0, 120) ?: null, $target['host'], 'Urządzenie dodane automatycznie ze skanu (' . $target['name'] . ').', $inventory]);
-        $deviceId = (int) $pdo->lastInsertId();
+        $deviceId = host_net_create_element($pdo, $targetId, 'network_devices', function () use ($pdo, $hostname, $dev, $target, $inventory): int {
+            $pdo->prepare('INSERT INTO network_devices (rack_id, name, hostname, type, vendor, model, serial_number, firmware, uptime, management_ip, notes, inventory_json, last_scan_at) VALUES (NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())')
+                ->execute([$hostname, $hostname, $dev['type'], $dev['vendor'], $dev['model'] ?: null, $dev['serial'] ?: null, $dev['firmware'] ?: null, mb_substr($dev['uptime'], 0, 120) ?: null, $target['host'], 'Urządzenie dodane automatycznie ze skanu (' . $target['name'] . ').', $inventory]);
+            return (int) $pdo->lastInsertId();
+        });
     }
     $deviceId = (int) $deviceId;
     versions_sync_network_device($pdo, $deviceId, $dev);     // system, firmware, wersja sprzętu + historia zmian wersji

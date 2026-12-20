@@ -9,7 +9,7 @@ if (!current_user()) {
     redirect('index.php?page=login');
 }
 if (!user_has('manage_inventory')) {
-    render_layout('Variables', '<div class="alert alert-warning m-3">Brak uprawnienia do RCE (wymaga „zarządzanie ewidencją”).</div>', 'rce_variables');
+    render_layout('Variables', '<div class="alert alert-warning m-3">' . te('Brak uprawnienia do RCE (wymaga „zarządzanie ewidencją”).') . '</div>', 'rce_variables');
     return;
 }
 
@@ -25,28 +25,28 @@ if (!is_dir($tmpDir)) {
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     $action = (string) ($_POST['action'] ?? '');
     if (!sysmon_csrf_ok($_POST['csrf'] ?? null)) {
-        $_SESSION['rce_flash'] = ['class' => 'danger', 'text' => 'Formularz wygasł - odśwież stronę i spróbuj ponownie.'];
+        $_SESSION['rce_flash'] = ['class' => 'danger', 'text' => t('Formularz wygasł - odśwież stronę i spróbuj ponownie.')];
         redirect('index.php?page=rce_variables');
     }
 
     if ($action === 'variables_upload') {
         $file = $_FILES['file'] ?? null;
         if (!$file || ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
-            $_SESSION['rce_flash'] = ['class' => 'danger', 'text' => 'Nie udało się wgrać pliku.'];
+            $_SESSION['rce_flash'] = ['class' => 'danger', 'text' => t('Nie udało się wgrać pliku.')];
             redirect('index.php?page=rce_variables');
         }
         if ($file['size'] > 2 * 1024 * 1024) {
-            $_SESSION['rce_flash'] = ['class' => 'danger', 'text' => 'Plik jest za duży (limit 2 MB).'];
+            $_SESSION['rce_flash'] = ['class' => 'danger', 'text' => t('Plik jest za duży (limit 2 MB).')];
             redirect('index.php?page=rce_variables');
         }
         try {
             $rows = rce_var_read_file($file['tmp_name'], (string) $file['name']);
         } catch (RuntimeException $e) {
-            $_SESSION['rce_flash'] = ['class' => 'danger', 'text' => $e->getMessage()];
+            $_SESSION['rce_flash'] = ['class' => 'danger', 'text' => td($e->getMessage())];
             redirect('index.php?page=rce_variables');
         }
         if (count($rows) < 2) {
-            $_SESSION['rce_flash'] = ['class' => 'danger', 'text' => 'Plik musi mieć wiersz nagłówków i przynajmniej jeden wiersz danych.'];
+            $_SESSION['rce_flash'] = ['class' => 'danger', 'text' => t('Plik musi mieć wiersz nagłówków i przynajmniej jeden wiersz danych.')];
             redirect('index.php?page=rce_variables');
         }
         $token = bin2hex(random_bytes(12));
@@ -62,7 +62,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $path = $tmpDir . '/' . $token . '.json';
         $state = is_file($path) ? json_decode((string) file_get_contents($path), true) : null;
         if (!$state) {
-            $_SESSION['rce_flash'] = ['class' => 'danger', 'text' => 'Wgrany plik wygasł - wgraj go ponownie.'];
+            $_SESSION['rce_flash'] = ['class' => 'danger', 'text' => t('Wgrany plik wygasł - wgraj go ponownie.')];
             redirect('index.php?page=rce_variables');
         }
         $name = trim((string) ($_POST['name'] ?? ''));
@@ -77,18 +77,18 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 break;
             }
         }
-        $built = $map === null ? ['rows' => [], 'pairs' => 0, 'errors' => ['Nieprawidłowe przypisanie kolumny.']] : rce_var_build($state['rows'], $map);
+        $built = $map === null ? ['rows' => [], 'pairs' => 0, 'errors' => [t('Nieprawidłowe przypisanie kolumny.')]] : rce_var_build($state['rows'], $map);
         if ($name === '' || mb_strlen($name) > 190) {
-            $built['errors'][] = 'Podaj nazwę zestawu (do 190 znaków).';
+            $built['errors'][] = t('Podaj nazwę zestawu (do 190 znaków).');
         }
         if ($built['errors']) {
-            $_SESSION['rce_flash'] = ['class' => 'danger', 'text' => 'Nie zapisano: ' . implode(' ', $built['errors'])];
+            $_SESSION['rce_flash'] = ['class' => 'danger', 'text' => t('Nie zapisano') . ': ' . implode(' ', $built['errors'])];
             redirect('index.php?page=rce_variables&map=' . $token);
         }
         $setId = rce_var_save_set($name, (string) $state['file'], $built, $user);
         @unlink($path);
         log_event('data', 'variables_upload', 'Wgrano zestaw Variables „' . $name . '”: ' . count($built['rows']) . ' wierszy, ' . $built['pairs'] . ' par', 'info', ['set_id' => $setId, 'file' => $state['file']]);
-        $_SESSION['rce_flash'] = ['class' => 'success', 'text' => 'Zapisano zestaw „' . $name . '” (' . count($built['rows']) . ' wierszy). Można go teraz wybrać w skrypcie RCE.'];
+        $_SESSION['rce_flash'] = ['class' => 'success', 'text' => t('Zapisano zestaw „{name}” ({n} wierszy). Można go teraz wybrać w skrypcie RCE.', ['name' => $name, 'n' => count($built['rows'])])];
         redirect('index.php?page=rce_variables&set=' . $setId);
     }
 
@@ -98,7 +98,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         if ($name !== '') {
             rce_var_delete_set($setId);
             log_event('data', 'variables_delete', 'Usunięto zestaw Variables „' . $name . '”', 'warning', ['set_id' => $setId]);
-            $_SESSION['rce_flash'] = ['class' => 'warning', 'text' => 'Usunięto zestaw „' . $name . '”. Skrypty, które go używały, działają bez zestawu.'];
+            $_SESSION['rce_flash'] = ['class' => 'warning', 'text' => t('Usunięto zestaw „{name}”. Skrypty, które go używały, działają bez zestawu.', ['name' => $name])];
         }
         redirect('index.php?page=rce_variables');
     }
@@ -119,15 +119,15 @@ $mapState = $mapToken !== '' && is_file($tmpDir . '/' . $mapToken . '.json') ? j
     $guess = rce_var_guess_mapping($mapState['headers']);
 ?>
 <div class="card card-outline card-primary">
-    <div class="card-header font-weight-bold"><i class="fas fa-columns mr-1"></i>Przypisz kolumny pliku „<?= e($mapState['file']) ?>”</div>
+    <div class="card-header font-weight-bold"><i class="fas fa-columns mr-1"></i><?= te('Przypisz kolumny pliku') ?> <?= te('„') ?><?= e($mapState['file']) ?><?= te('”') ?></div>
     <form method="post" action="index.php?page=rce_variables">
         <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
         <input type="hidden" name="action" value="variables_save">
         <input type="hidden" name="token" value="<?= e($mapToken) ?>">
         <div class="card-body">
-            <p class="small text-muted mb-2">Wskaż, która kolumna jest czym. Wymagane: dokładnie jedno IP. Pary variable / value (do <?= RCE_VAR_MAX_PAIRS ?>) podajesz w parze: nazwa zmiennej i jej wartość dla urządzenia. Serial, Model i OS version są opcjonalne - służą do dopasowania skryptu.</p>
+            <p class="small text-muted mb-2"><?= te('Wskaż, która kolumna jest czym. Wymagane: dokładnie jedno IP. Pary variable / value (do') ?> <?= RCE_VAR_MAX_PAIRS ?>) <?= te('podajesz w parze: nazwa zmiennej i jej wartość dla urządzenia. Serial, Model i OS version są opcjonalne - służą do dopasowania skryptu.') ?></p>
             <div class="form-group" style="max-width:420px">
-                <label class="small mb-0">Nazwa zestawu</label>
+                <label class="small mb-0"><?= te('Nazwa zestawu') ?></label>
                 <input class="form-control" name="name" maxlength="190" required value="<?= e(pathinfo((string) $mapState['file'], PATHINFO_FILENAME)) ?>">
             </div>
             <div class="table-responsive">
@@ -136,7 +136,7 @@ $mapState = $mapToken !== '' && is_file($tmpDir . '/' . $mapToken . '.json') ? j
                         <tr>
                             <?php foreach ($mapState['headers'] as $i => $h): ?>
                             <th class="text-nowrap">
-                                <div class="small text-muted mb-1"><?= e((string) $h) ?: 'kolumna ' . ($i + 1) ?></div>
+                                <div class="small text-muted mb-1"><?= e((string) $h) ?: te('kolumna') . ' ' . ($i + 1) ?></div>
                                 <select class="form-control form-control-sm" name="map[<?= (int) $i ?>]">
                                     <?php foreach ($slotOptions as $key => $label): ?>
                                         <option value="<?= e($key) ?>"<?= ($guess[$i] ?? '') === $key ? ' selected' : '' ?>><?= e($label) ?></option>
@@ -153,11 +153,11 @@ $mapState = $mapToken !== '' && is_file($tmpDir . '/' . $mapToken . '.json') ? j
                     </tbody>
                 </table>
             </div>
-            <div class="small text-muted">Podgląd: 5 z <?= count($mapState['rows']) ?> wierszy. Wartości zmiennych zostaną zaszyfrowane.</div>
+            <div class="small text-muted"><?= te('Podgląd: 5 z') ?> <?= count($mapState['rows']) ?> <?= te('wierszy. Wartości zmiennych zostaną zaszyfrowane.') ?></div>
         </div>
         <div class="card-footer">
-            <button class="btn btn-primary" type="submit"><i class="fas fa-save mr-1"></i>Zapisz zestaw</button>
-            <a class="btn btn-link" href="index.php?page=rce_variables">anuluj</a>
+            <button class="btn btn-primary" type="submit"><i class="fas fa-save mr-1"></i><?= te('Zapisz zestaw') ?></button>
+            <a class="btn btn-link" href="index.php?page=rce_variables"><?= te('anuluj') ?></a>
         </div>
     </form>
 </div>
@@ -167,18 +167,18 @@ $mapState = $mapToken !== '' && is_file($tmpDir . '/' . $mapToken . '.json') ? j
     $sets = rce_var_sets();
 ?>
 <div class="callout callout-info py-2 m-3">
-    <p class="mb-0 small">Zestaw Variables to tabela per urządzenie: IP, Serial, Model, OS version i do <?= RCE_VAR_MAX_PAIRS ?> par zmienna / wartość (np. login i nowe hasło). Skrypt RCE wybiera zestaw i pola, które muszą się zgadzać z urządzeniem; przy wykonaniu [VALUEn] jest zamieniane na wartość n-tej pary.</p>
+    <p class="mb-0 small"><?= te('Zestaw Variables to tabela per urządzenie: IP, Serial, Model, OS version i do') ?> <?= RCE_VAR_MAX_PAIRS ?> <?= te('par zmienna / wartość (np. login i nowe hasło). Skrypt RCE wybiera zestaw i pola, które muszą się zgadzać z urządzeniem; przy wykonaniu [VALUEn] jest zamieniane na wartość n-tej pary.') ?></p>
 </div>
 
 <div class="card">
-    <div class="card-header font-weight-bold"><i class="fas fa-table mr-1"></i>Zestawy Variables (<?= count($sets) ?>)</div>
+    <div class="card-header font-weight-bold"><i class="fas fa-table mr-1"></i><?= te('Zestawy Variables') ?> (<?= count($sets) ?>)</div>
     <div class="card-body p-0">
         <?php if (!$sets): ?>
-            <div class="p-3 text-muted">Brak zestawów. Wgraj pierwszy poniżej.</div>
+            <div class="p-3 text-muted"><?= te('Brak zestawów. Wgraj pierwszy poniżej.') ?></div>
         <?php else: ?>
         <div class="table-responsive">
             <table class="table table-sm table-hover mb-0">
-                <thead><tr><th>Nazwa</th><th>Plik</th><th>Wierszy</th><th>Par</th><th>Skryptów</th><th>Wgrał</th><th></th></tr></thead>
+                <thead><tr><th><?= te('Nazwa') ?></th><th><?= te('Plik') ?></th><th><?= te('Wierszy') ?></th><th><?= te('Par') ?></th><th><?= te('Skryptów') ?></th><th><?= te('Wgrał') ?></th><th></th></tr></thead>
                 <tbody>
                 <?php foreach ($sets as $s): ?>
                     <tr<?= $setView === (int) $s['id'] ? ' class="table-info"' : '' ?>>
@@ -189,12 +189,12 @@ $mapState = $mapToken !== '' && is_file($tmpDir . '/' . $mapToken . '.json') ? j
                         <td><?= (int) $s['scripts'] ?></td>
                         <td class="small"><?= e((string) $s['uploaded_by']) ?><div class="text-muted"><?= e((string) $s['uploaded_at']) ?></div></td>
                         <td class="text-nowrap">
-                            <a class="btn btn-xs btn-outline-secondary" href="index.php?page=rce_variables&set=<?= (int) $s['id'] ?>">Podgląd</a>
-                            <form method="post" action="index.php?page=rce_variables" class="d-inline" onsubmit="return confirm('Usunąć zestaw razem z wartościami zmiennych?');">
+                            <a class="btn btn-xs btn-outline-secondary" href="index.php?page=rce_variables&set=<?= (int) $s['id'] ?>"><?= te('Podgląd') ?></a>
+                            <form method="post" action="index.php?page=rce_variables" class="d-inline" onsubmit="return confirm(<?= tj('Usunąć zestaw razem z wartościami zmiennych?') ?>);">
                                 <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
                                 <input type="hidden" name="action" value="variables_delete">
                                 <input type="hidden" name="id" value="<?= (int) $s['id'] ?>">
-                                <button class="btn btn-xs btn-outline-danger" type="submit">Usuń</button>
+                                <button class="btn btn-xs btn-outline-danger" type="submit"><?= te('Usuń') ?></button>
                             </form>
                         </td>
                     </tr>
@@ -220,10 +220,10 @@ $mapState = $mapToken !== '' && is_file($tmpDir . '/' . $mapToken . '.json') ? j
 ?>
 <?php if ($set): ?>
 <div class="card">
-    <div class="card-header font-weight-bold">Podgląd: <?= e((string) $set['name']) ?> <span class="small text-muted">(wartości zamaskowane, pierwsze 500 wierszy)</span></div>
+    <div class="card-header font-weight-bold"><?= te('Podgląd:') ?> <?= e((string) $set['name']) ?> <span class="small text-muted">(<?= te('wartości zamaskowane, pierwsze 500 wierszy)') ?></span></div>
     <div class="card-body table-responsive p-0">
         <table class="table table-sm mb-0 small">
-            <thead><tr><th>#</th><th>IP</th><th>Serial</th><th>Model</th><th>OS version</th><th>Pary (nazwa = wartość)</th></tr></thead>
+            <thead><tr><th>#</th><th>IP</th><th><?= te('Serial') ?></th><th><?= te('Model') ?></th><th><?= te('OS version') ?></th><th><?= te('Pary (nazwa = wartość)') ?></th></tr></thead>
             <tbody>
             <?php foreach ($setRows as $r): ?>
                 <tr>
@@ -247,17 +247,17 @@ $mapState = $mapToken !== '' && is_file($tmpDir . '/' . $mapToken . '.json') ? j
 <?php endif; ?>
 
 <div class="card card-outline card-primary">
-    <div class="card-header font-weight-bold"><i class="fas fa-file-upload mr-1"></i>Wgraj zestaw (CSV albo XLSX)</div>
+    <div class="card-header font-weight-bold"><i class="fas fa-file-upload mr-1"></i><?= te('Wgraj zestaw (CSV albo XLSX)') ?></div>
     <form method="post" action="index.php?page=rce_variables" enctype="multipart/form-data">
         <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
         <input type="hidden" name="action" value="variables_upload">
         <div class="card-body">
             <div class="form-group">
                 <input type="file" name="file" accept=".csv,.xlsx" required class="form-control-file">
-                <small class="text-muted">W następnym kroku wskażesz, która kolumna to IP, Serial, Model, OS version, variable1 / value1 itd. Limit 2 MB. Kolumny nie muszą być w tej kolejności.</small>
+                <small class="text-muted"><?= te('W następnym kroku wskażesz, która kolumna to IP, Serial, Model, OS version, variable1 / value1 itd. Limit 2 MB. Kolumny nie muszą być w tej kolejności.') ?></small>
             </div>
         </div>
-        <div class="card-footer"><button class="btn btn-primary" type="submit"><i class="fas fa-upload mr-1"></i>Dalej - przypisz kolumny</button></div>
+        <div class="card-footer"><button class="btn btn-primary" type="submit"><i class="fas fa-upload mr-1"></i><?= te('Dalej - przypisz kolumny') ?></button></div>
     </form>
 </div>
 <?php endif; ?>

@@ -16,28 +16,28 @@ function scan_device_types(): array
         'cisco' => ['label' => 'Cisco IOS / IOS-XE', 'icon' => 'fas fa-network-wired', 'connections' => ['ssh' => 22, 'telnet' => 23, 'snmp' => 161]],
         'mikrotik' => ['label' => 'MikroTik RouterOS', 'icon' => 'fas fa-route', 'connections' => ['ssh' => 22, 'api' => 443, 'telnet' => 23, 'snmp' => 161]],
         'fortigate' => ['label' => 'FortiGate', 'icon' => 'fas fa-shield-alt', 'connections' => ['api' => 443, 'ssh' => 22, 'telnet' => 23, 'snmp' => 161]],
-        'snmp' => ['label' => 'Inne urządzenie sieciowe (SNMP)', 'icon' => 'fas fa-broadcast-tower', 'connections' => ['snmp' => 161]],
+        'snmp' => ['label' => t('Inne urządzenie sieciowe (SNMP)'), 'icon' => 'fas fa-broadcast-tower', 'connections' => ['snmp' => 161]],
     ];
 }
 
 function scan_connection_hint(string $deviceType, string $connection): string
 {
     return match ("{$deviceType}/{$connection}") {
-        'esxi/ssh' => 'Włącz SSH na ESXi (Host → Actions → Services → Enable SSH). Login zwykle root.',
-        'proxmox/api' => 'Login w formacie root@pam. Dla tokenu API: user@pam!nazwa-tokenu, a w haśle sekret tokenu.',
-        'proxmox/ssh' => 'Login root (albo użytkownik z sudo bez hasła).',
-        'linux/ssh' => 'Najlepiej root albo użytkownik z sudo bez hasła (pełniejsze dane: porty z procesami, firewall).',
-        'windows/ssh' => 'Wymaga OpenSSH Server w Windows i konta administratora. Hyper-V wykrywany automatycznie.',
-        'windows/winrm' => 'WinRM (zdalny PowerShell): port 5985 (HTTP, treść szyfrowana kluczem sesji) albo 5986 (HTTPS). Konto administratora; domenowe wpisz jako DOMENA\\login. Zbiera to samo co skan przez SSH, bez instalowania czegokolwiek w Windows.',
-        'cisco/ssh' => 'Najlepiej konto z privilege 15 (show running-config).',
-        'mikrotik/ssh' => 'Konto z grupą read wystarcza.',
-        'mikrotik/api' => 'REST API RouterOS 7 (www-ssl). Konto z grupą read wystarcza.',
-        'fortigate/api' => 'W polu hasła wpisz token REST API (System → Administrators → REST API Admin). Login opcjonalny.',
-        'fortigate/ssh' => 'Konto administratora (read-only wystarczy).',
-        'linux/telnet' => 'Telnet nie szyfruje – login i hasło idą przez sieć jawnym tekstem; używaj tylko tam, gdzie nie ma SSH. Zbiera to samo co skan przez SSH.',
-        'cisco/telnet' => 'Telnet nie szyfruje – hasło idzie jawnym tekstem. Jeśli konto nie ma privilege 15, skan próbuje „enable” tym samym hasłem.',
-        'mikrotik/telnet', 'fortigate/telnet' => 'Telnet nie szyfruje – hasło idzie jawnym tekstem; używaj tylko tam, gdzie nie ma SSH ani API.',
-        'cisco/snmp', 'mikrotik/snmp', 'fortigate/snmp', 'snmp/snmp' => 'v1 / v2c: w polu hasła wpisz community (login zostaje pusty). v3: login = użytkownik, hasło = hasło uwierzytelniania. SNMP daje mniej niż SSH / API: system, interfejsy, adresy, VLAN-y, ARP i sąsiadów LLDP – bez konfiguracji, tras i reguł.',
+        'esxi/ssh' => t('Włącz SSH na ESXi (Host → Actions → Services → Enable SSH). Login zwykle root.'),
+        'proxmox/api' => t('Login w formacie root@pam. Dla tokenu API: user@pam!nazwa-tokenu, a w haśle sekret tokenu.'),
+        'proxmox/ssh' => t('Login root (albo użytkownik z sudo bez hasła).'),
+        'linux/ssh' => t('Najlepiej root albo użytkownik z sudo bez hasła (pełniejsze dane: porty z procesami, firewall).'),
+        'windows/ssh' => t('Wymaga OpenSSH Server w Windows i konta administratora. Hyper-V wykrywany automatycznie.'),
+        'windows/winrm' => t('WinRM (zdalny PowerShell): port 5985 (HTTP, treść szyfrowana kluczem sesji) albo 5986 (HTTPS). Konto administratora; domenowe wpisz jako DOMENA\\login. Zbiera to samo co skan przez SSH, bez instalowania czegokolwiek w Windows.'),
+        'cisco/ssh' => t('Najlepiej konto z privilege 15 (show running-config).'),
+        'mikrotik/ssh' => t('Konto z grupą read wystarcza.'),
+        'mikrotik/api' => t('REST API RouterOS 7 (www-ssl). Konto z grupą read wystarcza.'),
+        'fortigate/api' => t('W polu hasła wpisz token REST API (System → Administrators → REST API Admin). Login opcjonalny.'),
+        'fortigate/ssh' => t('Konto administratora (read-only wystarczy).'),
+        'linux/telnet' => t('Telnet nie szyfruje – login i hasło idą przez sieć jawnym tekstem; używaj tylko tam, gdzie nie ma SSH. Zbiera to samo co skan przez SSH.'),
+        'cisco/telnet' => t('Telnet nie szyfruje – hasło idzie jawnym tekstem. Jeśli konto nie ma privilege 15, skan próbuje „enable” tym samym hasłem.'),
+        'mikrotik/telnet', 'fortigate/telnet' => t('Telnet nie szyfruje – hasło idzie jawnym tekstem; używaj tylko tam, gdzie nie ma SSH ani API.'),
+        'cisco/snmp', 'mikrotik/snmp', 'fortigate/snmp', 'snmp/snmp' => t('v1 / v2c: w polu hasła wpisz community (login zostaje pusty). v3: login = użytkownik, hasło = hasło uwierzytelniania. SNMP daje mniej niż SSH / API: system, interfejsy, adresy, VLAN-y, ARP i sąsiadów LLDP – bez konfiguracji, tras i reguł.'),
         default => '',
     };
 }
@@ -805,13 +805,13 @@ function agents_save_target(array $post, array $types): int
     $name = trim((string) ($post['name'] ?? '')) ?: $host;
 
     if (!isset($types[$deviceType])) {
-        throw new RuntimeException('Wybierz typ urządzenia.');
+        throw new RuntimeException(t('Wybierz typ urządzenia.'));
     }
     if (!isset($types[$deviceType]['connections'][$connection])) {
-        throw new RuntimeException('Typ połączenia ' . strtoupper($connection) . ' nie jest obsługiwany dla ' . $types[$deviceType]['label'] . '.');
+        throw new RuntimeException(t('Typ połączenia {connection} nie jest obsługiwany dla', ['connection' => strtoupper($connection)]) . ' ' . $types[$deviceType]['label'] . '.');
     }
     if (!scan_valid_host($host)) {
-        throw new RuntimeException('Nieprawidłowy adres IP / hostname.');
+        throw new RuntimeException(t('Nieprawidłowy adres IP / hostname.'));
     }
     if ($port < 1 || $port > 65535) {
         $port = $types[$deviceType]['connections'][$connection];
@@ -826,14 +826,14 @@ function agents_save_target(array $post, array $types): int
             $snmp['snmp_auth_proto'] = isset(snmp_auth_protocols()[$auth]) ? $auth : null;
             $snmp['snmp_priv_proto'] = $snmp['snmp_auth_proto'] !== null && isset(snmp_priv_protocols()[$priv]) ? $priv : null;
             if ($snmp['snmp_auth_proto'] !== null && $password !== '' && strlen($password) < 8) {
-                throw new RuntimeException('SNMP v3: hasło uwierzytelniania musi mieć co najmniej 8 znaków.');
+                throw new RuntimeException(t('SNMP v3: hasło uwierzytelniania musi mieć co najmniej 8 znaków.'));
             }
         }
     }
     $noLogin = ($deviceType === 'fortigate' && $connection === 'api') || ($connection === 'snmp' && $snmp['snmp_version'] !== '3');
     $noSecret = $connection === 'snmp' && $snmp['snmp_version'] === '3' && $snmp['snmp_auth_proto'] === null;
     if ($username === '' && !$noLogin) {
-        throw new RuntimeException($connection === 'snmp' ? 'Podaj nazwę użytkownika SNMP v3.' : 'Podaj login.');
+        throw new RuntimeException($connection === 'snmp' ? t('Podaj nazwę użytkownika SNMP v3.') : t('Podaj login.'));
     }
     // Kto skanuje: portal (0) albo sonda stojąca w sieci urządzenia. Hasło może zostać tylko na sondzie - wtedy portal go nie przechowuje.
     $probeId = (int) ($post['probe_id'] ?? 0);
@@ -841,12 +841,12 @@ function agents_save_target(array $post, array $types): int
         $probeExists = db()->prepare('SELECT 1 FROM scan_probes WHERE id = ?');
         $probeExists->execute([$probeId]);
         if (!$probeExists->fetchColumn()) {
-            throw new RuntimeException('Wybrana sonda nie istnieje.');
+            throw new RuntimeException(t('Wybrana sonda nie istnieje.'));
         }
     }
     $secretOnProbe = $probeId > 0 && !empty($post['secret_on_probe']);
     if ($id === 0 && $password === '' && !$secretOnProbe && !$noSecret) {
-        throw new RuntimeException($connection === 'snmp' ? 'Podaj community (v1 / v2c) albo hasło uwierzytelniania (v3).' : 'Podaj hasło (albo token API).');
+        throw new RuntimeException($connection === 'snmp' ? t('Podaj community (v1 / v2c) albo hasło uwierzytelniania (v3).') : t('Podaj hasło (albo token API).'));
     }
 
     $pdo = db();
@@ -876,7 +876,7 @@ function agents_save_target(array $post, array $types): int
     } elseif ($id > 0) {
         $before = scan_target_load($id);
         if ($before && !empty($before['secret_on_probe'])) {
-            throw new RuntimeException('Hasło było trzymane tylko na sondzie – podaj je, żeby zapisać w portalu.');
+            throw new RuntimeException(t('Hasło było trzymane tylko na sondzie – podaj je, żeby zapisać w portalu.'));
         }
     }
     // Firma → projekt / system / tagi: nadawane wszystkiemu, co ten skan znajdzie.

@@ -32,9 +32,9 @@
             credentials: 'same-origin',
             headers: { 'X-CSRF-Token': s.csrf }
         }).then(function (r) {
-            return r.json().catch(function () { return { ok: false, error: 'Nieczytelna odpowiedź (' + r.status + ')' }; })
+            return r.json().catch(function () { return { ok: false, error: T('Nieczytelna odpowiedź ({code})', { code: r.status }) }; })
                 .then(function (j) {
-                    if (!r.ok || !j.ok) throw new Error(j.error || ('Błąd ' + r.status));
+                    if (!r.ok || !j.ok) throw new Error(j.error || T('Błąd {code}', { code: r.status }));
                     return j;
                 });
         });
@@ -54,8 +54,8 @@
             s.since = j.next;
             if (j.closed) {
                 s.polling = false;
-                setStatus(s, 'Sesja zakończona.', 'text-warning');
-                s.term.write('\r\n\x1b[33m[sesja zakończona]\x1b[0m\r\n');
+                setStatus(s, T('Sesja zakończona.'), 'text-warning');
+                s.term.write('\r\n\x1b[33m[' + T('sesja zakończona') + ']\x1b[0m\r\n');
                 s.onEnded && s.onEnded();
                 return;
             }
@@ -63,24 +63,24 @@
         }).catch(function (err) {
             if (s.closed) return;
             s.polling = false;
-            setStatus(s, 'Błąd konsoli: ' + err.message, 'text-danger');
+            setStatus(s, T('Błąd konsoli: {error}', { error: err.message }), 'text-danger');
         });
     }
 
     function via(s) {
-        return s.agent ? ' przez agenta ' + s.agent : '';
+        return s.agent ? ' ' + T('przez agenta {name}', { name: s.agent }) : '';
     }
 
     function connect(s) {
         if (s.id || s.closed) return;
         var login = s.loginEl ? s.loginEl.value.trim() : '';
         if (s.proto === 'ssh' && login === '') {
-            setStatus(s, 'Dla SSH podaj login.', 'text-warning');
+            setStatus(s, T('Dla SSH podaj login.'), 'text-warning');
             return;
         }
         s.connectBtn && (s.connectBtn.disabled = true);
-        setStatus(s, 'Łączenie z ' + s.ip + ':' + s.port + via(s) + '…', 'text-muted');
-        post(s, { action: 'open', ip: s.ip, proto: s.proto, port: s.port, login: login, agent: s.agent }).then(function (j) {
+        setStatus(s, T('Łączenie z {host}…', { host: s.ip + ':' + s.port + via(s) }), 'text-muted');
+        post(s, { action: 'open', ip: s.ip, proto: s.proto, port: s.port, login: login, agent: s.agent, element: s.element }).then(function (j) {
             if (s.closed) return;
             s.id = j.id;
             s.term = new Terminal({ cursorBlink: true, convertEol: true, fontSize: 13, cols: 110, rows: 30,
@@ -90,10 +90,10 @@
                 if (!s.id || s.closed) return;
                 s.queue = (s.queue || Promise.resolve()).then(function () {
                     return post(s, { action: 'input', id: s.id, data: b64encode(data) });
-                }).catch(function (err) { setStatus(s, 'Błąd wysyłania: ' + err.message, 'text-danger'); });
+                }).catch(function (err) { setStatus(s, T('Błąd wysyłania: {error}', { error: err.message }), 'text-danger'); });
             });
             s.term.focus();
-            setStatus(s, 'Połączono z ' + s.ip + ':' + s.port + ' (' + s.proto + ')' + via(s) + '.', 'text-success');
+            setStatus(s, T('Połączono z {host}.', { host: s.ip + ':' + s.port + ' (' + s.proto + ')' + via(s) }), 'text-success');
             s.polling = true;
             poll(s);
         }).catch(function (err) {
@@ -124,6 +124,7 @@
             ip: btn.getAttribute('data-term-ip'),
             port: parseInt(btn.getAttribute('data-term-port'), 10),
             agent: btn.getAttribute('data-term-agent') || '',
+            element: btn.getAttribute('data-term-element') || '',
             csrf: btn.getAttribute('data-term-csrf'),
             since: 0, id: null, term: null, polling: false, closed: false, queue: null
         };
@@ -138,11 +139,11 @@
         panel.className = 'sysmon-term-panel mt-3';
         panel.innerHTML =
             '<div class="form-row align-items-end mb-2">' +
-            '  <div class="col-md-3"><label class="small mb-0">Login</label>' +
+            '  <div class="col-md-3"><label class="small mb-0">' + TE('Login') + '</label>' +
             '    <input class="term-login form-control form-control-sm" autocomplete="off" placeholder="np. admin"></div>' +
-            '  <div class="col-md-2"><button type="button" class="term-connect btn btn-sm btn-primary btn-block">Połącz</button></div>' +
-            '  <div class="col-md-2"><button type="button" class="term-disconnect btn btn-sm btn-outline-secondary btn-block">Rozłącz</button></div>' +
-            '  <div class="col-md-5"><span class="term-status small text-muted">Podaj login i połącz. Hasło wpiszesz w terminalu (nie jest zapisywane).</span></div>' +
+            '  <div class="col-md-2"><button type="button" class="term-connect btn btn-sm btn-primary btn-block">' + TE('Połącz') + '</button></div>' +
+            '  <div class="col-md-2"><button type="button" class="term-disconnect btn btn-sm btn-outline-secondary btn-block">' + TE('Rozłącz') + '</button></div>' +
+            '  <div class="col-md-5"><span class="term-status small text-muted">' + TE('Podaj login i połącz. Hasło wpiszesz w terminalu (nie jest zapisywane).') + '</span></div>' +
             '</div>' +
             '<div class="term-screen" style="background:#000;padding:6px;border-radius:4px;min-height:420px"></div>';
         container.appendChild(panel);
@@ -151,7 +152,7 @@
 
     window.sysmonTermInline = function (btn) {
         if (typeof Terminal === 'undefined') {
-            alert('Nie załadowano xterm.js (public/assets/vendor/xterm).');
+            alert(T('Nie załadowano xterm.js (public/assets/vendor/xterm).'));
             return;
         }
         var container = btn.closest('.sysmon-term-inline');
@@ -175,7 +176,7 @@
         s.screenEl = panel.querySelector('.term-screen');
         s.loginEl.value = '';
         s.connectBtn.disabled = false;
-        s.statusEl.textContent = 'Podaj login i połącz. Hasło wpiszesz w terminalu (nie jest zapisywane).';
+        s.statusEl.textContent = T('Podaj login i połącz. Hasło wpiszesz w terminalu (nie jest zapisywane).');
         s.statusEl.className = 'term-status small text-muted';
         panel._sess = s;
         panel._key = key;
@@ -200,14 +201,14 @@
             '    <div class="modal-content" style="background:#1e1e1e;color:#ddd">' +
             '      <div class="modal-header py-2" style="border-color:#333">' +
             '        <h5 class="modal-title"><i class="fas fa-terminal mr-1"></i>diagTerm · <span id="diagterm-title"></span></h5>' +
-            '        <button type="button" class="close text-light" data-dismiss="modal" aria-label="Zamknij"><span aria-hidden="true">&times;</span></button>' +
+            '        <button type="button" class="close text-light" data-dismiss="modal" aria-label="' + TE('Zamknij') + '"><span aria-hidden="true">&times;</span></button>' +
             '      </div>' +
             '      <div class="modal-body py-2">' +
             '        <div class="form-row align-items-end mb-2">' +
-            '          <div class="col-md-4"><label class="small mb-0">Login</label>' +
+            '          <div class="col-md-4"><label class="small mb-0">' + TE('Login') + '</label>' +
             '            <input id="diagterm-login" class="form-control form-control-sm" autocomplete="off" placeholder="np. root"></div>' +
-            '          <div class="col-md-2"><button id="diagterm-connect" type="button" class="btn btn-sm btn-primary btn-block">Połącz</button></div>' +
-            '          <div class="col-md-6"><div id="diagterm-status" class="small text-muted">Podaj login i połącz. Hasło wpiszesz w terminalu (nie jest zapisywane).</div></div>' +
+            '          <div class="col-md-2"><button id="diagterm-connect" type="button" class="btn btn-sm btn-primary btn-block">' + TE('Połącz') + '</button></div>' +
+            '          <div class="col-md-6"><div id="diagterm-status" class="small text-muted">' + TE('Podaj login i połącz. Hasło wpiszesz w terminalu (nie jest zapisywane).') + '</div></div>' +
             '        </div>' +
             '        <div id="diagterm-screen" style="background:#000;padding:6px;border-radius:4px;min-height:420px"></div>' +
             '      </div>' +
@@ -221,7 +222,7 @@
 
     window.sysmonTermOpen = function (btn) {
         if (typeof Terminal === 'undefined') {
-            alert('Nie załadowano xterm.js (public/assets/vendor/xterm).');
+            alert(T('Nie załadowano xterm.js (public/assets/vendor/xterm).'));
             return;
         }
         ensureModal();
@@ -233,7 +234,7 @@
         s.screenEl.innerHTML = '';
         s.loginEl.value = '';
         s.connectBtn.disabled = false;
-        s.statusEl.textContent = 'Podaj login i połącz. Hasło wpiszesz w terminalu (nie jest zapisywane).';
+        s.statusEl.textContent = T('Podaj login i połącz. Hasło wpiszesz w terminalu (nie jest zapisywane).');
         s.statusEl.className = 'small text-muted';
         document.getElementById('diagterm-title').textContent = s.proto.toUpperCase() + ' ' + s.ip + ':' + s.port + via(s);
         s.connectBtn.onclick = function () { connect(s); };
@@ -242,6 +243,15 @@
         modal.off('hidden.bs.modal.diagterm').on('hidden.bs.modal.diagterm', function () { stop(s); });
         modal.modal('show');
         setTimeout(function () { s.loginEl.focus(); }, 300);
+    };
+
+    // Stała trasa do urządzenia (wprost albo przez wybranego agenta); po zapisie strona pokazuje właściwe przyciski.
+    window.sysmonTermRoute = function (select) {
+        var msg = select.parentNode.parentNode.querySelector('.js-term-route-msg');
+        var s = { csrf: select.getAttribute('data-term-csrf') };
+        post(s, { action: 'route', ip: select.getAttribute('data-term-ip'), element: select.getAttribute('data-term-element'), route: select.value })
+            .then(function () { location.reload(); })
+            .catch(function (e) { msg.textContent = e.message; msg.className = 'small js-term-route-msg text-danger'; });
     };
 
     // Zamknięcie strony: zwalniamy sesje po stronie portalu (keepalive).

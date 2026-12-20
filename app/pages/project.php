@@ -11,11 +11,11 @@ $stmt->execute([$id]);
 $project = $stmt->fetch();
 
 if (!$project) {
-    render_layout('Projekt', '<div class="alert alert-danger">Nie znaleziono projektu.</div>', 'projects');
+    render_layout(t('Projekt'), '<div class="alert alert-danger">' . te('Nie znaleziono projektu.') . '</div>', 'projects');
     return;
 }
 if (!user_can('view', 'projects', $id)) {
-    render_forbidden('Projekt', 'tego projektu', 'projects');
+    render_forbidden(t('Projekt'), t('tego projektu'), 'projects');
     return;
 }
 
@@ -186,7 +186,7 @@ $hardware = array_values(array_filter($linkedInfra, fn ($link) => in_array($link
 $diagramNodes = [];
 $diagramEdges = [];
 $perRow = count($directVms) + count($apps) > 24 ? 8 : 4;      // duże projekty: szersza siatka zamiast bardzo wysokiego schematu
-$diagramNodes['entry'] = ['title' => 'Użytkownik / VPN', 'subtitle' => 'wejście do projektu', 'x' => 35, 'y' => 75, 'w' => 155, 'h' => 54, 'kind' => 'user'];
+$diagramNodes['entry'] = ['title' => t('Użytkownik / VPN'), 'subtitle' => t('wejście do projektu'), 'x' => 35, 'y' => 75, 'w' => 155, 'h' => 54, 'kind' => 'user'];
 $lastNode = 'entry';
 foreach ($paths as $idx => $path) {
     $key = 'hop_' . $idx;
@@ -249,7 +249,7 @@ foreach ($directVms as $idx => $vm) {
     $diagramEdges[] = [$lastNode, $key, 'vm'];
 }
 $diagramHeight = max(320, $directVmBaseY + 130 + intdiv(max(0, count($directVms) - 1), $perRow) * 112);
-$diagramStyle = ['node' => [], 'edge' => ['route' => ['#007bff', false], 'app' => ['#28a745', true], 'vm' => ['#17a2b8', false]], 'legend' => ['user' => 'Wejście (użytkownik / VPN)', 'device' => 'Urządzenie / serwer', 'service' => 'Hop / usługa', 'app' => 'Aplikacja', 'vm' => 'Maszyna VM']];
+$diagramStyle = ['node' => [], 'edge' => ['route' => ['#007bff', false], 'app' => ['#28a745', true], 'vm' => ['#17a2b8', false]], 'legend' => ['user' => t('Wejście (użytkownik / VPN)'), 'device' => t('Urządzenie / serwer'), 'service' => t('Hop / usługa'), 'app' => t('Aplikacja'), 'vm' => t('Maszyna VM')]];
 foreach (['user' => 'VPN', 'device' => 'NET', 'service' => 'SVC', 'app' => 'APP', 'vm' => 'VM'] as $diagramKind => $diagramShort) {
     $diagramStyle['node'][$diagramKind] = [system_node_color($diagramKind), system_node_fill($diagramKind), $diagramShort];
 }
@@ -259,24 +259,24 @@ ob_start();
 <div class="row">
     <div class="col-xl-3 col-lg-4">
         <div class="card">
-            <div class="card-header"><h3 class="card-title">Projekt</h3></div>
+            <div class="card-header"><h3 class="card-title"><?= te('Projekt') ?></h3></div>
             <div class="card-body">
                 <dl>
-                    <dt>Nazwa</dt><dd><?= entity_link('projects', (int) $id, $project['name']) ?></dd>
-                    <dt>Remedy ID</dt><dd><?= e($project['remedy_id'] ?: '–') ?></dd>
-                    <dt>Firma</dt><dd><?= e($project['company_name']) ?></dd>
-                    <dt>Właściciel</dt><dd><?= e($project['owner']) ?></dd>
-                    <dt>Krytyczność</dt><dd><?= criticality_badge($project['criticality']) ?: '–' ?></dd>
-                    <dt>Opis</dt><dd><?= nl2br(e($project['description'])) ?></dd>
+                    <dt><?= te('Nazwa') ?></dt><dd><?= entity_link('projects', (int) $id, $project['name']) ?></dd>
+                    <dt><?= te('Remedy ID') ?></dt><dd><?= e($project['remedy_id'] ?: '–') ?></dd>
+                    <dt><?= te('Firma') ?></dt><dd><?= e($project['company_name']) ?></dd>
+                    <dt><?= te('Właściciel') ?></dt><dd><?= e($project['owner']) ?></dd>
+                    <dt><?= te('Krytyczność') ?></dt><dd><?= criticality_badge($project['criticality']) ?: '–' ?></dd>
+                    <dt><?= te('Opis') ?></dt><dd><?= nl2br(e($project['description'])) ?></dd>
                 </dl>
             </div>
         </div>
     </div>
     <div class="col-xl-9 col-lg-8">
         <div class="card">
-            <div class="card-header"><h3 class="card-title">Schemat projektu</h3></div>
+            <div class="card-header"><h3 class="card-title"><?= te('Schemat projektu') ?></h3></div>
             <div class="card-body topology-wrap system-topology">
-                <?= render_diagram('system-diagram', $diagramNodes, $diagramEdges, $diagramStyle, 'Schemat projektu ' . $project['name'], min(680, max(440, (int) ($diagramHeight * 0.9)))) ?>
+                <?= render_diagram('system-diagram', $diagramNodes, $diagramEdges, $diagramStyle, t('Schemat projektu') . ' ' . $project['name'], min(680, max(440, (int) ($diagramHeight * 0.9)))) ?>
             </div>
         </div>
     </div>
@@ -285,26 +285,26 @@ ob_start();
 <div class="row">
     <div class="col-lg-6">
         <div class="card">
-            <div class="card-header"><h3 class="card-title">Ścieżka dostępu / hopy</h3></div>
+            <div class="card-header"><h3 class="card-title"><?= te('Ścieżka dostępu / hopy') ?></h3></div>
             <div class="card-body">
                 <?php foreach ($paths as $path): ?>
                     <div class="path-step">
                         <strong>#<?= (int) $path['sequence_no'] ?> <?= e($path['from_label']) ?> → <?= e($path['to_label']) ?></strong>
                         <div class="text-muted">
                             <?= e($path['protocol']) ?><?= $path['port'] ? ':' . (int) $path['port'] : '' ?>
-                            <?php if ($path['device_name']): ?> przez <?= e($path['device_type']) ?> <?= e($path['device_name']) ?><?php endif; ?>
+                            <?php if ($path['device_name']): ?> <?= te('przez') ?> <?= e($path['device_type']) ?> <?= e($path['device_name']) ?><?php endif; ?>
                             <?php if ($path['vlan_tag']): ?> · VLAN <?= (int) $path['vlan_tag'] ?> <?= e($path['vlan_name']) ?><?php endif; ?>
                         </div>
                         <?php if ($path['notes']): ?><div><?= e($path['notes']) ?></div><?php endif; ?>
                     </div>
                 <?php endforeach; ?>
-                <?php if (!$paths): ?><div class="text-muted">Brak zdefiniowanej ścieżki.</div><?php endif; ?>
+                <?php if (!$paths): ?><div class="text-muted"><?= te('Brak zdefiniowanej ścieżki.') ?></div><?php endif; ?>
             </div>
         </div>
     </div>
     <div class="col-lg-6">
         <div class="card">
-            <div class="card-header"><h3 class="card-title">Sieci używane przez projekt</h3></div>
+            <div class="card-header"><h3 class="card-title"><?= te('Sieci używane przez projekt') ?></h3></div>
             <div class="card-body network-grid compact">
                 <?php foreach ($networks as $network): ?>
                     <div class="map-node network-node">
@@ -313,7 +313,7 @@ ob_start();
                         <small><?= $network['vlan_tag'] ? 'VLAN ' . (int) $network['vlan_tag'] . ' · ' : '' ?><?= e($network['security_zone']) ?></small>
                     </div>
                 <?php endforeach; ?>
-                <?php if (!$networks): ?><div class="text-muted">Brak sieci powiązanych z VM tego projektu.</div><?php endif; ?>
+                <?php if (!$networks): ?><div class="text-muted"><?= te('Brak sieci powiązanych z VM tego projektu.') ?></div><?php endif; ?>
             </div>
         </div>
     </div>
@@ -321,49 +321,49 @@ ob_start();
 
 <?php $infraTypes = sysmon_all_types(); ?>
 <div class="card">
-    <div class="card-header"><h3 class="card-title"><i class="fas fa-link mr-1"></i>Przypisana infrastruktura (wirtualizatory, sieci, VLANy, urządzenia)</h3></div>
+    <div class="card-header"><h3 class="card-title"><i class="fas fa-link mr-1"></i><?= te('Przypisana infrastruktura (wirtualizatory, sieci, VLANy, urządzenia)') ?></h3></div>
     <div class="card-body table-responsive p-0">
         <table class="table table-sm table-hover mb-0">
-            <thead><tr><th>Element</th><th>Rodzaj</th><th>Rola / uwagi</th></tr></thead>
+            <thead><tr><th><?= te('Element') ?></th><th><?= te('Rodzaj') ?></th><th><?= te('Rola / uwagi') ?></th></tr></thead>
             <tbody>
             <?php foreach ($linkedInfra as $link): ?>
                 <tr><td><?= entity_link($link['entity_type'], (int) $link['entity_id'], null, 'tab-projects') ?></td><td><?= e($infraTypes[$link['entity_type']][1] ?? $link['entity_type']) ?></td><td><?= e($link['notes']) ?></td></tr>
             <?php endforeach; ?>
-            <?php if (!$linkedInfra): ?><tr><td colspan="3" class="text-muted">Brak. Elementy dopisuje się na karcie projektu albo w zakładce „Projekty” dowolnego elementu.</td></tr><?php endif; ?>
+            <?php if (!$linkedInfra): ?><tr><td colspan="3" class="text-muted"><?= te('Brak. Elementy dopisuje się na karcie projektu albo w zakładce „Projekty” dowolnego elementu.') ?></td></tr><?php endif; ?>
             </tbody>
         </table>
     </div>
 </div>
 <div class="card">
-    <div class="card-header"><h3 class="card-title">Aplikacje, VM i infrastruktura</h3></div>
+    <div class="card-header"><h3 class="card-title"><?= te('Aplikacje, VM i infrastruktura') ?></h3></div>
     <div class="card-body">
         <?php foreach ($apps as $app): ?>
             <div class="dependency-hop mb-4">
                 <h5><i class="fas fa-cube text-primary mr-1"></i><?= e($app['name']) ?> <?= badge($app['type'], 'info') ?> <?= $app['role'] ? badge($app['role'], 'secondary') : '' ?></h5>
                 <div class="row">
-                    <div class="col-md-3"><strong>Usługa</strong><br>Port: <?= e((string) $app['port']) ?><br>Wersja: <?= e($app['version']) ?><br>Konfig: <?= e($app['config_path']) ?></div>
-                    <div class="col-md-3"><strong>Maszyna VM</strong><br><?= e($app['vm_name']) ?> (<?= e($app['ip_address']) ?>)<br><?= e($app['os_type']) ?>, <?= (int) $app['cpu_count'] ?> vCPU, <?= (int) $app['vm_ram_gb'] ?> GB RAM<br>VLAN <?= e((string) $app['vlan_tag']) ?> <?= e($app['vlan_name']) ?></div>
-                    <div class="col-md-3"><strong>Wirtualizator</strong><br><?= e($app['hypervisor_name']) ?><br><?= e($app['hypervisor_type']) ?> · <?= e($app['hypervisor_ip']) ?></div>
-                    <div class="col-md-3"><strong>Fizycznie</strong><br><?= e($app['physical_hostname']) ?><br><?= e($app['physical_vendor']) ?> <?= e($app['physical_model']) ?><br><?= e($app['data_center_name']) ?> / <?= e($app['rack_name']) ?> / <?= e($app['rack_unit']) ?></div>
+                    <div class="col-md-3"><?= th('<strong>Usługa</strong><br>Port:') ?> <?= e((string) $app['port']) ?><?= th('<br>Wersja:') ?> <?= e($app['version']) ?><?= th('<br>Konfig:') ?> <?= e($app['config_path']) ?></div>
+                    <div class="col-md-3"><?= th('<strong>Maszyna VM</strong><br>') ?><?= e($app['vm_name']) ?> (<?= e($app['ip_address']) ?>)<br><?= e($app['os_type']) ?>, <?= (int) $app['cpu_count'] ?> <?= te('vCPU,') ?> <?= (int) $app['vm_ram_gb'] ?> GB RAM<br>VLAN <?= e((string) $app['vlan_tag']) ?> <?= e($app['vlan_name']) ?></div>
+                    <div class="col-md-3"><?= th('<strong>Wirtualizator</strong><br>') ?><?= e($app['hypervisor_name']) ?><br><?= e($app['hypervisor_type']) ?> · <?= e($app['hypervisor_ip']) ?></div>
+                    <div class="col-md-3"><?= th('<strong>Fizycznie</strong><br>') ?><?= e($app['physical_hostname']) ?><br><?= e($app['physical_vendor']) ?> <?= e($app['physical_model']) ?><br><?= e($app['data_center_name']) ?> / <?= e($app['rack_name']) ?> / <?= e($app['rack_unit']) ?></div>
                 </div>
             </div>
         <?php endforeach; ?>
-        <?php if (!$apps): ?><div class="text-muted">Brak przypisanych aplikacji.</div><?php endif; ?>
+        <?php if (!$apps): ?><div class="text-muted"><?= te('Brak przypisanych aplikacji.') ?></div><?php endif; ?>
 
         <?php if ($directVms): ?>
-            <h5 class="mt-4 mb-3"><i class="fas fa-desktop text-success mr-1"></i>VM przypisane bezpośrednio do projektu</h5>
+            <h5 class="mt-4 mb-3"><i class="fas fa-desktop text-success mr-1"></i><?= te('VM przypisane bezpośrednio do projektu') ?></h5>
             <?php foreach ($directVms as $vm): ?>
                 <div class="dependency-hop mb-4">
                     <h5>
                         <a href="index.php?page=entity&type=virtual_machines&action=edit&id=<?= (int) $vm['vm_id'] ?>"><?= e($vm['vm_name']) ?></a>
-                        <?= $vm['role'] ? badge($vm['role'], 'secondary') : '' ?>
+                        <?= $vm['role'] ? badge(td($vm['role']), 'secondary') : '' ?>
                         <?= $vm['power_state'] ? badge($vm['power_state'], strtolower((string) $vm['power_state']) === 'poweredon' ? 'success' : 'secondary') : '' ?>
                     </h5>
                     <div class="row">
-                        <div class="col-md-3"><strong>Maszyna VM</strong><br><?= e($vm['ip_address']) ?><br><?= e($vm['guest_os'] ?: $vm['os_type']) ?><br><?= (int) $vm['cpu_count'] ?> vCPU, <?= (int) $vm['vm_ram_gb'] ?> GB RAM, <?= (int) $vm['storage_gb'] ?> GB</div>
-                        <div class="col-md-3"><strong>Sieć</strong><br>VLAN <?= e((string) $vm['vlan_tag']) ?><br><?= e($vm['vlan_name']) ?></div>
-                        <div class="col-md-3"><strong>Wirtualizator</strong><br><?= e($vm['hypervisor_name']) ?><br><?= e($vm['hypervisor_type']) ?> · <?= e($vm['hypervisor_ip']) ?></div>
-                        <div class="col-md-3"><strong>Fizycznie</strong><br><?= e($vm['physical_hostname']) ?><br><?= e($vm['physical_vendor']) ?> <?= e($vm['physical_model']) ?><br><?= e($vm['data_center_name']) ?> / <?= e($vm['rack_name']) ?> / <?= e($vm['rack_unit']) ?></div>
+                        <div class="col-md-3"><?= th('<strong>Maszyna VM</strong><br>') ?><?= e($vm['ip_address']) ?><br><?= e($vm['guest_os'] ?: $vm['os_type']) ?><br><?= (int) $vm['cpu_count'] ?> <?= te('vCPU,') ?> <?= (int) $vm['vm_ram_gb'] ?> GB RAM, <?= (int) $vm['storage_gb'] ?> GB</div>
+                        <div class="col-md-3"><?= th('<strong>Sieć</strong><br>VLAN') ?> <?= e((string) $vm['vlan_tag']) ?><br><?= e($vm['vlan_name']) ?></div>
+                        <div class="col-md-3"><?= th('<strong>Wirtualizator</strong><br>') ?><?= e($vm['hypervisor_name']) ?><br><?= e($vm['hypervisor_type']) ?> · <?= e($vm['hypervisor_ip']) ?></div>
+                        <div class="col-md-3"><?= th('<strong>Fizycznie</strong><br>') ?><?= e($vm['physical_hostname']) ?><br><?= e($vm['physical_vendor']) ?> <?= e($vm['physical_model']) ?><br><?= e($vm['data_center_name']) ?> / <?= e($vm['rack_name']) ?> / <?= e($vm['rack_unit']) ?></div>
                     </div>
                     <?php if ($vm['assignment_notes']): ?><div class="text-muted mt-2"><?= e($vm['assignment_notes']) ?></div><?php endif; ?>
                 </div>
@@ -375,10 +375,10 @@ ob_start();
 <div class="row">
     <div class="col-lg-7">
         <div class="card">
-            <div class="card-header"><h3 class="card-title">Użytkownicy i dostępy w tym projekcie</h3></div>
+            <div class="card-header"><h3 class="card-title"><?= te('Użytkownicy i dostępy w tym projekcie') ?></h3></div>
             <div class="card-body p-0 table-responsive">
                 <table class="table table-sm table-hover">
-                    <thead><tr><th>Komponent</th><th>Osoba</th><th>Protokół</th><th>Login</th><th>Hasło</th><th>Poziom</th><th>Znaczniki</th><th>Rola</th><th>Aktywny</th></tr></thead>
+                    <thead><tr><th><?= te('Komponent') ?></th><th><?= te('Osoba') ?></th><th><?= te('Protokół') ?></th><th><?= te('Login') ?></th><th><?= te('Hasło') ?></th><th><?= te('Poziom') ?></th><th><?= te('Znaczniki') ?></th><th><?= te('Rola') ?></th><th><?= te('Aktywny') ?></th></tr></thead>
                     <tbody>
                     <?php foreach ($accesses as $access): ?>
                         <tr>
@@ -388,12 +388,12 @@ ob_start();
                             <td><code><?= e($access['login']) ?></code></td>
                             <td><?= secret_mask(!empty($access['has_secret']), 'index.php?page=secret&kind=account&table=' . rawurlencode((string) $access['acc_table']) . '&id=' . (int) $access['acc_id'], user_can('secrets', (string) $access['acc_table'], (int) $access['acc_id'])) ?></td>
                             <td><?= badge($access['access_level'] ?? 'user', ($access['access_level'] ?? 'user') === 'admin' ? 'danger' : 'secondary') ?></td>
-                            <td><?= !empty($access['is_root']) ? badge('root', 'danger') : '' ?> <?= !empty($access['is_technical']) ? badge('techniczny', 'warning') : '' ?></td>
-                            <td><?= e($access['role']) ?></td>
-                            <td><?= (int) $access['active'] === 1 ? badge('tak', 'success') : badge('nie', 'secondary') ?></td>
+                            <td><?= !empty($access['is_root']) ? badge('root', 'danger') : '' ?> <?= !empty($access['is_technical']) ? badge(t('techniczny'), 'warning') : '' ?></td>
+                            <td><?= e(td($access['role'])) ?></td>
+                            <td><?= (int) $access['active'] === 1 ? badge(t('tak'), 'success') : badge(t('nie'), 'secondary') ?></td>
                         </tr>
                     <?php endforeach; ?>
-                    <?php if (!$accesses): ?><tr><td colspan="9" class="text-muted">Brak przypisanych dostępów.</td></tr><?php endif; ?>
+                    <?php if (!$accesses): ?><tr><td colspan="9" class="text-muted"><?= te('Brak przypisanych dostępów.') ?></td></tr><?php endif; ?>
                     </tbody>
                 </table>
             </div>
@@ -401,15 +401,15 @@ ob_start();
     </div>
     <div class="col-lg-5">
         <div class="card">
-            <div class="card-header"><h3 class="card-title">Otwarte porty</h3></div>
+            <div class="card-header"><h3 class="card-title"><?= te('Otwarte porty') ?></h3></div>
             <div class="card-body p-0 table-responsive">
                 <table class="table table-sm table-striped">
-                    <thead><tr><th>VM</th><th>IP</th><th>Port</th><th>Usługa</th><th>Źródło</th></tr></thead>
+                    <thead><tr><th>VM</th><th>IP</th><th><?= te('Port') ?></th><th><?= te('Usługa') ?></th><th><?= te('Źródło') ?></th></tr></thead>
                     <tbody>
                     <?php foreach ($ports as $port): ?>
                         <tr><td><?= e($port['vm_name']) ?></td><td><?= e($port['ip_address']) ?></td><td><?= e($port['protocol']) ?>/<?= (int) $port['port'] ?></td><td><?= e($port['service_name']) ?></td><td><?= e($port['source']) ?></td></tr>
                     <?php endforeach; ?>
-                    <?php if (!$ports): ?><tr><td colspan="5" class="text-muted">Brak wykrytych portów.</td></tr><?php endif; ?>
+                    <?php if (!$ports): ?><tr><td colspan="5" class="text-muted"><?= te('Brak wykrytych portów.') ?></td></tr><?php endif; ?>
                     </tbody>
                 </table>
             </div>
@@ -417,7 +417,7 @@ ob_start();
     </div>
 </div>
 <?php
-render_layout('Mapa projektu: ' . $project['name'], ob_get_clean(), 'projects');
+render_layout(t('Mapa projektu') . ': ' . $project['name'], ob_get_clean(), 'projects');
 
 
 function system_node_center(array $node): array

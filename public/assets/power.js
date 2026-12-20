@@ -11,7 +11,7 @@ $(function () {
         var label = $btn.data('label');
 
         $modal.find('input[name="action"]').val($btn.data('action'));
-        $modal.find('.js-power-title').text(label + ' - potwierdzenie');
+        $modal.find('.js-power-title').text(label + ' - ' + T('potwierdzenie'));
         $modal.find('.js-power-action').text(label + (forced ? ' (akcja wymuszona)' : ''));
         $modal.find('.js-power-access').text($btn.data('access'));
         $modal.find('.js-power-command').text($btn.data('command'));
@@ -38,7 +38,7 @@ $(function () {
         var $submit = $(this).find('.js-power-submit');
         // Blokada podwójnego kliknięcia; wartość przycisku nie jest potrzebna w POST.
         setTimeout(function () {
-            $submit.prop('disabled', true).html('<i class="fas fa-spinner fa-spin mr-1"></i>Wysyłam…');
+            $submit.prop('disabled', true).html('<i class="fas fa-spinner fa-spin mr-1"></i>' + TE('Wysyłam…'));
         }, 0);
     });
 });

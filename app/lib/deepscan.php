@@ -12,7 +12,7 @@
  * Wszystko wyłącznie do odczytu i tylko pod prywatne adresy IPv4.
  */
 
-const DEEPSCAN_SEEN_FROM = 'skan głęboki (portal SysMon)';
+const DEEPSCAN_SEEN_FROM = 'skan głęboki (portal SIEMDB)';
 const DEEPSCAN_STALE_SECONDS = 1800;   // po tym czasie "w trakcie" uznajemy za przerwane (proces padł)
 
 /* ====================== Schemat i ustawienia ====================== */
@@ -119,6 +119,12 @@ function deepscan_ports(): array
 
 /* ====================== Kolejka ====================== */
 
+/** Skan głęboki wykonuje portal, więc tylko hosty z jego sieci: w innej pod tym samym adresem jest inna maszyna. */
+function deepscan_possible(array $host): bool
+{
+    return discovery_scannable_ip((string) $host['ip']) && (string) ($host['net'] ?? '') === '';
+}
+
 /** Warunek SQL "ten host czeka na skan głęboki" + parametry. */
 function deepscan_due_sql(array $config, string $now): array
 {
@@ -130,7 +136,8 @@ function deepscan_due_sql(array $config, string $now): array
     } else {
         $sql .= " OR (deep_scan = 1 AND status <> 'ignored' AND deep_scanned_at IS NULL)";
     }
-    $sql .= ") AND (deep_status IS NULL OR deep_status <> 'running' OR deep_started_at IS NULL OR deep_started_at < ?)";
+    // Skanuje portal, a w innej sieci pod tym adresem jest inny host.
+    $sql .= ") AND net = '' AND (deep_status IS NULL OR deep_status <> 'running' OR deep_started_at IS NULL OR deep_started_at < ?)";
     $params[] = date('Y-m-d H:i:s', strtotime($now) - DEEPSCAN_STALE_SECONDS);
     return [$sql, $params];
 }
@@ -178,7 +185,7 @@ function deepscan_request(PDO $pdo, array $hostIds): int
         return 0;
     }
     $marks = implode(',', array_fill(0, count($hostIds), '?'));
-    $stmt = $pdo->prepare("UPDATE discovered_hosts SET deep_requested_at = ?, deep_status = IF(deep_status = 'running', deep_status, 'queued') WHERE id IN ({$marks})");
+    $stmt = $pdo->prepare("UPDATE discovered_hosts SET deep_requested_at = ?, deep_status = IF(deep_status = 'running', deep_status, 'queued') WHERE net = '' AND id IN ({$marks})");
     $stmt->execute(array_merge([date('Y-m-d H:i:s')], $hostIds));
     deepscan_kick();
     return count($hostIds);
@@ -199,7 +206,7 @@ function deepscan_host_for_entity(PDO $pdo, string $type, int $id, string $ip): 
     if (!discovery_scannable_ip($ip)) {
         return null;
     }
-    $find = $pdo->prepare('SELECT * FROM discovered_hosts WHERE ip = ?');
+    $find = $pdo->prepare("SELECT * FROM discovered_hosts WHERE net = '' AND ip = ?");
     $find->execute([$ip]);
     $row = $find->fetch();
     if (!$row && function_exists('hostmerge_main_for_ip') && ($main = hostmerge_main_for_ip($ip))) {
@@ -219,19 +226,20 @@ function deepscan_host_for_entity(PDO $pdo, string $type, int $id, string $ip): 
 function deepscan_entity_ips(PDO $pdo, string $type, int $id): array
 {
     $ips = [];
-    $stmt = $pdo->prepare('SELECT ip FROM discovered_hosts WHERE entity_type = ? AND entity_id = ? ORDER BY INET_ATON(ip)');
+    $stmt = $pdo->prepare("SELECT ip FROM discovered_hosts WHERE net = '' AND entity_type = ? AND entity_id = ? ORDER BY INET_ATON(ip)");
     $stmt->execute([$type, $id]);
     foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $ip) {
         $ips[] = (string) $ip;
     }
-    if (function_exists('netdev_known_endpoints')) {
-        foreach (netdev_known_endpoints()['ip'] ?? [] as $ip => $element) {
-            if ($element['type'] === $type && (int) $element['id'] === $id) {
+    $nets = host_net_of_element($pdo, $type, $id);
+    if (!$nets || in_array('', $nets, true)) {
+        foreach (netdev_known_endpoints()['ips'] as $ip => $elements) {
+            if (isset($elements[$type . ':' . $id])) {
                 $ips[] = (string) $ip;
             }
         }
     }
-    $aliases = function_exists('hostmerge_alias_map') ? hostmerge_alias_map() : [];
+    $aliases = hostmerge_alias_map()[''] ?? [];
     return array_slice(array_values(array_unique(array_filter($ips, fn ($ip) => discovery_scannable_ip($ip) && !isset($aliases[$ip])))), 0, 12);
 }
 
@@ -244,7 +252,7 @@ function render_deepscan_entity_block(string $type, int $id): string
         return '';
     }
     $marks = implode(',', array_fill(0, count($ips), '?'));
-    $stmt = $pdo->prepare("SELECT * FROM discovered_hosts WHERE ip IN ({$marks})");
+    $stmt = $pdo->prepare("SELECT * FROM discovered_hosts WHERE net = '' AND ip IN ({$marks})");
     $stmt->execute($ips);
     $rows = array_column($stmt->fetchAll(), null, 'ip');
     $canManage = function_exists('user_has') && user_has('manage_inventory');
@@ -252,15 +260,16 @@ function render_deepscan_entity_block(string $type, int $id): string
     ob_start();
     ?>
     <div class="border rounded p-3 mb-3" id="deep-scan">
-        <h6 class="mb-2"><i class="fas fa-search-location mr-1"></i>Skan głęboki
-            <small class="text-muted ml-2">dokładne rozpoznanie usług i systemu z sieci (porty, wersje programów, strony WWW, SNMP)</small></h6>
+        <h6 class="mb-2"><i class="fas fa-search-location mr-1"></i><?= te('Skan głęboki') ?>
+
+            <small class="text-muted ml-2"><?= te('dokładne rozpoznanie usług i systemu z sieci (porty, wersje programów, strony WWW, SNMP)') ?></small></h6>
         <?php foreach ($ips as $ip): ?>
             <?php $row = $rows[$ip] ?? ['deep_scan' => 0]; ?>
             <div class="d-flex flex-wrap align-items-center mb-2">
                 <strong class="mr-2"><?= e($ip) ?></strong>
-                <span class="mr-3">powtarzany: <?= !empty($row['deep_scan']) ? '<span class="badge badge-success">Tak</span>' : '<span class="badge badge-light border">Nie</span>' ?></span>
+                <span class="mr-3"><?= te('powtarzany:') ?> <?= !empty($row['deep_scan']) ? '<span class="badge badge-success">' . te('Tak') . '</span>' : '<span class="badge badge-light border">' . te('Nie') . '</span>' ?></span>
                 <?php if ($canManage): ?>
-                    <?php foreach ([['now', 'btn-primary', 'fas fa-search-location', 'Skanuj głęboko teraz'], !empty($row['deep_scan']) ? ['off', 'btn-default', 'fas fa-toggle-on', 'Wyłącz powtarzanie'] : ['on', 'btn-default', 'fas fa-toggle-off', 'Włącz na stałe']] as [$mode, $class, $icon, $label]): ?>
+                    <?php foreach ([['now', 'btn-primary', 'fas fa-search-location', t('Skanuj głęboko teraz')], !empty($row['deep_scan']) ? ['off', 'btn-default', 'fas fa-toggle-on', t('Wyłącz powtarzanie')] : ['on', 'btn-default', 'fas fa-toggle-off', t('Włącz na stałe')]] as [$mode, $class, $icon, $label]): ?>
                         <form method="post" action="index.php?page=discovery" class="mr-2">
                             <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
                             <input type="hidden" name="action" value="deep_entity">
@@ -276,7 +285,7 @@ function render_deepscan_entity_block(string $type, int $id): string
             <?php if (isset($rows[$ip])): ?>
                 <?= render_deepscan_details($rows[$ip]) ?>
             <?php else: ?>
-                <p class="text-muted mb-2">Ten adres nie był jeszcze skanowany głęboko.</p>
+                <p class="text-muted mb-2"><?= te('Ten adres nie był jeszcze skanowany głęboko.') ?></p>
             <?php endif; ?>
         <?php endforeach; ?>
     </div>
@@ -363,7 +372,7 @@ function deepscan_http(string $ip, int $port, bool $tls, int $timeout = 5): ?arr
     $ch = curl_init(($tls ? 'https' : 'http') . "://{$ip}:{$port}/");
     curl_setopt_array($ch, [
         CURLOPT_RETURNTRANSFER => true, CURLOPT_HEADER => true, CURLOPT_FOLLOWLOCATION => false, CURLOPT_CONNECTTIMEOUT => 3, CURLOPT_TIMEOUT => $timeout,
-        CURLOPT_SSL_VERIFYPEER => false, CURLOPT_SSL_VERIFYHOST => 0, CURLOPT_CERTINFO => true, CURLOPT_USERAGENT => 'SysMon-CMDB', CURLOPT_RANGE => '0-65535',
+        CURLOPT_SSL_VERIFYPEER => false, CURLOPT_SSL_VERIFYHOST => 0, CURLOPT_CERTINFO => true, CURLOPT_USERAGENT => 'SIEMDB', CURLOPT_RANGE => '0-65535',
         CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS, CURLOPT_NOSIGNAL => true,
     ]);
     $raw = curl_exec($ch);
@@ -419,7 +428,7 @@ function deepscan_vmware(string $ip, int $port = 443, int $timeout = 5): ?array
     $ch = curl_init("https://{$ip}:{$port}/sdk");
     curl_setopt_array($ch, [
         CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_POSTFIELDS => $body, CURLOPT_CONNECTTIMEOUT => 3, CURLOPT_TIMEOUT => $timeout,
-        CURLOPT_SSL_VERIFYPEER => false, CURLOPT_SSL_VERIFYHOST => 0, CURLOPT_USERAGENT => 'SysMon-CMDB', CURLOPT_NOSIGNAL => true,
+        CURLOPT_SSL_VERIFYPEER => false, CURLOPT_SSL_VERIFYHOST => 0, CURLOPT_USERAGENT => 'SIEMDB', CURLOPT_NOSIGNAL => true,
         CURLOPT_HTTPHEADER => ['Content-Type: text/xml; charset=utf-8', 'SOAPAction: "urn:vim25/6.0"'], CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
     ]);
     $raw = curl_exec($ch);
@@ -934,7 +943,7 @@ function deepscan_run_host(PDO $pdo, array $host, ?array $config = null, ?callab
         if ($os !== '') {
             $parts[] = $os;
         } elseif ($kind !== '') {
-            $parts[] = discovery_kinds()[$kind] ?? $kind;
+            $parts[] = i18n_stored_pl(fn () => discovery_kinds()[$kind] ?? $kind);
         }
         if ($facts['snmp']) {
             $parts[] = 'SNMP ' . implode('/', array_map(fn ($v) => 'v' . $v, $facts['snmp']['versions']));
@@ -984,26 +993,26 @@ function deepscan_badge(array $host): string
     $status = (string) ($host['deep_status'] ?? '');
     $stale = $status === 'running' && !empty($host['deep_started_at']) && strtotime((string) $host['deep_started_at']) < time() - DEEPSCAN_STALE_SECONDS;
     if ($status === 'running' && !$stale) {
-        return '<span class="badge badge-info" title="Skan głęboki trwa od ' . e(substr((string) $host['deep_started_at'], 11, 5)) . '"><i class="fas fa-spinner fa-spin"></i> trwa</span>';
+        return '<span class="badge badge-info" title="' . te('Skan głęboki trwa od') . ' ' . e(substr((string) $host['deep_started_at'], 11, 5)) . '"><i class="fas fa-spinner fa-spin"></i> ' . te('trwa') . '</span>';
     }
     if (!empty($host['deep_requested_at'])) {
-        return '<span class="badge badge-warning" title="Zlecony ' . e(substr((string) $host['deep_requested_at'], 0, 16)) . ' - czeka na wolny proces">w kolejce</span>';
+        return '<span class="badge badge-warning" title="' . tf('Zlecony {deep_requested_at} - czeka na wolny proces', ['deep_requested_at' => e(substr((string) $host['deep_requested_at'], 0, 16))]) . '">' . te('w kolejce') . '</span>';
     }
     $on = !empty($host['deep_scan']);
     if ($status === 'error') {
-        return '<span class="badge badge-danger" title="' . e((string) ($host['deep_summary'] ?? '')) . '">błąd</span>' . ($on ? ' <span class="badge badge-light border">Tak</span>' : '');
+        return '<span class="badge badge-danger" title="' . e(td(((string) ($host['deep_summary'] ?? '')))) . '">' . te('błąd') . '</span>' . ($on ? ' <span class="badge badge-light border">' . te('Tak') . '</span>' : '');
     }
     if (!empty($host['deep_scanned_at'])) {
-        return '<span class="badge badge-' . ($on ? 'success' : 'secondary') . '" title="' . e('Ostatni skan głęboki: ' . substr((string) $host['deep_scanned_at'], 0, 16) . ' - ' . (string) ($host['deep_summary'] ?? '')) . '">' . ($on ? 'Tak' : 'Nie') . ' · ' . e(substr((string) $host['deep_scanned_at'], 5, 5)) . '</span>';
+        return '<span class="badge badge-' . ($on ? 'success' : 'secondary') . '" title="' . e(t('Ostatni skan głęboki') . ': ' . substr((string) $host['deep_scanned_at'], 0, 16) . ' - ' . td((string) ($host['deep_summary'] ?? ''))) . '">' . ($on ? te('Tak') : te('Nie')) . ' · ' . e(substr((string) $host['deep_scanned_at'], 5, 5)) . '</span>';
     }
-    return $on ? '<span class="badge badge-success" title="Włączony - czeka na pierwszy skan">Tak</span>' : '<span class="text-muted" title="Skan głęboki wyłączony dla tego hosta">Nie</span>';
+    return $on ? '<span class="badge badge-success" title="' . te('Włączony - czeka na pierwszy skan') . '">' . te('Tak') . '</span>' : '<span class="text-muted" title="' . te('Skan głęboki wyłączony dla tego hosta') . '">' . te('Nie') . '</span>';
 }
 
 /** Wynik ostatniego skanu głębokiego hosta - do karty hosta i szczegółów elementu. */
 function render_deepscan_details(array $host): string
 {
     if (empty($host['deep_scanned_at']) && empty($host['deep_requested_at']) && ($host['deep_status'] ?? '') !== 'running') {
-        return '<p class="text-muted mb-0">Ten host nie był jeszcze skanowany głęboko.</p>';
+        return '<p class="text-muted mb-0">' . te('Ten host nie był jeszcze skanowany głęboko.') . '</p>';
     }
     $facts = json_decode((string) ($host['deep_json'] ?? ''), true) ?: [];
     ob_start();
@@ -1012,18 +1021,18 @@ function render_deepscan_details(array $host): string
         <p class="mb-2">
             <?= deepscan_badge($host) ?>
             <?php if (!empty($host['deep_scanned_at'])): ?>
-                <span class="text-muted">ostatni skan: <?= e(substr((string) $host['deep_scanned_at'], 0, 16)) ?></span> – <?= e((string) ($host['deep_summary'] ?? '')) ?>
+                <span class="text-muted"><?= te('ostatni skan:') ?> <?= e(substr((string) $host['deep_scanned_at'], 0, 16)) ?></span> – <?= e(td(((string) ($host['deep_summary'] ?? '')))) ?>
             <?php endif; ?>
         </p>
         <?php if (!empty($host['deep_os']) || !empty($host['deep_kind'])): ?>
             <p class="mb-2"><strong><?= e((string) ($host['deep_os'] ?: (discovery_kinds()[$host['deep_kind']] ?? ''))) ?></strong>
                 <?php if (!empty($host['deep_os']) && !empty($host['deep_kind'])): ?><span class="badge badge-light border"><?= e(discovery_kinds()[$host['deep_kind']] ?? (string) $host['deep_kind']) ?></span><?php endif; ?>
-                <?php if (!empty($host['deep_reason'])): ?><br><small class="text-muted">Skąd wiadomo: <?= e((string) $host['deep_reason']) ?></small><?php endif; ?>
+                <?php if (!empty($host['deep_reason'])): ?><br><small class="text-muted"><?= te('Skąd wiadomo:') ?> <?= e(td((string) $host['deep_reason'])) ?></small><?php endif; ?>
             </p>
         <?php endif; ?>
         <?php if (!empty($facts['ports'])): ?>
             <div class="table-responsive"><table class="table table-sm mb-2">
-                <thead><tr><th>Port</th><th>Usługa</th><th>Program i wersja / powitanie</th></tr></thead>
+                <thead><tr><th><?= te('Port') ?></th><th><?= te('Usługa') ?></th><th><?= te('Program i wersja / powitanie') ?></th></tr></thead>
                 <tbody>
                 <?php foreach ($facts['ports'] as $port => $p): ?>
                     <tr><td><?= (int) $port ?>/tcp</td><td><?= e((string) ($p['service'] ?? '')) ?></td>
@@ -1033,28 +1042,28 @@ function render_deepscan_details(array $host): string
             </table></div>
         <?php endif; ?>
         <?php foreach ($facts['http'] ?? [] as $http): ?>
-            <div class="small mb-1"><strong><?= $http['tls'] ? 'https' : 'http' ?>://…:<?= (int) $http['port'] ?></strong> – kod <?= (int) $http['code'] ?>
-                <?php if ($http['title'] !== ''): ?>, tytuł „<?= e($http['title']) ?>”<?php endif; ?>
-                <?php if ($http['server'] !== ''): ?>, serwer „<?= e($http['server']) ?>”<?php endif; ?>
-                <?php if (!empty($http['hints'])): ?>, rozpoznano: <?= e(implode(', ', $http['hints'])) ?><?php endif; ?>
-                <?php if (($http['cert'] ?? '') !== ''): ?><br><span class="text-muted">certyfikat: <?= e($http['cert']) ?></span><?php endif; ?>
+            <div class="small mb-1"><strong><?= $http['tls'] ? 'https' : 'http' ?>://…:<?= (int) $http['port'] ?></strong> – <?= te('kod') ?> <?= (int) $http['code'] ?>
+                <?php if ($http['title'] !== ''): ?>, <?= te('tytuł') ?> <?= te('„') ?><?= e($http['title']) ?><?= te('”') ?><?php endif; ?>
+                <?php if ($http['server'] !== ''): ?>, <?= te('serwer') ?> <?= te('„') ?><?= e($http['server']) ?><?= te('”') ?><?php endif; ?>
+                <?php if (!empty($http['hints'])): ?>, <?= te('rozpoznano:') ?> <?= e(implode(', ', $http['hints'])) ?><?php endif; ?>
+                <?php if (($http['cert'] ?? '') !== ''): ?><br><span class="text-muted"><?= te('certyfikat:') ?> <?= e($http['cert']) ?></span><?php endif; ?>
             </div>
         <?php endforeach; ?>
         <?php if (!empty($facts['vmware'])): ?>
-            <div class="small mb-1"><strong>VMware:</strong> <?= e((string) $facts['vmware']['full_name']) ?></div>
+            <div class="small mb-1"><strong><?= te('VMware:') ?></strong> <?= e((string) $facts['vmware']['full_name']) ?></div>
         <?php endif; ?>
         <?php if (!empty($facts['snmp'])): ?>
-            <div class="small mb-1"><strong>SNMP:</strong> odpowiada w wersji <?= e(implode(', ', array_map(fn ($v) => 'v' . $v, (array) $facts['snmp']['versions']))) ?>
-                <?php if (!empty($facts['snmp']['community'])): ?> (community „<?= e((string) $facts['snmp']['community']) ?>”)<?php endif; ?>
-                <?php if (!empty($facts['snmp']['vendor'])): ?>, producent: <?= e((string) $facts['snmp']['vendor']) ?><?php endif; ?>
-                <?php if (!empty($facts['snmp']['sys_name'])): ?>, nazwa: <?= e((string) $facts['snmp']['sys_name']) ?><?php endif; ?>
+            <div class="small mb-1"><?= th('<strong>SNMP:</strong> odpowiada w wersji') ?> <?= e(implode(', ', array_map(fn ($v) => 'v' . $v, (array) $facts['snmp']['versions']))) ?>
+                <?php if (!empty($facts['snmp']['community'])): ?> (<?= te('community') ?> <?= te('„') ?><?= e((string) $facts['snmp']['community']) ?><?= te('”') ?>)<?php endif; ?>
+                <?php if (!empty($facts['snmp']['vendor'])): ?>, <?= te('producent:') ?> <?= e((string) $facts['snmp']['vendor']) ?><?php endif; ?>
+                <?php if (!empty($facts['snmp']['sys_name'])): ?>, <?= te('nazwa:') ?> <?= e((string) $facts['snmp']['sys_name']) ?><?php endif; ?>
                 <?php if (!empty($facts['snmp']['sys_descr'])): ?><br><span class="text-muted"><?= e((string) $facts['snmp']['sys_descr']) ?></span><?php endif; ?>
             </div>
         <?php endif; ?>
         <?php if (!empty($facts['nmap']['os'])): ?>
-            <div class="small mb-1"><strong>Odcisk systemu (nmap -O):</strong>
+            <div class="small mb-1"><strong><?= te('Odcisk systemu (nmap -O):') ?></strong>
                 <?= e(implode('; ', array_map(fn ($o) => $o['name'] . ' ' . $o['accuracy'] . '%', array_slice((array) $facts['nmap']['os'], 0, 3)))) ?>
-                <span class="text-muted">– to przypuszczenie ze sposobu odpowiadania na pakiety; rozpoznane usługi są pewniejsze.</span></div>
+                <span class="text-muted">– <?= te('to przypuszczenie ze sposobu odpowiadania na pakiety; rozpoznane usługi są pewniejsze.') ?></span></div>
         <?php endif; ?>
         <?php foreach ($facts['notes'] ?? [] as $note): ?>
             <div class="small text-muted"><i class="fas fa-info-circle"></i> <?= e((string) $note) ?></div>
@@ -1083,6 +1092,9 @@ function deepscan_scanned_addresses(PDO $pdo, bool $reset = false): array
  */
 function deepscan_snmp_offer(PDO $pdo, array $host): ?array
 {
+    if (!deepscan_possible($host)) {
+        return null;
+    }
     if (empty($host['deep_json']) || !str_contains((string) $host['deep_json'], '"community"')) {
         return null;
     }
@@ -1115,7 +1127,7 @@ function deepscan_snmp_offer(PDO $pdo, array $host): ?array
     $entityType = (string) ($host['entity_type'] ?? '');
     $blocked = null;
     if ($entityType !== '' && $entityType !== 'network_devices') {
-        $blocked = 'Skaner SNMP opisuje urządzenia sieciowe, a ten host jest w ewidencji innym elementem – dodanie utworzyłoby jego duplikat. Jeśli chcesz, dodaj go ręcznie w „Agenty skanujące”.';
+        $blocked = t('Skaner SNMP opisuje urządzenia sieciowe, a ten host jest w ewidencji innym elementem – dodanie utworzyłoby jego duplikat. Jeśli chcesz, dodaj go ręcznie w „Agenty skanujące”.');
     }
     return [
         'community' => $community,
@@ -1134,7 +1146,7 @@ function deepscan_snmp_add(PDO $pdo, array $host): int
     deepscan_scanned_addresses($pdo, true);
     $offer = deepscan_snmp_offer($pdo, $host);
     if (!$offer) {
-        throw new RuntimeException('Ten host jest już skanowany albo ostatni skan głęboki nie znalazł działającego community SNMP.');
+        throw new RuntimeException(t('Ten host jest już skanowany albo ostatni skan głęboki nie znalazł działającego community SNMP.'));
     }
     if ($offer['blocked'] !== null) {
         throw new RuntimeException($offer['blocked']);
@@ -1159,21 +1171,21 @@ function render_deepscan_snmp_offer(PDO $pdo, array $host, string $csrf, string 
     ob_start();
     ?>
     <div class="alert alert-light border border-warning mb-3" id="snmp-offer">
-        <p class="mb-2"><i class="fas fa-broadcast-tower text-warning mr-1"></i><strong>Ten host odpowiada na SNMP v<?= e($offer['version']) ?> z community „<?= e($offer['community']) ?>”.</strong>
+        <p class="mb-2"><i class="fas fa-broadcast-tower text-warning mr-1"></i><strong><?= te('Ten host odpowiada na SNMP v') ?><?= e($offer['version']) ?> <?= te('z community') ?> <?= te('„') ?><?= e($offer['community']) ?><?= te('”') ?>.</strong>
             <?php if ($offer['descr'] !== ''): ?><br><span class="text-muted small"><?= e(mb_substr($offer['descr'], 0, 200)) ?></span><?php endif; ?></p>
         <?php if ($offer['blocked'] !== null): ?>
             <p class="mb-0 small text-muted"><?= e($offer['blocked']) ?></p>
         <?php elseif (!$canManage): ?>
-            <p class="mb-0 small text-muted">Dodać go do skanowania może osoba z uprawnieniem „Zarządza skanami”.</p>
+            <p class="mb-0 small text-muted"><?= te('Dodać go do skanowania może osoba z uprawnieniem „Zarządza skanami”.') ?></p>
         <?php else: ?>
-            <p class="mb-2 small">Dodać go do „Agenty skanujące” jako <strong><?= e($offer['type_label']) ?></strong> (SNMP, port 161, tylko odczyt)? Portal zacznie wtedy regularnie odczytywać z niego wersję, interfejsy, adresy i sąsiadów, a pierwszy skan ruszy od razu.</p>
+            <p class="mb-2 small"><?= te('Dodać go do „Agenty skanujące” jako') ?> <strong><?= e($offer['type_label']) ?></strong> (<?= te('SNMP, port 161, tylko odczyt)? Portal zacznie wtedy regularnie odczytywać z niego wersję, interfejsy, adresy i sąsiadów, a pierwszy skan ruszy od razu.') ?></p>
             <form method="post" class="mb-0">
                 <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
                 <input type="hidden" name="host_id" value="<?= (int) $host['id'] ?>">
                 <input type="hidden" name="return_status" value="<?= e($status) ?>">
                 <input type="hidden" name="action" value="snmp_add">
-                <button class="btn btn-sm btn-warning"><i class="fas fa-plus mr-1"></i>Tak, dodaj do skanowania przez SNMP</button>
-                <span class="small text-muted ml-2">Jeśli nie chcesz – nic nie rób, bez kliknięcia nic się nie doda.</span>
+                <button class="btn btn-sm btn-warning"><i class="fas fa-plus mr-1"></i><?= te('Tak, dodaj do skanowania przez SNMP') ?></button>
+                <span class="small text-muted ml-2"><?= te('Jeśli nie chcesz – nic nie rób, bez kliknięcia nic się nie doda.') ?></span>
             </form>
         <?php endif; ?>
     </div>

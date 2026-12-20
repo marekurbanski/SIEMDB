@@ -7,7 +7,7 @@
  *    (np. "7.*" albo "15.2(*"; puste = każda wersja), połączenie (ssh, telnet, api) i treść,
  *  - zlecenie (rce_runs): kopia skryptu, element, droga wykonania i wynik - historia przy skrypcie i przy urządzeniu,
  *  - droga bezpośrednia: portal łączy się sam (cel skanu bez sondy, dane z celu) - wykonuje cli/rce-worker.php w tle,
- *  - droga przez agenta: element za agentem łańcucha (dane z relay_credentials) - agent pobiera zlecenie
+ *  - droga przez agenta: element za agentem relay (dane z relay_credentials) - agent pobiera zlecenie
  *    (GET /v1/relay/jobs), wykonuje cli/relay_rce.php i odsyła wynik jako rekord „rce_result”.
  *
  * Dopasowanie: rodzaj musi się zgadzać; wersja - tylko gdy skrypt ją podaje (wzorzec glob).
@@ -157,21 +157,28 @@ function rce_version_matches(?string $pattern, string $version): bool
     return $version !== '' && fnmatch($pattern, $version, FNM_CASEFOLD);
 }
 
-/** Droga do elementu dla danego połączenia: bezpośrednio (cel skanu z portalu) albo przez agenta (dane relay). */
-function rce_route(string $ip, string $connection): ?array
+/**
+ * Droga do urządzenia dla skryptu: wprost (cel skanu portalu) albo przez agenta, który ma do niego dane dostępowe.
+ * Wybór zapamiętany jest wspólny z konsolą (device_routes.php). Zwraca drogę albo tekst z powodem, dlaczego jej nie ma.
+ */
+function rce_route(string $ip, string $connection, ?string $element = null): array|string
 {
     $pdo = db();
+    $options = [];
     $stmt = $pdo->prepare('SELECT id, port FROM scan_targets WHERE host = ? AND probe_id IS NULL AND enabled = 1 AND connection_type = ? ORDER BY id LIMIT 1');
     $stmt->execute([$ip, $connection]);
     if ($target = $stmt->fetch(PDO::FETCH_ASSOC)) {
-        return ['route' => 'direct', 'target_id' => (int) $target['id'], 'port' => (int) $target['port'], 'via_agent' => null];
+        $options[] = ['route' => 'direct', 'target_id' => (int) $target['id'], 'port' => (int) $target['port'], 'via_agent' => null, 'agent' => null];
     }
-    $stmt = $pdo->prepare('SELECT agent_id, port FROM relay_credentials WHERE ip = ? AND connection_type = ? ORDER BY updated_at DESC LIMIT 1');
+    $stmt = $pdo->prepare('SELECT c.agent_id, c.port FROM relay_credentials c JOIN relay_agents a ON a.agent_id = c.agent_id AND a.active = 1
+        WHERE c.ip = ? AND c.connection_type = ? ORDER BY c.updated_at DESC');
     $stmt->execute([$ip, $connection]);
-    if ($cred = $stmt->fetch(PDO::FETCH_ASSOC)) {
-        return ['route' => 'agent', 'target_id' => null, 'port' => (int) $cred['port'], 'via_agent' => (string) $cred['agent_id']];
+    foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $cred) {
+        $options[] = ['route' => 'agent', 'target_id' => null, 'port' => (int) $cred['port'], 'via_agent' => (string) $cred['agent_id'], 'agent' => (string) $cred['agent_id']];
     }
-    return null;
+    // Bez dróg do innego urządzenia o takim samym adresie w innej sieci.
+    $options = array_values(array_filter($options, fn ($o) => host_net_allows($ip, $element, $o['agent'])));
+    return device_route_pick($options, $ip, $element);
 }
 
 /* ====================== Kolejkowanie ====================== */
@@ -194,7 +201,7 @@ function rce_queue(array $scriptIds, array $elements, string $user): array
         }
     }
     if (!$scripts) {
-        throw new RuntimeException('Nie wybrano żadnego włączonego skryptu.');
+        throw new RuntimeException(t('Nie wybrano żadnego włączonego skryptu.'));
     }
     $insert = $pdo->prepare('INSERT INTO rce_runs (script_id, script_name, script_body, script_connection, device_kind, element_type, element_id, element_name, ip, device_version, route, via_agent, target_id, port, variables_row_id, status, requested_by, requested_at, batch)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "queued", ?, NOW(), ?)');
@@ -205,29 +212,29 @@ function rce_queue(array $scriptIds, array $elements, string $user): array
         $row = in_array($type, RCE_ELEMENT_TYPES, true) ? rce_element_row($type, $id) : null;
         $label = $type . '#' . $id;
         if (!$row) {
-            $summary['skipped'][] = [$label, 'element nie istnieje'];
+            $summary['skipped'][] = [$label, t('element nie istnieje')];
             continue;
         }
         $label = (string) ($row['name'] ?: $label);
         $ip = trim((string) ($row['ip'] ?? ''));
         if ($ip === '' || !filter_var($ip, FILTER_VALIDATE_IP)) {
-            $summary['skipped'][] = [$label, 'brak adresu IP do połączenia'];
+            $summary['skipped'][] = [$label, t('brak adresu IP do połączenia')];
             continue;
         }
         $kind = rce_kind($type, $row);
         $version = rce_version($type, $row);
         foreach ($scripts as $script) {
             if ($kind === '' || $kind !== $script['device_kind']) {
-                $summary['skipped'][] = [$label, 'inny rodzaj urządzenia (' . ($kind ?: 'nieznany') . ', skrypt: ' . $script['device_kind'] . ')'];
+                $summary['skipped'][] = [$label, t('inny rodzaj urządzenia ({kind}, skrypt', ['kind' => ($kind ?: t('nieznany'))]) . ': ' . $script['device_kind'] . ')'];
                 continue;
             }
             if (!rce_version_matches($script['version_pattern'], $version)) {
-                $summary['skipped'][] = [$label, 'wersja „' . ($version ?: 'nieznana') . '” nie pasuje do „' . $script['version_pattern'] . '”'];
+                $summary['skipped'][] = [$label, t('wersja „{version}” nie pasuje do „{version_pattern}”', ['version' => ($version ?: t('nieznana')), 'version_pattern' => $script['version_pattern']])];
                 continue;
             }
-            $route = rce_route($ip, (string) $script['connection']);
-            if ($route === null) {
-                $summary['skipped'][] = [$label, 'brak drogi ' . RCE_CONNECTIONS[$script['connection']] . ' (brak celu skanu ani danych dostępowych)'];
+            $route = rce_route($ip, (string) $script['connection'], $type . ':' . $id);
+            if (is_string($route)) {
+                $summary['skipped'][] = [$label, RCE_CONNECTIONS[$script['connection']] . ': ' . $route];
                 continue;
             }
             $vars = rce_var_resolve($script, rce_var_device_fields($ip, (string) ($row['serial'] ?? ''), (string) ($row['model'] ?? ''), $version));
@@ -237,7 +244,7 @@ function rce_queue(array $scriptIds, array $elements, string $user): array
             }
             $dupe->execute([(int) $script['id'], $type, $id]);
             if ($dupe->fetchColumn()) {
-                $summary['skipped'][] = [$label, 'ten skrypt już czeka w kolejce albo działa'];
+                $summary['skipped'][] = [$label, t('ten skrypt już czeka w kolejce albo działa')];
                 continue;
             }
             $insert->execute([(int) $script['id'], $script['name'], $script['body'], $script['connection'], $kind, $type, $id, $label, $ip, $version ?: null,
@@ -353,16 +360,16 @@ function rce_status_badge(string $status): string
 {
     return match ($status) {
         'ok' => '<span class="badge badge-success">ok</span>',
-        'error' => '<span class="badge badge-danger">błąd</span>',
-        'running' => '<span class="badge badge-info">w toku</span>',
-        'sent' => '<span class="badge badge-info">wysłane do agenta</span>',
-        default => '<span class="badge badge-secondary">w kolejce</span>',
+        'error' => '<span class="badge badge-danger">' . te('błąd') . '</span>',
+        'running' => '<span class="badge badge-info">' . te('w toku') . '</span>',
+        'sent' => '<span class="badge badge-info">' . te('wysłane do agenta') . '</span>',
+        default => '<span class="badge badge-secondary">' . te('w kolejce') . '</span>',
     };
 }
 
 function rce_route_label(array $run): string
 {
-    return $run['route'] === 'agent' ? 'przez agenta „' . e((string) $run['via_agent']) . '”' : 'bezpośrednio z portalu';
+    return $run['route'] === 'agent' ? t('przez agenta „{via_agent}”', ['via_agent' => e((string) $run['via_agent'])]) : t('bezpośrednio z portalu');
 }
 
 /* ====================== Wyniki z agentów ====================== */

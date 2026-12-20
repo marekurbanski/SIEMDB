@@ -40,7 +40,6 @@ Po zaznaczeniu wierszy przycisk **Zmień hurtem** otwiera okno z listą operacji
 | Tagi – dodaj / zdejmij | przypina albo odpina wybrane tagi |
 | Projekt – zmień / dopisz / usuń | „zmień” zastępuje dotychczasowy projekt (wszystkie albo jeden wskazany) |
 | Osoba kontaktowa – dopisz / usuń | z rolą, np. Administrator techniczny |
-| System – zmień / powiąż / odłącz | jak przy projekcie |
 | Ustaw wartość pola | dowolne pole formularza poza nazwami, adresami IP, numerami seryjnymi i hasłami; można też wyczyścić pole |
 
 Każdy wiersz jest sprawdzany osobno: zmiana obejmuje tylko te, do których masz prawo edycji, a komunikat podaje, ile zmieniono, ile pominięto i ile nie wymagało zmiany.

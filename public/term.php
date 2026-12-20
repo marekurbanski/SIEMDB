@@ -1,7 +1,7 @@
 <?php
 
 // Konsola SSH/Telnet (diagTerm): akcje open | read | input | resize | close. Każda wymaga zalogowania,
-// uprawnienia manage_inventory, tokenu CSRF i (przy open) dostępności urządzenia z portalu albo przez agenta relay. Patrz app/lib/term.php i relay_term.php.
+// uprawnienia manage_inventory, tokenu CSRF i (przy open) dostępności urządzenia z portalu albo przez agenta relay. Patrz app/lib/term.php i relay_tunnel.php.
 require_once __DIR__ . '/../app/bootstrap.php';
 
 header('Content-Type: application/json; charset=utf-8');
@@ -15,30 +15,31 @@ function term_reply(int $code, array $body): void
 }
 
 if (!current_user()) {
-    term_reply(401, ['ok' => false, 'error' => 'Zaloguj się ponownie.']);
+    term_reply(401, ['ok' => false, 'error' => t('Zaloguj się ponownie.')]);
 }
 if (!user_has('manage_inventory')) {
-    term_reply(403, ['ok' => false, 'error' => 'Brak uprawnienia do konsoli.']);
+    term_reply(403, ['ok' => false, 'error' => t('Brak uprawnienia do konsoli.')]);
 }
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
-    term_reply(405, ['ok' => false, 'error' => 'Tylko POST.']);
+    term_reply(405, ['ok' => false, 'error' => t('Tylko POST.')]);
 }
 $csrf = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? ($_POST['csrf'] ?? null);
 if (!sysmon_csrf_ok($csrf)) {
-    term_reply(403, ['ok' => false, 'error' => 'Formularz wygasł - odśwież stronę.']);
+    term_reply(403, ['ok' => false, 'error' => t('Formularz wygasł - odśwież stronę.')]);
 }
 if (!term_enabled()) {
-    term_reply(503, ['ok' => false, 'error' => 'Konsola wyłączona: w .env brak SYSMON_TERM_KEY (uruchom ./run.sh).']);
+    term_reply(503, ['ok' => false, 'error' => t('Konsola wyłączona: w .env brak SYSMON_TERM_KEY (uruchom ./run.sh).')]);
 }
 
 $action = (string) ($_POST['action'] ?? '');
 $owned = $_SESSION['term_sessions'] ?? [];
 $termId = (string) ($_POST['id'] ?? '');
-if ($action !== 'open' && !isset($owned[$termId])) {
-    term_reply(404, ['ok' => false, 'error' => 'Sesja konsoli nie istnieje albo wygasła.']);
+if (!in_array($action, ['open', 'route'], true) && !isset($owned[$termId])) {
+    term_reply(404, ['ok' => false, 'error' => t('Sesja konsoli nie istnieje albo wygasła.')]);
 }
-// Sesja przez agenta relay: polecenia idą do niego, a nie do usługi w portalu.
+// Sesja przez agenta relay żyje w kontenerze tunelu, bezpośrednia - w kontenerze konsoli. API jest to samo.
 $agent = is_array($owned[$termId] ?? null) ? (string) $owned[$termId]['agent'] : null;
+$call = $agent !== null ? 'relay_tunnel_call' : 'term_call';
 // Odczyt wyjścia trwa do 2 s (long-poll). Bez zwolnienia blokady sesji PHP wpisywanie znaków czekałoby na niego.
 if (in_array($action, ['read', 'input', 'resize'], true)) {
     session_write_close();
@@ -53,32 +54,44 @@ try {
             $login = trim((string) ($_POST['login'] ?? ''));
             $agent = trim((string) ($_POST['agent'] ?? '')) ?: null;
             if (!filter_var($ip, FILTER_VALIDATE_IP) || !isset(TERM_PROTOCOLS[$proto]) || $port < 1 || $port > 65535) {
-                term_reply(400, ['ok' => false, 'error' => 'Nieprawidłowy adres, protokół albo port.']);
+                term_reply(400, ['ok' => false, 'error' => t('Nieprawidłowy adres, protokół albo port.')]);
             }
             if (!preg_match('/^[A-Za-z0-9._@-]{0,64}$/', $login)) {
-                term_reply(400, ['ok' => false, 'error' => 'Login: litery, cyfry i . _ @ - (do 64 znaków).']);
+                term_reply(400, ['ok' => false, 'error' => t('Login: litery, cyfry i . _ @ - (do 64 znaków).')]);
             }
-            if (!term_reachable($ip, $proto, $port, $agent)) {
+            if (!term_reachable($ip, $proto, $port, $agent, (string) ($_POST['element'] ?? ''))) {
                 term_reply(403, ['ok' => false, 'error' => $agent === null
-                    ? 'Portal nie ma bezpośredniego połączenia z tym urządzeniem (port ' . $port . ' nie jest otwarty z portalu).'
-                    : 'Agent „' . $agent . '” nie widzi tego urządzenia na porcie ' . $port . ' albo jest odcięty.']);
+                    ? t('Portal nie ma bezpośredniego połączenia z tym urządzeniem (port {port} nie jest otwarty z portalu).', ['port' => $port])
+                    : t('Agent „{agent}” nie widzi tego urządzenia na porcie {port} albo jest odcięty.', ['agent' => $agent, 'port' => $port])]);
             }
             if ($agent !== null) {
-                $termId = (string) relay_term_call($agent, ['action' => 'open', 'proto' => $proto, 'host' => $ip, 'port' => $port, 'user' => $login])['session'];
+                $termId = (string) relay_tunnel_call('POST', '/sessions', ['agent' => $agent, 'proto' => $proto, 'host' => $ip, 'port' => $port, 'user' => $login], 10)['id'];
                 $_SESSION['term_sessions'][$termId] = ['agent' => $agent];
             } else {
                 $termId = (string) term_call('POST', '/sessions', ['proto' => $proto, 'host' => $ip, 'port' => $port, 'user' => $login])['id'];
                 $_SESSION['term_sessions'][$termId] = time();
             }
+            device_route_save($ip, (string) ($_POST['element'] ?? ''), $agent, 'used');
             term_log_open($termId, $ip, $proto, $port, $login, $agent);
             term_reply(200, ['ok' => true, 'id' => $termId]);
             break;
 
+        // Stała trasa do urządzenia: '' = automatycznie, '-' = wprost z portalu, inaczej ID agenta.
+        case 'route':
+            $ip = trim((string) ($_POST['ip'] ?? ''));
+            $element = (string) ($_POST['element'] ?? '');
+            $route = (string) ($_POST['route'] ?? '');
+            if (!filter_var($ip, FILTER_VALIDATE_IP) || ($route !== '' && $route !== '-' && !relay_agent_row($route))) {
+                term_reply(400, ['ok' => false, 'error' => t('Nieprawidłowy adres albo agent.')]);
+            }
+            $route === '' ? device_route_forget($ip, $element) : device_route_save($ip, $element, $route === '-' ? null : $route, 'manual');
+            log_event('relay', 'route', 'Trasa do ' . ($element ?: $ip) . ': ' . ($route === '' ? 'automatyczna' : device_route_label($route === '-' ? null : $route)));
+            term_reply(200, ['ok' => true]);
+            break;
+
         case 'read':
             $since = max(0, (int) ($_POST['since'] ?? 0));
-            $res = $agent !== null
-                ? relay_term_call($agent, ['action' => 'read', 'session' => $termId, 'since' => $since, 'wait' => 1.5])
-                : term_call('GET', '/sessions/' . rawurlencode($termId) . '/output?since=' . $since . '&wait=1.5', null, 2);
+            $res = $call('GET', '/sessions/' . rawurlencode($termId) . '/output?since=' . $since . '&wait=1.5', null, 2);
             if (!empty($res['closed'])) {
                 term_log_close($termId);
                 unset($_SESSION['term_sessions'][$termId]);
@@ -89,27 +102,21 @@ try {
         case 'input':
             $data = (string) ($_POST['data'] ?? '');
             if ($data === '' || strlen($data) > 8192) {
-                term_reply(400, ['ok' => false, 'error' => 'Nieprawidłowe dane wejścia.']);
+                term_reply(400, ['ok' => false, 'error' => t('Nieprawidłowe dane wejścia.')]);
             }
-            $agent !== null
-                ? relay_term_call($agent, ['action' => 'input', 'session' => $termId, 'data' => $data])
-                : term_call('POST', '/sessions/' . rawurlencode($termId) . '/input', ['data' => $data]);
+            $call('POST', '/sessions/' . rawurlencode($termId) . '/input', ['data' => $data]);
             term_reply(200, ['ok' => true]);
             break;
 
         case 'resize':
             $size = ['cols' => (int) ($_POST['cols'] ?? 100), 'rows' => (int) ($_POST['rows'] ?? 30)];
-            $agent !== null
-                ? relay_term_call($agent, ['action' => 'resize', 'session' => $termId] + $size)
-                : term_call('POST', '/sessions/' . rawurlencode($termId) . '/resize', $size);
+            $call('POST', '/sessions/' . rawurlencode($termId) . '/resize', $size);
             term_reply(200, ['ok' => true]);
             break;
 
         case 'close':
             try {
-                $agent !== null
-                    ? relay_term_call($agent, ['action' => 'close', 'session' => $termId])
-                    : term_call('DELETE', '/sessions/' . rawurlencode($termId));
+                $call('DELETE', '/sessions/' . rawurlencode($termId));
             } catch (RuntimeException $e) {
                 // sesja mogła już się zakończyć - i tak zamykamy po swojej stronie
             }
@@ -119,8 +126,8 @@ try {
             break;
 
         default:
-            term_reply(400, ['ok' => false, 'error' => 'Nieznana akcja.']);
+            term_reply(400, ['ok' => false, 'error' => t('Nieznana akcja.')]);
     }
 } catch (RuntimeException $e) {
-    term_reply(502, ['ok' => false, 'error' => $e->getMessage()]);
+    term_reply(502, ['ok' => false, 'error' => td($e->getMessage())]);
 }

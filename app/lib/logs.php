@@ -114,7 +114,7 @@ function logs_destination_text(): string
 {
     $cfg = logs_syslog_config();
     if ($cfg === null) {
-        return 'Logi zapisywane lokalnie w bazie. Syslog nie jest podpięty (Ustawienia → Logi i syslog).';
+        return t('Logi zapisywane lokalnie w bazie. Syslog nie jest podpięty (Ustawienia → Ogólne → Logi i syslog).');
     }
-    return 'Logi zapisywane lokalnie oraz wysyłane do syslog: ' . $cfg['proto'] . '://' . $cfg['host'] . ':' . $cfg['port'] . '.';
+    return t('Logi zapisywane lokalnie oraz wysyłane do syslog') . ': ' . $cfg['proto'] . '://' . $cfg['host'] . ':' . $cfg['port'] . '.';
 }

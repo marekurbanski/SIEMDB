@@ -80,6 +80,18 @@ host_network_ok() {
     docker compose -f docker-compose.yml -f docker-compose.host.yml config -q >/dev/null 2>&1
 }
 
+# Porty tunelu agentów relay: pierwszy wolny od 2222 (SSH) i od 7691 (API, tylko w sieci hosta). Raz wybranych nie zmienia.
+tunnel_ports() {
+    for pair in SYSMON_TUNNEL_PORT:2222 SYSMON_TUNNEL_API_PORT:7691; do
+        [ -z "$(env_get "${pair%%:*}")" ] || continue
+        t=${pair#*:}
+        while port_taken "$t"; do t=$((t + 1)); done
+        env_set "${pair%%:*}" "$t"
+    done
+    mkdir -p tunnel/keys
+    chmod 700 tunnel tunnel/keys 2>/dev/null || true
+}
+
 wait_for_db() {
     i=0
     until [ "$(docker inspect -f '{{.State.Health.Status}}' "$(prefix)_db" 2>/dev/null)" = "healthy" ]; do

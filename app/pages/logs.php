@@ -2,12 +2,12 @@
 
 // Menu Logi: pełna lista zdarzeń systemu z filtrami. Dostęp tylko dla administratora.
 if (!user_is_admin_role()) {
-    render_forbidden('Logi', 'dziennika zdarzeń', 'logs');
+    render_forbidden('Logi', t('dziennika zdarzeń'), 'logs');
     return;
 }
 
-$categories = LOG_CATEGORIES;
-$levels = LOG_LEVELS;
+$categories = array_map('t', LOG_CATEGORIES);
+$levels = array_map('t', LOG_LEVELS);
 $cat = (string) ($_GET['cat'] ?? '');
 $lvl = (string) ($_GET['lvl'] ?? '');
 $who = trim((string) ($_GET['who'] ?? ''));
@@ -64,61 +64,62 @@ ob_start();
 ?>
 <div class="card">
     <div class="card-header d-flex flex-wrap align-items-center">
-        <h3 class="card-title mr-3 mb-0"><i class="fas fa-scroll mr-2"></i>Logi systemu</h3>
+        <h3 class="card-title mr-3 mb-0"><i class="fas fa-scroll mr-2"></i><?= te('Logi systemu') ?></h3>
         <span class="small text-muted"><?= e(logs_destination_text()) ?></span>
     </div>
     <div class="card-body">
         <form method="get" action="index.php" class="form-row align-items-end">
             <input type="hidden" name="page" value="logs">
             <div class="form-group col-md-2 mb-2">
-                <label class="small mb-0">Kategoria</label>
+                <label class="small mb-0"><?= te('Kategoria') ?></label>
                 <select name="cat" class="form-control form-control-sm">
-                    <option value="">wszystkie</option>
+                    <option value=""><?= te('wszystkie') ?></option>
                     <?php foreach ($categories as $key => $label): ?>
                         <option value="<?= e($key) ?>"<?= $cat === $key ? ' selected' : '' ?>><?= e($label) ?></option>
                     <?php endforeach; ?>
                 </select>
             </div>
             <div class="form-group col-md-2 mb-2">
-                <label class="small mb-0">Poziom</label>
+                <label class="small mb-0"><?= te('Poziom') ?></label>
                 <select name="lvl" class="form-control form-control-sm">
-                    <option value="">wszystkie</option>
+                    <option value=""><?= te('wszystkie') ?></option>
                     <?php foreach ($levels as $key => $label): ?>
                         <option value="<?= e($key) ?>"<?= $lvl === $key ? ' selected' : '' ?>><?= e($label) ?></option>
                     <?php endforeach; ?>
                 </select>
             </div>
             <div class="form-group col-md-2 mb-2">
-                <label class="small mb-0">Kto (użytkownik / agent)</label>
+                <label class="small mb-0"><?= te('Kto (użytkownik / agent)') ?></label>
                 <input name="who" class="form-control form-control-sm" value="<?= e($who) ?>">
             </div>
             <div class="form-group col-md-2 mb-2">
-                <label class="small mb-0">Szukaj w treści</label>
+                <label class="small mb-0"><?= te('Szukaj w treści') ?></label>
                 <input name="q" class="form-control form-control-sm" value="<?= e($q) ?>">
             </div>
             <div class="form-group col-md-1 mb-2">
-                <label class="small mb-0">Od</label>
+                <label class="small mb-0"><?= te('Od') ?></label>
                 <input type="date" name="from" class="form-control form-control-sm" value="<?= e($from) ?>">
             </div>
             <div class="form-group col-md-1 mb-2">
-                <label class="small mb-0">Do</label>
+                <label class="small mb-0"><?= te('Do') ?></label>
                 <input type="date" name="to" class="form-control form-control-sm" value="<?= e($to) ?>">
             </div>
             <div class="form-group col-md-2 mb-2">
-                <button class="btn btn-sm btn-primary" type="submit"><i class="fas fa-filter mr-1"></i>Filtruj</button>
-                <a class="btn btn-sm btn-outline-secondary" href="index.php?page=logs">Wyczyść</a>
+                <button class="btn btn-sm btn-primary" type="submit"><i class="fas fa-filter mr-1"></i><?= te('Filtruj') ?></button>
+                <a class="btn btn-sm btn-outline-secondary" href="index.php?page=logs"><?= te('Wyczyść') ?></a>
             </div>
         </form>
         <div class="small text-muted">
-            Znaleziono: <strong><?= $total ?></strong>. Archiwum lokalne: <?= $retention > 0 ? 'ostatnie ' . $retention . ' dni' : 'bez limitu czasu' ?> (zmiana w Ustawieniach → Logi i syslog).
+            <?= te('Znaleziono:') ?> <strong><?= $total ?></strong>. <?= te('Archiwum lokalne:') ?> <?= $retention > 0 ? tf('ostatnie {retention} dni', ['retention' => $retention]) : te('bez limitu czasu') ?> (<?= te('zmiana w Ustawieniach → Logi i syslog).') ?>
+
         </div>
     </div>
     <div class="card-body table-responsive p-0 border-top">
         <table class="table table-sm table-hover mb-0 small">
-            <thead><tr><th style="width:9.5em">Czas</th><th>Kategoria</th><th>Poziom</th><th>Kto</th><th>IP</th><th>Zdarzenie</th><th>Szczegóły</th></tr></thead>
+            <thead><tr><th style="width:9.5em"><?= te('Czas') ?></th><th><?= te('Kategoria') ?></th><th><?= te('Poziom') ?></th><th><?= te('Kto') ?></th><th>IP</th><th><?= te('Zdarzenie') ?></th><th><?= te('Szczegóły') ?></th></tr></thead>
             <tbody>
             <?php if (!$rows): ?>
-                <tr><td colspan="7" class="text-muted p-3">Brak zdarzeń dla tych filtrów.</td></tr>
+                <tr><td colspan="7" class="text-muted p-3"><?= te('Brak zdarzeń dla tych filtrów.') ?></td></tr>
             <?php endif; ?>
             <?php foreach ($rows as $r): ?>
                 <tr>
@@ -131,7 +132,7 @@ ob_start();
                     <td>
                         <?= e((string) $r['message']) ?>
                         <?php if (!empty($r['context']) && $r['context'] !== '[]' && $r['context'] !== '{}'): ?>
-                            <details class="mt-1"><summary class="text-muted">dane</summary><pre class="small mb-0"><?= e((string) $r['context']) ?></pre></details>
+                            <details class="mt-1"><summary class="text-muted"><?= te('dane') ?></summary><pre class="small mb-0"><?= e((string) $r['context']) ?></pre></details>
                         <?php endif; ?>
                     </td>
                 </tr>
@@ -141,9 +142,9 @@ ob_start();
     </div>
     <?php if ($pages > 1): ?>
     <div class="card-footer d-flex justify-content-between">
-        <?php if ($pageNo > 1): ?><a class="btn btn-sm btn-outline-secondary" href="<?= e($query(['p' => $pageNo - 1])) ?>">← nowsze</a><?php else: ?><span></span><?php endif; ?>
-        <span class="small text-muted">strona <?= $pageNo ?> z <?= $pages ?></span>
-        <?php if ($pageNo < $pages): ?><a class="btn btn-sm btn-outline-secondary" href="<?= e($query(['p' => $pageNo + 1])) ?>">starsze →</a><?php else: ?><span></span><?php endif; ?>
+        <?php if ($pageNo > 1): ?><a class="btn btn-sm btn-outline-secondary" href="<?= e($query(['p' => $pageNo - 1])) ?>"><?= te('← nowsze') ?></a><?php else: ?><span></span><?php endif; ?>
+        <span class="small text-muted"><?= te('Strona {n} z {all}', ['n' => $pageNo, 'all' => $pages]) ?></span>
+        <?php if ($pageNo < $pages): ?><a class="btn btn-sm btn-outline-secondary" href="<?= e($query(['p' => $pageNo + 1])) ?>"><?= te('starsze') ?> →</a><?php else: ?><span></span><?php endif; ?>
     </div>
     <?php endif; ?>
 </div>

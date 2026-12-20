@@ -7,6 +7,13 @@ next_check=$(( $(date +%s) + 20 ))
 # Restart w trakcie aktualizacji (np. wyłączenie hosta): dokończ albo wycofaj, zanim zrobisz cokolwiek innego.
 [ ! -f update/out/maintenance ] || sh scripts/update.sh resume
 
+# Aktualizacja ze starszej wersji uruchamia tylko usługi, które tamta znała - tunel agentów relay dokładamy tutaj.
+. scripts/lib.sh
+if docker inspect "$(prefix)_app" >/dev/null 2>&1 && ! docker inspect "$(prefix)_tunnel" >/dev/null 2>&1; then
+    tunnel_ports
+    compose_app up -d --build --no-deps tunnel >> update/out/update.log 2>&1 || echo "Tunel agentów relay nie wystartował - zobacz update/out/update.log"
+fi
+
 while true; do
     date +%s > update/out/alive
     action=""

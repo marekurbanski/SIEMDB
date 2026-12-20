@@ -10,6 +10,15 @@ function require_login(): void
     if (!current_user()) {
         redirect('index.php?page=login');
     }
+    // Konto wyłączone albo hasło zmienione w innej przeglądarce: sesja przestaje działać od razu.
+    $record = current_user_record();
+    $mark = $record ? password_session_mark((string) $record['password_hash']) : '';
+    $_SESSION['user']['mark'] ??= $mark;       // sesje sprzed tej wersji
+    if (!$record || !hash_equals((string) $_SESSION['user']['mark'], $mark)) {
+        $_SESSION = [];
+        session_regenerate_id(true);
+        redirect('index.php?page=login');
+    }
 }
 
 function login(string $email, string $password): bool
@@ -32,12 +41,14 @@ function login(string $email, string $password): bool
 /** Ustawia sesję zalogowanego użytkownika (po haśle, a przy 2FA po poprawnym kodzie). */
 function complete_login(array $user): void
 {
-    unset($_SESSION['pending_2fa']);
+    unset($_SESSION['pending_2fa'], $_SESSION['sms_login']);
+    session_regenerate_id(true);
     $_SESSION['user'] = [
         'id' => (int) $user['id'],
         'name' => $user['name'],
         'email' => $user['email'],
         'role' => $user['role'],
+        'mark' => password_session_mark((string) $user['password_hash']),
     ];
     log_event('auth', 'login', 'Zalogowano', 'info', ['email' => $user['email']]);
 }
@@ -51,6 +62,6 @@ function logout(): void
 
 function is_admin(): bool
 {
-    return (current_user()['role'] ?? '') === 'admin';
+    return user_is_admin_role();
 }
 

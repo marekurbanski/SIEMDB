@@ -9,7 +9,7 @@ if ($type === 'business_systems') {
 $def = entity_definition($type);
 
 if (!$def) {
-    render_layout('Nieznana encja', '<div class="alert alert-danger">Nieznany typ danych.</div>');
+    render_layout(t('Nieznana encja'), '<div class="alert alert-danger">' . te('Nieznany typ danych.') . '</div>');
     return;
 }
 
@@ -19,19 +19,23 @@ $message = '';
 
 // --- Uprawnienia: podgląd elementu, a każda zmiana wymaga prawa edycji / usuwania (albo tworzenia).
 if ($id && !user_can('view', $type, $id)) {
-    render_forbidden($def['title'], 'tego elementu', $type);
+    render_forbidden($def['title'], t('tego elementu'), $type);
+    return;
+}
+if (!$id && !user_type_visible($type)) {
+    render_forbidden($def['title'], t('tych danych'), $type);
     return;
 }
 $changeActions = ['delete', 'relation_remove', 'photo_delete', 'delete_member', 'tag_remove', 'access_delete'];
 if ($_SERVER['REQUEST_METHOD'] === 'POST' || in_array($action, $changeActions, true)) {
     $allowed = $id ? user_can($action === 'delete' ? 'delete' : 'edit', $type, $id) : user_can_create($type);
     if (!$allowed) {
-        $_SESSION['entity_error'] = 'Nie masz uprawnień do tej zmiany.';
+        $_SESSION['entity_error'] = t('Nie masz uprawnień do tej zmiany.');
         redirect('index.php?page=entity&type=' . $type . ($id ? '&action=edit&id=' . $id : ''));
     }
 }
 if ($action === 'new' && !user_can_create($type)) {
-    render_forbidden($def['title'], 'dodawania nowych wpisów', $type);
+    render_forbidden($def['title'], t('dodawania nowych wpisów'), $type);
     return;
 }
 
@@ -80,7 +84,7 @@ if ($id && in_array($action, ['alias_save', 'relation_add', 'relation_remove', '
             redirect($back . '&deleted=1#management');
         }
     } catch (Throwable $e) {
-        $_SESSION['entity_error'] = $e->getMessage();
+        $_SESSION['entity_error'] = td($e->getMessage());
     }
     redirect($back);
 }
@@ -118,7 +122,7 @@ if ($action === 'delete' && $id) {
     }
     $deleteReport = trim(delete_entity_with_dependencies($type, $id, $def));
     if ($deleteReport !== '') {
-        $_SESSION['entity_notice'] = 'Usunięto wpis. ' . $deleteReport;
+        $_SESSION['entity_notice'] = t('Usunięto wpis.') . ' ' . $deleteReport;
     }
     redirect("index.php?page=entity&type={$type}&deleted=1");
 }
@@ -127,7 +131,7 @@ if ($action === 'delete' && $id) {
 $handler = (string) ($def['handler'] ?? '');
 $formError = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $handler !== '' && !sysmon_csrf_ok($_POST['csrf'] ?? null)) {
-    $formError = empty($_POST) ? 'Wysłane pliki są za duże (razem do ' . ini_get('post_max_size') . ') – nic nie zapisano.' : 'Sesja wygasła – zapisz jeszcze raz.';
+    $formError = empty($_POST) ? t('Wysłane pliki są za duże (razem do {x}) – nic nie zapisano.', ['x' => ini_get('post_max_size')]) : t('Sesja wygasła – zapisz jeszcze raz.');
 }
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $formError === '') {
     $data = [];
@@ -149,7 +153,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $formError === '') {
         try {
             $data = ($handler . '_before_save')($data, $_POST, $action === 'edit' && $id ? (int) $id : 0);
         } catch (RuntimeException $e) {
-            $formError = $e->getMessage();
+            $formError = td($e->getMessage());
         }
     }
 }
@@ -180,10 +184,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $formError === '') {
 }
 
 if (isset($_GET['saved'])) {
-    $message = '<div class="alert alert-success">Zapisano zmiany.</div>';
+    $message = '<div class="alert alert-success">' . te('Zapisano zmiany.') . '</div>';
 }
 if (isset($_GET['deleted'])) {
-    $message = '<div class="alert alert-warning">Usunięto wpis.</div>';
+    $message = '<div class="alert alert-warning">' . te('Usunięto wpis.') . '</div>';
 }
 if (!empty($_SESSION['entity_error'])) {
     $message = '<div class="alert alert-danger">' . e((string) $_SESSION['entity_error']) . '</div>';
@@ -222,7 +226,7 @@ if ($action === 'new' || ($action === 'edit' && $id)) {
     ?>
     <div class="card <?= $id ? 'card-outline card-secondary mb-0' : '' ?>">
         <div class="card-header">
-            <h3 class="card-title"><?= $id ? 'Edycja' : 'Nowy wpis' ?>: <?= e($def['singular']) ?></h3>
+            <h3 class="card-title"><?= $id ? te('Edycja') : te('Nowy wpis') ?>: <?= e($def['singular']) ?></h3>
         </div>
         <form method="post" action="index.php?page=entity&type=<?= e($type) ?>&action=<?= $id ? 'edit&id=' . (int) $id : 'new' ?>"<?= $handler !== '' ? ' enctype="multipart/form-data"' : '' ?>>
             <?php if ($handler !== ''): ?><input type="hidden" name="csrf" value="<?= e(sysmon_csrf()) ?>"><?php endif; ?>
@@ -242,10 +246,10 @@ if ($action === 'new' || ($action === 'edit' && $id)) {
             </div>
             <div class="card-footer">
                 <?php if (!$id || user_can('edit', $type, (int) $id)): ?>
-                    <button type="submit" class="btn btn-primary"><i class="fas fa-save mr-1"></i>Zapisz</button>
-                    <a href="index.php?page=entity&type=<?= e($type) ?>" class="btn btn-default">Anuluj</a>
+                    <button type="submit" class="btn btn-primary"><i class="fas fa-save mr-1"></i><?= te('Zapisz') ?></button>
+                    <a href="index.php?page=entity&type=<?= e($type) ?>" class="btn btn-default"><?= te('Anuluj') ?></a>
                 <?php else: ?>
-                    <span class="text-muted"><i class="fas fa-lock mr-1"></i>Tylko podgląd - nie masz prawa edycji tego elementu.</span>
+                    <span class="text-muted"><i class="fas fa-lock mr-1"></i><?= te('Tylko podgląd - nie masz prawa edycji tego elementu.') ?></span>
                 <?php endif; ?>
             </div>
         </form>
@@ -277,9 +281,9 @@ if ($action === 'new' || ($action === 'edit' && $id)) {
     <div class="d-flex flex-wrap align-items-center mb-3">
         <a class="btn btn-sm btn-default mr-3" href="index.php?page=entity&type=<?= e($type) ?>"><i class="fas fa-chevron-left mr-1"></i><?= e($def['title']) ?></a>
         <h4 class="mb-0"><?= e($entityAlias ?? ($entityName !== '' ? $entityName : $def['singular'] . ' #' . $id)) ?></h4>
-        <span class="text-muted ml-2"><?= e($def['singular']) ?><?= $entityAlias !== null && $entityName !== '' && $entityName !== $entityAlias ? ' · nazwa w ewidencji: ' . e($entityName) : '' ?></span>
+        <span class="text-muted ml-2"><?= e($def['singular']) ?><?= $entityAlias !== null && $entityName !== '' && $entityName !== $entityAlias ? ' · ' . te('nazwa w ewidencji') . ': ' . e($entityName) : '' ?></span>
         <?php if (in_array($type, access_entity_types(), true)): ?>
-            <a class="ml-3 text-reset text-decoration-none" href="#tab-form" title="Przejdź do listy dostępów (zakładka Dane)"><span class="text-muted small mr-1">Zarządzanie:</span><?= render_management_cell(management_summary($type)[$id] ?? null) ?></a>
+            <a class="ml-3 text-reset text-decoration-none" href="#tab-form" title="<?= te('Przejdź do listy dostępów (zakładka Dane)') ?>"><span class="text-muted small mr-1"><?= te('Zarządzanie:') ?></span><?= render_management_cell(management_summary($type)[$id] ?? null) ?></a>
         <?php endif; ?>
         <?php if (isset(versions_types()[$type])): ?><span class="ml-3"><span class="text-muted small mr-1">CVE:</span><?= render_cve_badge($type, $id, cve_reports($type, $id)[$id] ?? null) ?></span><?php endif; ?>
         <?= versions_maintainer_header($type, $row) ?>
@@ -340,10 +344,11 @@ ob_start();
     <div class="card-header">
         <h3 class="card-title"><?= e($def['title']) ?></h3>
         <div class="card-tools">
-            <?php if ($type === 'tasks'): ?><a href="index.php?page=gantt" class="btn btn-sm btn-default mr-1"><i class="fas fa-stream mr-1"></i>Wykres Gantta</a><?php endif; ?>
+            <?php if ($type === 'tasks'): ?><a href="index.php?page=gantt" class="btn btn-sm btn-default mr-1"><i class="fas fa-stream mr-1"></i><?= te('Wykres Gantta') ?></a><?php endif; ?>
             <?php if ($canCreate): ?>
             <a href="index.php?page=entity&type=<?= e($type) ?>&action=new" class="btn btn-sm btn-primary">
-                <i class="fas fa-plus mr-1"></i>Dodaj
+                <i class="fas fa-plus mr-1"></i><?= te('Dodaj') ?>
+
             </a>
             <?php endif; ?>
         </div>
@@ -354,14 +359,14 @@ ob_start();
             <tr>
                 <?php foreach ($def['columns'] as $index => $column): ?>
                     <th data-col="<?= e($column) ?>"><?= e(column_label($def, $column)) ?></th>
-                    <?php if ($index === $injectAt && $listAvailability && $stateColumn === null): ?><th data-col="availability">Stan</th><?php endif; ?>
-                    <?php if ($listManagement !== null && $column === $managementAfter): ?><th data-col="management" title="Czy jest zapisany dostęp SSH / API / Telnet do zarządzania (szczegóły po najechaniu na znak)">Zarządzanie</th><?php endif; ?>
-                    <?php if ($listCve !== null && $column === $managementAfter): ?><th data-col="cve" title="Znane podatności dla wersji systemu i oprogramowania (baza NVD). Kliknij znaczek, żeby zobaczyć szczegóły.">CVE</th><?php endif; ?>
+                    <?php if ($index === $injectAt && $listAvailability && $stateColumn === null): ?><th data-col="availability"><?= te('Stan') ?></th><?php endif; ?>
+                    <?php if ($listManagement !== null && $column === $managementAfter): ?><th data-col="management" title="<?= te('Czy jest zapisany dostęp SSH / API / Telnet do zarządzania (szczegóły po najechaniu na znak)') ?>"><?= te('Zarządzanie') ?></th><?php endif; ?>
+                    <?php if ($listCve !== null && $column === $managementAfter): ?><th data-col="cve" title="<?= te('Znane podatności dla wersji systemu i oprogramowania (baza NVD). Kliknij znaczek, żeby zobaczyć szczegóły.') ?>">CVE</th><?php endif; ?>
                 <?php endforeach; ?>
-                <?php if ($listSoftware !== null): ?><th data-col="software" title="Kluczowe oprogramowanie wykryte przez skan – pełna lista w karcie elementu i w „Wersje i oprogramowanie”">Oprogramowanie</th><?php endif; ?>
-                <?php if ($listBadges !== null): ?><th data-col="projects">Projekty</th><?php endif; ?>
-                <?php if ($listTags !== null): ?><th data-col="tags">Tagi</th><?php endif; ?>
-                <th class="text-right" data-col="actions">Akcje</th>
+                <?php if ($listSoftware !== null): ?><th data-col="software" title="<?= te('Kluczowe oprogramowanie wykryte przez skan – pełna lista w karcie elementu i w „Wersje i oprogramowanie”') ?>"><?= te('Oprogramowanie') ?></th><?php endif; ?>
+                <?php if ($listBadges !== null): ?><th data-col="projects"><?= te('Projekty') ?></th><?php endif; ?>
+                <?php if ($listTags !== null): ?><th data-col="tags"><?= te('Tagi') ?></th><?php endif; ?>
+                <th class="text-right" data-col="actions"><?= te('Akcje') ?></th>
             </tr>
             </thead>
             <tbody>
@@ -405,31 +410,31 @@ ob_start();
                     <?php endif; ?>
                     <td class="text-right">
                         <?php if ($type === 'projects'): ?>
-                            <a class="btn btn-xs btn-info" href="index.php?page=project&id=<?= (int) $row['id'] ?>" data-toggle="tooltip" title="Mapa projektu">
+                            <a class="btn btn-xs btn-info" href="index.php?page=project&id=<?= (int) $row['id'] ?>" data-toggle="tooltip" title="<?= te('Mapa projektu') ?>">
                                 <i class="fas fa-project-diagram"></i>
                             </a>
                         <?php endif; ?>
                         <?php if ($type === 'virtual_machines'): ?>
-                            <a class="btn btn-xs btn-info" href="index.php?page=entity&type=<?= e($type) ?>&action=edit&id=<?= (int) $row['id'] ?>#vm-ports" data-toggle="tooltip" title="Porty i usługi">
+                            <a class="btn btn-xs btn-info" href="index.php?page=entity&type=<?= e($type) ?>&action=edit&id=<?= (int) $row['id'] ?>#vm-ports" data-toggle="tooltip" title="<?= te('Porty i usługi') ?>">
                                 <i class="fas fa-door-open"></i>
                             </a>
                         <?php endif; ?>
                         <?php if (resource_access_meta($type)): ?>
-                            <a class="btn btn-xs btn-warning" href="index.php?page=entity&type=<?= e($type) ?>&action=edit&id=<?= (int) $row['id'] ?>#resource-access" data-toggle="tooltip" title="Dostępy">
+                            <a class="btn btn-xs btn-warning" href="index.php?page=entity&type=<?= e($type) ?>&action=edit&id=<?= (int) $row['id'] ?>#resource-access" data-toggle="tooltip" title="<?= te('Dostępy') ?>">
                                 <i class="fas fa-key"></i>
                             </a>
                         <?php endif; ?>
                         <a class="btn btn-xs btn-default" href="index.php?page=entity&type=<?= e($type) ?>&action=edit&id=<?= (int) $row['id'] ?>">
                             <i class="fas fa-edit"></i>
                         </a>
-                        <a class="btn btn-xs btn-danger" href="index.php?page=entity&type=<?= e($type) ?>&action=delete&id=<?= (int) $row['id'] ?>" onclick="return confirm('Usunąć wpis?')">
+                        <a class="btn btn-xs btn-danger" href="index.php?page=entity&type=<?= e($type) ?>&action=delete&id=<?= (int) $row['id'] ?>" onclick="return confirm(<?= tj('Usunąć wpis?') ?>)">
                             <i class="fas fa-trash"></i>
                         </a>
                     </td>
                 </tr>
             <?php endforeach; ?>
             <?php if (!$rows): ?>
-                <tr class="sysmon-note-row"><td colspan="<?= count($def['columns']) + ($listBadges !== null ? 2 : 1) + ($listTags !== null ? 1 : 0) + ($listManagement !== null ? 1 : 0) + ($listSoftware !== null ? 1 : 0) + ($listCve !== null ? 1 : 0) + ($listAvailability && $stateColumn === null ? 1 : 0) ?>" class="text-muted">Brak wpisów<?= user_is_restricted() ? ' w Twoim zakresie uprawnień' : '' ?>.</td></tr>
+                <tr class="sysmon-note-row"><td colspan="<?= count($def['columns']) + ($listBadges !== null ? 2 : 1) + ($listTags !== null ? 1 : 0) + ($listManagement !== null ? 1 : 0) + ($listSoftware !== null ? 1 : 0) + ($listCve !== null ? 1 : 0) + ($listAvailability && $stateColumn === null ? 1 : 0) ?>" class="text-muted"><?= te('Brak wpisów') ?><?= user_is_restricted() ? ' ' . te('w Twoim zakresie uprawnień') : '' ?>.</td></tr>
             <?php endif; ?>
             </tbody>
         </table>
@@ -451,7 +456,7 @@ function render_field(string $field, array $meta, mixed $value): string
     if ($meta['type'] === 'select') {
         $labelField = $meta['label_field'] ?? 'name';
         $html = '<select class="form-control" name="' . e($field) . '" id="' . e($field) . '"' . $required . '>';
-        $html .= '<option value="">- wybierz -</option>';
+        $html .= '<option value="">- ' . te('wybierz') . ' -</option>';
         foreach (option_rows($meta['ref'], $labelField) as $option) {
             $selected = ((string) $option['id'] === $value) ? ' selected' : '';
             $html .= '<option value="' . (int) $option['id'] . '"' . $selected . '>' . e($option['label']) . '</option>';
@@ -461,7 +466,7 @@ function render_field(string $field, array $meta, mixed $value): string
 
     if ($meta['type'] === 'select_static') {
         $html = '<select class="form-control" name="' . e($field) . '" id="' . e($field) . '"' . $required . '>';
-        $html .= '<option value="">- wybierz -</option>';
+        $html .= '<option value="">- ' . te('wybierz') . ' -</option>';
         foreach ($meta['options'] as $optionValue => $label) {
             $selected = ((string) $optionValue === $value) ? ' selected' : '';
             $html .= '<option value="' . e($optionValue) . '"' . $selected . '>' . e($label) . '</option>';
@@ -475,7 +480,7 @@ function render_field(string $field, array $meta, mixed $value): string
     }
     if ($type === 'secret') {
         // Hasła nigdy nie trafiają do HTML - pole jest puste, a wpisanie nowej wartości ją podmienia.
-        return '<input class="form-control" type="password" name="' . e($field) . '" id="' . e($field) . '" value="" autocomplete="new-password" placeholder="' . ($value !== '' ? 'zapisane - wpisz, aby zmienić' : '') . '">';
+        return '<input class="form-control" type="password" name="' . e($field) . '" id="' . e($field) . '" value="" autocomplete="new-password" placeholder="' . ($value !== '' ? te('zapisane - wpisz, aby zmienić') : '') . '">';
     }
     return '<input class="form-control" type="' . e($type) . '" name="' . e($field) . '" id="' . e($field) . '" value="' . e($value) . '"' . $required . '>';
 }
@@ -551,10 +556,10 @@ function delete_cascade(string $type, int $id, array $def, array $plan): string
     foreach ($counts as $itemType => $count) {
         $parts[] = mb_strtolower((string) entity_definition($itemType)['title']) . ': ' . $count;
     }
-    return 'Usunięto: ' . mb_strtolower((string) $def['singular']) . ($parts ? ' oraz elementy należące wyłącznie do tego wpisu – ' . implode(', ', $parts) : '') . '.'
-        . (count($plan['keep']) ? ' Zostało elementów współdzielonych: ' . count($plan['keep']) . '.' : '')
-        . ($skipped ? ' Pominięto (brak prawa usuwania): ' . $skipped . '.' : '')
-        . ($GLOBALS['sysmon_delete_notes'] ? ' ' . implode(' ', array_unique($GLOBALS['sysmon_delete_notes'])) : '');
+    return t('Usunięto') . ': ' . mb_strtolower((string) $def['singular']) . ($parts ? ' ' . t('oraz elementy należące wyłącznie do tego wpisu') . ' – ' . implode(', ', $parts) : '') . '.'
+         . (count($plan['keep']) ? ' ' . t('Zostało elementów współdzielonych') . ': ' . count($plan['keep']) . '.' : '')
+         . ($skipped ? ' ' . t('Pominięto (brak prawa usuwania)') . ': ' . $skipped . '.' : '')
+         . ($GLOBALS['sysmon_delete_notes'] ? ' ' . implode(' ', array_unique($GLOBALS['sysmon_delete_notes'])) : '');
 }
 
 /** Ekran przed usunięciem firmy / projektu: co zniknie razem z nim, a co zostanie i dlaczego. */
@@ -571,14 +576,13 @@ function render_delete_confirmation(string $type, int $id, array $def, array $pl
     ob_start();
     ?>
     <div class="card card-outline card-danger">
-        <div class="card-header"><h3 class="card-title"><i class="fas fa-trash mr-2"></i>Usuwanie: <?= e($what) ?> „<?= e($name) ?>”</h3></div>
+        <div class="card-header"><h3 class="card-title"><i class="fas fa-trash mr-2"></i><?= te('Usuwanie:') ?> <?= e($what) ?> <?= te('„') ?><?= e($name) ?><?= te('”') ?></h3></div>
         <div class="card-body">
-            <p>Razem z tym wpisem mogą zniknąć elementy, które należą <strong>wyłącznie do tego wpisu</strong>. Elementy przypisane także do innego projektu zostają – tracą tylko to przypisanie.
-                Tej operacji nie da się cofnąć.</p>
+            <p><?= th('Razem z tym wpisem mogą zniknąć elementy, które należą <strong>wyłącznie do tego wpisu</strong>. Elementy przypisane także do innego projektu zostają – tracą tylko to przypisanie. Tej operacji nie da się cofnąć.') ?></p>
             <div class="row">
                 <div class="col-lg-6">
-                    <h6 class="text-danger"><i class="fas fa-minus-circle mr-1"></i>Zostanie usunięte (<?= (int) $total ?>)</h6>
-                    <?php if (!$total): ?><p class="text-muted">Nic poza samym wpisem.</p><?php endif; ?>
+                    <h6 class="text-danger"><i class="fas fa-minus-circle mr-1"></i><?= te('Zostanie usunięte') ?> (<?= (int) $total ?>)</h6>
+                    <?php if (!$total): ?><p class="text-muted"><?= te('Nic poza samym wpisem.') ?></p><?php endif; ?>
                     <?php foreach (cleanup_delete_order() as $itemType): ?>
                         <?php if (empty($plan['delete'][$itemType])) { continue; } ?>
                         <div class="mb-2">
@@ -586,15 +590,15 @@ function render_delete_confirmation(string $type, int $id, array $def, array $pl
                             <ul class="list-unstyled mb-0">
                                 <?php foreach ($plan['delete'][$itemType] as $itemId => $label): ?>
                                     <?php $below = count(cleanup_tree($pdo, $itemType, (int) $itemId)); ?>
-                                    <li><?= $link($itemType, (int) $itemId, (string) $label) ?><?= $below ? ' <span class="text-muted small">+ elementy podrzędne: ' . $below . '</span>' : '' ?></li>
+                                    <li><?= $link($itemType, (int) $itemId, (string) $label) ?><?= $below ? ' <span class="text-muted small">+ ' . te('elementy podrzędne') . ': ' . $below . '</span>' : '' ?></li>
                                 <?php endforeach; ?>
                             </ul>
                         </div>
                     <?php endforeach; ?>
                 </div>
                 <div class="col-lg-6">
-                    <h6 class="text-success"><i class="fas fa-check-circle mr-1"></i>Zostaje (<?= count($plan['keep']) ?>)</h6>
-                    <?php if (!$plan['keep']): ?><p class="text-muted">Brak elementów współdzielonych.</p><?php endif; ?>
+                    <h6 class="text-success"><i class="fas fa-check-circle mr-1"></i><?= te('Zostaje') ?> (<?= count($plan['keep']) ?>)</h6>
+                    <?php if (!$plan['keep']): ?><p class="text-muted"><?= te('Brak elementów współdzielonych.') ?></p><?php endif; ?>
                     <ul class="list-unstyled mb-0">
                         <?php foreach ($plan['keep'] as [$itemType, $itemId, $label, $reason]): ?>
                             <li class="mb-1"><?= $link((string) $itemType, (int) $itemId, (string) $label) ?> <span class="text-muted small">– <?= e((string) $reason) ?></span></li>
@@ -603,18 +607,18 @@ function render_delete_confirmation(string $type, int $id, array $def, array $pl
                 </div>
             </div>
             <?php if (!empty($plan['delete']['virtual_machines'])): ?>
-                <p class="text-muted small mt-3 mb-0"><i class="fas fa-info-circle mr-1"></i>Maszyny VM odczytywane ze skanu wirtualizatora pojawią się ponownie przy następnym skanie, jeśli nadal istnieją na wirtualizatorze.</p>
+                <p class="text-muted small mt-3 mb-0"><i class="fas fa-info-circle mr-1"></i><?= te('Maszyny VM odczytywane ze skanu wirtualizatora pojawią się ponownie przy następnym skanie, jeśli nadal istnieją na wirtualizatorze.') ?></p>
             <?php endif; ?>
         </div>
         <div class="card-footer">
             <form method="post" action="index.php?page=entity&type=<?= e($type) ?>&action=delete&id=<?= (int) $id ?>" class="d-inline">
                 <input type="hidden" name="csrf" value="<?= e(sysmon_csrf()) ?>">
-                <button type="submit" name="mode" value="cascade" class="btn btn-danger" onclick="return confirm('Usunąć <?= e($what) ?> razem z wymienionymi elementami (<?= (int) $total ?>)? Tego nie da się cofnąć.')"><i class="fas fa-trash mr-1"></i>Usuń razem z tym, co należy tylko do tego wpisu</button>
+                <button type="submit" name="mode" value="cascade" class="btn btn-danger" onclick="return confirm(<?= tj('Usunąć {what} razem z wymienionymi elementami ({n})? Tego nie da się cofnąć.', ['what' => $what, 'n' => (int) $total]) ?>)"><i class="fas fa-trash mr-1"></i><?= te('Usuń razem z tym, co należy tylko do tego wpisu') ?></button>
                 <?php if ($type !== 'companies'): ?>
-                    <button type="submit" name="mode" value="only" class="btn btn-default ml-2"><i class="fas fa-unlink mr-1"></i>Usuń tylko <?= e($what) ?><?= !empty($plan['delete']['tasks']) ? ' i jego zadania' : '' ?>, elementy zostaw</button>
+                    <button type="submit" name="mode" value="only" class="btn btn-default ml-2"><i class="fas fa-unlink mr-1"></i><?= te('Usuń tylko') ?> <?= e($what) ?><?= !empty($plan['delete']['tasks']) ? ' ' . te('i jego zadania') : '' ?>, <?= te('elementy zostaw') ?></button>
                 <?php endif; ?>
             </form>
-            <a class="btn btn-default ml-2" href="<?= e($back) ?>">Anuluj</a>
+            <a class="btn btn-default ml-2" href="<?= e($back) ?>"><?= te('Anuluj') ?></a>
         </div>
     </div>
     <?php
@@ -638,7 +642,7 @@ function delete_owned_dependencies(PDO $pdo, string $type, int $id): string
     foreach ($counts as $itemType => $count) {
         $parts[] = mb_strtolower((string) (entity_definition($itemType)['title'] ?? $itemType)) . ': ' . $count;
     }
-    $report = ($parts ? 'Razem z tym wpisem usunięto – ' . implode(', ', $parts) . '. ' : '') . implode(' ', $notes);
+    $report = ($parts ? t('Razem z tym wpisem usunięto') . ' – ' . implode(', ', $parts) . '. ' : '') . implode(' ', $notes);
     $GLOBALS['sysmon_delete_notes'] = array_merge($GLOBALS['sysmon_delete_notes'] ?? [], $notes);
 
     if ($type === 'vlans' || $type === 'tags' || $type === 'projects' || $type === 'contacts' || $type === 'licenses' || in_array($type, ['tasks', 'documents', 'document_types', 'job_functions', 'sim_cards'], true)) {
@@ -811,7 +815,7 @@ function render_cell(array $def, string $column, mixed $value, array $row = []):
 
     if ($column === 'os_name' && ($value === null || $value === '') && isset(versions_types()[$def['table'] ?? ''])) {
         [$guess] = versions_os_of((string) $def['table'], $row);
-        return $guess !== '' ? '<span class="text-muted" title="Nazwa podana przez wirtualizator – dokładny system i wersję zapisze skan agentem">' . e($guess) . '</span>' : '';
+        return $guess !== '' ? '<span class="text-muted" title="' . te('Nazwa podana przez wirtualizator – dokładny system i wersję zapisze skan agentem') . '">' . e($guess) . '</span>' : '';
     }
     if (in_array($column, ['rx_bps', 'tx_bps'], true)) {
         return $value === null || $value === '' ? '' : e(netdev_rate_label($value));
@@ -840,7 +844,7 @@ function render_cell(array $def, string $column, mixed $value, array $row = []):
             $html .= '<span class="mr-1">' . vlan_link_by_tag($tag) . '</span>';
         }
         if (!empty($row['native_vlan'])) {
-            $html .= '<span class="text-muted small">natywny ' . (int) $row['native_vlan'] . '</span>';
+            $html .= '<span class="text-muted small">' . te('natywny') . ' ' . (int) $row['native_vlan'] . '</span>';
         }
         return $html !== '' ? $html : '<span class="text-muted">' . e((string) $value) . '</span>';
     }
@@ -869,7 +873,7 @@ function render_cell(array $def, string $column, mixed $value, array $row = []):
 
     if ($column === 'model' && in_array(($def['table'] ?? ''), ['physical_servers', 'network_devices'], true) && $value) {
         // Model jest klikalny jak IP: wyszukiwanie po modelu w całym portalu.
-        return '<a href="index.php?page=search&q=' . rawurlencode((string) $value) . '" title="Szukaj tego modelu w portalu">' . e((string) $value) . '</a>';
+        return '<a href="index.php?page=search&q=' . rawurlencode((string) $value) . '" title="' . te('Szukaj tego modelu w portalu') . '">' . e((string) $value) . '</a>';
     }
     if (in_array($column, ['ip_address', 'management_ip'], true)) {
         return ip_link((string) $value, false);
@@ -888,10 +892,10 @@ function render_cell(array $def, string $column, mixed $value, array $row = []):
     }
     if (($def['table'] ?? '') === 'wifi_networks') {
         if ($column === 'enabled') {
-            return empty($row['_plain']) ? wifi_status_badge(['enabled' => $value]) : e($value ? 'włączona' : 'wyłączona');
+            return empty($row['_plain']) ? wifi_status_badge(['enabled' => $value]) : e($value ? t('włączona') : t('wyłączona'));
         }
         if ($column === 'source') {
-            return '<span class="text-muted small">' . ($value === 'scan' ? 'skan' : 'ręcznie') . '</span>';
+            return '<span class="text-muted small">' . ($value === 'scan' ? te('skan') : te('ręcznie')) . '</span>';
         }
         if ($column === 'ssid' && empty($row['_plain'])) {
             return '<i class="fas fa-wifi text-muted mr-1"></i>' . e((string) $value);
@@ -900,6 +904,11 @@ function render_cell(array $def, string $column, mixed $value, array $row = []):
 
     if ($column === 'criticality') {
         return criticality_badge($value === null ? null : (string) $value);
+    }
+
+    // Teksty, które zapisał sam portal (notatka ze skanu, opis roli konta), wyświetlamy w języku osoby.
+    if (in_array($column, ['notes', 'hardware_version', 'description', 'role', 'security', 'category', 'detail', 'source_host', 'interface_name', 'origin', 'reason', 'vendor', 'seen_from', 'vlan'], true)) {
+        return e(td((string) $value));
     }
 
     return e((string) $value);
@@ -940,30 +949,30 @@ function render_hypervisor_inventory_panel(string $type, int $resourceId): strin
     ?>
     <div class="card" id="hypervisor-inventory">
         <div class="card-header">
-            <h3 class="card-title"><i class="fas fa-layer-group mr-1"></i>Podsumowanie wirtualizatora</h3>
+            <h3 class="card-title"><i class="fas fa-layer-group mr-1"></i><?= te('Podsumowanie wirtualizatora') ?></h3>
             <?php if (!empty($hypervisor['last_agent_scan_at'])): ?>
-                <div class="card-tools text-muted small">Ostatni skan: <?= e($hypervisor['last_agent_scan_at']) ?></div>
+                <div class="card-tools text-muted small"><?= te('Ostatni skan:') ?> <?= e($hypervisor['last_agent_scan_at']) ?></div>
             <?php endif; ?>
         </div>
         <div class="card-body">
             <div class="row">
                 <?= render_metric_box('CPU', $hypervisor['cpu_usage_percent'] ?? null, '%') ?>
                 <?= render_metric_box('RAM', $hypervisor['memory_usage_percent'] ?? null, '%') ?>
-                <?= render_metric_box('Datastore', $hypervisor['storage_usage_percent'] ?? null, '%') ?>
+                <?= render_metric_box(t('Datastore'), $hypervisor['storage_usage_percent'] ?? null, '%') ?>
                 <div class="col-md-3 col-sm-6 mb-3">
                     <div class="border rounded p-3 h-100">
-                        <div class="text-muted small">Maszyny VM</div>
+                        <div class="text-muted small"><?= te('Maszyny VM') ?></div>
                         <div class="h4 mb-0"><?= (int) $vmRunning ?> / <?= (int) $vmTotal ?></div>
-                        <div class="text-muted small">uruchomione / wszystkie</div>
+                        <div class="text-muted small"><?= te('uruchomione / wszystkie') ?></div>
                     </div>
                 </div>
             </div>
 
             <?php if ($datastores): ?>
-                <h5 class="mt-2">Datastore'y</h5>
+                <h5 class="mt-2"><?= te('Datastore\'y') ?></h5>
                 <div class="table-responsive mb-3">
                     <table class="table table-sm table-striped mb-0">
-                        <thead><tr><th>Nazwa</th><th>Typ</th><th>Mount</th><th>Rozmiar</th><th>Wolne</th><th>Zajętość</th></tr></thead>
+                        <thead><tr><th><?= te('Nazwa') ?></th><th><?= te('Typ') ?></th><th><?= te('Mount') ?></th><th><?= te('Rozmiar') ?></th><th><?= te('Wolne') ?></th><th><?= te('Zajętość') ?></th></tr></thead>
                         <tbody>
                         <?php foreach ($datastores as $datastore): ?>
                             <tr>
@@ -980,15 +989,15 @@ function render_hypervisor_inventory_panel(string $type, int $resourceId): strin
                 </div>
             <?php endif; ?>
 
-            <h5>Maszyny VM na wirtualizatorze</h5>
+            <h5><?= te('Maszyny VM na wirtualizatorze') ?></h5>
             <div class="table-responsive">
                 <table class="table table-sm table-hover mb-0 sysmon-data-table" data-page-size="10">
-                    <thead><tr><th>Nazwa</th><th>Stan</th><th>Guest OS</th><th>IP</th><th>vCPU</th><th>RAM</th><th>Dysk</th><th>VMX / ścieżka</th></tr></thead>
+                    <thead><tr><th><?= te('Nazwa') ?></th><th><?= te('Stan') ?></th><th><?= te('Guest OS') ?></th><th>IP</th><th><?= te('vCPU') ?></th><th>RAM</th><th><?= te('Dysk') ?></th><th><?= te('VMX / ścieżka') ?></th></tr></thead>
                     <tbody>
                     <?php foreach ($vms as $vm): ?>
                         <tr>
                             <td><a href="index.php?page=entity&type=virtual_machines&action=edit&id=<?= (int) $vm['id'] ?>"><?= e($vm['name']) ?></a></td>
-                            <td><?= badge((string) ($vm['power_state'] ?: 'brak'), strtolower((string) $vm['power_state']) === 'poweredon' ? 'success' : 'secondary') ?></td>
+                            <td><?= badge((string) ($vm['power_state'] ?: t('brak')), strtolower((string) $vm['power_state']) === 'poweredon' ? 'success' : 'secondary') ?></td>
                             <td><?= e($vm['guest_os'] ?: $vm['os_type']) ?></td>
                             <td><code><?= e($vm['ip_address']) ?></code></td>
                             <td><?= e((string) $vm['cpu_count']) ?></td>
@@ -997,7 +1006,7 @@ function render_hypervisor_inventory_panel(string $type, int $resourceId): strin
                             <td><code><?= e($vm['hypervisor_path']) ?></code></td>
                         </tr>
                     <?php endforeach; ?>
-                    <?php if (!$vms): ?><tr><td colspan="8" class="text-muted">Brak VM zaimportowanych z inventory wirtualizatora.</td></tr><?php endif; ?>
+                    <?php if (!$vms): ?><tr><td colspan="8" class="text-muted"><?= te('Brak VM zaimportowanych z inventory wirtualizatora.') ?></td></tr><?php endif; ?>
                     </tbody>
                 </table>
             </div>
@@ -1045,12 +1054,12 @@ function format_bytes_label(mixed $bytes): string
 function resource_access_meta(string $type): ?array
 {
     return [
-        'network_devices' => ['table' => 'network_device_users', 'field' => 'network_device_id', 'title' => 'Dostępy do routera/switcha'],
-        'hypervisors' => ['table' => 'hypervisor_users', 'field' => 'hypervisor_id', 'title' => 'Dostępy do wirtualizatora'],
-        'virtual_machines' => ['table' => 'virtual_machine_users', 'field' => 'virtual_machine_id', 'title' => 'Dostępy do maszyny VM'],
-        'applications' => ['table' => 'application_users', 'field' => 'application_id', 'title' => 'Dostępy do aplikacji'],
-        'physical_servers' => ['table' => 'physical_server_users', 'field' => 'physical_server_id', 'title' => 'Konta na serwerze'],
-        'projects' => ['table' => 'project_users', 'field' => 'project_id', 'title' => 'Konta projektu'],
+        'network_devices' => ['table' => 'network_device_users', 'field' => 'network_device_id', 'title' => t('Dostępy do routera/switcha')],
+        'hypervisors' => ['table' => 'hypervisor_users', 'field' => 'hypervisor_id', 'title' => t('Dostępy do wirtualizatora')],
+        'virtual_machines' => ['table' => 'virtual_machine_users', 'field' => 'virtual_machine_id', 'title' => t('Dostępy do maszyny VM')],
+        'applications' => ['table' => 'application_users', 'field' => 'application_id', 'title' => t('Dostępy do aplikacji')],
+        'physical_servers' => ['table' => 'physical_server_users', 'field' => 'physical_server_id', 'title' => t('Konta na serwerze')],
+        'projects' => ['table' => 'project_users', 'field' => 'project_id', 'title' => t('Konta projektu')],
     ][$type] ?? null;
 }
 
@@ -1074,13 +1083,14 @@ function render_resource_access_panel(string $type, int $resourceId): string
             <h3 class="card-title"><i class="fas fa-key mr-1"></i><?= e($meta['title']) ?></h3>
             <div class="card-tools">
                 <a class="btn btn-sm btn-primary" href="index.php?page=entity&type=<?= e($meta['table']) ?>&action=new&<?= e($meta['field']) ?>=<?= (int) $resourceId ?>">
-                    <i class="fas fa-plus mr-1"></i>Dodaj dostęp
+                    <i class="fas fa-plus mr-1"></i><?= te('Dodaj dostęp') ?>
+
                 </a>
             </div>
         </div>
         <div class="card-body p-0 table-responsive">
             <table class="table table-sm table-striped access-table mb-0 sysmon-data-table">
-                <thead><tr><th>Login</th><th>Hasło</th><th>Osoba</th><th>Funkcja</th><th>Poziom</th><th>Root</th><th>Techniczny</th><th>Protokół</th><th>Status</th><th></th></tr></thead>
+                <thead><tr><th><?= te('Login') ?></th><th><?= te('Hasło') ?></th><th><?= te('Osoba') ?></th><th><?= te('Funkcja') ?></th><th><?= te('Poziom') ?></th><th><?= te('Root') ?></th><th><?= te('Techniczny') ?></th><th><?= te('Protokół') ?></th><th><?= te('Status') ?></th><th></th></tr></thead>
                 <tbody>
                 <?php foreach ($rows as $row): ?>
                     <tr>
@@ -1090,13 +1100,13 @@ function render_resource_access_panel(string $type, int $resourceId): string
                         <td><?= badge(job_functions()[(int) ($row['function_id'] ?? 0)] ?? '', 'info') ?></td>
                         <td><?= badge($row['access_level'] ?? 'user', ($row['access_level'] ?? 'user') === 'admin' ? 'danger' : 'secondary') ?></td>
                         <td><?= !empty($row['is_root']) ? badge('root', 'danger') : '' ?></td>
-                        <td><?= !empty($row['is_technical']) ? badge('techniczny', 'warning') : '' ?></td>
+                        <td><?= !empty($row['is_technical']) ? badge(t('techniczny'), 'warning') : '' ?></td>
                         <td><?= e($row['protocol']) ?><?= $row['port'] ? ':' . (int) $row['port'] : '' ?></td>
-                        <td><?= (int) $row['active'] === 1 ? badge('aktywny', 'success') : badge('wyłączony', 'secondary') ?></td>
+                        <td><?= (int) $row['active'] === 1 ? badge(t('aktywny'), 'success') : badge(t('wyłączony'), 'secondary') ?></td>
                         <td class="text-right"><a class="btn btn-xs btn-default" href="index.php?page=entity&type=<?= e($meta['table']) ?>&action=edit&id=<?= (int) $row['id'] ?>"><i class="fas fa-edit"></i></a></td>
                     </tr>
                 <?php endforeach; ?>
-                <?php if (!$rows): ?><tr><td colspan="10" class="text-muted">Brak przypisanych dostępów.</td></tr><?php endif; ?>
+                <?php if (!$rows): ?><tr><td colspan="10" class="text-muted"><?= te('Brak przypisanych dostępów.') ?></td></tr><?php endif; ?>
                 </tbody>
             </table>
         </div>
@@ -1124,30 +1134,31 @@ function render_virtual_machine_interfaces_panel(string $type, int $resourceId):
     ?>
     <div class="card" id="vm-interfaces">
         <div class="card-header">
-            <h3 class="card-title"><i class="fas fa-ethernet mr-1"></i>Interfejsy, adresy IP i VLANy VM</h3>
+            <h3 class="card-title"><i class="fas fa-ethernet mr-1"></i><?= te('Interfejsy, adresy IP i VLANy VM') ?></h3>
             <div class="card-tools">
                 <a class="btn btn-sm btn-primary" href="index.php?page=entity&type=virtual_machine_networks&action=new&virtual_machine_id=<?= (int) $resourceId ?>">
-                    <i class="fas fa-plus mr-1"></i>Dodaj interfejs
+                    <i class="fas fa-plus mr-1"></i><?= te('Dodaj interfejs') ?>
+
                 </a>
             </div>
         </div>
         <div class="card-body p-0 table-responsive">
             <table class="table table-sm table-striped mb-0 sysmon-data-table" data-page-size="10">
-                <thead><tr><th>Interfejs</th><th>Adres IP</th><th>Sieć</th><th>VLAN</th><th>MAC</th><th>Porty</th><th>Firewall</th><th></th></tr></thead>
+                <thead><tr><th><?= te('Interfejs') ?></th><th><?= te('Adres IP') ?></th><th><?= te('Sieć') ?></th><th>VLAN</th><th>MAC</th><th><?= te('Porty') ?></th><th><?= te('Firewall') ?></th><th></th></tr></thead>
                 <tbody>
                 <?php foreach ($rows as $row): ?>
                     <tr>
-                        <td><code><?= e($row['interface_name']) ?></code></td>
+                        <td><code><?= e(td($row['interface_name'])) ?></code></td>
                         <td><?= ip_link($row['ip_address'], false) ?></td>
                         <td><?= entity_link('networks', (int) $row['network_id'], $row['network_name'], 'network-members') ?><br><small class="text-muted"><?= e($row['cidr']) ?><?= $row['gateway'] ? ' / GW ' . e($row['gateway']) : '' ?><?= $row['security_zone'] ? ' / ' . e($row['security_zone']) : '' ?></small></td>
-                        <td><?= $row['vlan_tag'] ? vlan_link_by_tag($row['vlan_tag']) : '<span class="text-muted">brak</span>' ?></td>
+                        <td><?= $row['vlan_tag'] ? vlan_link_by_tag($row['vlan_tag']) : '<span class="text-muted">' . te('brak') . '</span>' ?></td>
                         <td><code><?= e($row['mac_address']) ?></code></td>
                         <td><?= e($row['open_ports']) ?></td>
                         <td><?= e($row['firewall_profile']) ?></td>
                         <td class="text-right"><a class="btn btn-xs btn-default" href="index.php?page=entity&type=virtual_machine_networks&action=edit&id=<?= (int) $row['id'] ?>"><i class="fas fa-edit"></i></a></td>
                     </tr>
                 <?php endforeach; ?>
-                <?php if (!$rows): ?><tr><td colspan="8" class="text-muted">Brak interfejsów VM. Import agenta albo dodanie ręczne utworzy tu wiele adresów IP/VLANów.</td></tr><?php endif; ?>
+                <?php if (!$rows): ?><tr><td colspan="8" class="text-muted"><?= te('Brak interfejsów VM. Import agenta albo dodanie ręczne utworzy tu wiele adresów IP/VLANów.') ?></td></tr><?php endif; ?>
                 </tbody>
             </table>
         </div>
@@ -1175,16 +1186,17 @@ function render_virtual_machine_ports_panel(string $type, int $resourceId): stri
     ?>
     <div class="card" id="vm-ports">
         <div class="card-header">
-            <h3 class="card-title"><i class="fas fa-door-open mr-1"></i>Otwarte porty, usługi i procesy VM</h3>
+            <h3 class="card-title"><i class="fas fa-door-open mr-1"></i><?= te('Otwarte porty, usługi i procesy VM') ?></h3>
             <div class="card-tools">
                 <a class="btn btn-sm btn-primary" href="index.php?page=entity&type=discovered_ports&action=new&virtual_machine_id=<?= (int) $resourceId ?>">
-                    <i class="fas fa-plus mr-1"></i>Dodaj port
+                    <i class="fas fa-plus mr-1"></i><?= te('Dodaj port') ?>
+
                 </a>
             </div>
         </div>
         <div class="card-body p-0 table-responsive">
             <table class="table table-sm table-striped mb-0 sysmon-data-table" data-page-size="10">
-                <thead><tr><th>IP</th><th>Protokół</th><th>Port</th><th>Proces / usługa z netstat/ss</th><th>Aplikacja</th><th>Źródło</th><th>Ostatnio</th><th></th></tr></thead>
+                <thead><tr><th>IP</th><th><?= te('Protokół') ?></th><th><?= te('Port') ?></th><th><?= te('Proces / usługa z netstat/ss') ?></th><th><?= te('Aplikacja') ?></th><th><?= te('Źródło') ?></th><th><?= te('Ostatnio') ?></th><th></th></tr></thead>
                 <tbody>
                 <?php foreach ($rows as $row): ?>
                     <tr>
@@ -1196,7 +1208,7 @@ function render_virtual_machine_ports_panel(string $type, int $resourceId): stri
                             <?php if ($row['application_name']): ?>
                                 <?= e($row['application_name']) ?><br><small class="text-muted"><?= e(trim(($row['application_type'] ?? '') . ' ' . ($row['application_version'] ?? ''))) ?></small>
                             <?php else: ?>
-                                <span class="text-muted">brak powiązanej aplikacji po porcie</span>
+                                <span class="text-muted"><?= te('brak powiązanej aplikacji po porcie') ?></span>
                             <?php endif; ?>
                         </td>
                         <td><?= badge($row['source'] ?? 'manual', ($row['source'] ?? '') === 'agent' ? 'info' : 'secondary') ?></td>
@@ -1204,7 +1216,7 @@ function render_virtual_machine_ports_panel(string $type, int $resourceId): stri
                         <td class="text-right"><a class="btn btn-xs btn-default" href="index.php?page=entity&type=discovered_ports&action=edit&id=<?= (int) $row['id'] ?>"><i class="fas fa-edit"></i></a></td>
                     </tr>
                 <?php endforeach; ?>
-                <?php if (!$rows): ?><tr><td colspan="8" class="text-muted">Brak wykrytych portów. Import agenta wypełni listę z ss/netstat.</td></tr><?php endif; ?>
+                <?php if (!$rows): ?><tr><td colspan="8" class="text-muted"><?= te('Brak wykrytych portów. Import agenta wypełni listę z ss/netstat.') ?></td></tr><?php endif; ?>
                 </tbody>
             </table>
         </div>
@@ -1216,8 +1228,8 @@ function render_virtual_machine_ports_panel(string $type, int $resourceId): stri
 function render_machine_partitions_panel(string $type, int $resourceId): string
 {
     $config = [
-        'virtual_machines' => ['table' => 'virtual_machine_partitions', 'field' => 'virtual_machine_id', 'entity' => 'virtual_machine_partitions', 'title' => 'Partycje i zajętość dysków VM'],
-        'physical_servers' => ['table' => 'physical_server_partitions', 'field' => 'physical_server_id', 'entity' => 'physical_server_partitions', 'title' => 'Partycje i zajętość dysków serwera'],
+        'virtual_machines' => ['table' => 'virtual_machine_partitions', 'field' => 'virtual_machine_id', 'entity' => 'virtual_machine_partitions', 'title' => t('Partycje i zajętość dysków VM')],
+        'physical_servers' => ['table' => 'physical_server_partitions', 'field' => 'physical_server_id', 'entity' => 'physical_server_partitions', 'title' => t('Partycje i zajętość dysków serwera')],
     ][$type] ?? null;
     if (!$config) {
         return '';
@@ -1234,13 +1246,14 @@ function render_machine_partitions_panel(string $type, int $resourceId): string
             <h3 class="card-title"><i class="fas fa-hdd mr-1"></i><?= e($config['title']) ?></h3>
             <div class="card-tools">
                 <a class="btn btn-sm btn-primary" href="index.php?page=entity&type=<?= e($config['entity']) ?>&action=new&<?= e($config['field']) ?>=<?= (int) $resourceId ?>">
-                    <i class="fas fa-plus mr-1"></i>Dodaj partycję
+                    <i class="fas fa-plus mr-1"></i><?= te('Dodaj partycję') ?>
+
                 </a>
             </div>
         </div>
         <div class="card-body p-0 table-responsive">
             <table class="table table-sm table-striped mb-0 sysmon-data-table" data-page-size="10">
-                <thead><tr><th>Mount</th><th>System plików</th><th>Rozmiar</th><th>Zajęte</th><th>Zajętość</th><th>Źródło</th><th>Ostatnio</th><th></th></tr></thead>
+                <thead><tr><th><?= te('Mount') ?></th><th><?= te('System plików') ?></th><th><?= te('Rozmiar') ?></th><th><?= te('Zajęte') ?></th><th><?= te('Zajętość') ?></th><th><?= te('Źródło') ?></th><th><?= te('Ostatnio') ?></th><th></th></tr></thead>
                 <tbody>
                 <?php foreach ($rows as $row): ?>
                     <?php $percent = max(0, min(100, (int) ($row['used_percent'] ?? 0))); ?>
@@ -1258,7 +1271,7 @@ function render_machine_partitions_panel(string $type, int $resourceId): string
                         <td class="text-right"><a class="btn btn-xs btn-default" href="index.php?page=entity&type=<?= e($config['entity']) ?>&action=edit&id=<?= (int) $row['id'] ?>"><i class="fas fa-edit"></i></a></td>
                     </tr>
                 <?php endforeach; ?>
-                <?php if (!$rows): ?><tr><td colspan="8" class="text-muted">Brak partycji. Import agenta wypełni listę z df.</td></tr><?php endif; ?>
+                <?php if (!$rows): ?><tr><td colspan="8" class="text-muted"><?= te('Brak partycji. Import agenta wypełni listę z df.') ?></td></tr><?php endif; ?>
                 </tbody>
             </table>
         </div>
@@ -1282,7 +1295,7 @@ function partition_bar_class(int $percent): string
 function vlan_mode_badge(string $mode): string
 {
     $classes = ['access' => 'primary', 'tagged' => 'info', 'untagged' => 'primary', 'native' => 'secondary', 'svi' => 'success', 'subinterface' => 'success', 'portgroup' => 'warning', 'bridge' => 'secondary', 'defined' => 'light', 'other' => 'secondary'];
-    $labels = ['defined' => 'zdefiniowany', 'portgroup' => 'portgroup', 'svi' => 'SVI (L3)', 'subinterface' => 'subinterfejs'];
+    $labels = ['defined' => t('zdefiniowany'), 'portgroup' => 'portgroup', 'svi' => 'SVI (L3)', 'subinterface' => t('subinterfejs')];
     return badge($labels[$mode] ?? $mode, $classes[$mode] ?? 'secondary');
 }
 
@@ -1300,21 +1313,21 @@ function render_vlan_members_panel(string $type, int $vlanId): string
     }
 
     $options = [
-        'network_device' => ['Urządzenia sieciowe', 'SELECT id, name AS label FROM network_devices ORDER BY name'],
-        'physical_server' => ['Serwery fizyczne', 'SELECT id, hostname AS label FROM physical_servers ORDER BY hostname'],
-        'hypervisor' => ['Wirtualizatory', 'SELECT id, name AS label FROM hypervisors ORDER BY name'],
-        'virtual_machine' => ['Maszyny VM', 'SELECT id, name AS label FROM virtual_machines ORDER BY name'],
+        'network_device' => [t('Urządzenia sieciowe'), 'SELECT id, name AS label FROM network_devices ORDER BY name'],
+        'physical_server' => [t('Serwery fizyczne'), 'SELECT id, hostname AS label FROM physical_servers ORDER BY hostname'],
+        'hypervisor' => [t('Wirtualizatory'), 'SELECT id, name AS label FROM hypervisors ORDER BY name'],
+        'virtual_machine' => [t('Maszyny VM'), 'SELECT id, name AS label FROM virtual_machines ORDER BY name'],
     ];
 
     ob_start();
     ?>
     <div class="card" id="vlan-members">
         <div class="card-header">
-            <h3 class="card-title"><i class="fas fa-sitemap mr-1"></i>Urządzenia w tym VLANie (<?= count($grouped) ?>)</h3>
+            <h3 class="card-title"><i class="fas fa-sitemap mr-1"></i><?= te('Urządzenia w tym VLANie') ?> (<?= count($grouped) ?>)</h3>
         </div>
         <div class="card-body table-responsive p-0">
-            <table class="table table-hover text-nowrap mb-0 sysmon-data-table" data-view="vlan-members" data-title="Urządzenia w VLANie">
-                <thead><tr><th>Urządzenie</th><th>Rodzaj</th><th>Interfejsy / tryb</th><th>IP</th><th>Źródło</th><th>Ostatnio widziany</th></tr></thead>
+            <table class="table table-hover text-nowrap mb-0 sysmon-data-table" data-view="vlan-members" data-title="<?= te('Urządzenia w VLANie') ?>">
+                <thead><tr><th><?= te('Urządzenie') ?></th><th><?= te('Rodzaj') ?></th><th><?= te('Interfejsy / tryb') ?></th><th>IP</th><th><?= te('Źródło') ?></th><th><?= te('Ostatnio widziany') ?></th></tr></thead>
                 <tbody>
                 <?php foreach ($grouped as $rows): ?>
                     <?php $first = $rows[0]; $label = vlan_member_label($first['member_type'], (int) $first['member_id']); ?>
@@ -1324,9 +1337,9 @@ function render_vlan_members_panel(string $type, int $vlanId): string
                         <td class="text-wrap">
                             <?php foreach ($rows as $row): ?>
                                 <div>
-                                    <?= $row['interface_name'] !== '' ? '<code>' . e($row['interface_name']) . '</code> ' : '' ?><?= vlan_mode_badge($row['mode']) ?>
+                                    <?= $row['interface_name'] !== '' ? '<code>' . e(td($row['interface_name'])) . '</code> ' : '' ?><?= vlan_mode_badge($row['mode']) ?>
                                     <?php if ($row['source'] === 'manual'): ?>
-                                        <a class="text-danger ml-1" href="index.php?page=entity&type=vlans&action=delete_member&id=<?= (int) $vlanId ?>&member_id=<?= (int) $row['id'] ?>" onclick="return confirm('Usunąć ręczne przypisanie?')"><i class="fas fa-times"></i></a>
+                                        <a class="text-danger ml-1" href="index.php?page=entity&type=vlans&action=delete_member&id=<?= (int) $vlanId ?>&member_id=<?= (int) $row['id'] ?>" onclick="return confirm(<?= tj('Usunąć ręczne przypisanie?') ?>)"><i class="fas fa-times"></i></a>
                                     <?php endif; ?>
                                 </div>
                             <?php endforeach; ?>
@@ -1337,7 +1350,7 @@ function render_vlan_members_panel(string $type, int $vlanId): string
                     </tr>
                 <?php endforeach; ?>
                 <?php if (!$grouped): ?>
-                    <tr><td colspan="6" class="text-muted">Brak urządzeń. VLANy przypisują się automatycznie po skanie (Agenty skanujące) albo dodaj ręcznie poniżej.</td></tr>
+                    <tr><td colspan="6" class="text-muted"><?= te('Brak urządzeń. VLANy przypisują się automatycznie po skanie (Agenty skanujące) albo dodaj ręcznie poniżej.') ?></td></tr>
                 <?php endif; ?>
                 </tbody>
             </table>
@@ -1345,9 +1358,9 @@ function render_vlan_members_panel(string $type, int $vlanId): string
         <form method="post" action="index.php?page=entity&type=vlans&action=add_member&id=<?= (int) $vlanId ?>" class="card-footer">
             <div class="form-row align-items-end">
                 <div class="col-md-4">
-                    <label class="small mb-1">Urządzenie</label>
+                    <label class="small mb-1"><?= te('Urządzenie') ?></label>
                     <select class="form-control form-control-sm" name="member" required>
-                        <option value="">-- wybierz --</option>
+                        <option value="">-- <?= te('wybierz') ?> --</option>
                         <?php foreach ($options as $memberType => [$groupLabel, $sql]): ?>
                             <optgroup label="<?= e($groupLabel) ?>">
                                 <?php foreach (db()->query($sql)->fetchAll() as $opt): ?>
@@ -1357,9 +1370,9 @@ function render_vlan_members_panel(string $type, int $vlanId): string
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div class="col-md-2"><label class="small mb-1">Interfejs</label><input class="form-control form-control-sm" name="interface_name" placeholder="np. Gi1/0/1"></div>
+                <div class="col-md-2"><label class="small mb-1"><?= te('Interfejs') ?></label><input class="form-control form-control-sm" name="interface_name" placeholder="<?= te('np. Gi1/0/1') ?>"></div>
                 <div class="col-md-2">
-                    <label class="small mb-1">Tryb</label>
+                    <label class="small mb-1"><?= te('Tryb') ?></label>
                     <select class="form-control form-control-sm" name="mode">
                         <?php foreach (['access', 'tagged', 'untagged', 'native', 'svi', 'subinterface', 'portgroup', 'other'] as $mode): ?>
                             <option value="<?= e($mode) ?>"><?= e($mode) ?></option>
@@ -1367,7 +1380,7 @@ function render_vlan_members_panel(string $type, int $vlanId): string
                     </select>
                 </div>
                 <div class="col-md-2"><label class="small mb-1">IP</label><input class="form-control form-control-sm" name="ip_address"></div>
-                <div class="col-md-2"><button class="btn btn-sm btn-primary btn-block"><i class="fas fa-plus mr-1"></i>Przypisz</button></div>
+                <div class="col-md-2"><button class="btn btn-sm btn-primary btn-block"><i class="fas fa-plus mr-1"></i><?= te('Przypisz') ?></button></div>
             </div>
         </form>
     </div>
@@ -1394,10 +1407,10 @@ function render_device_vlans_panel(string $type, int $resourceId): string
     ob_start();
     ?>
     <div class="card" id="device-vlans">
-        <div class="card-header"><h3 class="card-title"><i class="fas fa-route mr-1"></i>VLANy urządzenia (<?= count($byVlan) ?>)</h3></div>
+        <div class="card-header"><h3 class="card-title"><i class="fas fa-route mr-1"></i><?= te('VLANy urządzenia') ?> (<?= count($byVlan) ?>)</h3></div>
         <div class="card-body table-responsive p-0">
-            <table class="table table-hover text-nowrap mb-0 sysmon-data-table" data-view="device-vlans" data-title="VLANy urządzenia">
-                <thead><tr><th>VLAN</th><th>Nazwa</th><th>Podsieć</th><th>Interfejsy / tryb</th><th>Urządzeń w VLANie</th></tr></thead>
+            <table class="table table-hover text-nowrap mb-0 sysmon-data-table" data-view="device-vlans" data-title="<?= te('VLANy urządzenia') ?>">
+                <thead><tr><th>VLAN</th><th><?= te('Nazwa') ?></th><th><?= te('Podsieć') ?></th><th><?= te('Interfejsy / tryb') ?></th><th><?= te('Urządzeń w VLANie') ?></th></tr></thead>
                 <tbody>
                 <?php foreach ($byVlan as $vlanId => $rows): ?>
                     <tr>
@@ -1406,23 +1419,23 @@ function render_device_vlans_panel(string $type, int $resourceId): string
                         <td><?= e($rows[0]['subnet']) ?></td>
                         <td class="text-wrap">
                             <?php foreach ($rows as $row): ?>
-                                <span class="mr-2 d-inline-block"><?= $row['interface_name'] !== '' ? '<code>' . e($row['interface_name']) . '</code> ' : '' ?><?= vlan_mode_badge($row['mode']) ?></span>
+                                <span class="mr-2 d-inline-block"><?= $row['interface_name'] !== '' ? '<code>' . e(td($row['interface_name'])) . '</code> ' : '' ?><?= vlan_mode_badge($row['mode']) ?></span>
                             <?php endforeach; ?>
                         </td>
                         <td><?= (int) $rows[0]['devices'] ?></td>
                     </tr>
                 <?php endforeach; ?>
-                <?php if (!$byVlan): ?><tr><td colspan="5" class="text-muted">Brak VLANów - przeskanuj urządzenie w Agentach skanujących.</td></tr><?php endif; ?>
+                <?php if (!$byVlan): ?><tr><td colspan="5" class="text-muted"><?= te('Brak VLANów - przeskanuj urządzenie w Agentach skanujących.') ?></td></tr><?php endif; ?>
                 </tbody>
             </table>
         </div>
     </div>
     <?php if ($ifaces): ?>
     <div class="card" id="device-interfaces">
-        <div class="card-header"><h3 class="card-title"><i class="fas fa-ethernet mr-1"></i>Interfejsy (<?= count($ifaces) ?>)</h3></div>
+        <div class="card-header"><h3 class="card-title"><i class="fas fa-ethernet mr-1"></i><?= te('Interfejsy') ?> (<?= count($ifaces) ?>)</h3></div>
         <div class="card-body table-responsive p-0">
             <table class="table table-sm table-hover text-nowrap mb-0 sysmon-data-table" data-page-size="50">
-                <thead><tr><th>Interfejs</th><th>Status</th><th>Tryb</th><th>Access VLAN</th><th>VLANy trunk</th><th>IP</th><th>MAC</th><th>Opis</th></tr></thead>
+                <thead><tr><th><?= te('Interfejs') ?></th><th><?= te('Status') ?></th><th><?= te('Tryb') ?></th><th><?= te('Access VLAN') ?></th><th><?= te('VLANy trunk') ?></th><th>IP</th><th>MAC</th><th><?= te('Opis') ?></th></tr></thead>
                 <tbody>
                 <?php foreach ($ifaces as $iface): ?>
                     <tr>

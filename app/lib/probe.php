@@ -58,13 +58,13 @@ function probe_all(): array
 function probe_state(array $probe): array
 {
     if ($probe['last_seen_at'] === null) {
-        return ['jeszcze się nie połączyła', 'secondary'];
+        return [t('jeszcze się nie połączyła'), 'secondary'];
     }
     $age = time() - strtotime((string) $probe['last_seen_at']);
     if ($age < 180) {
-        return ['połączona', 'success'];
+        return [t('połączona'), 'success'];
     }
-    return ['brak połączenia od ' . format_duration($age), $age < 3600 ? 'warning' : 'danger'];
+    return [t('brak połączenia od') . ' ' . format_duration($age), $age < 3600 ? 'warning' : 'danger'];
 }
 
 /** Tworzy sondę razem z jej tokenem. Zwraca [id sondy, token] - token widać tylko teraz. */
@@ -72,7 +72,7 @@ function probe_create(string $name, ?string $notes = null, ?string $createdBy = 
 {
     $name = mb_substr(trim($name), 0, 100);
     if ($name === '') {
-        throw new InvalidArgumentException('Podaj nazwę sondy (np. sieć albo lokalizacja, którą obsługuje).');
+        throw new InvalidArgumentException(t('Podaj nazwę sondy (np. sieć albo lokalizacja, którą obsługuje).'));
     }
     $pdo = db();
     [$tokenId, $token] = api_token_create('Sonda: ' . $name, ['probe'], 'sonda-' . $name, null, 'token sondy – zarządzany w „Agenty skanujące”', $createdBy);

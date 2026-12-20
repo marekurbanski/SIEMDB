@@ -1,6 +1,6 @@
 <?php
 
-if (permission_block_restricted('Mapy', 'maps')) {
+if (permission_block_restricted(t('Mapy'), 'maps')) {
     return;
 }
 
@@ -101,8 +101,8 @@ if ($hasUnassignedResources) {
         'id' => 0,
         'company_id' => null,
         'company_name' => '',
-        'name' => 'Nieprzypisane zasoby',
-        'city' => 'Bez lokalizacji',
+        'name' => t('Nieprzypisane zasoby'),
+        'city' => t('Bez lokalizacji'),
         'address' => '',
         'notes' => '',
     ];
@@ -167,30 +167,30 @@ foreach ($serverLinks as $link) {
 ob_start();
 ?>
 <div class="card">
-    <div class="card-header"><h3 class="card-title">Filtr projektu</h3></div>
+    <div class="card-header"><h3 class="card-title"><?= te('Filtr projektu') ?></h3></div>
     <div class="card-body">
         <form method="get" class="form-inline">
             <input type="hidden" name="page" value="maps">
-            <label class="mr-2" for="project_id">Projekt</label>
+            <label class="mr-2" for="project_id"><?= te('Projekt') ?></label>
             <select class="form-control mr-2" name="project_id" id="project_id" onchange="this.form.submit()">
-                <option value="0">ALL - cała infrastruktura</option>
+                <option value="0"><?= te('ALL - cała infrastruktura') ?></option>
                 <?php foreach ($projects as $projectOption): ?>
                     <option value="<?= (int) $projectOption['id'] ?>" <?= $selectedProjectId === (int) $projectOption['id'] ? 'selected' : '' ?>><?= e($projectOption['name']) ?></option>
                 <?php endforeach; ?>
             </select>
-            <button class="btn btn-primary" type="submit"><i class="fas fa-filter mr-1"></i>Pokaż</button>
+            <button class="btn btn-primary" type="submit"><i class="fas fa-filter mr-1"></i><?= te('Pokaż') ?></button>
             <?php if ($selectedProject): ?>
-                <a class="btn btn-default ml-2" href="index.php?page=project&id=<?= (int) $selectedProject['id'] ?>"><i class="fas fa-project-diagram mr-1"></i>Mapa projektu</a>
+                <a class="btn btn-default ml-2" href="index.php?page=project&id=<?= (int) $selectedProject['id'] ?>"><i class="fas fa-project-diagram mr-1"></i><?= te('Mapa projektu') ?></a>
             <?php endif; ?>
         </form>
     </div>
 </div>
 
 <div class="card">
-    <div class="card-header"><h3 class="card-title">Topologia lokalizacji, sieci i hostów<?= $selectedProject ? ": " . e($selectedProject['name']) : "" ?></h3></div>
+    <div class="card-header"><h3 class="card-title"><?= te('Topologia lokalizacji, sieci i hostów') ?><?= $selectedProject ? ": " . e($selectedProject['name']) : "" ?></h3></div>
     <div class="card-body topology-wrap">
         <?php
-        $mapStyle = ['node' => [], 'edge' => [], 'frames' => [], 'legend' => ['cloud' => 'VPN / Internet', 'wan' => 'WAN', 'router' => 'Router', 'switch' => 'Switch', 'firewall' => 'Firewall', 'server' => 'Serwer fizyczny', 'vm' => 'Maszyna VM']];
+        $mapStyle = ['node' => [], 'edge' => [], 'frames' => [], 'legend' => ['cloud' => 'VPN / Internet', 'wan' => 'WAN', 'router' => t('Router'), 'switch' => t('Switch'), 'firewall' => t('Firewall'), 'server' => t('Serwer fizyczny'), 'vm' => t('Maszyna VM')]];
         foreach (['router' => 'R', 'switch' => 'S', 'firewall' => 'F', 'server' => 'SRV', 'vm' => 'VM', 'cloud' => 'VPN', 'wan' => 'WAN', 'dc' => 'DC'] as $mapKind => $mapShort) {
             $mapStyle['node'][$mapKind] = [node_color($mapKind), node_fill($mapKind), $mapShort];
         }
@@ -209,14 +209,14 @@ ob_start();
             }
         }
         ?>
-        <?= render_diagram('maps-diagram', $nodes, $edges, $mapStyle, 'Topologia infrastruktury', 640) ?>
+        <?= render_diagram('maps-diagram', $nodes, $edges, $mapStyle, t('Topologia infrastruktury'), 640) ?>
     </div>
 </div>
 
 <div class="row">
     <div class="col-lg-7">
         <div class="card">
-            <div class="card-header"><h3 class="card-title">Sieci / VLAN</h3></div>
+            <div class="card-header"><h3 class="card-title"><?= te('Sieci / VLAN') ?></h3></div>
             <div class="card-body network-grid">
                 <?php foreach ($networks as $network): ?>
                     <div class="map-node network-node">
@@ -230,7 +230,7 @@ ob_start();
     </div>
     <div class="col-lg-5">
         <div class="card">
-            <div class="card-header"><h3 class="card-title">Projekty</h3></div>
+            <div class="card-header"><h3 class="card-title"><?= te('Projekty') ?></h3></div>
             <div class="card-body">
                 <a class="btn btn-sm <?= $selectedProjectId === 0 ? 'btn-primary' : 'btn-default' ?> mb-2 mr-1" href="index.php?page=maps">
                     <i class="fas fa-globe mr-1"></i>ALL
@@ -245,7 +245,7 @@ ob_start();
     </div>
 </div>
 <?php
-render_layout('Mapy infrastruktury', ob_get_clean(), 'maps');
+render_layout(t('Mapy infrastruktury'), ob_get_clean(), 'maps');
 
 
 function map_project_scope(int $projectId): array

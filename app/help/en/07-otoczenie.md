@@ -1,0 +1,132 @@
+# Neighborhood scan and discovered hosts
+<!-- grupa: Scanning | opis: Hosts that scanned devices see in the network – what is known about them and how to turn them into inventory items. -->
+
+Every scanned device knows its neighborhood: the ARP table, DHCP leases, the MAC table, LLDP/CDP neighbors. The neighborhood scan checks these hosts and gathers them in the list `Network → Discovered hosts`.
+
+## How it works
+
+A device with “Use this device for neighborhood scanning” ticked (on by default) does the following after every scan:
+
+- it **pings the broadcast address** of its networks and reads the ARP table again – this reveals hosts the device has not talked to for a long time (Linux, Proxmox, ESXi, MikroTik, Cisco, FortiGate – each with its own command; Windows only reads `arp -a`). This covers private networks from /30 to /16 in size, at most 8 networks per device; you can turn it off in [Settings](help:ustawienia),
+- it **pings from its own side** the hosts it sees itself (MikroTik, Linux, Proxmox, ESXi, FortiGate over SSH or Telnet),
+- the portal – or a probe – **checks typical TCP ports** (36 ports, at most 40 hosts per run, each address no more often than once every 12 hours),
+- the system **guesses the kind and system** of the host from the TTL, open ports, banners, name and network card vendor.
+
+> The regular scan is deliberately gentle: it does not go through whole subnets, touches only private addresses, does not use UDP and does not log in anywhere. A more accurate recognition comes from the deep scan – turned on separately for chosen hosts.
+
+An open port **902 (vmware-auth)** means a VMware ESXi hypervisor, even when the other evidence (SSH, TTL 64) points to Linux. The exception: a host with Windows ports – there 902 is VMware Workstation.
+
+## Deep scan
+
+The deep scan examines one host thoroughly from the network. Every host has a **Deep scan** setting – “No” by default.
+
+| What it does | Where the knowledge comes from |
+|---|---|
+| checks about 200 TCP ports and reads service greetings | built-in probe – always works |
+| downloads the main page of web services: server, title, certificate | built-in probe |
+| asks the VMware interface for the exact version and build number of ESXi / vCenter | built-in probe (information available without login) |
+| checks SNMP: versions v1 / v2c / v3 and the device description | built-in probe; you set the *community* names to check in Settings |
+| recognizes service versions on the 1000 most common ports (`nmap -sV`) and the system from its answers to packets (`-O --osscan-guess`) | nmap – only if it is in the application image |
+
+How to use it:
+
+- **The “Deep scan” column** in the list: the checkbox turns repeating on or off for a host, and next to it you see the state (queued, running, date of the last scan).
+- **In bulk**: select rows → “Bulk change” → “Deep scan – turn on / turn off / run now”.
+- **Deep scan now**: a button in the row, on the host card and on the inventory item card in the **Ports** tab – a one-time scan, regardless of the setting.
+- The result (ports with program versions, web pages, SNMP, the recognized system with the reasoning) is on the host card and in the item's Ports tab. The ports also go to the port list with the viewpoint “deep scan (SIEMDB portal)”.
+
+The recognized system replaces the ordinary guess, unless you confirmed it yourself or the host is an already scanned inventory item. What the device says about itself (VMware, SNMP) counts most, then recognized services, and last the network stack fingerprint – which can be misleading (ESXi looks like FreeBSD).
+
+**Detected SNMP.** If a host answered SNMP v1 / v2c with one of the checked *community* names (`public` by default; you set the list in Settings) and is not scanned yet, an **SNMP?** badge appears in the list, and the host card asks whether to add it to `Scanning agents`. After clicking “Yes, add”, a device scanned over SNMP is created (the type is chosen from the description: Cisco, MikroTik, FortiGate or another network device) and the first scan starts right away. Nothing is added without a click. For hosts that are a server or a virtual machine in the inventory the portal does not suggest this – the SNMP scanner describes network devices.
+
+**Recognition from the certificate and SNMP.** The deep scan reads the product name from the TLS certificate (e.g. `OU = FortiAnalyzer`) and from the SNMP description, so a device such as FortiAnalyzer gets its system and kind without a manual correction. The vendor alone (e.g. “Fortinet”) without a product name sets only the system, not the kind. A virtual machine whose data comes only from the hypervisor (without an agent scan) gives way to the deep scan result; a manual confirmation still wins.
+
+**Overwrite with deep scan data.** When a host has an item in the inventory and you want the system and kind to come from the scan, the host card has the button “Overwrite with deep scan data” (requires a scan result). It opens a window where you see only the fields that differ from the current ones (System, Kind, Vendor from SNMP, Host name from SNMP) – the current value next to the value from the scan. The vendor (from SNMP or from the O= field in the TLS certificate) is filled in by itself when the entry has none yet; the host card shows Vendor and Model separately. Ticked fields get the value from the scan, unticked ones stay unchanged; the inventory no longer reverts this data. The button “Go back to the inventory data” restores the data from the inventory. Overwriting concerns only the entry in the list of discovered hosts - the inventory item itself (e.g. a virtual machine) is not changed.
+
+The deep scan runs in separate processes, in parallel with regular scans. The number of processes, the repeat interval and the time limit per host are set in [Settings](help:ustawienia). Hosts with “Yes” are scanned again every set number of days; ignored ones – never.
+
+> The deep scan is clearly visible in the network and in the logs of the scanned devices (hundreds of connections in a short time). Turn it on for devices you manage. It works only for private IPv4 addresses, changes nothing and does not try to log in.
+
+## List of discovered hosts
+
+The list opens on the **All** tab; the other tabs narrow it to new (unknown) hosts, hosts in the inventory and ignored ones.
+
+The columns show the address, MAC and vendor, the name (from DHCP, DNS, ARP comments), the guessed kind and system, the ping result, open ports, which device sees the host, and the assignment to a company, project and tags.
+
+With a host you can:
+
+| Action | Effect |
+|---|---|
+| Confirm the guess | the kind and system are remembered – further scans do not overwrite them |
+| Create an item | a network device, server or VM is created with the host's data |
+| Link to an existing one | the host is attached to an item that is already in the inventory |
+| Ignore | the host disappears from the list of “new” ones and is no longer checked |
+| Deep scan now | a one-time thorough scan of the host – see “Deep scan” |
+| Add to scanning | after you enter the login and password the host goes to “Scanning agents” – the type and connection are suggested |
+
+- A double click on “guess” opens a window for quickly confirming or correcting the kind and system.
+- Several hosts at once: select rows and use “Bulk change”.
+
+### After adding to scanning
+
+- When the scan succeeds, the host immediately points to the item created from it (VM, server, device) and moves to the “In the inventory” tab. Ports and assignments given earlier move to this item.
+- The “Scanning of this host” card in the details shows the state of the last scan. With the status **“last scan with notes”** the text of the notes is shown below (e.g. a scan without root rights), and the button **Log of the last scan** opens the full run in “Scanning agents”.
+- The **CVE** column in the list and the row “Vulnerabilities (CVE)” in the details show the status of the item the host belongs to – see [Vulnerabilities (CVE)](help:podatnosci). The neighborhood scan alone does not know software versions, so a host without an item has no status.
+
+## A host that is already in the inventory
+
+When a discovered host belongs to an item that has been scanned (SSH, Telnet, API, SNMP or agent), guesses are not needed:
+
+- the system, kind, **vendor and model** come from the item and carry the mark “certain” with the source (e.g. “device scan”),
+- such data also replaces a manual confirmation – it is the answer of the device itself, updated at every scan,
+- a host without a name gets the name of the item.
+
+The vendor and model are shown under the kind and system in the list and on the host card. The network card vendor (from the MAC address) stays next to the MAC address.
+
+## The same MAC address = the same host
+
+Entries with the same MAC address are one device under several IP addresses: a router or server in several networks, or a host that got a new address from DHCP. The list marks them “same host ×N”, and the host card gives the other addresses.
+
+- If one of these entries is linked to an inventory item, the others are linked to it automatically.
+- If none is linked and one has a manually confirmed kind and system, the others inherit it.
+
+A MAC address is not taken into account when it proves nothing: addresses of virtual gateways (VRRP, HSRP, GLBP), group addresses, and a MAC under which more than 8 addresses are seen (a router answering for other addresses). Matching by MAC works within one network – from behind a router you see the router's MAC, not the host's.
+
+## Merge hosts
+
+`Network → Merge hosts` gathers entries that are the same device and joins them into one.
+
+| Group | When it is created | Rating |
+|---|---|---|
+| same MAC address | two or more entries with one MAC | certain |
+| same inventory item | entries linked to one item (a router in several networks, a server with several cards) | certain |
+| same host name | the same name with different MACs | to check – e.g. several access points with the same name are different devices |
+
+How to merge:
+
+1. In a group select the entries to merge and mark the **main** one – its IP address stays the host's address. The system suggests the entry linked to an item, responding to ping and with the most data.
+2. **Merge selected** joins the group; **Merge all certain ones** does it for all groups rated as certain.
+
+What happens to the data:
+
+- empty fields of the main entry (MAC, name, description, vendor, model, company) are filled in from the other entries; a name such as “localhost” gives way to a real one,
+- the system and kind come from the entry that knows the most from a scan: certain data from an item scan → deep scan → manual confirmation → guess; with equal rank the fuller description wins,
+- the most recent deep scan result stays, notes are combined, and the “Deep scan” setting stays on if any of the entries had it,
+- ports (at their own addresses), observations from devices, assignments and detected connections move to the main entry,
+- under each group you see in advance what will be filled in and from which entry.
+
+The addresses of removed duplicates become **additional addresses** of the main entry: they are shown in the list under the IP address and on the host card, and further scans do not create new entries for them. The table “Already merged” lets you **detach** an address – it comes back as a separate entry when a device sees it again. The merge itself cannot be undone: the combined data stays with the main entry.
+
+A group with entries belonging to **different** inventory items is marked as a conflict and cannot be merged until you correct the links.
+
+## Assignment to a company and project
+
+An unknown host remembers its assignment; when you create an item from it or a scan matches it to an existing one, the assignment moves to that item. A host already in the inventory shows the assignments of its item.
+
+## Ports and viewpoints
+
+The **Ports** tab on an item card and the list `Applications → Detected ports and services` show ports with the information “seen from”: from the portal, from a named probe, or reported by an agent on the host itself. The same port may be open from one network and invisible from another.
+
+## Detected connections
+
+When a network device sees a host's MAC address, the system records through which port and VLAN the host is connected. This way known items get into the right VLANs, automatic entries appear in “Connections (cables)”, and the layered map draws these connections.

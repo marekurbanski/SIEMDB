@@ -1,7 +1,7 @@
 #!/bin/sh
-# SysMon - instalacja na nowym hoście. Jedno polecenie stawia całość w Dockerze:
+# SIEMDB - instalacja na nowym hoście. Jedno polecenie stawia całość w Dockerze:
 #
-#   git clone https://github.com/marekurbanski/SysMon.git sysmon && cd sysmon && ./install.sh
+#   git clone https://github.com/marekurbanski/SIEMDB.git siemdb && cd siemdb && ./install.sh
 #
 #   ./install.sh [--port 8080] [--network host|bridge] [--admin-email ktos@firma.pl]
 #
@@ -61,7 +61,7 @@ fi
 
 # ---------- .env: hasła i ustawienia tej instalacji (nigdy nie trafia do repozytorium) ----------
 if [ ! -f .env ]; then
-    (umask 077; printf '# Konfiguracja tej instalacji SysMon. Zawiera hasła - nie udostępniaj i nie commituj.\n' > .env)
+    (umask 077; printf '# Konfiguracja tej instalacji SIEMDB. Zawiera hasła - nie udostępniaj i nie commituj.\n' > .env)
     echo "Tworzę .env z losowymi hasłami."
 fi
 chmod 600 .env 2>/dev/null || true
@@ -96,7 +96,6 @@ env_default SYSMON_SESSIONS_VOLUME "$(prefix)_sessions"
 env_default SYSMON_HTTP_PORT 8080
 env_default SYSMON_DB_BIND 127.0.0.1
 env_default SYSMON_DB_PORT 3307
-env_default SYSMON_RELAY_SECRET "$(random_hex 32)"
 env_default SYSMON_TERM_KEY "$(random_hex 32)"
 env_default SYSMON_UPDATE_BRANCH main
 # Token tylko do odczytu, potrzebny wyłącznie przy prywatnym repozytorium (przycisk Aktualizuj).
@@ -124,6 +123,8 @@ if [ "$(env_get SYSMON_NETWORK)" = host ] && [ -z "$(env_get SYSMON_TERM_PORT)" 
     while port_taken "$t" || [ "$t" = "$(env_get SYSMON_HTTP_PORT)" ]; do t=$((t + 1)); done
     env_set SYSMON_TERM_PORT "$t"
 fi
+
+tunnel_ports
 
 P=$(prefix)
 mkdir -p app/storage update/in update/out backups
@@ -167,7 +168,7 @@ compose_app up -d
 echo "4/4 Struktura bazy..."
 docker exec -u www-data "${P}_app" php /var/www/app/cli/migrate.php
 
-password=$(random_hex 8)
+password="Sm7-$(random_hex 8)"       # wielka i mała litera, cyfra, znak - domyślne wymagania hasła
 if SYSMON_ADMIN_PASSWORD="$password" docker exec -u www-data -e SYSMON_ADMIN_PASSWORD "${P}_app" php /var/www/app/cli/create-admin.php "${admin_email:-admin@example.com}"; then
     created=1
 else
@@ -186,7 +187,8 @@ fi
 if [ "$(env_get SYSMON_NETWORK)" = host ]; then
     echo "Portal i skany działają w sieci tego hosta. Jeśli host ma zaporę (ufw, firewalld), otwórz w niej port $(env_get SYSMON_HTTP_PORT)."
 fi
+echo "Agenty relay w trybie klient łączą się z portem $(env_get SYSMON_TUNNEL_PORT) (SSH, tylko klucze). Nie używasz ich - nie otwieraj go w zaporze."
 if [ "${SYSMON_IN_GROUP:-}" = 1 ]; then
     echo "Wyloguj się i zaloguj ponownie, zanim użyjesz ./run.sh (nowa grupa docker)."
 fi
-echo "Zrób kopię plików .env i app/storage/scan_secret.key - bez nich nie odczytasz zapisanych haseł urządzeń."
+echo "Zrób kopię plików .env i app/storage/scan_secret.key - bez nich nie odczytasz zapisanych haseł urządzeń (./run.sh export robi całość)."

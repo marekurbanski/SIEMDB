@@ -1,0 +1,116 @@
+# Agent relais
+
+<!-- grupa: Agents | opis: Un agent dans Docker dans un autre réseau : tunnel SSH vers le portail, scans, demandes et console vers les équipements situés derrière. Deux modes : serveur et client. -->
+
+Un agent relais est un conteneur Docker que vous installez dans un réseau que le portail ne voit pas. Il maintient un **tunnel SSH permanent** vers le portail et :
+
+- **scanne** son propre réseau et ses équipements, et envoie les résultats au portail par l'API à travers ce tunnel,
+- sert de **saut** : une console SSH/Telnet depuis le portail passe par le tunnel jusqu'à l'agent, puis de l'agent à l'équipement.
+
+Les agents ne communiquent pas entre eux - chacun n'est connecté qu'au portail.
+
+## Deux modes
+
+| Mode | Qui établit le tunnel | Que faut-il ouvrir dans le pare-feu |
+|---|---|---|
+| **Serveur** | le portail se connecte à l'agent | le port de l'agent (choisi au téléchargement, p. ex. 443 ou 9443) |
+| **Client** | l'agent se connecte au portail | le port du tunnel du portail (`SYSMON_TUNNEL_PORT` dans le `.env` du portail, 2222 par défaut) |
+
+Le port du tunnel du portail est distinct du port de la page web. Une fois le tunnel établi, les deux modes fonctionnent de la même façon.
+Le port choisi transporte le protocole SSH, même s'il s'agit du 443 - un pare-feu qui inspecte le contenu du trafic peut le bloquer.
+
+## Téléchargement et démarrage
+
+1. **Paramètres → Agents → Agent relais → Télécharger l'agent** : nom, mode et adresse. En mode serveur, vous pouvez saisir l'adresse de l'agent plus tard dans le tableau, sous la forme `IP:port`.
+   En mode client, saisissez l'adresse du portail **telle qu'elle est vue depuis le réseau de l'agent**.
+2. Facultativement, indiquez les **réseaux pour lesquels la console peut être ouverte via l'agent**. Un champ vide = tous ceux que voit l'agent.
+3. Décompressez le ZIP sur une machine avec Docker et exécutez :
+
+```bash
+./start.sh     # builds the image and starts the agent (the first time takes a few minutes)
+./stop.sh      # stops it
+```
+
+Sous Windows : `start.bat` et `stop.bat`. Journaux : `docker logs -f sysmon-relay-NAME`.
+
+Sous Linux, l'agent travaille dans le réseau de l'hôte et voit les adresses MAC. Docker Desktop (Windows, macOS) ne fournit pas un tel réseau : les scans d'équipements
+et la console fonctionnent, mais la découverte du voisinage ne voit que le réseau interne de Docker.
+
+**Vous avez un agent antérieur à la version 2.0 ?** Dans le tableau, il porte la mention « ancien agent – téléchargez un nouveau paquet ». Arrêtez-le (`./stop.sh` dans son ancien
+répertoire), téléchargez un paquet pour le même nom et démarrez-le dans un nouveau répertoire. Les identifiants d'accès et les hôtes découverts restent dans le portail.
+
+## Mises à jour
+
+Le portail sait de quels scripts dispose chaque agent et **envoie de lui-même les nouveaux** lorsqu'ils changent. En cas d'échec (p. ex. tunnel coupé), il réessaie toutes les minutes.
+L'agent bascule une fois les scans et les demandes terminés ; les consoles ouvertes continuent de fonctionner. Si la nouvelle version ne démarre pas ou ne parvient pas à communiquer
+avec le portail, l'agent **revient à la précédente**, et le tableau en indique la raison. Le portail réessaie au bout d'une heure ou lorsque vous cliquez sur **Réessayer**.
+
+- **auto : activé / désactivé** sous la version commute le mode automatique ; s'il est désactivé, le bouton **Mettre à jour** lance l'envoi.
+- « téléchargez un nouveau paquet » signifie que le conteneur de l'agent lui-même a changé. C'est rare, et c'est le seul cas où vous devez intervenir sur sa machine.
+
+## Route vers un équipement (saut)
+
+Les boutons de console (**Hôtes découverts** → adresse, onglet **Console** d'un équipement) indiquent par où passe la connexion : `SSH 22` directement
+depuis le portail, `SSH 22 · nom` via un agent. Le portail **mémorise la dernière route utilisée** et l'affiche en premier, sous la forme d'un bouton foncé.
+
+Le champ **Route** sous les boutons la fixe durablement, p. ex. « toujours via l'agent bureau ». Elle s'applique alors à la console et aux scripts RCE.
+Lorsque plusieurs routes mènent à une adresse et qu'aucune n'a encore été choisie, un script RCE **ne s'exécute pas** et en indique la raison - la même adresse dans deux
+réseaux peut correspondre à un autre équipement.
+
+## La même adresse dans deux réseaux
+
+Chaque agent a un **réseau distinct**. `192.168.1.1` derrière l'agent A et `192.168.1.1` derrière l'agent B sont deux équipements différents : distincts dans la liste des hôtes
+découverts, dans l'inventaire, dans la console et dans les scripts. L'adresse est alors accompagnée du réseau dont elle provient.
+
+Le portail ne les considère comme un seul équipement que si l'adresse MAC ou le numéro de série concordent.
+
+Si un agent se trouve dans le même réseau que le portail ou qu'un autre agent, indiquez-le dans la colonne **Réseau** du tableau : « le même que celui du portail » ou « le même que celui de l'agent X ».
+Sans cela, les hôtes dont l'adresse MAC n'est pas visible figureront deux fois dans la liste. Après la modification, le portail fusionne les entrées ayant les mêmes adresses ;
+si elles appartiennent à des éléments d'inventaire différents, elles restent séparées.
+
+Le scan approfondi est exécuté par le portail, il ne fonctionne donc pas pour les hôtes du réseau d'un agent. La liste des réseaux et des VLAN est commune : la classe `192.168.1.0/24` utilisée
+à deux endroits y constitue une seule entrée.
+
+## Lorsque le tunnel est coupé
+
+L'agent continue de scanner avec la dernière liste d'équipements, et les résultats attendent sur son disque (jusqu'à 200 000 ; au-delà, les plus anciens disparaissent). Lorsque le tunnel est rétabli,
+ils sont transmis au portail avec l'heure à laquelle ils ont été collectés, les graphiques n'ont donc pas de trou. La colonne **En file** indique combien de résultats attendaient lors du dernier contact.
+
+## Sécurité
+
+- Connexion **uniquement par clés**, sans mots de passe. Chaque paquet a ses propres clés, et chaque partie connaît d'avance la clé de l'autre - personne ne peut s'interposer.
+- Télécharger à nouveau un paquet remplace les clés : l'ancien cesse de fonctionner.
+- La clé de l'agent n'ouvre dans le portail qu'un tunnel vers trois adresses de l'API : les résultats, les demandes et les identifiants d'accès de **cet** agent. Elle ne donne ni shell ni accès au portail lui-même.
+- Sur l'agent, le portail peut seulement : envoyer des scripts, demander l'état et ouvrir une connexion vers un équipement des réseaux autorisés.
+- L'agent conserve les mots de passe des équipements à scanner chiffrés en mémoire, pas sur le disque. Un mot de passe saisi dans une console SSH traverse l'agent sous forme chiffrée.
+  En revanche, le portail ne vérifie pas si la clé SSH de l'équipement lui-même a changé. **Telnet n'est pas chiffré** - de l'agent à l'équipement, le mot de passe circule en clair.
+- **Isoler** ferme immédiatement le tunnel, ainsi que les consoles ouvertes. **Supprimer** efface en plus les clés et les identifiants d'accès (les hôtes découverts sont conservés).
+- Les connexions de console figurent dans les **Journaux** (qui, quand, où, via quel agent) et dans le journal de l'agent lui-même.
+
+Quiconque prend le contrôle du portail accède aussi aux réseaux situés derrière les agents. Limitez ce risque avec le champ des réseaux autorisés et un pare-feu entre l'agent et le reste du réseau.
+
+## Paramètres de l'agent (`.env` dans le répertoire de l'agent, puis `./start.sh`)
+
+| Variable | Signification |
+|---|---|
+| `SYSMON_ALLOW_NETS` | réseaux pour la console, p. ex. `192.168.1.0/24,10.0.0.0/8` ; vide = tous |
+| `SCAN_INTERVAL_SECONDS` | intervalle entre les scans, en secondes (900 = 15 minutes) |
+| `SYSMON_SCAN_WORKERS` | nombre d'équipements scannés simultanément (10) |
+| `SYSMON_PORTAL_HOST`, `SYSMON_PORTAL_PORT` | adresse et port du tunnel du portail (mode client) |
+| `SYSMON_SSH_PORT` | port de l'agent (mode serveur) ; avec Docker Desktop, modifiez-le aussi dans `docker-compose.desktop.yml` |
+
+`.env` et le répertoire `config` contiennent des clés - ne les partagez pas. `data` contient la file des résultats.
+
+## Identifiants d'accès
+
+Vous saisissez l'identifiant et le mot de passe des équipements dans **Hôtes découverts par les agents**. Un agent ne reçoit que ses propres entrées.
+
+## Résolution des problèmes
+
+La colonne **Tunnel** indique la raison d'une absence de connexion :
+
+- **l'agent n'est pas connecté** (client) - vérifiez que le conteneur fonctionne et que le port du tunnel du portail est visible depuis son réseau.
+- **rien n'est à l'écoute / aucune réponse** (serveur) - vérifiez l'adresse, le port, le pare-feu et que le conteneur fonctionne.
+- **quelqu'un d'autre que cet agent répond** - une autre machine ou un paquet plus ancien se trouve à cette adresse. Démarrez le dernier paquet téléchargé.
+- **l'agent a refusé la clé du portail** - le portail a de nouvelles clés (p. ex. restauré sans copie du répertoire `tunnel`). Téléchargez à nouveau le paquet.
+- **le conteneur du tunnel ne fonctionne pas** - sur le portail, exécutez `./run.sh` et consultez `docker logs sysmon_tunnel`.

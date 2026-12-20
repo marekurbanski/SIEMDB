@@ -130,7 +130,7 @@ function management_summary(string $type): array
             $protocol = strtolower($m[1]);
         }
         $where = trim((string) $row['url']) !== '' ? (string) $row['url'] : '';
-        $add((int) $row['entity_id'], $protocol, trim(($row['label'] ?: 'Dostęp') . ': ' . strtoupper($protocol) . ($where !== '' ? ' ' . $where : '') . ($row['port'] ? ' port ' . (int) $row['port'] : '') . ($row['login'] ? ', login ' . $row['login'] : '')));
+        $add((int) $row['entity_id'], $protocol, trim(($row['label'] ?: t('Dostęp')) . ': ' . strtoupper($protocol) . ($where !== '' ? ' ' . $where : '') . ($row['port'] ? ' port ' . (int) $row['port'] : '') . ($row['login'] ? ', login ' . $row['login'] : '')));
     }
 
     // Dostępy skanujące: przypięte do elementu, a przy serwerze fizycznym także te od jego wirtualizatorów.
@@ -152,11 +152,11 @@ function management_summary(string $type): array
         }
         $failed = $row['last_status'] === 'error';
         $state = match ($row['last_status']) {
-            'ok', 'warning' => 'ostatnie połączenie udane' . ($row['last_scan_at'] ? ' ' . substr((string) $row['last_scan_at'], 0, 16) : ''),
-            'error' => 'ostatnie połączenie NIEUDANE' . ($row['last_scan_at'] ? ' ' . substr((string) $row['last_scan_at'], 0, 16) : ''),
-            default => 'jeszcze nie sprawdzany',
+            'ok', 'warning' => t('ostatnie połączenie udane') . ($row['last_scan_at'] ? ' ' . substr((string) $row['last_scan_at'], 0, 16) : ''),
+            'error' => t('ostatnie połączenie NIEUDANE') . ($row['last_scan_at'] ? ' ' . substr((string) $row['last_scan_at'], 0, 16) : ''),
+            default => t('jeszcze nie sprawdzany'),
         };
-        $add($id, (string) $row['connection_type'], 'Dostęp skanujący „' . $row['name'] . '”: ' . strtoupper((string) $row['connection_type']) . ' ' . $row['host'] . ':' . (int) $row['port'] . ' – ' . $state . (empty($row['enabled']) ? ' (wyłączony)' : ''), $failed);
+        $add($id, (string) $row['connection_type'], t('Dostęp skanujący „{name}”', ['name' => $row['name']]) . ': ' . strtoupper((string) $row['connection_type']) . ' ' . $row['host'] . ':' . (int) $row['port'] . ' – ' . $state . (empty($row['enabled']) ? ' (' . t('wyłączony') . ')' : ''), $failed);
     }
     return $out;
 }
@@ -165,26 +165,26 @@ function management_summary(string $type): array
 function management_cell_text(?array $summary): string
 {
     if (!$summary || (!$summary['remote'] && !$summary['other'])) {
-        return 'nie';
+        return t('nie');
     }
     if (!$summary['remote']) {
-        return 'nie (tylko ' . implode(', ', $summary['other']) . ')';
+        return t('nie (tylko') . ' ' . implode(', ', $summary['other']) . ')';
     }
-    return 'tak: ' . implode(', ', $summary['remote']) . ($summary['failed'] ? ' (ostatnie połączenie nieudane)' : '');
+    return t('tak') . ': ' . implode(', ', $summary['remote']) . ($summary['failed'] ? ' (' . t('ostatnie połączenie nieudane') . ')' : '');
 }
 
 /** Komórka listy: zielony znak ✓ z protokołami, gdy jest dostęp SSH / API / Telnet; w przeciwnym razie minus. */
 function render_management_cell(?array $summary): string
 {
-    $title = $summary ? implode("\n", $summary['lines']) : 'Brak zapisanego dostępu SSH / API / Telnet';
+    $title = $summary ? implode("\n", $summary['lines']) : t('Brak zapisanego dostępu SSH / API / Telnet');
     if (!$summary || !$summary['remote']) {
-        $extra = $summary && $summary['other'] ? ' <span class="text-muted small">tylko ' . e(implode(', ', $summary['other'])) . '</span>' : '';
-        return '<span class="mgmt-flag mgmt-flag-no" title="' . e($title) . '"><i class="fas fa-minus" aria-hidden="true"></i><span class="sr-only">nie</span></span>' . $extra;
+        $extra = $summary && $summary['other'] ? ' <span class="text-muted small">' . te('tylko') . ' ' . e(implode(', ', $summary['other'])) . '</span>' : '';
+        return '<span class="mgmt-flag mgmt-flag-no" title="' . e($title) . '"><i class="fas fa-minus" aria-hidden="true"></i><span class="sr-only">' . te('nie') . '</span></span>' . $extra;
     }
     // Znak ✓ mówi "dostęp jest zapisany"; nieudane ostatnie połączenie to osobna, mniejsza uwaga obok.
-    return '<span class="mgmt-flag mgmt-flag-yes" title="' . e($title) . '"><i class="fas fa-check" aria-hidden="true"></i><span class="sr-only">tak</span></span> '
-        . '<span class="small">' . e(implode(' · ', $summary['remote'])) . '</span>'
-        . ($summary['failed'] ? ' <span class="mgmt-warn small" title="' . e($title) . '"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i> ostatnie połączenie nieudane</span>' : '');
+    return '<span class="mgmt-flag mgmt-flag-yes" title="' . e($title) . '"><i class="fas fa-check" aria-hidden="true"></i><span class="sr-only">' . te('tak') . '</span></span> '
+         . '<span class="small">' . e(implode(' · ', $summary['remote'])) . '</span>'
+         . ($summary['failed'] ? ' <span class="mgmt-warn small" title="' . e($title) . '"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i> ' . te('ostatnie połączenie nieudane') . '</span>' : '');
 }
 
 /* ====================== Zmiany hurtowe ====================== */
@@ -214,24 +214,24 @@ function bulk_operations(string $type, array $def): array
 {
     $ops = [];
     if (isset($def['fields']['maintainer_contact_id'])) {
-        $ops['maintainer_set'] = 'Osoba odpowiedzialna – ustaw';
-        $ops['maintainer_clear'] = 'Osoba odpowiedzialna – wyczyść';
+        $ops['maintainer_set'] = t('Osoba odpowiedzialna – ustaw');
+        $ops['maintainer_clear'] = t('Osoba odpowiedzialna – wyczyść');
     }
     if (isset(sysmon_all_types()[$type]) && !in_array($type, ['tags', 'tasks'], true)) {
-        $ops['tag_add'] = 'Tagi – dodaj';
-        $ops['tag_remove'] = 'Tagi – zdejmij';
+        $ops['tag_add'] = t('Tagi – dodaj');
+        $ops['tag_remove'] = t('Tagi – zdejmij');
     }
     if (isset(sysmon_all_types()[$type]) && !in_array($type, ['tags', 'tasks', 'sim_cards', 'projects', 'documents'], true)) {
-        $ops['project_set'] = 'Projekt – zmień (zastąp dotychczasowy)';
-        $ops['project_add'] = 'Projekt – dopisz kolejny';
-        $ops['project_remove'] = 'Projekt – usuń przypisanie';
+        $ops['project_set'] = t('Projekt – zmień (zastąp dotychczasowy)');
+        $ops['project_add'] = t('Projekt – dopisz kolejny');
+        $ops['project_remove'] = t('Projekt – usuń przypisanie');
     }
     if (isset(sysmon_all_types()[$type]) && !in_array($type, ['tags', 'tasks', 'sim_cards', 'documents'], true)) {
-        $ops['contact_add'] = 'Osoba kontaktowa – dopisz';
-        $ops['contact_remove'] = 'Osoba kontaktowa – usuń przypisanie';
+        $ops['contact_add'] = t('Osoba kontaktowa – dopisz');
+        $ops['contact_remove'] = t('Osoba kontaktowa – usuń przypisanie');
     }
     if (bulk_fields($def)) {
-        $ops['field_set'] = 'Ustaw wartość pola';
+        $ops['field_set'] = t('Ustaw wartość pola');
     }
     return $ops;
 }
@@ -241,7 +241,7 @@ function bulk_field_input(string $field, array $meta): string
     $name = 'value[' . $field . ']';
     $kind = $meta['type'] ?? 'text';
     if ($kind === 'select' || $kind === 'select_static') {
-        $html = '<select class="form-control" name="' . e($name) . '"><option value="">- wybierz -</option>';
+        $html = '<select class="form-control" name="' . e($name) . '"><option value="">- ' . te('wybierz') . ' -</option>';
         if ($kind === 'select') {
             foreach (option_rows($meta['ref'], $meta['label_field'] ?? 'name') as $option) {
                 $html .= '<option value="' . (int) $option['id'] . '">' . e((string) $option['label']) . '</option>';
@@ -286,13 +286,13 @@ function render_bulk_modal(string $type, array $def): string
                 <input type="hidden" name="type" value="<?= e($type) ?>">
                 <input type="hidden" name="ids" value="">
                 <div class="modal-header">
-                    <h5 class="modal-title" id="bulk-modal-title"><i class="fas fa-layer-group mr-2"></i>Zmiany hurtowe: <?= e($def['title']) ?></h5>
-                    <button type="button" class="close" data-dismiss="modal" aria-label="Zamknij"><span aria-hidden="true">&times;</span></button>
+                    <h5 class="modal-title" id="bulk-modal-title"><i class="fas fa-layer-group mr-2"></i><?= te('Zmiany hurtowe:') ?> <?= e($def['title']) ?></h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="<?= te('Zamknij') ?>"><span aria-hidden="true">&times;</span></button>
                 </div>
                 <div class="modal-body">
-                    <p class="mb-3">Zaznaczone wiersze: <strong class="js-bulk-count">0</strong>. Zmiana obejmie tylko te, do których masz prawo edycji.</p>
+                    <p class="mb-3"><?= te('Zaznaczone wiersze:') ?> <strong class="js-bulk-count">0</strong>. <?= te('Zmiana obejmie tylko te, do których masz prawo edycji.') ?></p>
                     <div class="form-group">
-                        <label for="bulk-op">Co zmienić</label>
+                        <label for="bulk-op"><?= te('Co zmienić') ?></label>
                         <select class="form-control" id="bulk-op" name="op" required>
                             <?php foreach ($ops as $code => $label): ?><option value="<?= e($code) ?>"><?= e($label) ?></option><?php endforeach; ?>
                         </select>
@@ -301,39 +301,39 @@ function render_bulk_modal(string $type, array $def): string
                     <?php if (isset($ops['maintainer_set'])): ?>
                         <div class="bulk-section" data-bulk-ops="maintainer_set">
                             <div class="form-group">
-                                <label>Osoba odpowiedzialna za utrzymanie</label>
-                                <?= $select('maintainer_id', $named('contacts'), '- wybierz osobę -') ?>
-                                <small class="form-text text-muted">Zastąpi dotychczasową osobę w zaznaczonych wierszach. Nowe osoby dodaje się w „Osoby kontaktowe”.</small>
+                                <label><?= te('Osoba odpowiedzialna za utrzymanie') ?></label>
+                                <?= $select('maintainer_id', $named('contacts'), '- ' . t('wybierz osobę') . ' -') ?>
+                                <small class="form-text text-muted"><?= te('Zastąpi dotychczasową osobę w zaznaczonych wierszach. Nowe osoby dodaje się w „Osoby kontaktowe”.') ?></small>
                             </div>
                         </div>
                         <div class="bulk-section" data-bulk-ops="maintainer_clear">
-                            <p class="text-muted mb-0">Zaznaczone wiersze zostaną bez osoby odpowiedzialnej.</p>
+                            <p class="text-muted mb-0"><?= te('Zaznaczone wiersze zostaną bez osoby odpowiedzialnej.') ?></p>
                         </div>
                     <?php endif; ?>
                     <?php if (isset($ops['tag_add'])): ?>
                         <div class="bulk-section" data-bulk-ops="tag_add tag_remove">
-                            <label>Tagi</label>
+                            <label><?= te('Tagi') ?></label>
                             <div class="bulk-tags">
                                 <?php foreach (tags_assignable() as $tag): ?>
                                     <label class="bulk-tag"><input type="checkbox" name="tag_ids[]" value="<?= (int) $tag['id'] ?>"> <span class="badge badge-<?= e(isset(tag_colors()[$tag['color'] ?? '']) ? $tag['color'] : 'secondary') ?> font-weight-normal"><i class="fas fa-tag mr-1"></i><?= e($tag['name']) ?></span></label>
                                 <?php endforeach; ?>
-                                <?php if (!tags_assignable()): ?><span class="text-muted">Brak tagów do przypinania – zdefiniuj je w „Słowniki → Tagi”.</span><?php endif; ?>
+                                <?php if (!tags_assignable()): ?><span class="text-muted"><?= te('Brak tagów do przypinania – zdefiniuj je w „Ustawienia → Słowniki → Tagi”.') ?></span><?php endif; ?>
                             </div>
                         </div>
                         <div class="bulk-section" data-bulk-ops="project_set project_add project_remove">
-                            <div class="form-group"><label><span class="bulk-only" data-bulk-ops="project_set">Nowy projekt</span><span class="bulk-only" data-bulk-ops="project_add project_remove">Projekt</span></label><?= $select('project_id', $projects, '- wybierz projekt -') ?></div>
+                            <div class="form-group"><label><span class="bulk-only" data-bulk-ops="project_set"><?= te('Nowy projekt') ?></span><span class="bulk-only" data-bulk-ops="project_add project_remove"><?= te('Projekt') ?></span></label><?= $select('project_id', $projects, '- ' . t('wybierz projekt') . ' -') ?></div>
                             <div class="form-group bulk-only" data-bulk-ops="project_set">
-                                <label>Co zastąpić</label>
-                                <?= $select('project_from', $projects, 'wszystkie dotychczasowe projekty elementu') ?>
-                                <small class="form-text text-muted">Wybierz konkretny projekt, żeby zamienić tylko jego (elementy bez tego projektu zostaną bez zmian).</small>
+                                <label><?= te('Co zastąpić') ?></label>
+                                <?= $select('project_from', $projects, t('wszystkie dotychczasowe projekty elementu')) ?>
+                                <small class="form-text text-muted"><?= te('Wybierz konkretny projekt, żeby zamienić tylko jego (elementy bez tego projektu zostaną bez zmian).') ?></small>
                             </div>
-                            <div class="form-group bulk-only" data-bulk-ops="project_add project_set"><label>Rola / uwagi (opcjonalnie)</label><input class="form-control" type="text" name="project_notes" maxlength="255"></div>
+                            <div class="form-group bulk-only" data-bulk-ops="project_add project_set"><label><?= te('Rola / uwagi (opcjonalnie)') ?></label><input class="form-control" type="text" name="project_notes" maxlength="255"></div>
                         </div>
                         <div class="bulk-section" data-bulk-ops="contact_add contact_remove">
-                            <div class="form-group"><label>Osoba kontaktowa</label><?= $select('contact_id', $named('contacts'), '- wybierz osobę -') ?></div>
+                            <div class="form-group"><label><?= te('Osoba kontaktowa') ?></label><?= $select('contact_id', $named('contacts'), '- ' . t('wybierz osobę') . ' -') ?></div>
                             <div class="form-group bulk-only" data-bulk-ops="contact_add">
-                                <label>Rola</label>
-                                <input class="form-control" type="text" name="contact_role" list="bulk-contact-roles" maxlength="120" placeholder="np. Administrator techniczny">
+                                <label><?= te('Rola') ?></label>
+                                <input class="form-control" type="text" name="contact_role" list="bulk-contact-roles" maxlength="120" placeholder="<?= te('np. Administrator techniczny') ?>">
                                 <datalist id="bulk-contact-roles"><?php foreach (contact_roles() as $role): ?><option value="<?= e($role) ?>"><?php endforeach; ?></datalist>
                             </div>
                         </div>
@@ -341,25 +341,25 @@ function render_bulk_modal(string $type, array $def): string
                     <?php if (isset($ops['field_set'])): ?>
                         <div class="bulk-section" data-bulk-ops="field_set">
                             <div class="form-group">
-                                <label for="bulk-field">Pole</label>
+                                <label for="bulk-field"><?= te('Pole') ?></label>
                                 <select class="form-control" id="bulk-field" name="field">
                                     <?php foreach ($fields as $field => $meta): ?><option value="<?= e($field) ?>"><?= e($meta['label']) ?></option><?php endforeach; ?>
                                 </select>
                             </div>
                             <?php foreach ($fields as $field => $meta): ?>
-                                <div class="form-group bulk-field-value" data-bulk-field="<?= e($field) ?>"><label>Nowa wartość</label><?= bulk_field_input($field, $meta) ?></div>
+                                <div class="form-group bulk-field-value" data-bulk-field="<?= e($field) ?>"><label><?= te('Nowa wartość') ?></label><?= bulk_field_input($field, $meta) ?></div>
                             <?php endforeach; ?>
                             <div class="custom-control custom-checkbox">
                                 <input type="checkbox" class="custom-control-input" id="bulk-clear" name="clear" value="1">
-                                <label class="custom-control-label" for="bulk-clear">Wyczyść to pole w zaznaczonych wierszach (zamiast wpisywać wartość)</label>
+                                <label class="custom-control-label" for="bulk-clear"><?= te('Wyczyść to pole w zaznaczonych wierszach (zamiast wpisywać wartość)') ?></label>
                             </div>
-                            <p class="text-muted small mt-2 mb-0">Pola uzupełniane przez skany (np. system operacyjny, liczba CPU) zostaną nadpisane przy następnym skanie.</p>
+                            <p class="text-muted small mt-2 mb-0"><?= te('Pola uzupełniane przez skany (np. system operacyjny, liczba CPU) zostaną nadpisane przy następnym skanie.') ?></p>
                         </div>
                     <?php endif; ?>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-default" data-dismiss="modal">Anuluj</button>
-                    <button type="submit" class="btn btn-primary"><i class="fas fa-check mr-1"></i>Zastosuj do zaznaczonych</button>
+                    <button type="button" class="btn btn-default" data-dismiss="modal"><?= te('Anuluj') ?></button>
+                    <button type="submit" class="btn btn-primary"><i class="fas fa-check mr-1"></i><?= te('Zastosuj do zaznaczonych') ?></button>
                 </div>
             </form>
         </div>
@@ -375,20 +375,20 @@ function bulk_field_value(array $meta, string $raw): array
     $kind = $meta['type'] ?? 'text';
     if ($kind === 'select') {
         $ids = array_column(option_rows($meta['ref'], $meta['label_field'] ?? 'name'), 'id');
-        return in_array((int) $raw, array_map('intval', $ids), true) ? [(int) $raw, null] : [null, 'Wybrana pozycja nie istnieje.'];
+        return in_array((int) $raw, array_map('intval', $ids), true) ? [(int) $raw, null] : [null, t('Wybrana pozycja nie istnieje.')];
     }
     if ($kind === 'select_static') {
-        return array_key_exists($raw, $meta['options']) ? [$raw, null] : [null, 'Niedozwolona wartość.'];
+        return array_key_exists($raw, $meta['options']) ? [$raw, null] : [null, t('Niedozwolona wartość.')];
     }
     if ($kind === 'number') {
-        return is_numeric($raw) ? [$raw, null] : [null, 'To pole wymaga liczby.'];
+        return is_numeric($raw) ? [$raw, null] : [null, t('To pole wymaga liczby.')];
     }
     if ($kind === 'date') {
         $date = DateTime::createFromFormat('Y-m-d', $raw);
-        return $date && $date->format('Y-m-d') === $raw ? [$raw, null] : [null, 'Data musi mieć postać RRRR-MM-DD.'];
+        return $date && $date->format('Y-m-d') === $raw ? [$raw, null] : [null, t('Data musi mieć postać RRRR-MM-DD.')];
     }
     if ($kind === 'email') {
-        return filter_var($raw, FILTER_VALIDATE_EMAIL) ? [$raw, null] : [null, 'Niepoprawny adres e-mail.'];
+        return filter_var($raw, FILTER_VALIDATE_EMAIL) ? [$raw, null] : [null, t('Niepoprawny adres e-mail.')];
     }
     return [mb_substr($raw, 0, $kind === 'textarea' ? 5000 : 255), null];
 }
@@ -439,14 +439,14 @@ function bulk_apply(string $type, array $ids, string $op, array $post): array
     $def = entity_definition($type);
     $result = ['changed' => 0, 'skipped' => 0, 'unchanged' => 0, 'error' => null, 'what' => ''];
     if (!$def || !isset(bulk_operations($type, $def)[$op])) {
-        return ['error' => 'Ta operacja nie jest dostępna dla tej listy.'] + $result;
+        return ['error' => t('Ta operacja nie jest dostępna dla tej listy.')] + $result;
     }
     $ids = array_values(array_unique(array_filter(array_map('intval', $ids), fn ($id) => $id > 0)));
     if (!$ids) {
-        return ['error' => 'Nie zaznaczono żadnego wiersza.'] + $result;
+        return ['error' => t('Nie zaznaczono żadnego wiersza.')] + $result;
     }
     if (count($ids) > 2000) {
-        return ['error' => 'Za dużo wierszy naraz (limit 2000).'] + $result;
+        return ['error' => t('Za dużo wierszy naraz (limit 2000).')] + $result;
     }
     $pdo = db();
     $table = preg_replace('/[^a-z0-9_]/i', '', (string) $def['table']);
@@ -458,10 +458,10 @@ function bulk_apply(string $type, array $ids, string $op, array $post): array
         case 'tag_remove':
             $tagIds = array_values(array_intersect(array_map('intval', (array) ($post['tag_ids'] ?? [])), array_keys(tags_assignable())));
             if (!$tagIds) {
-                return ['error' => 'Wybierz przynajmniej jeden tag.'] + $result;
+                return ['error' => t('Wybierz przynajmniej jeden tag.')] + $result;
             }
             $names = array_map(fn ($tagId) => tags_all()[$tagId]['name'], $tagIds);
-            $result['what'] = ($op === 'tag_add' ? 'dodano tagi: ' : 'zdjęto tagi: ') . implode(', ', $names);
+            $result['what'] = ($op === 'tag_add' ? t('dodano tagi') . ': ' : t('zdjęto tagi') . ': ') . implode(', ', $names);
             $apply = function (int $id) use ($type, $tagIds, $op): void {
                 foreach ($tagIds as $tagId) {
                     $op === 'tag_add' ? tag_assign($type, $id, $tagId) : tag_unassign($type, $id, $tagId);
@@ -474,21 +474,21 @@ function bulk_apply(string $type, array $ids, string $op, array $post): array
         case 'project_remove':
             $projectId = (int) ($post['project_id'] ?? 0);
             if ($projectId <= 0 || !user_can('view', 'projects', $projectId) || row_label($projectId, 'projects') === '') {
-                return ['error' => 'Wybierz projekt.'] + $result;
+                return ['error' => t('Wybierz projekt.')] + $result;
             }
             $notes = trim((string) ($post['project_notes'] ?? '')) ?: null;
             if ($op === 'project_set') {
                 $from = (int) ($post['project_from'] ?? 0) ?: null;
                 if ($from !== null && ($from === $projectId || !user_can('view', 'projects', $from) || row_label($from, 'projects') === '')) {
-                    return ['error' => 'Projekt do zastąpienia musi być inny niż nowy.'] + $result;
+                    return ['error' => t('Projekt do zastąpienia musi być inny niż nowy.')] + $result;
                 }
                 $name = row_label($projectId, 'projects', 'name', false);
-                $result['what'] = $from !== null ? 'projekt „' . row_label($from, 'projects', 'name', false) . '” zamieniono na „' . $name . '”' : 'projekt zmieniono na „' . $name . '” (zastępując dotychczasowe)';
+                $result['what'] = $from !== null ? t('projekt „{from}” zamieniono na „{name}”', ['from' => row_label($from, 'projects', 'name', false), 'name' => $name]) : t('projekt zmieniono na „{name}” (zastępując dotychczasowe)', ['name' => $name]);
                 $link = ['table' => 'project_links', 'fk' => 'project_id', 'cols' => ['entity_type', 'entity_id'], 'extra' => 'notes', 'typed' => true];
                 $apply = fn (int $id) => bulk_replace_link($pdo, $link, $type, $id, $projectId, $from, $notes, fn (int $old) => user_can('view', 'projects', $old));
                 break;
             }
-            $result['what'] = ($op === 'project_add' ? 'dopisano do projektu: ' : 'usunięto z projektu: ') . row_label($projectId, 'projects', 'name', false);
+            $result['what'] = ($op === 'project_add' ? t('dopisano do projektu') . ': ' : t('usunięto z projektu') . ': ') . row_label($projectId, 'projects', 'name', false);
             $insert = $pdo->prepare('INSERT INTO project_links (project_id, entity_type, entity_id, notes) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE notes = COALESCE(VALUES(notes), notes)');
             $delete = $pdo->prepare('DELETE FROM project_links WHERE project_id = ? AND entity_type = ? AND entity_id = ?');
             $apply = fn (int $id) => $op === 'project_add' ? $insert->execute([$projectId, $type, $id, $notes]) : $delete->execute([$projectId, $type, $id]);
@@ -498,9 +498,9 @@ function bulk_apply(string $type, array $ids, string $op, array $post): array
         case 'maintainer_clear':
             $maintainerId = $op === 'maintainer_set' ? (int) ($post['maintainer_id'] ?? 0) : null;
             if ($op === 'maintainer_set' && ($maintainerId <= 0 || row_label($maintainerId, 'contacts') === '')) {
-                return ['error' => 'Wybierz osobę odpowiedzialną.'] + $result;
+                return ['error' => t('Wybierz osobę odpowiedzialną.')] + $result;
             }
-            $result['what'] = $op === 'maintainer_set' ? 'osoba odpowiedzialna: ' . row_label($maintainerId, 'contacts', 'name', false) : 'usunięto osobę odpowiedzialną';
+            $result['what'] = $op === 'maintainer_set' ? t('osoba odpowiedzialna') . ': ' . row_label($maintainerId, 'contacts', 'name', false) : t('usunięto osobę odpowiedzialną');
             $setMaintainer = $pdo->prepare("UPDATE {$table} SET maintainer_contact_id = ? WHERE id = ?");
             $apply = function (int $id) use ($setMaintainer, $maintainerId): void {
                 $setMaintainer->execute([$maintainerId, $id]);
@@ -511,10 +511,10 @@ function bulk_apply(string $type, array $ids, string $op, array $post): array
         case 'contact_remove':
             $contactId = (int) ($post['contact_id'] ?? 0);
             if ($contactId <= 0 || row_label($contactId, 'contacts') === '') {
-                return ['error' => 'Wybierz osobę kontaktową.'] + $result;
+                return ['error' => t('Wybierz osobę kontaktową.')] + $result;
             }
             $role = mb_substr(trim((string) ($post['contact_role'] ?? '')), 0, 120) ?: null;
-            $result['what'] = ($op === 'contact_add' ? 'dopisano osobę: ' : 'usunięto osobę: ') . row_label($contactId, 'contacts', 'name', false) . ($op === 'contact_add' && $role ? ' (' . $role . ')' : '');
+            $result['what'] = ($op === 'contact_add' ? t('dopisano osobę') . ': ' : t('usunięto osobę') . ': ') . row_label($contactId, 'contacts', 'name', false) . ($op === 'contact_add' && $role ? ' (' . $role . ')' : '');
             $exists = $pdo->prepare('SELECT id FROM contact_links WHERE contact_id = ? AND entity_type = ? AND entity_id = ? AND (role <=> ?) LIMIT 1');
             $insert = $pdo->prepare('INSERT INTO contact_links (contact_id, entity_type, entity_id, role) VALUES (?, ?, ?, ?)');
             $delete = $pdo->prepare('DELETE FROM contact_links WHERE contact_id = ? AND entity_type = ? AND entity_id = ?');
@@ -534,19 +534,19 @@ function bulk_apply(string $type, array $ids, string $op, array $post): array
             $field = (string) ($post['field'] ?? '');
             $fields = bulk_fields($def);
             if (!isset($fields[$field])) {
-                return ['error' => 'Tego pola nie można ustawiać hurtem.'] + $result;
+                return ['error' => t('Tego pola nie można ustawiać hurtem.')] + $result;
             }
             $meta = $fields[$field];
             $raw = trim((string) (($post['value'] ?? [])[$field] ?? ''));
             if (!empty($post['clear'])) {
                 if (!empty($meta['required'])) {
-                    return ['error' => 'Pole „' . $meta['label'] . '” jest wymagane – nie można go wyczyścić.'] + $result;
+                    return ['error' => t('Pole „{label}” jest wymagane – nie można go wyczyścić.', ['label' => $meta['label']])] + $result;
                 }
                 $value = null;
-                $result['what'] = 'wyczyszczono pole „' . $meta['label'] . '”';
+                $result['what'] = t('wyczyszczono pole „{label}”', ['label' => $meta['label']]);
             } else {
                 if ($raw === '') {
-                    return ['error' => 'Podaj nową wartość albo zaznacz „Wyczyść to pole”.'] + $result;
+                    return ['error' => t('Podaj nową wartość albo zaznacz „Wyczyść to pole”.')] + $result;
                 }
                 [$value, $error] = bulk_field_value($meta, $raw);
                 if ($error !== null) {
@@ -557,7 +557,7 @@ function bulk_apply(string $type, array $ids, string $op, array $post): array
                     'select_static' => (string) $meta['options'][$value],
                     default => mb_strimwidth((string) $value, 0, 60, '…'),
                 };
-                $result['what'] = 'pole „' . $meta['label'] . '” = ' . $shown;
+                $result['what'] = t('pole „{label}” =', ['label' => $meta['label']]) . ' ' . $shown;
             }
             $column = preg_replace('/[^a-z0-9_]/i', '', $field);
             $update = $pdo->prepare("UPDATE {$table} SET {$column} = ? WHERE id = ?");
@@ -583,7 +583,7 @@ function bulk_apply(string $type, array $ids, string $op, array $post): array
         $pdo->commit();
     } catch (Throwable $e) {
         $pdo->rollBack();
-        return ['changed' => 0, 'skipped' => 0, 'unchanged' => 0, 'error' => 'Zmiana nie została zapisana: ' . $e->getMessage(), 'what' => $result['what']];
+        return ['changed' => 0, 'skipped' => 0, 'unchanged' => 0, 'error' => t('Zmiana nie została zapisana') . ': ' . td($e->getMessage()), 'what' => $result['what']];
     }
     return $result;
 }

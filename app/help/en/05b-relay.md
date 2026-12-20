@@ -1,0 +1,116 @@
+# Relay agent
+
+<!-- grupa: Agents | opis: An agent in Docker in another network: an SSH tunnel to the portal, scans, jobs and a console to the devices behind it. Two modes: server and client. -->
+
+A relay agent is a Docker container that you set up in a network the portal cannot see. It keeps a **permanent SSH tunnel** to the portal and:
+
+- **scans** its own network and devices, and sends the results to the portal over the API through this tunnel,
+- is a **hop**: an SSH/Telnet console from the portal goes through the tunnel to the agent, and from it to the device.
+
+Agents do not talk to each other - each one is connected only to the portal.
+
+## Two modes
+
+| Mode | Who sets up the tunnel | What to open in the firewall |
+|---|---|---|
+| **Server** | the portal connects to the agent | the agent port (you choose it when downloading, e.g. 443 or 9443) |
+| **Client** | the agent connects to the portal | the portal tunnel port (`SYSMON_TUNNEL_PORT` in the portal's `.env`, 2222 by default) |
+
+The portal tunnel port is separate from the port of the web page. Once the tunnel is up, both modes work the same way.
+The chosen port carries the SSH protocol, also when it is 443 - a firewall that inspects the content of traffic may block it.
+
+## Downloading and starting
+
+1. **Settings → Agents → Relay agent → Download agent**: name, mode and address. In server mode you can enter the agent address later in the table, as `IP:port`.
+   In client mode enter the portal address **as seen from the agent's network**.
+2. Optionally enter the **networks for which the console may be opened through the agent**. An empty field = all that the agent sees.
+3. Unpack the ZIP on a machine with Docker and run:
+
+```bash
+./start.sh     # builds the image and starts the agent (the first time takes a few minutes)
+./stop.sh      # stops it
+```
+
+On Windows: `start.bat` and `stop.bat`. Logs: `docker logs -f sysmon-relay-NAME`.
+
+On Linux the agent works in the host network and sees MAC addresses. Docker Desktop (Windows, macOS) does not provide such a network: device scans
+and the console work, but neighbor discovery sees only Docker's internal network.
+
+**Do you have an agent from before version 2.0?** In the table it has the note “old agent – download a new package”. Stop it (`./stop.sh` in its old
+directory), download a package for the same name and start it in a new directory. Credentials and discovered hosts stay in the portal.
+
+## Updates
+
+The portal remembers which scripts each agent has and **sends new ones by itself** when they change. If that fails (e.g. the tunnel is down), it tries again every minute.
+The agent switches over after finishing scans and jobs; open consoles keep working. If the new version does not start or cannot communicate
+with the portal, the agent **goes back to the previous one**, and the table shows the reason. The portal tries again after an hour or when you click **Try again**.
+
+- **auto: on / off** under the version switches the automatic mode; when it is off, the **Update** button starts sending.
+- “download a new package” means that the agent container itself has changed. This is rare, and only then do you need to do something on its machine.
+
+## Route to a device (hop)
+
+The console buttons (**Discovered hosts** → address, the **Console** tab of a device) say which way the connection goes: `SSH 22` directly
+from the portal, `SSH 22 · name` through an agent. The portal **remembers the last route used** and shows it first, as a dark button.
+
+The **Route** field under the buttons sets it permanently, e.g. “always through the agent office”. It then applies to the console and to RCE scripts.
+When several routes lead to an address and none has been chosen yet, an RCE script **does not run** and says why - the same address in two
+networks may be a different device.
+
+## The same address in two networks
+
+Every agent has a **separate network**. `192.168.1.1` behind agent A and `192.168.1.1` behind agent B are two different devices: separate in the list of discovered
+hosts, in the inventory, in the console and in scripts. The address then shows which network it is from.
+
+The portal treats them as one device only when the MAC address or serial number matches.
+
+If an agent is in the same network as the portal or another agent, set this in the table in the **Network** column: “same as of the portal” or “same as of agent X”.
+Without this, hosts whose MAC address is not visible will be on the list twice. After the change the portal merges entries with the same addresses;
+when they belong to different inventory items, they stay separate.
+
+The deep scan is run by the portal, so it does not work for hosts in an agent's network. The list of networks and VLANs is shared: the class `192.168.1.0/24` used
+in two places is a single entry there.
+
+## When the tunnel breaks
+
+The agent keeps scanning with the last list of devices, and the results wait on its disk (up to 200,000; then the oldest ones disappear). When the tunnel is back,
+they go to the portal with the time they were collected, so the charts have no gap. The **In queue** column shows how many results were waiting at the last contact.
+
+## Security
+
+- Login **with keys only**, no passwords. Every package has its own keys, and both sides know the other's key in advance - nobody can step in between.
+- Downloading a package again replaces the keys: the old one stops working.
+- The agent key opens in the portal only a tunnel to three API addresses: results, jobs and the credentials of **this** agent. It gives no shell and no access to the panel.
+- On the agent the portal can only: send scripts, ask about the state and open a connection to a device in the allowed networks.
+- The agent keeps device passwords for scans encrypted in memory, not on disk. A password typed in an SSH console passes through the agent encrypted.
+  However, the portal does not check whether the SSH key of the device itself has changed. **Telnet is not encrypted** - from the agent to the device the password goes in clear text.
+- **Cut off** closes the tunnel at once, together with open consoles. **Delete** also removes the keys and credentials (discovered hosts stay).
+- Console connections are in the **Logs** (who, when, where, through which agent) and in the log of the agent itself.
+
+Whoever takes over the portal also gets to the networks behind the agents. Limit this with the allowed networks field and with a firewall between the agent and the rest of the network.
+
+## Agent settings (`.env` in the agent directory, then `./start.sh`)
+
+| Variable | Meaning |
+|---|---|
+| `SYSMON_ALLOW_NETS` | networks for the console, e.g. `192.168.1.0/24,10.0.0.0/8`; empty = all |
+| `SCAN_INTERVAL_SECONDS` | how often to scan, in seconds (900 = 15 minutes) |
+| `SYSMON_SCAN_WORKERS` | how many devices to scan at once (10) |
+| `SYSMON_PORTAL_HOST`, `SYSMON_PORTAL_PORT` | address and tunnel port of the portal (client mode) |
+| `SYSMON_SSH_PORT` | agent port (server mode); in Docker Desktop also change it in `docker-compose.desktop.yml` |
+
+`.env` and the `config` directory contain keys - do not share them. `data` holds the queue of results.
+
+## Credentials
+
+You enter the login and password for devices in **Hosts discovered by agents**. An agent gets only its own entries.
+
+## Troubleshooting
+
+The **Tunnel** column gives the reason for a missing connection:
+
+- **the agent is not connected** (client) - check that the container is running and that the portal tunnel port is visible from its network.
+- **nothing is listening / no response** (server) - check the address, the port, the firewall and that the container is running.
+- **someone other than this agent responds** - there is another machine or an older package at this address. Start the one downloaded last.
+- **the agent rejected the portal key** - the portal has new keys (e.g. restored without a copy of the `tunnel` directory). Download the package again.
+- **the tunnel container is not running** - on the portal run `./run.sh` and look into `docker logs sysmon_tunnel`.

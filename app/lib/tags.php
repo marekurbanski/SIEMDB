@@ -32,7 +32,7 @@ function migrate_tags(PDO $pdo): void
 
 function tag_colors(): array
 {
-    return ['secondary' => 'Szary', 'primary' => 'Niebieski', 'info' => 'Turkusowy', 'success' => 'Zielony', 'warning' => 'Żółty', 'danger' => 'Czerwony', 'dark' => 'Ciemny'];
+    return ['secondary' => t('Szary'), 'primary' => t('Niebieski'), 'info' => t('Turkusowy'), 'success' => t('Zielony'), 'warning' => t('Żółty'), 'danger' => t('Czerwony'), 'dark' => t('Ciemny')];
 }
 
 function tags_all(bool $refresh = false): array
@@ -113,23 +113,23 @@ function render_tags_editor(string $type, int $id, bool $canEdit): string
     ob_start();
     ?>
     <div class="tags-editor mb-3" id="entity-tags">
-        <span class="text-muted small mr-2"><i class="fas fa-tags mr-1"></i>Tagi:</span>
+        <span class="text-muted small mr-2"><i class="fas fa-tags mr-1"></i><?= te('Tagi:') ?></span>
         <?php foreach ($assigned as $tagId): ?>
             <?php if (!isset($all[$tagId])) { continue; } ?>
-            <span class="tag-chip"><?= tag_badge($all[$tagId]) ?><?php if (isset($assignable[$tagId])): ?><a class="tag-remove" href="index.php?page=entity&type=<?= e($type) ?>&action=tag_remove&id=<?= (int) $id ?>&tag_id=<?= (int) $tagId ?>" title="Usuń tag z elementu">&times;</a><?php endif; ?></span>
+            <span class="tag-chip"><?= tag_badge($all[$tagId]) ?><?php if (isset($assignable[$tagId])): ?><a class="tag-remove" href="index.php?page=entity&type=<?= e($type) ?>&action=tag_remove&id=<?= (int) $id ?>&tag_id=<?= (int) $tagId ?>" title="<?= te('Usuń tag z elementu') ?>">&times;</a><?php endif; ?></span>
         <?php endforeach; ?>
-        <?php if (!$assigned): ?><span class="text-muted small mr-2">brak</span><?php endif; ?>
+        <?php if (!$assigned): ?><span class="text-muted small mr-2"><?= te('brak') ?></span><?php endif; ?>
         <?php $free = array_diff_key($assignable, array_flip($assigned)); ?>
         <?php if ($free): ?>
             <form method="post" action="index.php?page=entity&type=<?= e($type) ?>&action=tag_add&id=<?= (int) $id ?>" class="d-inline-flex align-items-center ml-1">
                 <select class="form-control form-control-sm" name="tag_id" required style="width: auto">
-                    <option value="">+ dodaj tag</option>
+                    <option value=""><?= te('+ dodaj tag') ?></option>
                     <?php foreach ($free as $tag): ?><option value="<?= (int) $tag['id'] ?>"><?= e($tag['name']) ?></option><?php endforeach; ?>
                 </select>
-                <button class="btn btn-sm btn-default ml-1">Dodaj</button>
+                <button class="btn btn-sm btn-default ml-1"><?= te('Dodaj') ?></button>
             </form>
         <?php endif; ?>
-        <?php if ($canEdit && !$all): ?><a class="small ml-2" href="index.php?page=entity&type=tags&action=new">zdefiniuj pierwszy tag w Słownikach</a><?php endif; ?>
+        <?php if ($canEdit && !$all): ?><a class="small ml-2" href="index.php?page=entity&type=tags&action=new"><?= te('zdefiniuj pierwszy tag w Słownikach') ?></a><?php endif; ?>
     </div>
     <?php
     return (string) ob_get_clean();
@@ -146,12 +146,12 @@ function render_tag_elements(int $tagId): string
     ?>
     <div class="table-responsive">
         <table class="table table-sm table-hover mb-0 sysmon-data-table" data-page-size="50">
-            <thead><tr><th>Element</th><th>Rodzaj</th></tr></thead>
+            <thead><tr><th><?= te('Element') ?></th><th><?= te('Rodzaj') ?></th></tr></thead>
             <tbody>
             <?php foreach ($rows as $row): ?>
                 <tr><td><?= entity_link($row['entity_type'], (int) $row['entity_id']) ?></td><td><?= e($types[$row['entity_type']][1] ?? $row['entity_type']) ?></td></tr>
             <?php endforeach; ?>
-            <?php if (!$rows): ?><tr><td colspan="2" class="text-muted">Żaden element nie ma jeszcze tego tagu. Tag przypina się na górze zakładki „Dane” dowolnego elementu.</td></tr><?php endif; ?>
+            <?php if (!$rows): ?><tr><td colspan="2" class="text-muted"><?= te('Żaden element nie ma jeszcze tego tagu. Tag przypina się na górze zakładki „Dane” dowolnego elementu.') ?></td></tr><?php endif; ?>
             </tbody>
         </table>
     </div>

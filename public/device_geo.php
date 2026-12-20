@@ -15,35 +15,35 @@ function geo_api_out(int $code, array $data): void
 }
 
 if (!current_user()) {
-    geo_api_out(401, ['ok' => false, 'error' => 'Zaloguj się.']);
+    geo_api_out(401, ['ok' => false, 'error' => t('Zaloguj się.')]);
 }
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
-    geo_api_out(405, ['ok' => false, 'error' => 'Dozwolone tylko POST.']);
+    geo_api_out(405, ['ok' => false, 'error' => t('Dozwolone tylko POST.')]);
 }
 $csrf = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? ($_POST['csrf'] ?? null);
 if (!sysmon_csrf_ok($csrf)) {
-    geo_api_out(403, ['ok' => false, 'error' => 'Formularz wygasł - odśwież stronę.']);
+    geo_api_out(403, ['ok' => false, 'error' => t('Formularz wygasł - odśwież stronę.')]);
 }
 if (!user_has('manage_inventory')) {
-    geo_api_out(403, ['ok' => false, 'error' => 'Brak uprawnienia do edycji ewidencji.']);
+    geo_api_out(403, ['ok' => false, 'error' => t('Brak uprawnienia do edycji ewidencji.')]);
 }
 
 $type = (string) ($_POST['type'] ?? '');
 $id = (int) ($_POST['id'] ?? 0);
 if (!in_array($type, GEO_TYPES, true) || $id <= 0) {
-    geo_api_out(400, ['ok' => false, 'error' => 'Nieprawidłowy element.']);
+    geo_api_out(400, ['ok' => false, 'error' => t('Nieprawidłowy element.')]);
 }
 if (!in_array($type, GEO_EDITABLE_TYPES, true)) {
-    geo_api_out(400, ['ok' => false, 'error' => 'Położenie maszyny wirtualnej wynika z wirtualizatora - zmień je na karcie wirtualizatora.']);
+    geo_api_out(400, ['ok' => false, 'error' => t('Położenie maszyny wirtualnej wynika z wirtualizatora - zmień je na karcie wirtualizatora.')]);
 }
 if (!user_can('edit', $type, $id)) {
-    geo_api_out(403, ['ok' => false, 'error' => 'Brak prawa edycji tego elementu.']);
+    geo_api_out(403, ['ok' => false, 'error' => t('Brak prawa edycji tego elementu.')]);
 }
 
 $clear = !empty($_POST['clear']);
 $point = $clear ? null : geo_point($_POST['lat'] ?? null, $_POST['lon'] ?? null);
 if (!$clear && !$point) {
-    geo_api_out(400, ['ok' => false, 'error' => 'Podaj poprawną szerokość (−90…90) i długość (−180…180).']);
+    geo_api_out(400, ['ok' => false, 'error' => t('Podaj poprawną szerokość (−90…90) i długość (−180…180).')]);
 }
 $address = trim((string) ($_POST['address'] ?? ''));
 

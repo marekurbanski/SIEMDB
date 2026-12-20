@@ -1,4 +1,11 @@
-# SysMon CMDB
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.svg">
+    <img src="docs/logo.svg" alt="SIEMDB" width="250">
+  </picture>
+</h1>
+
+*Dawniej SysMon. Kontenery, zmienne w `.env` i agenty zachowują nazwy `sysmon`, żeby działające instalacje aktualizowały się bez zmian.*
 
 Portal do ewidencji infrastruktury: serwery, wirtualizatory, maszyny VM, sieci i VLAN-y, projekty, zadania i dokumentacja. Sam skanuje urządzenia (SSH, WinRM, API, SNMP, Telnet), łączy dane ze sobą, rysuje mapy i wykresy oraz pokazuje znane podatności (CVE). PHP + MySQL, całość w Dockerze.
 
@@ -13,13 +20,29 @@ Portal do ewidencji infrastruktury: serwery, wirtualizatory, maszyny VM, sieci i
 
 Nazwy, adresy i osoby na zrzutach są zamazane.
 
+## Co nowego w 2.0.0
+
+- **Nowa nazwa: SIEMDB.** Stary adres repozytorium przekierowuje na nowy, a działające instalacje aktualizują się jak dotąd.
+- **Pięć języków:** polski, angielski, niemiecki, hiszpański i francuski, razem z Pomocą. Każdy tekst można poprawić w portalu.
+- **Alarmy:** dzwonek przy wartości ustawia warunek (`>`, `<`, `≠`), a gwiazdka zapisuje wartość wzorcową do porównań.
+- **Powiadomienia:** e-mail, SMS (SMSAPI) i HTTP POST/GET, z harmonogramem i przypomnieniami.
+- **Logowanie:** drugi etap z aplikacji albo SMS-em, reset hasła e-mailem, wymagania dla haseł.
+- **Profile uprawnień:** osobne prawa dla każdego rodzaju elementu i wybór widocznych menu.
+- **Agenty relay przez tunel SSH:** agent skanuje zdalną sieć i wysyła wyniki tunelem; tą samą drogą działa konsola do urządzeń za nim.
+- **Te same adresy IP w różnych sieciach** to teraz osobne hosty.
+- **Eksport i czyszczenie danych** z panelu, z automatyczną kopią przed czyszczeniem.
+
+Pełna lista: [CHANGELOG.md](CHANGELOG.md).
+
+> **Aktualizujesz z 1.x i masz agenty relay?** Każdego trzeba raz zainstalować od nowa: pobierz paczkę w `Ustawienia → Agenty → Agent relay` i uruchom `./start.sh`. Kolejne wersje skryptów portal wgra sam. Po aktualizacji z konsoli (`./run.sh update`) uruchom jeszcze raz `./run.sh` – to włącza tunel; przycisk w panelu robi to sam.
+
 ## Instalacja
 
 **Wymagania:** `git`, dostęp do internetu, a na Linuksie konto z `sudo` (albo root). Dockera nie trzeba instalować wcześniej – jeśli go brakuje, zrobi to skrypt.
 
 ```bash
-git clone https://github.com/marekurbanski/SysMon.git sysmon
-cd sysmon
+git clone https://github.com/marekurbanski/SIEMDB.git siemdb
+cd siemdb
 ./install.sh
 ```
 
@@ -46,13 +69,13 @@ Portal działa po zwykłym HTTP i jest widoczny w sieci lokalnej. Do internetu w
 |---|---|---|
 | Gdzie działa | tylko zwykły Docker na Linuksie | wszędzie, także Docker Desktop (macOS, Windows) |
 | Skanowanie | jak z samego hosta: adresy MAC, trasy i VPN-y hosta, brak kolizji z adresami Dockera | przez translację adresów: bez adresów MAC sąsiadów, mniej dokładne rozpoznawanie systemu |
-| Zapora hosta | trzeba otworzyć port strony, np. `sudo ufw allow 8080/tcp` | port otwiera Docker |
+| Zapora hosta | trzeba otworzyć port strony, np. `sudo ufw allow 8080/tcp`; port tunelu (2222) tylko dla agentów relay w trybie klient | port otwiera Docker |
 
 Na nowej instalacji na Linuksie domyślna jest sieć hosta. Działającą instalację przełącza `./install.sh --network host` (i z powrotem `bridge`); dane zostają. Baza ma zawsze osobną sieć, a konsola SSH w sieci hosta słucha tylko lokalnie.
 
 ## Uruchamianie na co dzień
 
-Polecenia wydawaj w katalogu `sysmon`. Po restarcie komputera kontenery wstają same razem z Dockerem, chyba że wcześniej je zatrzymano.
+Polecenia wydawaj w katalogu, do którego sklonowano repozytorium. Po restarcie komputera kontenery wstają same razem z Dockerem, chyba że wcześniej je zatrzymano.
 
 | Polecenie | Co robi |
 |---|---|
@@ -60,7 +83,7 @@ Polecenia wydawaj w katalogu `sysmon`. Po restarcie komputera kontenery wstają 
 | `./run.sh stop` | zatrzymuje wszystko; dane zostają |
 | `./run.sh status` | stan kontenerów |
 | `./run.sh logs` | logi na żywo (wyjście: Ctrl+C) |
-| `./run.sh update` | aktualizacja, to samo co przycisk w `Ustawienia → Aktualizacja` |
+| `./run.sh update` | aktualizacja, to samo co przycisk w `Ustawienia → Ogólne → Aktualizacja` |
 | `./run.sh export` | kopia zapasowa do `backups/` (zawiera hasła i klucz – trzymaj ją bezpiecznie) |
 | `./run.sh import <plik>` | przywraca kopię; nadpisuje obecną bazę |
 | `./install.sh --port 9090` | zmienia port strony |
@@ -74,17 +97,17 @@ Powstają dwa niezależne zestawy:
 | Zestaw | Plik | Kontenery |
 |---|---|---|
 | baza | `docker-compose.db.yml` | `sysmon_db` (port 3307 tylko na tym hoście; zmiana: `SYSMON_DB_PORT` w `.env`) |
-| portal | `docker-compose.yml` | `sysmon_app`, `sysmon_scheduler` (skany), `sysmon_term` (konsola), `sysmon_updater` (aktualizacje) |
+| portal | `docker-compose.yml` | `sysmon_app`, `sysmon_scheduler` (skany), `sysmon_term` (konsola), `sysmon_tunnel` (tunel SSH do agentów relay, port 2222; zmiana: `SYSMON_TUNNEL_PORT` w `.env`), `sysmon_updater` (aktualizacje) |
 
 Instalacja sprzed tego podziału: `./run.sh` sam robi kopię bazy i przenosi ją do osobnego zestawu; dane zostają w tym samym wolumenie.
 
 ## Co jest poza repozytorium
 
-Dane tej instalacji: `.env` (hasła, porty), `app/storage/` (klucz szyfrujący `scan_secret.key`, załączniki), `backups/`, `update/` oraz wolumen bazy. Kopię `.env` i `scan_secret.key` trzymaj osobno – bez klucza nie da się odczytać zapisanych haseł urządzeń. Wolumeny są zewnętrzne, więc `docker compose down -v` ich nie kasuje.
+Dane tej instalacji: `.env` (hasła, porty), `app/storage/` (klucz szyfrujący `scan_secret.key`, załączniki), `tunnel/keys/` (klucze tunelu agentów relay), `backups/`, `update/` oraz wolumen bazy. Kopię `.env` i `scan_secret.key` trzymaj osobno – bez klucza nie da się odczytać zapisanych haseł urządzeń. Wolumeny są zewnętrzne, więc `docker compose down -v` ich nie kasuje.
 
 ## Aktualizacje
 
-`Ustawienia → Aktualizacja` pokazuje wersję i listę zmian; przycisk **Aktualizuj** pobiera gałąź `main` (inna: `SYSMON_UPDATE_BRANCH` w `.env`). To samo z konsoli: `./run.sh update`.
+`Ustawienia → Ogólne → Aktualizacja` pokazuje wersję i listę zmian; przycisk **Aktualizuj** pobiera gałąź `main` (inna: `SYSMON_UPDATE_BRANCH` w `.env`). To samo z konsoli: `./run.sh update`.
 
 1. Portal pokazuje stronę „Trwa aktualizacja”, a skany czekają.
 2. Powstaje kopia bazy `backups/przed-aktualizacja-*.sql.gz` (zostaje 5 ostatnich).
@@ -267,10 +290,12 @@ Strefa czasowa dat i wykresów: zmienna `APP_TZ` (domyślnie `Europe/Warsaw`).
 ## Uprawnienia, tagi, hasła i akcje zasilania
 
 - **Role**: administrator (wszystko), edytor (edycja i usuwanie), podgląd.
+- **Profile uprawnień** (`Ustawienia → Profile uprawnień`): prawa osobno dla każdego rodzaju elementu i lista widocznych menu. Każde konto ma jeden profil.
+- **Drugi etap logowania**: kod z aplikacji albo SMS. Ratunek, gdy nie może wejść żaden administrator: `docker exec sysmon_app php /var/www/app/cli/reset-2fa.php adres@email`.
 - **Uprawnienia globalne** (strona `Użytkownicy i uprawnienia`): `Widzi hasła`, `Akcje zasilania`, `Zarządza skanami`, `Zarządza użytkownikami`.
 - **Ograniczony**: użytkownik widzi tylko elementy z nadanych projektów i tagów. Nadanie ma osobne prawa: podgląd, edycja, usuwanie, hasła, zasilanie.
   - **Projekt** obejmuje przypisane elementy (także dodane później), ich wirtualizatory, serwery, sieci, VLANy, urządzenia na ścieżkach oraz zadania i dokumenty projektu.
-  - **Tag** obejmuje elementy oznaczone tagiem. Tagi definiuje się w `Słowniki → Tagi`, a przypina na górze zakładki `Dane`.
+  - **Tag** obejmuje elementy oznaczone tagiem. Tagi definiuje się w `Ustawienia → Słowniki → Tagi`, a przypina na górze zakładki `Dane`.
 - **Klonowanie uprawnień**: na stronie użytkowników wybierasz osobę źródłową i zaznaczasz, na kogo skopiować.
 - **Hasła**: w HTML są zawsze gwiazdki; przycisk `Pokaż` pobiera hasło osobnym żądaniem i wymaga prawa do haseł danego elementu. Hasła kont dostępowych i dostępów do zarządzania są szyfrowane w bazie.
 - **Dostępy do zarządzania**: każdy serwer, wirtualizator, urządzenie sieciowe i VM może mieć wiele dostępów (np. API, SSH, iDRAC); dostępy wpisane w `Agenty skanujące` należą tylko do skanera i na tej liście się nie pojawiają.
@@ -293,6 +318,13 @@ Gdy połączenie albo logowanie SSH się nie uda, log skanu (przycisk „Log” 
 - przy odrzuconym haśle **opis zapisanego hasła bez jego treści** (liczba znaków, spacje na końcach, znaki spoza ASCII) oraz – dla MikroTika – typowe powody: konto z wgranym kluczem SSH (`/ip ssh password-authentication=yes-if-no-key` wyłącza wtedy hasło), ograniczenie adresów konta, brak uprawnienia `ssh` w grupie.
 
 Hasła są szyfrowane i przekazywane do `sshpass` przez zmienną środowiskową bez żadnych zmian, więc znaki specjalne (`!`, `$`, `"`, spacja) nie są modyfikowane. Diagnoza powstaje raz na skan i nie dotyczy akcji zasilania.
+
+## Monitorowanie i powiadomienia
+
+- Dzwonek przy wartości na karcie urządzenia ustawia warunki (`>`, `<`, `≠`) i powiadomienia. Gwiazdka zapisuje wartość wzorcową, z którą porównywany jest każdy następny skan. Całość zbiera strona `Alarmy`.
+- `Ustawienia → Powiadomienia`: odbiorcy, sposób (e-mail, SMS, HTTP POST/GET), treść z polami i harmonogram w zapisie crona.
+- `E-mail i SMS`: serwer SMTP, token [SMSAPI](https://www.smsapi.pl) i adres portalu. Te dane są tylko w bazie, hasło i token zaszyfrowane.
+- Sprawdzanie i wysyłkę uruchamia co minutę kontener `sysmon_scheduler` (`app/cli/notify.php`).
 
 ## Skan otoczenia i wykryte hosty
 
@@ -505,7 +537,7 @@ Listy urządzeń sieciowych, serwerów, wirtualizatorów i maszyn VM mają kolum
 
 ## Dokumentacja API i Pomoc w panelu
 
-- **`API → Dokumentacja API`** – lista wszystkich operacji w stylu Swaggera: opis, parametry, wymagany zakres tokenu, przykład odpowiedzi, błędy oraz przykłady żądań w curl, PHP, Pythonie, JavaScripcie i PowerShellu (przełącznik języka; typ elementu wybiera się z listy i przykłady się do niego dopasowują). „Wypróbuj” wykonuje żądanie z przeglądarki tokenem wpisanym na stronie (token zostaje tylko w tej karcie i jest wysyłany wyłącznie do tego portalu). Specyfikacja **OpenAPI 3** do Swagger UI / Postmana: przycisk na stronie albo `GET /api.php/v1/openapi.json`. Opis operacji jest w jednym miejscu – `apidocs_operations()` w `app/lib/apidocs.php`; nową ścieżkę API trzeba dopisać także tam.
+- **`Ustawienia → API → Dokumentacja API`** – lista wszystkich operacji w stylu Swaggera: opis, parametry, wymagany zakres tokenu, przykład odpowiedzi, błędy oraz przykłady żądań w curl, PHP, Pythonie, JavaScripcie i PowerShellu (przełącznik języka; typ elementu wybiera się z listy i przykłady się do niego dopasowują). „Wypróbuj” wykonuje żądanie z przeglądarki tokenem wpisanym na stronie (token zostaje tylko w tej karcie i jest wysyłany wyłącznie do tego portalu). Specyfikacja **OpenAPI 3** do Swagger UI / Postmana: przycisk na stronie albo `GET /api.php/v1/openapi.json`. Opis operacji jest w jednym miejscu – `apidocs_operations()` w `app/lib/apidocs.php`; nową ścieżkę API trzeba dopisać także tam.
 - **`Pomoc`** – dokumentacja użytkownika z podziałem na tematy (pierwsze kroki, ewidencja, listy, skanowanie, agent, sondy, wykryte hosty, wersje, sieć, ścieżki, mapy, dostępność, uprawnienia, zasilanie, API, ustawienia, rozwiązywanie problemów). Tematy to pliki Markdown w `app/help/` (`NN-nazwa.md`: pierwsza linia `# Tytuł`, druga – komentarz `<!-- grupa: … | strony: … | opis: … -->`); dodanie pliku dodaje temat bez zmian w kodzie. Ikona `?` w górnym pasku otwiera temat pasujący do bieżącej strony.
 - **Wyszukiwarka** w górnym pasku przeszukuje też Pomoc (z odmianą słów) i opis operacji API.
 
@@ -513,7 +545,7 @@ Listy urządzeń sieciowych, serwerów, wirtualizatorów i maszyn VM mają kolum
 
 Sonda to mała maszyna (VM, kontener, Raspberry Pi) podłączona do sieci, do której serwer nie ma dostępu. Uruchamia **ten sam silnik skanów** co portal (`app/cli/probe.php`, bez bazy), a wyniki odsyła przez API. Połączenia są tylko wychodzące: sonda → portal (HTTPS), więc portal nie musi widzieć tamtej sieci.
 
-1. `Agenty skanujące → Sondy → Dodaj sondę` – powstaje sonda i jej token (zakres `probe`, widoczny raz).
+1. `Ustawienia → Agenty → Agenty skanujące → Sondy → Dodaj sondę` – powstaje sonda i jej token (zakres `probe`, widoczny raz).
 2. Na maszynie sondy: skopiuj projekt, wpisz adres portalu i token w `docker-compose.probe.yml`, uruchom `docker compose -f docker-compose.probe.yml up -d --build`. Bez Dockera: `SYSMON_URL=… SYSMON_PROBE_TOKEN=… php app/cli/probe.php` (PHP z curl, `ssh`, `sshpass`).
 3. Przy urządzeniach z tamtej sieci wybierz w formularzu „Kto skanuje: Sonda …”.
 
@@ -590,7 +622,7 @@ Zostają zasoby współdzielone (VLANy, sieci IP, projekty, tagi, osoby, licencj
 jako opis z nazwą elementu, dziennik akcji zostaje jako ślad audytowy. Dostęp skanujący powiązany z usuwanym elementem jest **wyłączany i odpinany**
 (z zachowaniem danych logowania) – inaczej następny skan odtworzyłby usunięty element; komunikat po usunięciu o tym informuje.
 
-W „Ustawienia → Porządek po usuniętych elementach” można sprawdzić i usunąć wpisy osierocone (wskazujące na elementy, których już nie ma);
+W „Ustawienia → Ogólne → Porządek po usuniętych elementach” można sprawdzić i usunąć wpisy osierocone (wskazujące na elementy, których już nie ma);
 to samo wykonuje się automatycznie raz na dobę razem z porządkowaniem historii.
 
 **Firma i projekt.** Przed usunięciem pokazuje się ekran z podglądem: co zniknie razem z wpisem, a co zostanie i dlaczego.

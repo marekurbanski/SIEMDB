@@ -8,7 +8,7 @@
         return;
     }
     if (typeof vis === 'undefined') {
-        container.textContent = 'Nie udało się załadować biblioteki mapy (vis-network). Sprawdź dostęp do cdn.jsdelivr.net.';
+        container.textContent = T('Nie udało się załadować biblioteki mapy (vis-network). Sprawdź dostęp do cdn.jsdelivr.net.');
         return;
     }
 
@@ -323,7 +323,7 @@
     function updateCounter() {
         var el = document.getElementById('topo-counter');
         if (el) {
-            el.textContent = 'Widoczne: ' + Object.keys(visibleNodes).length + ' elementów, ' + Object.keys(visibleEdges).length + ' powiązań';
+            el.textContent = T('Widoczne: {n} elementów, {links} powiązań', { n: Object.keys(visibleNodes).length, links: Object.keys(visibleEdges).length });
         }
     }
 
@@ -332,8 +332,8 @@
     var panelEmpty = document.getElementById('topo-panel-empty');
     var panelBody = document.getElementById('topo-panel-body');
     var EDGE_KIND_LABEL = {
-        contains: 'Lokalizacja', virt: 'Wirtualizacja', cable: 'Kable / połączenia', addr: 'Adresacja (sieci)',
-        vlan: 'VLANy', 'vlan-net': 'VLANy', sys: 'Projekty', 'app-vm': 'Aplikacje', path: 'Ścieżki', l2: 'Połączenia wykryte (MAC)'
+        contains: T('Lokalizacja'), virt: T('Wirtualizacja'), cable: T('Kable / połączenia'), addr: T('Adresacja (sieci)'),
+        vlan: T('VLANy'), 'vlan-net': T('VLANy'), sys: T('Projekty'), 'app-vm': T('Aplikacje'), path: T('Ścieżki'), l2: T('Połączenia wykryte (MAC)')
     };
 
     function el(tag, className, text) {
@@ -351,7 +351,7 @@
             return;
         }
         panelBody.textContent = '';
-        panelBody.appendChild(el('div', 'topo-panel-kind', data.kinds[n.kind].label + ' · warstwa ' + data.layers[n.layer].label));
+        panelBody.appendChild(el('div', 'topo-panel-kind', data.kinds[n.kind].label + ' · ' + T('warstwa') + ' ' + data.layers[n.layer].label));
         panelBody.appendChild(el('div', 'topo-panel-name', n.label));
         if (n.facts.length) {
             var dl = el('dl');
@@ -362,7 +362,7 @@
             panelBody.appendChild(dl);
         }
         if (n.url) {
-            var link = el('a', 'btn btn-sm btn-primary', 'Otwórz szczegóły');
+            var link = el('a', 'btn btn-sm btn-primary', T('Otwórz szczegóły'));
             link.href = n.url;
             panelBody.appendChild(link);
         }
@@ -486,7 +486,7 @@
                 network.fit({ nodes: pathById[state.path].nodes.filter(function (id) { return visibleNodes[id]; }), animation: false });
                 var p = pathById[state.path];
                 panelBody.textContent = '';
-                panelBody.appendChild(el('div', 'topo-panel-kind', 'Ścieżka dostępu'));
+                panelBody.appendChild(el('div', 'topo-panel-kind', T('Ścieżka dostępu')));
                 panelBody.appendChild(el('div', 'topo-panel-name', p.name));
                 if (p.description) { panelBody.appendChild(el('p', 'text-muted small', p.description)); }
                 var list = el('ol', 'pl-3');

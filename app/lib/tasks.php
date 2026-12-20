@@ -129,7 +129,7 @@ function task_progress_html(array $task): string
 
 function task_statuses(): array
 {
-    return ['idea' => 'Pomysł', 'planned' => 'Zaplanowane', 'in_progress' => 'W trakcie', 'done' => 'Zakończone'];
+    return ['idea' => t('Pomysł'), 'planned' => t('Zaplanowane'), 'in_progress' => t('W trakcie'), 'done' => t('Zakończone')];
 }
 
 function task_status_badge(?string $status): string
@@ -228,12 +228,12 @@ function task_devices_html(int $taskId): string
 function task_device_groups(): array
 {
     $kinds = db()->query('SELECT id, type FROM network_devices')->fetchAll(PDO::FETCH_KEY_PAIR);
-    $labels = ['router' => 'Routery', 'switch' => 'Switche', 'firewall' => 'Firewalle'];
+    $labels = ['router' => t('Routery'), 'switch' => t('Switche'), 'firewall' => t('Firewalle')];
     $groups = array_fill_keys(array_values($labels), []);
     foreach (task_device_types() as $type => $label) {
         foreach (option_rows($type, sysmon_all_types()[$type][0]) as $row) {
             if (user_can('view', $type, (int) $row['id'])) {
-                $group = $type === 'network_devices' ? ($labels[$kinds[$row['id']] ?? ''] ?? 'Inne urządzenia sieciowe') : $label;
+                $group = $type === 'network_devices' ? ($labels[$kinds[$row['id']] ?? ''] ?? t('Inne urządzenia sieciowe')) : $label;
                 $groups[$group][$type . ':' . (int) $row['id']] = (string) $row['label'];
             }
         }
@@ -255,10 +255,10 @@ function render_task_devices_field(int $id): string
         }
         $options .= '</optgroup>';
     }
-    return '<div class="form-row"><div class="col-md-4 form-group"><label for="task-device-type">Typ urządzenia</label>'
-        . '<select class="form-control" id="task-device-type"><option value="">- wszystkie typy -</option>' . $types . '</select></div>'
-        . '<div class="col-md-8 form-group"><label for="task-devices">Urządzenia, których dotyczy zadanie</label>'
-        . '<select class="form-control js-picker" id="task-devices" name="devices[]" multiple data-filter="#task-device-type" data-placeholder="Wybierz albo wpisz nazwę…">' . $options . '</select></div></div>';
+    return '<div class="form-row"><div class="col-md-4 form-group"><label for="task-device-type">' . te('Typ urządzenia') . '</label>'
+         . '<select class="form-control" id="task-device-type"><option value="">- ' . te('wszystkie typy') . ' -</option>' . $types . '</select></div>'
+         . '<div class="col-md-8 form-group"><label for="task-devices">' . te('Urządzenia, których dotyczy zadanie') . '</label>'
+         . '<select class="form-control js-picker" id="task-devices" name="devices[]" multiple data-filter="#task-device-type" data-placeholder="' . te('Wybierz albo wpisz nazwę…') . '">' . $options . '</select></div></div>';
 }
 
 /** Zadania dotyczące urządzenia (tylko z projektów, które widzi użytkownik). */
@@ -381,13 +381,13 @@ function render_task_parents_field(int $id): string
             $groups[(string) $task['project_name']][] = '<option value="' . $taskId . '"' . (in_array($taskId, $selected, true) ? ' selected' : '') . '>' . e($task['title']) . '</option>';
         }
     }
-    $html = '<div class="form-group"><label for="task-parents">Zadania nadrzędne</label><select class="form-control js-picker" id="task-parents" name="parents[]" multiple data-placeholder="Szukaj zadania…">';
+    $html = '<div class="form-group"><label for="task-parents">' . te('Zadania nadrzędne') . '</label><select class="form-control js-picker" id="task-parents" name="parents[]" multiple data-placeholder="' . te('Szukaj zadania…') . '">';
     foreach ($groups as $project => $options) {
         $html .= '<optgroup label="' . e($project) . '">' . implode('', $options) . '</optgroup>';
     }
-    $html .= '</select><small class="form-text text-muted">Zadania, od których to zadanie zależy – na wykresie Gantta prowadzą od nich strzałki.</small></div>';
+    $html .= '</select><small class="form-text text-muted">' . te('Zadania, od których to zadanie zależy – na wykresie Gantta prowadzą od nich strzałki.') . '</small></div>';
     $children = $id ? task_links_html(task_children($id)) : '';
-    return $html . ($children !== '' ? '<div class="form-group"><label>Zadania zależne od tego</label>' . $children . '</div>' : '');
+    return $html . ($children !== '' ? '<div class="form-group"><label>' . te('Zadania zależne od tego') . '</label>' . $children . '</div>' : '');
 }
 
 function task_is_late(array $task): bool
@@ -398,16 +398,16 @@ function task_is_late(array $task): bool
 function task_end_html(array $task): string
 {
     if (empty($task['end_date'])) {
-        return '<span class="text-muted">bezterminowe</span>';
+        return '<span class="text-muted">' . te('bezterminowe') . '</span>';
     }
-    return e(task_when($task, 'end')) . (task_is_late($task) ? ' ' . badge('po terminie', 'danger') : '');
+    return e(task_when($task, 'end')) . (task_is_late($task) ? ' ' . badge(t('po terminie'), 'danger') : '');
 }
 
 function task_cell(string $column, mixed $value, array $row): ?string
 {
     return match ($column) {
         'status' => task_status_badge((string) $value),
-        'priority' => ['low' => badge('Niski', 'secondary'), 'normal' => 'Normalny', 'high' => badge('Wysoki', 'warning')][(string) $value] ?? '',
+        'priority' => ['low' => badge(t('Niski'), 'secondary'), 'normal' => t('Normalny'), 'high' => badge(t('Wysoki'), 'warning')][(string) $value] ?? '',
         'assignees' => task_people_html((int) $row['id']),
         'devices' => task_devices_html((int) $row['id']),
         'parents' => task_links_html(task_parents((int) $row['id'])) ?: '<span class="text-muted">–</span>',
@@ -422,29 +422,29 @@ function task_before_save(array $data, array $post, int $id): array
 {
     $projectId = (int) ($data['project_id'] ?? 0);
     if ($data['title'] === null) {
-        throw new RuntimeException('Wpisz temat zadania.');
+        throw new RuntimeException(t('Wpisz temat zadania.'));
     }
     $stmt = db()->prepare('SELECT 1 FROM projects WHERE id = ?');
     $stmt->execute([$projectId]);
     if (!$stmt->fetchColumn() || !user_can('edit', 'projects', $projectId)) {
-        throw new RuntimeException('Wybierz projekt, który możesz edytować.');
+        throw new RuntimeException(t('Wybierz projekt, który możesz edytować.'));
     }
-    foreach (['start_date' => 'Start', 'end_date' => 'Stop'] as $field => $label) {
+    foreach (['start_date' => t('Start'), 'end_date' => t('Stop')] as $field => $label) {
         $date = $data[$field] !== null ? DateTime::createFromFormat('!Y-m-d', $data[$field]) : null;
         if ($date === false || ($date && $date->format('Y-m-d') !== $data[$field])) {
-            throw new RuntimeException($label . ' zadania: nieprawidłowa data.');
+            throw new RuntimeException($label . ' ' . t('zadania: nieprawidłowa data.'));
         }
     }
-    foreach (['start' => 'Start', 'end' => 'Stop'] as $which => $label) {
+    foreach (['start' => t('Start'), 'end' => t('Stop')] as $which => $label) {
         if ($data[$which . '_time'] !== null && !isset(task_times()[$data[$which . '_time']])) {
-            throw new RuntimeException($label . ' zadania: nieprawidłowa godzina.');
+            throw new RuntimeException($label . ' ' . t('zadania: nieprawidłowa godzina.'));
         }
         if ($data[$which . '_time'] !== null && $data[$which . '_date'] === null) {
-            throw new RuntimeException($label . ' zadania: do godziny podaj też datę.');
+            throw new RuntimeException($label . ' ' . t('zadania: do godziny podaj też datę.'));
         }
     }
     if ($data['start_date'] !== null && $data['end_date'] !== null && task_end_at($data) <= task_start_at($data)) {
-        throw new RuntimeException('Stop zadania musi być późniejszy niż start.');
+        throw new RuntimeException(t('Stop zadania musi być późniejszy niż start.'));
     }
     $data['progress'] = $data['status'] === 'done' ? 100 : (isset(task_progress_steps()[(int) $data['progress']]) ? (int) $data['progress'] : 0);
     if ($id) {
@@ -456,7 +456,7 @@ function task_before_save(array $data, array $post, int $id): array
         $blocked = task_descendants($id) + [$id => true];
         foreach (task_posted_parents($post) as $parentId) {
             if (isset($blocked[$parentId])) {
-                throw new RuntimeException($parentId === $id ? 'Zadanie nie może być nadrzędne dla samego siebie.' : 'Zadanie „' . tasks_visible()[$parentId]['title'] . '” zależy od tego zadania, więc nie może być jego nadrzędnym.');
+                throw new RuntimeException($parentId === $id ? t('Zadanie nie może być nadrzędne dla samego siebie.') : t('Zadanie „{title}” zależy od tego zadania, więc nie może być jego nadrzędnym.', ['title' => tasks_visible()[$parentId]['title']]));
             }
         }
     }
@@ -498,10 +498,10 @@ function task_person_options(string $selected): string
 {
     static $groups = null;
     $groups ??= [
-        'Osoby kontaktowe' => db()->query("SELECT CONCAT('contact:', id) AS value, name, function_id FROM contacts ORDER BY name")->fetchAll(),
-        'Użytkownicy portalu' => db()->query("SELECT CONCAT('user:', id) AS value, name, function_id FROM users WHERE active = 1 OR id IN (SELECT person_id FROM task_assignees WHERE person_type = 'user') ORDER BY name")->fetchAll(),
+        t('Osoby kontaktowe') => db()->query("SELECT CONCAT('contact:', id) AS value, name, function_id FROM contacts ORDER BY name")->fetchAll(),
+        t('Użytkownicy portalu') => db()->query("SELECT CONCAT('user:', id) AS value, name, function_id FROM users WHERE active = 1 OR id IN (SELECT person_id FROM task_assignees WHERE person_type = 'user') ORDER BY name")->fetchAll(),
     ];
-    $html = '<option value="">- wybierz osobę -</option>';
+    $html = '<option value="">- ' . te('wybierz osobę') . ' -</option>';
     foreach ($groups as $label => $rows) {
         $html .= '<optgroup label="' . e($label) . '">';
         foreach ($rows as $row) {
@@ -515,21 +515,21 @@ function task_person_options(string $selected): string
 function task_person_row(string $person, ?int $functionId): string
 {
     return '<div class="form-row align-items-center mb-2 js-row">'
-        . '<div class="col-md-5"><select class="form-control js-task-person" name="person[]" aria-label="Osoba">' . task_person_options($person) . '</select></div>'
-        . '<div class="col-md-5"><select class="form-control js-task-function" name="person_function[]" aria-label="Funkcja w zadaniu">' . job_function_options($functionId, '- funkcja w zadaniu -') . '</select></div>'
-        . '<div class="col-md-2"><button type="button" class="btn btn-default js-row-remove" title="Usuń osobę z zadania" aria-label="Usuń osobę z zadania"><i class="fas fa-times"></i></button></div></div>';
+         . '<div class="col-md-5"><select class="form-control js-task-person" name="person[]" aria-label="' . te('Osoba') . '">' . task_person_options($person) . '</select></div>'
+         . '<div class="col-md-5"><select class="form-control js-task-function" name="person_function[]" aria-label="' . te('Funkcja w zadaniu') . '">' . job_function_options($functionId, '- ' . t('funkcja w zadaniu') . ' -') . '</select></div>'
+         . '<div class="col-md-2"><button type="button" class="btn btn-default js-row-remove" title="' . te('Usuń osobę z zadania') . '" aria-label="' . te('Usuń osobę z zadania') . '"><i class="fas fa-times"></i></button></div></div>';
 }
 
 function task_form_extra(int $id, array $row): string
 {
     $people = $_SERVER['REQUEST_METHOD'] === 'POST' ? task_posted_people($_POST) : array_map(fn ($p) => [$p['person_type'] . ':' . $p['person_id'], $p['function_id']], $id ? (task_people_map()[$id] ?? []) : []);
-    $html = '<hr>' . render_task_parents_field($id) . render_task_devices_field($id) . '<label>Osoby przypisane do zadania</label><div class="js-rows">';
+    $html = '<hr>' . render_task_parents_field($id) . render_task_devices_field($id) . '<label>' . te('Osoby przypisane do zadania') . '</label><div class="js-rows">';
     foreach ($people ?: [['', null]] as [$person, $functionId]) {
         $html .= task_person_row($person, $functionId);
     }
     return $html . '</div><template class="js-row-template">' . task_person_row('', null) . '</template>'
-        . '<button type="button" class="btn btn-sm btn-default js-row-add"><i class="fas fa-user-plus mr-1"></i>Dodaj osobę</button>'
-        . '<small class="form-text text-muted">Listę osób prowadzi się w <a href="index.php?page=entity&type=contacts">Osobach kontaktowych</a>, a funkcje w <a href="index.php?page=entity&type=job_functions">Słownikach</a>.</small>';
+         . '<button type="button" class="btn btn-sm btn-default js-row-add"><i class="fas fa-user-plus mr-1"></i>' . te('Dodaj osobę') . '</button>'
+         . '<small class="form-text text-muted">' . tf('Listę osób prowadzi się w {contacts}, a funkcje w {dictionaries}.', ['contacts' => '<a href="index.php?page=entity&type=contacts">' . te('Osobach kontaktowych') . '</a>', 'dictionaries' => '<a href="index.php?page=entity&type=job_functions">' . te('Słownikach') . '</a>']) . '</small>';
 }
 
 /** Zakładka "Zadania" na karcie projektu: wykres Gantta i lista. */
@@ -539,7 +539,7 @@ function render_tasks_for_project(int $projectId): string
     $stmt = db()->prepare('SELECT * FROM tasks WHERE project_id = ? ORDER BY sort_order, id');
     $stmt->execute([$projectId]);
     $tasks = $stmt->fetchAll();
-    return render_task_list($tasks, 'project_id=' . $projectId, false, $tasks ? '<h6>Wykres Gantta</h6>' . render_gantt($tasks, false) . '<h6 class="mt-4">Lista zadań</h6>' : '');
+    return render_task_list($tasks, 'project_id=' . $projectId, false, $tasks ? '<h6>' . te('Wykres Gantta') . '</h6>' . render_gantt($tasks, false) . '<h6 class="mt-4">' . te('Lista zadań') . '</h6>' : '');
 }
 
 /** Zakładka "Zadania" na karcie urządzenia. */
@@ -553,11 +553,11 @@ function render_task_list(array $tasks, string $prefill, bool $withProject, stri
 {
     ob_start();
     ?>
-    <?php if (user_can_create('tasks')): ?><div class="mb-3"><a class="btn btn-sm btn-primary" href="index.php?page=entity&type=tasks&action=new&<?= e($prefill) ?>"><i class="fas fa-plus mr-1"></i>Nowe zadanie</a></div><?php endif; ?>
+    <?php if (user_can_create('tasks')): ?><div class="mb-3"><a class="btn btn-sm btn-primary" href="index.php?page=entity&type=tasks&action=new&<?= e($prefill) ?>"><i class="fas fa-plus mr-1"></i><?= te('Nowe zadanie') ?></a></div><?php endif; ?>
     <?= $before ?>
     <div class="table-responsive">
-        <table class="table table-sm table-hover mb-0 sysmon-data-table" data-page-size="50" data-view="<?= $withProject ? 'element-tasks' : 'project-tasks' ?>" data-title="Zadania">
-            <thead><tr><?php if (!$withProject): ?><th data-col="order">Lp.</th><?php endif; ?><th data-col="title">Temat</th><?php if ($withProject): ?><th data-col="project">Projekt</th><?php endif; ?><th data-col="status">Status</th><th data-col="progress">Wykonanie</th><th data-col="priority">Priorytet</th><th data-col="people">Osoby</th><th data-col="devices">Urządzenia</th><th data-col="parents">Nadrzędne</th><th data-col="start">Start</th><th data-col="end">Stop</th></tr></thead>
+        <table class="table table-sm table-hover mb-0 sysmon-data-table" data-page-size="50" data-view="<?= $withProject ? 'element-tasks' : 'project-tasks' ?>" data-title="<?= te('Zadania') ?>">
+            <thead><tr><?php if (!$withProject): ?><th data-col="order"><?= te('Lp.') ?></th><?php endif; ?><th data-col="title"><?= te('Temat') ?></th><?php if ($withProject): ?><th data-col="project"><?= te('Projekt') ?></th><?php endif; ?><th data-col="status"><?= te('Status') ?></th><th data-col="progress"><?= te('Wykonanie') ?></th><th data-col="priority"><?= te('Priorytet') ?></th><th data-col="people"><?= te('Osoby') ?></th><th data-col="devices"><?= te('Urządzenia') ?></th><th data-col="parents"><?= te('Nadrzędne') ?></th><th data-col="start"><?= te('Start') ?></th><th data-col="end"><?= te('Stop') ?></th></tr></thead>
             <tbody>
             <?php foreach ($tasks as $task): ?>
                 <tr>
@@ -574,7 +574,7 @@ function render_task_list(array $tasks, string $prefill, bool $withProject, stri
                     <td><?= task_end_html($task) ?></td>
                 </tr>
             <?php endforeach; ?>
-            <?php if (!$tasks): ?><tr class="sysmon-note-row"><td colspan="<?= 10 ?>" class="text-muted">Brak zadań.</td></tr><?php endif; ?>
+            <?php if (!$tasks): ?><tr class="sysmon-note-row"><td colspan="<?= 10 ?>" class="text-muted"><?= te('Brak zadań.') ?></td></tr><?php endif; ?>
             </tbody>
         </table>
     </div>
@@ -614,7 +614,7 @@ function task_gantt_post(array $post): array
     };
     $task = $load((int) ($post['id'] ?? 0));
     if (!$task || !user_can_row('edit', 'tasks', $task)) {
-        throw new RuntimeException('Nie możesz zmienić tego zadania.');
+        throw new RuntimeException(t('Nie możesz zmienić tego zadania.'));
     }
     $id = (int) $task['id'];
 
@@ -623,13 +623,13 @@ function task_gantt_post(array $post): array
             $value = (string) ($post[$which] ?? '');
             $ok = $value === '' || (preg_match('/^(\d{4})-(\d\d)-(\d\d)(?: ([0-2]\d:[03]0))?$/', $value, $m) && checkdate((int) $m[2], (int) $m[3], (int) $m[1]) && (!isset($m[4]) || isset(task_times()[$m[4]])));
             if (!$ok) {
-                throw new RuntimeException('Nieprawidłowa data.');
+                throw new RuntimeException(t('Nieprawidłowa data.'));
             }
             $task[$which . '_date'] = $value === '' ? null : substr($value, 0, 10);
             $task[$which . '_time'] = strlen($value) > 10 ? substr($value, 11) : null;
         }
         if ($task['start_date'] !== null && $task['end_date'] !== null && task_end_at($task) <= task_start_at($task)) {
-            throw new RuntimeException('Stop zadania musi być późniejszy niż start.');
+            throw new RuntimeException(t('Stop zadania musi być późniejszy niż start.'));
         }
         $pdo->prepare('UPDATE tasks SET start_date = ?, start_time = ?, end_date = ?, end_time = ? WHERE id = ?')
             ->execute([$task['start_date'], $task['start_time'], $task['end_date'], $task['end_time'], $id]);
@@ -644,7 +644,7 @@ function task_gantt_post(array $post): array
         $after = array_search((int) ($post['after'] ?? 0), $ids, true);
         $before = array_search((int) ($post['before'] ?? 0), $ids, true);
         if ($after === false && $before === false) {
-            throw new RuntimeException('Zadania zmieniły się w międzyczasie – odśwież stronę.');
+            throw new RuntimeException(t('Zadania zmieniły się w międzyczasie – odśwież stronę.'));
         }
         array_splice($ids, $after !== false ? $after + 1 : $before, 0, [$id]);
         $update = $pdo->prepare('UPDATE tasks SET sort_order = ?, updated_at = updated_at WHERE id = ? AND sort_order <> ?');
@@ -655,14 +655,14 @@ function task_gantt_post(array $post): array
         }
         return ['order' => (object) $order];
     }
-    throw new RuntimeException('Nieznana operacja.');
+    throw new RuntimeException(t('Nieznana operacja.'));
 }
 
 /** Wykres; $grouped = podział na projekty i filtr projektu (strona zbiorcza). */
 function render_gantt(array $tasks, bool $grouped): string
 {
     layout_add_style('assets/gantt.css?v=5');
-    layout_add_script('assets/gantt.js?v=6');
+    layout_add_script('assets/gantt.js?v=20261219-lang3');
     $projects = [];
     if ($grouped) {
         foreach (array_unique(array_map(fn ($task) => (int) $task['project_id'], $tasks)) as $projectId) {
@@ -675,32 +675,32 @@ function render_gantt(array $tasks, bool $grouped): string
     ?>
     <div class="js-gantt gantt">
         <div class="gantt-toolbar">
-            <input type="search" class="form-control form-control-sm js-gantt-search" placeholder="Temat, osoba, urządzenie…" aria-label="Szukaj na wykresie">
+            <input type="search" class="form-control form-control-sm js-gantt-search" placeholder="<?= te('Temat, osoba, urządzenie…') ?>" aria-label="<?= te('Szukaj na wykresie') ?>">
             <?php if ($grouped): ?>
-                <select class="form-control form-control-sm js-gantt-project" aria-label="Projekt"><option value="">Wszystkie projekty</option>
+                <select class="form-control form-control-sm js-gantt-project" aria-label="<?= te('Projekt') ?>"><option value=""><?= te('Wszystkie projekty') ?></option>
                     <?php foreach ($projects as $project): ?><option value="<?= $project['id'] ?>"><?= e($project['name']) ?></option><?php endforeach; ?></select>
             <?php endif; ?>
-            <select class="form-control form-control-sm js-gantt-status" aria-label="Status"><option value="">Wszystkie statusy</option><option value="open">Niezakończone</option>
+            <select class="form-control form-control-sm js-gantt-status" aria-label="<?= te('Status') ?>"><option value=""><?= te('Wszystkie statusy') ?></option><option value="open"><?= te('Niezakończone') ?></option>
                 <?php foreach (task_statuses() as $key => $label): ?><option value="<?= e($key) ?>"><?= e($label) ?></option><?php endforeach; ?></select>
-            <div class="btn-group btn-group-sm" role="group" aria-label="Skala">
-                <button type="button" class="btn btn-default" data-gantt-scale="hour">Godziny</button>
-                <button type="button" class="btn btn-default" data-gantt-scale="day">Dni</button>
-                <button type="button" class="btn btn-default" data-gantt-scale="week">Tygodnie</button>
-                <button type="button" class="btn btn-default" data-gantt-scale="month">Miesiące</button>
+            <div class="btn-group btn-group-sm" role="group" aria-label="<?= te('Skala') ?>">
+                <button type="button" class="btn btn-default" data-gantt-scale="hour"><?= te('Godziny') ?></button>
+                <button type="button" class="btn btn-default" data-gantt-scale="day"><?= te('Dni') ?></button>
+                <button type="button" class="btn btn-default" data-gantt-scale="week"><?= te('Tygodnie') ?></button>
+                <button type="button" class="btn btn-default" data-gantt-scale="month"><?= te('Miesiące') ?></button>
             </div>
-            <button type="button" class="btn btn-sm btn-default js-gantt-today">Dziś</button>
+            <button type="button" class="btn btn-sm btn-default js-gantt-today"><?= te('Dziś') ?></button>
             <div class="js-gantt-nav gantt-nav d-none">
-                <button type="button" class="btn btn-sm btn-default" data-gantt-step="-1" aria-label="Poprzedni dzień"><i class="fas fa-chevron-left"></i></button>
-                <input type="date" class="form-control form-control-sm js-gantt-date" aria-label="Dzień">
-                <button type="button" class="btn btn-sm btn-default" data-gantt-step="1" aria-label="Następny dzień"><i class="fas fa-chevron-right"></i></button>
+                <button type="button" class="btn btn-sm btn-default" data-gantt-step="-1" aria-label="<?= te('Poprzedni dzień') ?>"><i class="fas fa-chevron-left"></i></button>
+                <input type="date" class="form-control form-control-sm js-gantt-date" aria-label="<?= te('Dzień') ?>">
+                <button type="button" class="btn btn-sm btn-default" data-gantt-step="1" aria-label="<?= te('Następny dzień') ?>"><i class="fas fa-chevron-right"></i></button>
             </div>
         </div>
-        <div class="gantt-scroll" tabindex="0" role="region" aria-label="Wykres Gantta"></div>
+        <div class="gantt-scroll" tabindex="0" role="region" aria-label="<?= te('Wykres Gantta') ?>"></div>
         <div class="js-gantt-status-line gantt-status-line" aria-live="polite"></div>
         <div class="gantt-legend" aria-hidden="true">
             <?php foreach (task_statuses() as $key => $label): ?><span><i class="gantt-key gantt-<?= e($key) ?>"></i><?= e($label) ?></span><?php endforeach; ?>
-            <span><i class="gantt-key gantt-in_progress"><b></b></i>Część wykonana</span><span><i class="gantt-key gantt-key-late"></i>Opóźnienie</span><span><i class="gantt-key gantt-in_progress gantt-open"></i>Bezterminowe</span>
-            <span><i class="gantt-key-arrow">→</i>Zależność</span><span><i class="gantt-key-arrow gantt-key-conflict">→</i>Start przed końcem nadrzędnego</span>
+            <span><i class="gantt-key gantt-in_progress"><b></b></i><?= te('Część wykonana') ?></span><span><i class="gantt-key gantt-key-late"></i><?= te('Opóźnienie') ?></span><span><i class="gantt-key gantt-in_progress gantt-open"></i><?= te('Bezterminowe') ?></span>
+            <span><i class="gantt-key-arrow">→</i><?= te('Zależność') ?></span><span><i class="gantt-key-arrow gantt-key-conflict">→</i><?= te('Start przed końcem nadrzędnego') ?></span>
         </div>
         <script type="application/json"><?= json_encode($data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE) ?></script>
     </div>

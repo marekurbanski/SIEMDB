@@ -26,9 +26,9 @@
         if (n === 'os_name') { return 'Cisco IOS'; }
         if (n === 'os_version') { return '15.2(7)E9'; }
         if (n === 'hostname') { return 'srv-biuro-01'; }
-        if (n === 'ssid') { return 'Biuro'; }
+        if (n === 'ssid') { return T('Biuro'); }
         if (n === 'name') { return 'sw-biuro-01'; }
-        if (field.type === 'textarea') { return 'Opis'; }
+        if (field.type === 'textarea') { return T('Opis'); }
         return 'tekst';
     }
     function typeFields() { return (types[state.type] || { fields: [] }).fields; }
@@ -174,7 +174,7 @@
         var $body = $('#apidoc-type-fields').empty();
         type.fields.forEach(function (f) {
             var values = f.options ? f.options.join(', ') : (f.references ? 'id z /' + f.references : '');
-            $('<tr>').append($('<td>').append($('<code>').text(f.name)), $('<td>').text(f.label), $('<td>').text(f.type), $('<td>').text(f.required ? 'tak' : ''), $('<td>').addClass('text-muted').text(values)).appendTo($body);
+            $('<tr>').append($('<td>').append($('<code>').text(f.name)), $('<td>').text(f.label), $('<td>').text(f.type), $('<td>').text(f.required ? T('tak') : ''), $('<td>').addClass('text-muted').text(values)).appendTo($body);
         });
     }
     function renderOp($op, resetTry) {
@@ -222,12 +222,12 @@
             var token = $.trim($('#apidoc-token').val());
             var url = $.trim($op.find('.js-try-url').val());
             var $result = $op.find('.js-try-result').prop('hidden', false), $status = $op.find('.js-try-status'), $out = $op.find('.js-try-output');
-            if (!token) { $status.text('Wpisz token u góry strony.'); $out.text(''); $('#apidoc-token').trigger('focus'); return; }
-            if (url.indexOf(D.web + '/') !== 0) { $status.text('Adres musi zaczynać się od ' + D.web + '/ – token nie jest wysyłany pod inne adresy.'); $out.text(''); return; }
+            if (!token) { $status.text(T('Wpisz token u góry strony.')); $out.text(''); $('#apidoc-token').trigger('focus'); return; }
+            if (url.indexOf(D.web + '/') !== 0) { $status.text(T('Adres musi zaczynać się od {url} – token nie jest wysyłany pod inne adresy.', { url: D.web + '/' })); $out.text(''); return; }
             var r = requestFor(op), init = { method: op.method, headers: { Authorization: 'Bearer ' + token }, credentials: 'omit' };
             var body = $op.find('.js-try-body').val();
             if (op.method !== 'GET' && body) { init.body = body; init.headers['Content-Type'] = r.contentType || 'application/json'; }
-            $status.text('Wysyłam…'); $out.text('');
+            $status.text(T('Wysyłam…')); $out.text('');
             var started = Date.now();
             fetch(url, init).then(function (response) {
                 return response.text().then(function (text) {
@@ -236,7 +236,7 @@
                     $status.html('').append($('<span>').addClass('badge font-weight-normal badge-' + (response.status < 300 ? 'success' : (response.status < 500 ? 'warning' : 'danger'))).text('HTTP ' + response.status), document.createTextNode(' w ' + (Date.now() - started) + ' ms'));
                     $out.text(shown);
                 });
-            }).catch(function (error) { $status.text('Żądanie nie doszło: ' + error.message); });
+            }).catch(function (error) { $status.text(T('Żądanie nie doszło: {error}', { error: error.message })); });
         });
 
         // Wejście z wyszukiwarki albo spisu: rozwiń wskazaną operację.

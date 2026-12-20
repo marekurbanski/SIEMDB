@@ -177,7 +177,7 @@ function render_entity_projects(string $type, int $id): string
     $html = render_relation_section('project', $type, $id);
     $indirect = array_filter(entity_indirect_projects($type, $id), fn ($row) => user_can('view', 'projects', (int) $row['id']));
     if ($indirect) {
-        $html .= '<h6 class="mt-4">Projekty korzystające pośrednio (przez maszyny VM)</h6><div class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th>Projekt</th><th>Krytyczność</th><th>Przez maszyny</th></tr></thead><tbody>';
+        $html .= '<h6 class="mt-4">' . te('Projekty korzystające pośrednio (przez maszyny VM)') . '</h6><div class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th>' . te('Projekt') . '</th><th>' . te('Krytyczność') . '</th><th>' . te('Przez maszyny') . '</th></tr></thead><tbody>';
         foreach ($indirect as $row) {
             $html .= '<tr><td>' . entity_link('projects', (int) $row['id'], $row['name']) . '</td><td>' . criticality_badge($row['criticality']) . '</td><td class="text-wrap">' . e($row['via']) . '</td></tr>';
         }
@@ -218,7 +218,7 @@ function project_links_sync(string $type, int $id, array $projectIds): void
 
 function criticality_badge(?string $value): string
 {
-    $labels = ['low' => ['Niska', 'secondary'], 'medium' => ['Średnia', 'info'], 'high' => ['Wysoka', 'warning'], 'critical' => ['Krytyczna', 'danger']];
+    $labels = ['low' => [t('Niska'), 'secondary'], 'medium' => [t('Średnia'), 'info'], 'high' => [t('Wysoka'), 'warning'], 'critical' => [t('Krytyczna'), 'danger']];
     return isset($labels[$value]) ? badge($labels[$value][0], $labels[$value][1]) : '';
 }
 
@@ -228,8 +228,8 @@ function criticality_badge(?string $value): string
 function project_element_types(): array
 {
     return [
-        'network_devices' => 'Urządzenia sieciowe', 'physical_servers' => 'Serwery fizyczne', 'hypervisors' => 'Wirtualizatory', 'virtual_machines' => 'Maszyny VM',
-        'applications' => 'Aplikacje', 'sim_cards' => 'Karty SIM', 'networks' => 'Sieci', 'vlans' => 'VLANy', 'racks' => 'Szafy rack', 'data_centers' => 'Serwerownie',
+        'network_devices' => t('Urządzenia sieciowe'), 'physical_servers' => t('Serwery fizyczne'), 'hypervisors' => t('Wirtualizatory'), 'virtual_machines' => t('Maszyny VM'),
+        'applications' => t('Aplikacje'), 'sim_cards' => t('Karty SIM'), 'networks' => t('Sieci'), 'vlans' => t('VLANy'), 'racks' => t('Szafy rack'), 'data_centers' => t('Serwerownie'),
     ];
 }
 
@@ -302,7 +302,7 @@ function render_project_elements(int $projectId): string
     $inherited = array_fill_keys(array_map(fn ($sim) => 'sim_cards:' . (int) $sim['id'], $simDevices), true);
     foreach ($simDevices as $sim) {
         if (isset($linked[$sim['device_type'] . ':' . $sim['device_id']]) && user_can('view', 'sim_cards', (int) $sim['id'])) {
-            $rows[] = ['id' => 0, 'entity_type' => 'sim_cards', 'entity_id' => (int) $sim['id'], 'notes' => 'w urządzeniu ' . entity_display_name((string) $sim['device_type'], (int) $sim['device_id'])];
+            $rows[] = ['id' => 0, 'entity_type' => 'sim_cards', 'entity_id' => (int) $sim['id'], 'notes' => t('w urządzeniu') . ' ' . entity_display_name((string) $sim['device_type'], (int) $sim['device_id'])];
         }
     }
     $canEdit = user_can('edit', 'projects', $projectId);
@@ -310,23 +310,23 @@ function render_project_elements(int $projectId): string
     ob_start();
     ?>
     <div class="mb-3">
-        <a class="btn btn-sm btn-info" href="index.php?page=project&id=<?= $projectId ?>"><i class="fas fa-project-diagram mr-1"></i>Mapa zależności projektu</a>
-        <?php if (!user_is_restricted()): ?><a class="btn btn-sm btn-default" href="index.php?page=paths&from=<?= $projectId ?>"><i class="fas fa-shoe-prints mr-1"></i>Ścieżki dostępu</a><?php endif; ?>
+        <a class="btn btn-sm btn-info" href="index.php?page=project&id=<?= $projectId ?>"><i class="fas fa-project-diagram mr-1"></i><?= te('Mapa zależności projektu') ?></a>
+        <?php if (!user_is_restricted()): ?><a class="btn btn-sm btn-default" href="index.php?page=paths&from=<?= $projectId ?>"><i class="fas fa-shoe-prints mr-1"></i><?= te('Ścieżki dostępu') ?></a><?php endif; ?>
     </div>
     <?php if ($canEdit): ?>
         <form method="post" action="<?= e($action) ?>" class="mb-3">
             <input type="hidden" name="csrf" value="<?= e(sysmon_csrf()) ?>"><input type="hidden" name="action" value="element_add">
             <div class="form-row align-items-end">
-                <div class="col-md-6"><label class="small mb-1" for="project-elements">Dopisz elementy <span class="text-muted">(element może należeć do wielu projektów)</span></label>
-                    <select class="form-control js-picker" id="project-elements" name="elements[]" multiple size="6" required data-placeholder="Szukaj urządzenia, serwera, aplikacji…"><?= element_options(project_element_types(), [], $linked + $inherited) ?></select></div>
-                <div class="col-md-4"><label class="small mb-1" for="project-element-notes">Rola / uwagi</label><input class="form-control form-control-sm" id="project-element-notes" name="notes" maxlength="255" placeholder="np. baza danych, router brzegowy"></div>
-                <div class="col-md-2"><button class="btn btn-sm btn-primary btn-block"><i class="fas fa-link mr-1"></i>Dopisz</button></div>
+                <div class="col-md-6"><label class="small mb-1" for="project-elements"><?= te('Dopisz elementy') ?> <span class="text-muted">(<?= te('element może należeć do wielu projektów)') ?></span></label>
+                    <select class="form-control js-picker" id="project-elements" name="elements[]" multiple size="6" required data-placeholder="<?= te('Szukaj urządzenia, serwera, aplikacji…') ?>"><?= element_options(project_element_types(), [], $linked + $inherited) ?></select></div>
+                <div class="col-md-4"><label class="small mb-1" for="project-element-notes"><?= te('Rola / uwagi') ?></label><input class="form-control form-control-sm" id="project-element-notes" name="notes" maxlength="255" placeholder="<?= te('np. baza danych, router brzegowy') ?>"></div>
+                <div class="col-md-2"><button class="btn btn-sm btn-primary btn-block"><i class="fas fa-link mr-1"></i><?= te('Dopisz') ?></button></div>
             </div>
         </form>
     <?php endif; ?>
     <div class="table-responsive">
-        <table class="table table-sm table-hover mb-0 sysmon-data-table" data-page-size="50" data-view="project-elements" data-title="Elementy projektu">
-            <thead><tr><th data-col="element">Element</th><th data-col="kind">Rodzaj</th><th data-col="notes">Rola / uwagi</th><?php if ($canEdit): ?><th data-col="actions" class="text-right">Akcje</th><?php endif; ?></tr></thead>
+        <table class="table table-sm table-hover mb-0 sysmon-data-table" data-page-size="50" data-view="project-elements" data-title="<?= te('Elementy projektu') ?>">
+            <thead><tr><th data-col="element"><?= te('Element') ?></th><th data-col="kind"><?= te('Rodzaj') ?></th><th data-col="notes"><?= te('Rola / uwagi') ?></th><?php if ($canEdit): ?><th data-col="actions" class="text-right"><?= te('Akcje') ?></th><?php endif; ?></tr></thead>
             <tbody>
             <?php foreach ($rows as $row): ?>
                 <tr>
@@ -334,13 +334,13 @@ function render_project_elements(int $projectId): string
                     <td><?= e($types[$row['entity_type']][1] ?? $row['entity_type']) ?></td>
                     <td class="text-wrap"><?= e((string) $row['notes']) ?></td>
                     <?php if ($canEdit && !$row['id']): ?><td></td><?php elseif ($canEdit): ?><td class="text-right">
-                        <form method="post" action="<?= e($action) ?>" class="d-inline" onsubmit="return confirm('Odłączyć element od projektu?')">
+                        <form method="post" action="<?= e($action) ?>" class="d-inline" onsubmit="return confirm(<?= tj('Odłączyć element od projektu?') ?>)">
                             <input type="hidden" name="csrf" value="<?= e(sysmon_csrf()) ?>"><input type="hidden" name="action" value="element_remove"><input type="hidden" name="link_id" value="<?= (int) $row['id'] ?>">
-                            <button class="btn btn-xs btn-danger" title="Odłącz od projektu"><i class="fas fa-unlink"></i></button>
+                            <button class="btn btn-xs btn-danger" title="<?= te('Odłącz od projektu') ?>"><i class="fas fa-unlink"></i></button>
                         </form></td><?php endif; ?>
                 </tr>
             <?php endforeach; ?>
-            <?php if (!$rows): ?><tr class="sysmon-note-row"><td colspan="4" class="text-muted">Brak elementów. Dopisz je powyżej albo w zakładce „Projekty” dowolnego elementu.</td></tr><?php endif; ?>
+            <?php if (!$rows): ?><tr class="sysmon-note-row"><td colspan="4" class="text-muted"><?= te('Brak elementów. Dopisz je powyżej albo w zakładce „Projekty” dowolnego elementu.') ?></td></tr><?php endif; ?>
             </tbody>
         </table>
     </div>
@@ -353,7 +353,7 @@ function project_handle_post(int $projectId, array $post): void
 {
     $back = 'index.php?page=entity&type=projects&action=edit&id=' . $projectId;
     if (!sysmon_csrf_ok($post['csrf'] ?? null) || !user_can('edit', 'projects', $projectId)) {
-        $_SESSION['entity_error'] = 'Nie masz uprawnień do tej zmiany albo sesja wygasła.';
+        $_SESSION['entity_error'] = t('Nie masz uprawnień do tej zmiany albo sesja wygasła.');
         redirect($back);
     }
     if (($post['action'] ?? '') === 'element_add') {
@@ -420,8 +420,9 @@ function job_functions(): array
     return $cache ??= array_map('strval', db()->query('SELECT id, name FROM job_functions ORDER BY name')->fetchAll(PDO::FETCH_KEY_PAIR));
 }
 
-function job_function_options(?int $selected, string $empty = '- funkcja -'): string
+function job_function_options(?int $selected, ?string $empty = null): string
 {
+    $empty ??= '- ' . t('funkcja') . ' -';
     $html = '<option value="">' . e($empty) . '</option>';
     foreach (job_functions() as $id => $name) {
         $html .= '<option value="' . (int) $id . '"' . ((int) $id === (int) $selected ? ' selected' : '') . '>' . e($name) . '</option>';
@@ -432,7 +433,7 @@ function job_function_options(?int $selected, string $empty = '- funkcja -'): st
 /** Gdzie funkcja jest używana - żeby przed usunięciem było wiadomo, co straci wartość. */
 function render_job_function_usage(int $functionId): string
 {
-    $labels = ['physical_server_users' => 'Konta na serwerach fizycznych', 'network_device_users' => 'Konta na urządzeniach sieciowych', 'hypervisor_users' => 'Konta na wirtualizatorach', 'virtual_machine_users' => 'Konta na maszynach VM', 'application_users' => 'Konta w aplikacjach', 'project_users' => 'Konta projektów', 'contacts' => 'Osoby kontaktowe', 'users' => 'Użytkownicy portalu', 'task_assignees' => 'Osoby przypisane do zadań'];
+    $labels = ['physical_server_users' => t('Konta na serwerach fizycznych'), 'network_device_users' => t('Konta na urządzeniach sieciowych'), 'hypervisor_users' => t('Konta na wirtualizatorach'), 'virtual_machine_users' => t('Konta na maszynach VM'), 'application_users' => t('Konta w aplikacjach'), 'project_users' => t('Konta projektów'), 'contacts' => t('Osoby kontaktowe'), 'users' => t('Użytkownicy portalu'), 'task_assignees' => t('Osoby przypisane do zadań')];
     $html = '<table class="table table-sm mb-0"><tbody>';
     foreach ($labels as $table => $label) {
         $stmt = db()->prepare("SELECT COUNT(*) FROM {$table} WHERE function_id = ?");
@@ -541,15 +542,15 @@ function render_project_members(int $projectId, ?array $members = null): string
     $types = sysmon_all_types();
     ob_start();
     ?>
-    <p class="text-muted small">Konta z serwerów, wirtualizatorów, maszyn VM, urządzeń i aplikacji projektu oraz osoby przypisane do projektu i jego zadań. Funkcję ustawia się przy koncie lub osobie, a listę funkcji w <a href="index.php?page=entity&type=job_functions">Słowniki → Funkcje osób</a>.</p>
+    <p class="text-muted small"><?= te('Konta z serwerów, wirtualizatorów, maszyn VM, urządzeń i aplikacji projektu oraz osoby przypisane do projektu i jego zadań. Funkcję ustawia się przy koncie lub osobie, a listę funkcji w') ?> <a href="index.php?page=entity&type=job_functions"><?= te('Ustawienia → Słowniki → Funkcje osób') ?></a>.</p>
     <div class="table-responsive">
-        <table class="table table-sm table-hover mb-0 sysmon-data-table" data-page-size="50" data-view="project-members" data-title="Uczestnicy projektu">
-            <thead><tr><th data-col="person">Osoba</th><th data-col="functions">Funkcja</th><th data-col="logins">Loginy</th><th data-col="email">E-mail</th><th data-col="where">Gdzie</th><th data-col="state">Stan</th></tr></thead>
+        <table class="table table-sm table-hover mb-0 sysmon-data-table" data-page-size="50" data-view="project-members" data-title="<?= te('Uczestnicy projektu') ?>">
+            <thead><tr><th data-col="person"><?= te('Osoba') ?></th><th data-col="functions"><?= te('Funkcja') ?></th><th data-col="logins"><?= te('Loginy') ?></th><th data-col="email"><?= te('E-mail') ?></th><th data-col="where"><?= te('Gdzie') ?></th><th data-col="state"><?= te('Stan') ?></th></tr></thead>
             <tbody>
             <?php foreach ($members as $m): ?>
                 <tr>
-                    <td><?= $m['name'] !== '' ? e($m['name']) : '<span class="text-muted">konto bez danych osoby</span>' ?></td>
-                    <td class="text-wrap"><?php foreach ($m['functions'] as $f): ?><?= badge($f, 'info') ?> <?php endforeach; ?><?= $m['functions'] ? '' : '<span class="text-muted">nie ustawiono</span>' ?></td>
+                    <td><?= $m['name'] !== '' ? e($m['name']) : '<span class="text-muted">' . te('konto bez danych osoby') . '</span>' ?></td>
+                    <td class="text-wrap"><?php foreach ($m['functions'] as $f): ?><?= badge($f, 'info') ?> <?php endforeach; ?><?= $m['functions'] ? '' : '<span class="text-muted">' . te('nie ustawiono') . '</span>' ?></td>
                     <td class="text-wrap"><?php foreach ($m['logins'] as $login): ?><code class="mr-1"><?= e($login) ?></code><?php endforeach; ?></td>
                     <td><?= $m['email'] !== '' ? '<a href="mailto:' . e($m['email']) . '">' . e($m['email']) . '</a>' : '' ?></td>
                     <td class="text-wrap">
@@ -557,10 +558,10 @@ function render_project_members(int $projectId, ?array $members = null): string
                             <div><span class="text-muted small"><?= e($types[$s['type']][1] ?? '') ?>:</span> <?= entity_link($s['type'], $s['id']) ?><?= $s['function'] !== '' && count($m['functions']) > 1 ? ' <span class="text-muted small">(' . e($s['function']) . ')</span>' : '' ?><?= $s['role'] !== '' ? ' <span class="text-muted small">' . e($s['role']) . '</span>' : '' ?><?= $s['admin'] ? ' ' . badge('admin', 'danger') : '' ?></div>
                         <?php endforeach; ?>
                     </td>
-                    <td><?= $m['active'] ? badge('aktywny', 'success') : badge('wyłączony', 'secondary') ?></td>
+                    <td><?= $m['active'] ? badge(t('aktywny'), 'success') : badge(t('wyłączony'), 'secondary') ?></td>
                 </tr>
             <?php endforeach; ?>
-            <?php if (!$members): ?><tr class="sysmon-note-row"><td colspan="6" class="text-muted">Brak osób. Dodaj konta na urządzeniach projektu albo przypisz osoby w zakładce „Osoby, licencje”.</td></tr><?php endif; ?>
+            <?php if (!$members): ?><tr class="sysmon-note-row"><td colspan="6" class="text-muted"><?= te('Brak osób. Dodaj konta na urządzeniach projektu albo przypisz osoby w zakładce „Osoby, licencje”.') ?></td></tr><?php endif; ?>
             </tbody>
         </table>
     </div>

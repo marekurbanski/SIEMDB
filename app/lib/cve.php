@@ -275,7 +275,7 @@ function cve_nvd_request(array $query, string $suffix = ''): array
             CURLOPT_CONNECTTIMEOUT => 20,
             CURLOPT_TIMEOUT => 180,
             CURLOPT_FOLLOWLOCATION => false,
-            CURLOPT_USERAGENT => 'SysMon-CMDB',     // bez danych kontaktowych i nazwy instalacji
+            CURLOPT_USERAGENT => 'SIEMDB',     // bez danych kontaktowych i nazwy instalacji
             CURLOPT_HTTPHEADER => array_merge(['Accept: application/json'], $key !== '' ? ['apiKey: ' . $key] : []),
         ]);
         $raw = curl_exec($ch);

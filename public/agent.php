@@ -46,7 +46,7 @@ try {
     }
     $result = import_agent_payload($payload);
     if ($apiToken) {
-        api_log_write($apiToken, 'POST', '/agent.php', 200, 'raport agenta ' . (string) ($payload['hostname'] ?? ''));
+        api_log_write($apiToken, 'POST', '/agent.php', 200, t('raport agenta') . ' ' . (string) ($payload['hostname'] ?? ''));
     }
     echo json_encode(['ok' => true] + $result, JSON_UNESCAPED_UNICODE);
 } catch (AgentBlockedException $e) {

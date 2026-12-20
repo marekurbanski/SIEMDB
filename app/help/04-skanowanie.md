@@ -9,7 +9,7 @@ Formularz „Dodaj urządzenie do skanowania”:
 
 1. Wybierz **urządzenie** i **połączenie** – port podstawi się sam.
 2. Podaj adres, login i hasło (dla API FortiGate – token).
-3. Opcjonalnie nazwa, notatki oraz przypisanie: firma, projekt, system, tagi.
+3. Opcjonalnie nazwa, notatki oraz przypisanie: firma, projekt, tagi.
 4. **Zapisz i skanuj** zleca pierwszy skan od razu; **Zapisz** tylko dodaje urządzenie.
 
 | Urządzenie | Połączenie | Co jest zbierane |
@@ -69,7 +69,7 @@ Przez SNMP nie da się odczytać wszystkiego, co przez SSH: brak zrzutu konfigur
 
 ## Przypisanie ustawione na urządzeniu
 
-Firma, projekt, system i tagi wybrane w formularzu trafiają na wszystko, co skan znajdzie: samo urządzenie, serwer i maszyny wirtualizatora, hosty z otoczenia.
+Firma, projekt i tagi wybrane w formularzu trafiają na wszystko, co skan znajdzie: samo urządzenie, serwer i maszyny wirtualizatora, hosty z otoczenia.
 
 - Przypisanie jest nadawane **raz** na element – to, co później zdejmiesz ręcznie, nie wraca.
 - Zmiana przypisania na urządzeniu powoduje, że najbliższy skan nada je od nowa wszystkim znalezionym elementom.

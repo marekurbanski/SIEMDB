@@ -2,50 +2,50 @@
 
 $sections = [
     'switches' => [
-        'title' => 'Switche',
+        'title' => t('Switche'),
         'icon' => 'fas fa-network-wired',
         'entity' => 'network_device_users',
         'rows' => network_device_access_rows('switch'),
     ],
     'routers' => [
-        'title' => 'Routery i firewalle',
+        'title' => t('Routery i firewalle'),
         'icon' => 'fas fa-route',
         'entity' => 'network_device_users',
         'rows' => network_device_access_rows('router'),
     ],
     'hypervisors' => [
-        'title' => 'Wirtualizatory',
+        'title' => t('Wirtualizatory'),
         'icon' => 'fas fa-layer-group',
         'entity' => 'hypervisor_users',
-        'rows' => resource_access_rows('hypervisor_users', 'hypervisor_id', 'hypervisors', 'name', 'Wirtualizator'),
+        'rows' => resource_access_rows('hypervisor_users', 'hypervisor_id', 'hypervisors', 'name', t('Wirtualizator')),
     ],
     'servers' => [
-        'title' => 'Serwery fizyczne',
+        'title' => t('Serwery fizyczne'),
         'icon' => 'fas fa-microchip',
         'entity' => 'physical_server_users',
-        'rows' => resource_access_rows('physical_server_users', 'physical_server_id', 'physical_servers', 'hostname', 'Serwer'),
+        'rows' => resource_access_rows('physical_server_users', 'physical_server_id', 'physical_servers', 'hostname', t('Serwer')),
     ],
     'vms' => [
-        'title' => 'Maszyny VM',
+        'title' => t('Maszyny VM'),
         'icon' => 'fas fa-desktop',
         'entity' => 'virtual_machine_users',
         'rows' => resource_access_rows('virtual_machine_users', 'virtual_machine_id', 'virtual_machines', 'name', 'VM'),
     ],
     'applications' => [
-        'title' => 'Aplikacje',
+        'title' => t('Aplikacje'),
         'icon' => 'fas fa-cubes',
         'entity' => 'application_users',
-        'rows' => resource_access_rows('application_users', 'application_id', 'applications', 'name', 'Aplikacja'),
+        'rows' => resource_access_rows('application_users', 'application_id', 'applications', 'name', t('Aplikacja')),
     ],
     'projects' => [
-        'title' => 'Projekty',
+        'title' => t('Projekty'),
         'icon' => 'fas fa-project-diagram',
         'entity' => 'project_users',
-        'rows' => resource_access_rows('project_users', 'project_id', 'projects', 'name', 'Projekt'),
+        'rows' => resource_access_rows('project_users', 'project_id', 'projects', 'name', t('Projekt')),
     ],
 ];
 
-if (permission_block_restricted('Dostępy zasobów', 'access_matrix')) {
+if (permission_block_restricted(t('Dostępy zasobów'), 'access_matrix')) {
     return;
 }
 // Każdy wiersz pamięta swoją tabelę (do odkrycia hasła) i przechodzi filtr uprawnień.
@@ -82,20 +82,20 @@ ob_start();
                     <p><?= e($section['title']) ?></p>
                 </div>
                 <div class="icon"><i class="<?= e($section['icon']) ?>"></i></div>
-                <a href="#access-<?= e($section['entity']) ?>" class="small-box-footer">Pokaż <i class="fas fa-arrow-circle-right"></i></a>
+                <a href="#access-<?= e($section['entity']) ?>" class="small-box-footer"><?= te('Pokaż') ?> <i class="fas fa-arrow-circle-right"></i></a>
             </div>
         </div>
     <?php endforeach; ?>
 </div>
 
 <div class="card">
-    <div class="card-header"><h3 class="card-title">Lista dostępów według zasobu</h3></div>
+    <div class="card-header"><h3 class="card-title"><?= te('Lista dostępów według zasobu') ?></h3></div>
     <div class="card-body">
         <?php foreach ($sections as $section): ?>
             <div class="access-section" id="access-<?= e($section['entity']) ?>">
                 <div class="d-flex justify-content-between align-items-center mb-2">
                     <h5 class="mb-0"><i class="<?= e($section['icon']) ?> text-primary mr-1"></i><?= e($section['title']) ?></h5>
-                    <a class="btn btn-sm btn-primary" href="index.php?page=entity&type=<?= e($section['entity']) ?>&action=new"><i class="fas fa-plus mr-1"></i>Dodaj</a>
+                    <a class="btn btn-sm btn-primary" href="index.php?page=entity&type=<?= e($section['entity']) ?>&action=new"><i class="fas fa-plus mr-1"></i><?= te('Dodaj') ?></a>
                 </div>
                 <?= render_resource_access_table($section['rows']) ?>
             </div>
@@ -104,17 +104,17 @@ ob_start();
 </div>
 
 <div class="card">
-    <div class="card-header"><h3 class="card-title">Lista dostępów według osoby / konta</h3></div>
+    <div class="card-header"><h3 class="card-title"><?= te('Lista dostępów według osoby / konta') ?></h3></div>
     <div class="card-body">
         <?php foreach ($byPerson as $person => $rows): ?>
             <h5 class="mt-2"><i class="fas fa-user-lock text-primary mr-1"></i><?= e($person) ?></h5>
             <?= render_resource_access_table($rows) ?>
         <?php endforeach; ?>
-        <?php if (!$byPerson): ?><div class="text-muted">Brak zapisanych dostępów.</div><?php endif; ?>
+        <?php if (!$byPerson): ?><div class="text-muted"><?= te('Brak zapisanych dostępów.') ?></div><?php endif; ?>
     </div>
 </div>
 <?php
-render_layout('Dostępy zasobów', ob_get_clean(), 'access_matrix');
+render_layout(t('Dostępy zasobów'), ob_get_clean(), 'access_matrix');
 
 function network_device_access_rows(string $group): array
 {
@@ -147,18 +147,18 @@ function render_resource_access_table(array $rows): string
         <table class="table table-sm table-striped access-table sysmon-data-table" data-page-size="10">
             <thead>
             <tr>
-                <th>Zasób</th>
-                <th>Login</th>
-                <th>Hasło</th>
-                <th>Osoba</th>
-                <th>Funkcja</th>
-                <th>Poziom</th>
-                <th>Root</th>
-                <th>Techniczny</th>
-                <th>Aktywny</th>
-                <th>Protokół</th>
-                <th>Rola</th>
-                <th>Utworzono</th>
+                <th><?= te('Zasób') ?></th>
+                <th><?= te('Login') ?></th>
+                <th><?= te('Hasło') ?></th>
+                <th><?= te('Osoba') ?></th>
+                <th><?= te('Funkcja') ?></th>
+                <th><?= te('Poziom') ?></th>
+                <th><?= te('Root') ?></th>
+                <th><?= te('Techniczny') ?></th>
+                <th><?= te('Aktywny') ?></th>
+                <th><?= te('Protokół') ?></th>
+                <th><?= te('Rola') ?></th>
+                <th><?= te('Utworzono') ?></th>
             </tr>
             </thead>
             <tbody>
@@ -171,15 +171,15 @@ function render_resource_access_table(array $rows): string
                     <td><?= badge(job_functions()[(int) ($row['function_id'] ?? 0)] ?? '', 'info') ?></td>
                     <td><?= badge($row['access_level'] ?? 'user', ($row['access_level'] ?? 'user') === 'admin' ? 'danger' : 'secondary') ?></td>
                     <td><?= !empty($row['is_root']) ? badge('root', 'danger') : '' ?></td>
-                    <td><?= !empty($row['is_technical']) ? badge('techniczny', 'warning') : '' ?></td>
-                    <td><?= (int) $row['active'] === 1 ? badge('tak', 'success') : badge('nie', 'secondary') ?></td>
+                    <td><?= !empty($row['is_technical']) ? badge(t('techniczny'), 'warning') : '' ?></td>
+                    <td><?= (int) $row['active'] === 1 ? badge(t('tak'), 'success') : badge(t('nie'), 'secondary') ?></td>
                     <td><?= e($row['protocol']) ?><?= $row['port'] ? ':' . (int) $row['port'] : '' ?></td>
-                    <td><?= e($row['role']) ?></td>
+                    <td><?= e(td($row['role'])) ?></td>
                     <td><?= e($row['creation_date']) ?></td>
                 </tr>
             <?php endforeach; ?>
             <?php if (!$rows): ?>
-                <tr><td colspan="12" class="text-muted">Brak dostępów w tej kategorii.</td></tr>
+                <tr><td colspan="12" class="text-muted"><?= te('Brak dostępów w tej kategorii.') ?></td></tr>
             <?php endif; ?>
             </tbody>
         </table>
