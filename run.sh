@@ -32,16 +32,22 @@ export_backup() {
         echo "Nie udało się zrobić pełnego zrzutu bazy - przerywam." >&2
         exit 1
     fi
-    if [ -f app/storage/scan_secret.key ]; then
-        cp app/storage/scan_secret.key "$work/scan_secret.key"
+    # Katalog storage należy do użytkownika z kontenera (uid 33), więc na Linuksie czyta go kontener, nie konto, które wywołało skrypt.
+    mkdir "$work/storage"
+    docker run --rm -v "$(pwd)/app/storage:/storage:ro" "${P}-app" sh -c \
+        'cd /storage && set -- && for f in scan_secret.key uploads; do [ ! -e "$f" ] || set -- "$@" "$f"; done; [ $# = 0 ] || tar -cf - "$@"' > "$work/storage.tar" \
+        || { echo "Nie udało się odczytać app/storage (klucz i załączniki) - przerywam." >&2; exit 1; }
+    [ ! -s "$work/storage.tar" ] || tar -xf "$work/storage.tar" -C "$work/storage"
+    rm -f "$work/storage.tar"
+    [ ! -d "$work/storage/uploads" ] || mv "$work/storage/uploads" "$work/uploads"
+    if [ -f "$work/storage/scan_secret.key" ]; then
+        mv "$work/storage/scan_secret.key" "$work/scan_secret.key"
     else
-        echo "UWAGA: brak app/storage/scan_secret.key - hasła w bazie nie będą dało się odszyfrować po przywróceniu." >&2
+        echo "UWAGA: brak klucza app/storage/scan_secret.key. Na nowej instalacji to normalne (powstaje przy pierwszym zapisanym haśle), na używanej oznacza, że haseł z kopii nie da się odczytać." >&2
     fi
+    rmdir "$work/storage"
     if [ -f .env ]; then
         cp .env "$work/env"
-    fi
-    if [ -d app/storage/uploads ]; then
-        cp -R app/storage/uploads "$work/uploads"
     fi
     # Klucze tunelu: bez nich agenty relay nie rozpoznałyby odtworzonego portalu.
     if docker exec "${P}_tunnel" tar -cf - -C /keys . > "$work/tunnel-keys.tar" 2>/dev/null; then :; else
@@ -86,17 +92,14 @@ import_backup() {
     echo "Wczytuję bazę..."
     db_client mysql < "$work/sysmon.sql"
     if [ -f "$work/scan_secret.key" ]; then
-        mkdir -p app/storage
-        if [ -f app/storage/scan_secret.key ]; then
-            cp app/storage/scan_secret.key app/storage/scan_secret.key.bak
-        fi
-        cp "$work/scan_secret.key" app/storage/scan_secret.key
-        chmod 600 app/storage/scan_secret.key 2>/dev/null || true
+        docker run --rm -i -v "$(pwd)/app/storage:/storage" "${P}-app" sh -c \
+            'cd /storage && { [ ! -f scan_secret.key ] || cp -p scan_secret.key scan_secret.key.bak; } && umask 077 && cat > scan_secret.key && chown 33:33 scan_secret.key && chmod 600 scan_secret.key' \
+            < "$work/scan_secret.key" || { echo "Nie udało się przywrócić klucza szyfrującego." >&2; exit 1; }
         echo "Przywrócono klucz szyfrujący (poprzedni: app/storage/scan_secret.key.bak)."
     fi
     if [ -d "$work/uploads" ]; then
-        mkdir -p app/storage/uploads
-        cp -R "$work/uploads/." app/storage/uploads/
+        (cd "$work" && tar -cf - uploads) | docker run --rm -i -v "$(pwd)/app/storage:/storage" "${P}-app" tar -xf - --no-same-owner -C /storage \
+            || { echo "Nie udało się przywrócić załączników." >&2; exit 1; }
         echo "Przywrócono załączniki."
     fi
     if [ -f "$work/env" ]; then

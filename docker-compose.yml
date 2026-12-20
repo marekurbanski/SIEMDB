@@ -55,6 +55,8 @@ services:
     image: ${SYSMON_PREFIX:-sysmon}-app
     container_name: ${SYSMON_PREFIX:-sysmon}_scheduler
     restart: unless-stopped
+    # Skany startują jako osobne procesy w tle. Bez init zakończone zostawałyby w tabeli procesów na zawsze.
+    init: true
     user: www-data
     environment: *portal-env
     volumes: *portal-volumes

@@ -229,7 +229,7 @@ else
 fi
 
 echo ""
-echo "Portal działa: http://localhost:$(env_get SYSMON_HTTP_PORT)  (z innych komputerów: http://<adres tego hosta>:$(env_get SYSMON_HTTP_PORT))"
+echo "Portal działa: http://$(host_address):$(env_get SYSMON_HTTP_PORT)  (na tym komputerze także http://localhost:$(env_get SYSMON_HTTP_PORT))"
 if [ "$created" = 1 ]; then
     echo ""
     echo "  Login:  ${admin_email:-admin@example.com}"

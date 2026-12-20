@@ -1,5 +1,11 @@
 # Zmiany
 
+## 2.1.1
+
+- Kopia (`./run.sh export`) na Linuksie pomijała klucz szyfrujący i załączniki, gdy uruchamiał ją zwykły użytkownik. **Kopie zrobione wcześniej na Linuksie wykonaj jeszcze raz.** Przywracanie też działa już z takiego konta.
+- Harmonogram nie zostawia po sobie zakończonych procesów (po kilku dniach mogło zabraknąć miejsca na nowe).
+- Instalator na końcu pokazuje prawdziwy adres portalu.
+
 ## 2.1.0
 
 - Baza może stać na osobnym serwerze: `install-sql.sh`, a portal łączy się z nią przez `./install.sh --db-host`. Kopie i aktualizacje działają tak samo.
