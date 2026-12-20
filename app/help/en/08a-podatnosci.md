@@ -122,7 +122,7 @@ After checking, a vulnerability can be marked as **Does not affect this device**
 | Packages from outside the distribution (third-party repositories, EPEL, vendor .deb / .rpm files) | the distribution database does not know them |
 | The Windows system | the assessment needs the level of installed fixes, which the scan does not collect (programs installed in Windows are checked) |
 | VMs known only from the hypervisor | there is no system version – a scan of the VM itself is needed |
-| Products outside the list | these are checked: RouterOS, Cisco IOS / IOS XE / NX-OS / ASA, FortiOS, Junos, ESXi, Proxmox VE and programs such as Apache, nginx, PHP, MySQL, MariaDB, PostgreSQL, OpenSSL, OpenSSH, Docker, VMware Tools |
+| Products outside the list | these are checked: RouterOS, Cisco IOS / IOS XE / NX-OS / ASA, FortiOS, FortiManager, FortiAnalyzer, Junos, ESXi, Proxmox VE and programs such as Apache, nginx, PHP, MySQL, MariaDB, PostgreSQL, OpenSSL, OpenSSH, Docker, VMware Tools |
 
 Programs on Linux are checked in NVD when they do not come from a distribution package (compiled from source, a vendor image); packages of Debian, Ubuntu, RHEL, CentOS, AlmaLinux and Rocky Linux are assessed by the distribution's fix database.
 

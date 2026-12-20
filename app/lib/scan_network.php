@@ -759,6 +759,11 @@ function scan_net_fortigate_api(array &$ctx): array
 function scan_net_fortigate_ssh(array &$ctx): array
 {
     $status = scan_ssh_run($ctx, 'get system status', false, 60);
+    $fields = fortinet_status_fields($status);
+    if (($product = fortinet_mgmt_product($fields)) !== '') {
+        // FortiManager / FortiAnalyzer: inne polecenia i inny format odpowiedzi niż FortiGate.
+        return scan_net_fortimgmt_ssh($ctx, $fields, $product);
+    }
     $config = scan_ssh_run($ctx, 'show system interface', true, 90);
     if (trim($config) === '' || preg_match('/Command fail|Unknown action/i', $config)) {
         // Tryb VDOM: konfiguracja interfejsów jest w config global
@@ -768,20 +773,15 @@ function scan_net_fortigate_ssh(array &$ctx): array
     }
     $arpOut = scan_ssh_run($ctx, 'get system arp', true, 60);
 
-    $info = ['hostname' => '', 'model' => '', 'serial' => '', 'firmware' => '', 'boot' => '', 'hw' => ''];
-    if (preg_match('/^BIOS version:\s*(\S+)/mi', $status, $m)) {
-        $info['boot'] = $m[1];
-    }
-    if (preg_match('/^System Part-Number:\s*(\S+)/mi', $status, $m)) {
-        $info['hw'] = $m[1];
-    }
-    if (preg_match('/^Hostname:\s*(.+)$/mi', $status, $m)) {
-        $info['hostname'] = trim($m[1]);
-    }
-    if (preg_match('/^Serial-Number:\s*(\S+)/mi', $status, $m)) {
-        $info['serial'] = $m[1];
-    }
-    if (preg_match('/^Version:\s*(\S+)\s+(v[\d.]+),?(build\d+)?/mi', $status, $m)) {
+    $info = [
+        'hostname' => $fields['hostname'] ?? '',
+        'model' => '',
+        'serial' => (string) strtok(($fields['serial-number'] ?? $fields['serial number'] ?? '') . ' ', ' '),
+        'firmware' => '',
+        'boot' => (string) strtok(($fields['bios version'] ?? '') . ' ', ' '),
+        'hw' => (string) strtok(($fields['system part-number'] ?? '') . ' ', ' '),
+    ];
+    if (preg_match('/^(\S+)\s+(v[\d.]+),?(build\d+)?/i', $fields['version'] ?? '', $m)) {
         $info['model'] = $m[1];
         $info['firmware'] = trim('FortiOS ' . $m[2] . ' ' . ($m[3] ?? ''));
     }
@@ -795,6 +795,154 @@ function scan_net_fortigate_ssh(array &$ctx): array
     $dev = fortigate_build($info, fortigate_parse_config($config), $arpRows);
     netdev_fortigate_ssh_extras($ctx, $dev);
     return import_network_device_scan($ctx, $dev);
+}
+
+/**
+ * "get system status" → [klucz małymi literami => wartość]. FortiGate pisze "Klucz: wartość", FortiManager i FortiAnalyzer
+ * "Klucz      : wartość". Pierwsza linia może zaczynać się od znaku zachęty ("nazwa $ " albo "nazwa # ").
+ */
+function fortinet_status_fields(string $status): array
+{
+    $fields = [];
+    foreach (explode("\n", $status) as $line) {
+        $line = (string) preg_replace('/^\S+ [$#] /', '', trim($line));
+        if (preg_match('/^([A-Za-z][\w .()\/-]*?)\s*:\s*(.*)$/', $line, $m)) {
+            $fields[strtolower(trim($m[1]))] ??= trim($m[2]);
+        }
+    }
+    return $fields;
+}
+
+/** "FortiManager" / "FortiAnalyzer" dla urządzeń zarządzających, pusty tekst dla FortiGate. */
+function fortinet_mgmt_product(array $fields): string
+{
+    $platform = ($fields['platform full name'] ?? '') . ' ' . ($fields['platform type'] ?? '');
+    if (preg_match('/FortiManager|^\s*FMG-|\sFMG-/i', $platform)) {
+        return 'FortiManager';
+    }
+    if (preg_match('/FortiAnalyzer|^\s*FAZ-|\sFAZ-/i', $platform)) {
+        return 'FortiAnalyzer';
+    }
+    return '';
+}
+
+/** FortiManager / FortiAnalyzer przez SSH: tożsamość, interfejsy, trasy, zasoby, zarządzane urządzenia, konfiguracja. */
+function scan_net_fortimgmt_ssh(array &$ctx, array $fields, string $product): array
+{
+    $info = [
+        'hostname' => $fields['hostname'] ?? '',
+        'model' => $fields['platform type'] ?? '',
+        'serial' => (string) strtok(($fields['serial number'] ?? '') . ' ', ' '),
+        'firmware' => '',
+        'boot' => (string) strtok(($fields['bios version'] ?? '') . ' ', ' '),
+        'hw' => '',
+    ];
+    // "v7.4.13-build2842 261124 (GA.M)" → "FortiManager v7.4.13 build2842"
+    if (preg_match('/^v?(\d+(?:\.\d+)+)(?:-build(\d+))?/i', $fields['version'] ?? '', $m)) {
+        $info['firmware'] = $product . ' v' . $m[1] . (!empty($m[2]) ? ' build' . $m[2] : '');
+    }
+    $dev = fortigate_build($info, fortigate_parse_config(scan_ssh_run($ctx, 'show system interface', true, 90)), []);
+    $dev['extra'] = array_filter([
+        'product' => $product,
+        'platform' => $fields['platform full name'] ?? '',
+        'ha' => $fields['ha mode'] ?? '',
+        'license' => $fields['license status'] ?? '',
+    ]);
+
+    $run = function (string $command, int $timeout = 60) use (&$ctx): string {
+        try {
+            $out = scan_ssh_run($ctx, $command, true, $timeout);
+        } catch (Throwable $e) {
+            scan_log($ctx, "  ({$command}: " . $e->getMessage() . ')');
+            return '';
+        }
+        return preg_match('/Command fail|Unknown action|command parse error/i', $out) ? '' : $out;
+    };
+    $dev['routes'] = fortinet_parse_static_routes($run('show system route'));
+    $dev['resources'] = fortinet_parse_mgmt_performance($run('get system performance'));
+    $managed = fortinet_parse_dvm_devices($run('diagnose dvm device list', 90));
+    if ($managed) {
+        $dev['extra']['managed'] = $managed;
+    }
+    $dump = $run('show', 180);
+    if (trim($dump) !== '' && str_contains($dump, 'config ')) {
+        $dev['config_dump'] = $dump;   // hasła są w nim wyłącznie w postaci ENC (hash urządzenia)
+        $dev['services'] = netdev_fortigate_services_from_config($dump);
+    }
+    scan_log($ctx, $product . ': trasy ' . count($dev['routes']) . ', zarządzane urządzenia ' . count($managed));
+    return import_network_device_scan($ctx, $dev);
+}
+
+/** "config system route / edit 10 / set device / set dst / set gateway" → trasy (bez dst = trasa domyślna). */
+function fortinet_parse_static_routes(string $config): array
+{
+    $routes = [];
+    foreach (fortigate_parse_config($config) as $row) {
+        $dst = trim((string) ($row['dst'] ?? ''));
+        if (preg_match('/^(\d+\.\d+\.\d+\.\d+)\s+(\d+\.\d+\.\d+\.\d+)$/', $dst, $m)) {
+            $dst = net_mask_to_cidr($m[1], $m[2]);
+        }
+        $dst = $dst === '' || $dst === '0.0.0.0/0' ? '0.0.0.0/0' : $dst;
+        $routes[] = [
+            'dst' => $dst, 'gateway' => (string) ($row['gateway'] ?? ''), 'interface' => (string) ($row['device'] ?? ''), 'distance' => (string) ($row['distance'] ?? ''),
+            'protocol' => 'static', 'table' => 'main', 'active' => true, 'disabled' => ($row['status'] ?? '') === 'disable', 'comment' => $dst === '0.0.0.0/0' ? 'domyślna' : '',
+        ];
+    }
+    return $routes;
+}
+
+/** "get system performance" z FortiManagera / FortiAnalyzera → CPU, RAM (bez swap) i dysk. */
+function fortinet_parse_mgmt_performance(string $out): array
+{
+    $num = fn (string $v): int => (int) str_replace([',', ' '], '', $v);
+    $sections = [];
+    $current = '';
+    foreach (explode("\n", $out) as $line) {
+        if (preg_match('/^([A-Za-z][A-Za-z ]+):\s*$/', (string) preg_replace('/^\S+ [$#] /', '', trim($line)), $m)) {
+            $current = strtolower($m[1]);
+        } elseif ($current !== '' && preg_match('/^\s+([A-Za-z][\w ()-]*?):\s*(.+)$/', $line, $m)) {
+            $sections[$current][strtolower(trim($m[1]))] = trim($m[2]);
+        }
+    }
+    $res = [];
+    if (preg_match('/([\d.]+)%/', $sections['cpu']['used'] ?? '', $m)) {
+        $res['cpu_percent'] = (int) round((float) $m[1]);
+    }
+    $mem = $sections['memory'] ?? [];
+    $total = $mem['total (excluding swap)'] ?? ($mem['total'] ?? '');
+    $used = $mem['used (excluding swap)'] ?? ($mem['used'] ?? '');
+    if (preg_match('/^([\d,]+)\s*KB/i', $total, $t) && preg_match('/^([\d,]+)\s*KB\s+([\d.]+)%/i', $used, $u)) {
+        $res['mem_total_bytes'] = $num($t[1]) * 1024;
+        $res['mem_free_bytes'] = max(0, $num($t[1]) - $num($u[1])) * 1024;
+        $res['mem_percent'] = (int) round((float) $u[2]);
+    }
+    $disk = $sections['hard disk'] ?? [];
+    if (preg_match('/^([\d,]+)\s*KB/i', $disk['total'] ?? '', $t) && preg_match('/^([\d,]+)\s*KB/i', $disk['used'] ?? '', $u)) {
+        $res['disk_total_bytes'] = $num($t[1]) * 1024;
+        $res['disk_free_bytes'] = max(0, $num($t[1]) - $num($u[1])) * 1024;
+    }
+    return $res;
+}
+
+/** "diagnose dvm device list" → urządzenia zarządzane przez FortiManager (nazwa, numer seryjny, IP, firmware, stan). */
+function fortinet_parse_dvm_devices(string $out): array
+{
+    $devices = [];
+    $last = null;
+    foreach (explode("\n", $out) as $line) {
+        if (preg_match('/^\S+\s+\d+\s+([A-Z0-9][A-Z0-9-]{5,})\s+\S+\s+(\d+\.\d+\.\d+\.\d+)\s+(\S+)\s+(\S+)\s+(.*)$/', trim($line), $m)) {
+            $firmware = preg_match('/(\d+\.\d+)\s+MR(\d+)\s+\((\d+)\)/', $m[5], $f) ? $f[1] . '.' . $f[2] . ' build' . $f[3] : '';
+            $devices[] = ['name' => $m[3], 'serial' => $m[1], 'ip' => $m[2], 'adom' => $m[4], 'firmware' => $firmware, 'connection' => '', 'config' => '', 'condition' => ''];
+            $last = array_key_last($devices);
+        } elseif ($last !== null && str_contains($line, 'STATUS:')) {
+            foreach (['conn' => 'connection', 'conf' => 'config', 'cond' => 'condition'] as $key => $field) {
+                if (preg_match('/\b' . $key . ':\s*([^;]+)/', $line, $s)) {
+                    $devices[$last][$field] = trim($s[1]);
+                }
+            }
+        }
+    }
+    return array_slice($devices, 0, 2000);
 }
 
 /** Parsuje "config system interface / edit "port1" / set ip ... / next / end" do listy wierszy jak z API. */

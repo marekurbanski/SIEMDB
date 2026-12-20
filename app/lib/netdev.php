@@ -1058,6 +1058,9 @@ function netdev_render_overview(array $device): string
                 t('Szafa') => $device['rack_id'] ? entity_link('racks', (int) $device['rack_id'], $device['rack_name']) . ($device['rack_unit'] ? ' <span class="text-muted">' . e($device['rack_unit']) . '</span>' : '') : '',
                 t('Architektura') => e((string) ($extra['architecture'] ?? '')),
                 t('Dysk') => !empty($res['disk_total_bytes']) ? e(format_bytes_short(((int) $res['disk_total_bytes']) - (int) ($res['disk_free_bytes'] ?? 0)) . ' / ' . format_bytes_short($res['disk_total_bytes'])) : '',
+                t('Platforma') => e((string) ($extra['platform'] ?? '')),
+                t('Tryb HA') => e((string) ($extra['ha'] ?? '')),
+                t('Licencja') => e((string) ($extra['license'] ?? '')),
                 t('Konfiguracja') => !empty($device['config_dump_at']) ? '<a href="#tab-nd-config">' . te('zrzut z') . ' ' . e($device['config_dump_at']) . '</a>' : '',
             ]) ?>
             <?php if ($busy): ?>
@@ -1079,6 +1082,48 @@ function netdev_render_overview(array $device): string
                 <?= render_metric_chart(t('Ruch: {name} (Mb/s)', ['name' => $busy[0]['name']]), 'network_device', $id, [netdev_iface_metric('rx', $busy[0]['name']) => t('odbiór (rx)'), netdev_iface_metric('tx', $busy[0]['name']) => t('wysyłanie (tx)')], 'Mb/s', null) ?>
             <?php endif; ?>
         </div>
+    </div>
+    <?= netdev_render_managed((array) ($extra['managed'] ?? [])) ?>
+    <?php
+    return (string) ob_get_clean();
+}
+
+/** Urządzenia zarządzane przez FortiManagera (z "diagnose dvm device list"); znane z ewidencji są linkami. */
+function netdev_render_managed(array $managed): string
+{
+    if (!$managed) {
+        return '';
+    }
+    $known = [];
+    $serials = array_values(array_filter(array_map(fn ($d) => (string) ($d['serial'] ?? ''), $managed)));
+    if ($serials) {
+        $stmt = db()->prepare('SELECT id, serial_number FROM network_devices WHERE serial_number IN (' . implode(',', array_fill(0, count($serials), '?')) . ')');
+        $stmt->execute($serials);
+        foreach ($stmt as $row) {
+            $known[(string) $row['serial_number']] = (int) $row['id'];
+        }
+    }
+    $up = count(array_filter($managed, fn ($d) => ($d['connection'] ?? '') === 'up'));
+    ob_start();
+    ?>
+    <h6 class="mt-3"><?= te('Urządzenia zarządzane') ?> <span class="text-muted small"><?= e($up . ' / ' . count($managed)) ?> <?= te('połączonych') ?></span></h6>
+    <div class="table-responsive">
+        <table class="table table-sm mb-0">
+            <thead><tr><th><?= te('Nazwa') ?></th><th><?= te('Numer seryjny') ?></th><th>IP</th><th>Firmware</th><th><?= te('Połączenie') ?></th><th><?= te('Konfiguracja') ?></th><th>ADOM</th></tr></thead>
+            <tbody>
+            <?php foreach ($managed as $d): $serial = (string) ($d['serial'] ?? ''); $conn = (string) ($d['connection'] ?? ''); $conf = (string) ($d['config'] ?? ''); ?>
+                <tr>
+                    <td><?= isset($known[$serial]) ? entity_link('network_devices', $known[$serial], (string) ($d['name'] ?? '')) : e((string) ($d['name'] ?? '')) ?></td>
+                    <td><code><?= e($serial) ?></code></td>
+                    <td><?= e((string) ($d['ip'] ?? '')) ?></td>
+                    <td><?= e((string) ($d['firmware'] ?? '')) ?></td>
+                    <td><span class="badge badge-<?= $conn === 'up' ? 'success' : ($conn === '' ? 'secondary' : 'danger') ?>"><?= e($conn === 'up' ? t('połączone') : ($conn === '' ? '?' : t('rozłączone'))) ?></span></td>
+                    <td><span class="badge badge-<?= $conf === 'in sync' ? 'success' : ($conf === '' ? 'secondary' : 'warning') ?>"><?= e($conf === 'in sync' ? t('zgodna') : ($conf === '' ? '?' : t('niezgodna'))) ?></span><?php if (($d['condition'] ?? '') !== '' && $d['condition'] !== 'OK'): ?> <span class="text-muted small"><?= e((string) $d['condition']) ?></span><?php endif; ?></td>
+                    <td><?= e((string) ($d['adom'] ?? '')) ?></td>
+                </tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table>
     </div>
     <?php
     return (string) ob_get_clean();

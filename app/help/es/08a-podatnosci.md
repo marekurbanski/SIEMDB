@@ -122,7 +122,7 @@ Tras comprobarla, una vulnerabilidad se puede marcar como **No afecta a este dis
 | Paquetes ajenos a la distribución (repositorios de terceros, EPEL, archivos .deb / .rpm del fabricante) | la base de la distribución no los conoce |
 | El sistema Windows | la evaluación requiere el nivel de correcciones instaladas, que el escaneo no recoge (los programas instalados en Windows sí se comprueban) |
 | VM conocidas solo por el hipervisor | no hay versión del sistema; es necesario escanear la propia VM |
-| Productos fuera de la lista | se comprueban: RouterOS, Cisco IOS / IOS XE / NX-OS / ASA, FortiOS, Junos, ESXi, Proxmox VE y programas como Apache, nginx, PHP, MySQL, MariaDB, PostgreSQL, OpenSSL, OpenSSH, Docker, VMware Tools |
+| Productos fuera de la lista | se comprueban: RouterOS, Cisco IOS / IOS XE / NX-OS / ASA, FortiOS, FortiManager, FortiAnalyzer, Junos, ESXi, Proxmox VE y programas como Apache, nginx, PHP, MySQL, MariaDB, PostgreSQL, OpenSSL, OpenSSH, Docker, VMware Tools |
 
 Los programas de Linux se comprueban en NVD cuando no proceden de un paquete de la distribución (compilados desde el código fuente, imagen del fabricante); los paquetes de Debian, Ubuntu, RHEL, CentOS, AlmaLinux y Rocky Linux los evalúa la base de correcciones de la distribución.
 

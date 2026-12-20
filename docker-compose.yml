@@ -30,7 +30,6 @@ services:
       # Tunel SSH do agentów relay: adres usługi i port wystawiony na zewnątrz (trafia do paczek agentów).
       SYSMON_TUNNEL_URL: "http://tunnel:7681"
       SYSMON_TUNNEL_PORT: "${SYSMON_TUNNEL_PORT:-2222}"
-      # 1 = akcje zasilania naprawdę wykonują polecenia (bez tego tylko tryb próbny)
       SCAN_INTERVAL_SECONDS: "${SCAN_INTERVAL_SECONDS:-900}"
       # Port HTTPS widziany z zewnątrz (adresy i przekierowanie w portalu) oraz rodzaj sieci kontenera.
       SYSMON_HTTPS_PORT: "${SYSMON_HTTPS_PORT:-8443}"

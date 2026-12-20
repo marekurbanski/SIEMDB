@@ -122,7 +122,7 @@ Nach der Prüfung kann eine Schwachstelle als **Betrifft dieses Gerät nicht**, 
 | Pakete von außerhalb der Distribution (fremde Repositorys, EPEL, .deb- / .rpm-Dateien von Herstellern) | die Datenbank der Distribution kennt sie nicht |
 | Windows-System | die Bewertung erfordert den Stand der installierten Updates, den der Scan nicht erfasst (unter Windows installierte Programme werden geprüft) |
 | Nur vom Hypervisor bekannte VMs | keine Systemversion vorhanden – ein Scan der VM selbst ist nötig |
-| Produkte außerhalb der Liste | geprüft werden: RouterOS, Cisco IOS / IOS XE / NX-OS / ASA, FortiOS, Junos, ESXi, Proxmox VE und Programme wie Apache, nginx, PHP, MySQL, MariaDB, PostgreSQL, OpenSSL, OpenSSH, Docker, VMware Tools |
+| Produkte außerhalb der Liste | geprüft werden: RouterOS, Cisco IOS / IOS XE / NX-OS / ASA, FortiOS, FortiManager, FortiAnalyzer, Junos, ESXi, Proxmox VE und Programme wie Apache, nginx, PHP, MySQL, MariaDB, PostgreSQL, OpenSSL, OpenSSH, Docker, VMware Tools |
 
 Programme unter Linux werden in NVD geprüft, wenn sie nicht aus einem Paket der Distribution stammen (aus dem Quellcode kompiliert, Image des Herstellers); Pakete von Debian, Ubuntu, RHEL, CentOS, AlmaLinux und Rocky Linux werden anhand der Fix-Datenbank der Distribution bewertet.
 

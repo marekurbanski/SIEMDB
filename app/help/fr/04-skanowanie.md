@@ -23,6 +23,7 @@ Le formulaire « Ajouter un équipement à scanner » :
 | Cisco IOS / IOS-XE | SSH, Telnet ou SNMP | version, modèle, numéro de série, bootloader, VLAN, ports access/trunk, adresses, ARP, CDP |
 | MikroTik RouterOS | SSH, API (RouterOS 7), Telnet ou SNMP | version, RouterBOOT, paquets, interfaces, VLAN, adresses, routes, tunnels, DHCP, ARP, voisins, WiFi, export de configuration |
 | FortiGate | API (jeton), SSH, Telnet ou SNMP | modèle, FortiOS, interfaces, VLAN, adresses, ARP, réseaux WiFi |
+| FortiManager, FortiAnalyzer (type « FortiGate ») | SSH | modèle, numéro de série, version, interfaces, routes, CPU, RAM, disque, mode HA, licence, appareils gérés, configuration |
 | Autre équipement réseau | SNMP | nom, description, fabricant, modèle, numéro de série, firmware, interfaces avec adresses MAC et débit, adresses IP, VLAN (802.1Q), ARP, voisins LLDP |
 
 ### WinRM (Windows sans SSH)

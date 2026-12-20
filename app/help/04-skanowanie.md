@@ -23,6 +23,7 @@ Formularz „Dodaj urządzenie do skanowania”:
 | Cisco IOS / IOS-XE | SSH, Telnet albo SNMP | wersja, model, numer seryjny, bootloader, VLAN-y, porty access/trunk, adresy, ARP, CDP |
 | MikroTik RouterOS | SSH, API (RouterOS 7), Telnet albo SNMP | wersja, RouterBOOT, pakiety, interfejsy, VLAN-y, adresy, trasy, tunele, DHCP, ARP, sąsiedzi, WiFi, zrzut konfiguracji |
 | FortiGate | API (token), SSH, Telnet albo SNMP | model, FortiOS, interfejsy, VLAN-y, adresy, ARP, sieci WiFi |
+| FortiManager, FortiAnalyzer (typ „FortiGate”) | SSH | model, numer seryjny, wersja, interfejsy, trasy, CPU, RAM, dysk, tryb HA, licencja, urządzenia zarządzane, konfiguracja |
 | Inne urządzenie sieciowe | SNMP | nazwa, opis, producent, model, numer seryjny, firmware, interfejsy z adresami MAC i prędkością, adresy IP, VLAN-y (802.1Q), ARP, sąsiedzi LLDP |
 
 ### WinRM (Windows bez SSH)

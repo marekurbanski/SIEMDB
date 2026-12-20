@@ -23,6 +23,7 @@ The form “Add a device to scan”:
 | Cisco IOS / IOS-XE | SSH, Telnet or SNMP | version, model, serial number, bootloader, VLANs, access/trunk ports, addresses, ARP, CDP |
 | MikroTik RouterOS | SSH, API (RouterOS 7), Telnet or SNMP | version, RouterBOOT, packages, interfaces, VLANs, addresses, routes, tunnels, DHCP, ARP, neighbors, WiFi, configuration dump |
 | FortiGate | API (token), SSH, Telnet or SNMP | model, FortiOS, interfaces, VLANs, addresses, ARP, WiFi networks |
+| FortiManager, FortiAnalyzer (type "FortiGate") | SSH | model, serial number, version, interfaces, routes, CPU, RAM, disk, HA mode, licence, managed devices, configuration |
 | Other network device | SNMP | name, description, vendor, model, serial number, firmware, interfaces with MAC addresses and speed, IP addresses, VLANs (802.1Q), ARP, LLDP neighbors |
 
 ### WinRM (Windows without SSH)

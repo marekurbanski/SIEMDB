@@ -122,7 +122,7 @@ Po sprawdzeniu podatność można oznaczyć jako **Nie dotyczy tego urządzenia*
 | Pakiety spoza dystrybucji (obce repozytoria, EPEL, pliki .deb / .rpm producentów) | baza dystrybucji ich nie zna |
 | System Windows | ocena wymaga poziomu zainstalowanych poprawek, którego skan nie zbiera (programy zainstalowane w Windows są sprawdzane) |
 | Maszyny znane tylko z wirtualizatora | nie ma wersji systemu – potrzebny skan samej maszyny |
-| Produkty spoza listy | sprawdzane są: RouterOS, Cisco IOS / IOS XE / NX-OS / ASA, FortiOS, Junos, ESXi, Proxmox VE oraz programy takie jak Apache, nginx, PHP, MySQL, MariaDB, PostgreSQL, OpenSSL, OpenSSH, Docker, VMware Tools |
+| Produkty spoza listy | sprawdzane są: RouterOS, Cisco IOS / IOS XE / NX-OS / ASA, FortiOS, FortiManager, FortiAnalyzer, Junos, ESXi, Proxmox VE oraz programy takie jak Apache, nginx, PHP, MySQL, MariaDB, PostgreSQL, OpenSSL, OpenSSH, Docker, VMware Tools |
 
 Programy na Linuksie są sprawdzane w NVD wtedy, gdy nie pochodzą z pakietu dystrybucji (kompilacja ze źródeł, obraz producenta); pakiety Debiana, Ubuntu, RHEL, CentOS, AlmaLinux i Rocky Linux ocenia baza poprawek dystrybucji.
 

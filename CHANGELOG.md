@@ -1,5 +1,10 @@
 # Zmiany
 
+## 2.2.1
+
+- FortiManager i FortiAnalyzer (typ „FortiGate”, SSH): skan zbierał tylko interfejsy, bo te urządzenia odpowiadają w innym formacie niż FortiGate. Teraz zapisuje model, numer seryjny, wersję, trasy, CPU, RAM, dysk, tryb HA, licencję i listę urządzeń zarządzanych przez FortiManagera (z linkami do znanych FortiGate'ów). Pomija polecenia, których te urządzenia nie mają, więc skan trwa krócej.
+- Podatności (CVE) sprawdzane są też dla FortiManagera i FortiAnalyzera.
+
 ## 2.2.0
 
 - **HTTPS**: portal działa też na porcie 8443 (albo pierwszym wolnym). `Ustawienia → HTTPS i domena`: własny certyfikat, prośba o certyfikat (CSR), wgranie certyfikatu domeny i przekierowanie z HTTP. Port 443: `./install.sh --https-port 443`.

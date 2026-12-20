@@ -266,6 +266,7 @@ W `Agenty skanujące` można ręcznie dodać urządzenie: typ (ESXi, Proxmox, Li
 | Cisco IOS/IOS-XE | SSH | wersja/model/serial, VLANy, porty access/trunk, SVI, adresy, ARP, CDP |
 | MikroTik | SSH / REST API (RouterOS 7) | identity/model/serial, interfejsy, VLANy, bridge VLAN filtering, adresy, ARP, sąsiedzi |
 | FortiGate | SSH / REST API (token) | model/serial/FortiOS, interfejsy, VLANy, adresy, ARP |
+| FortiManager / FortiAnalyzer (typ FortiGate) | SSH | model/serial/wersja, interfejsy, trasy, CPU/RAM/dysk, HA, licencja, zarządzane urządzenia |
 
 VLANy są ewidencjonowane w tabeli `vlan_members` (wiele urządzeń na VLAN, wiele VLANów na urządzenie, per interfejs i tryb: access/tagged/native/SVI/portgroup). Widać je w edycji VLANu (`Urządzenia w tym VLANie`) i w edycji urządzenia/VM (`VLANy urządzenia`). Przypisania ze skanu znikają, gdy kolejny skan ich nie potwierdzi; ręczne zostają.
 

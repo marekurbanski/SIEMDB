@@ -181,6 +181,8 @@ function cve_os_product(string $type, string $osName, array $row): ?array
         'cisco asa' => [['o:cisco:adaptive_security_appliance_software', 'a:cisco:adaptive_security_appliance_software'], 'Cisco ASA'],
         'cisco ios' => [['o:cisco:ios'], 'Cisco IOS'],
         'fortios' => [['o:fortinet:fortios'], 'Fortinet FortiOS'],
+        'fortimanager' => [['a:fortinet:fortimanager'], 'Fortinet FortiManager'],
+        'fortianalyzer' => [['a:fortinet:fortianalyzer'], 'Fortinet FortiAnalyzer'],
         'junos' => [['o:juniper:junos'], 'Juniper Junos'],
     ] as $needle => [$cpes, $label]) {
         if (str_contains($name, $needle)) {
