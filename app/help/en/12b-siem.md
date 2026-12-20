@@ -1,0 +1,43 @@
+# Security and incidents (SIEM)
+<!-- grupa: Data and views | opis: Security tools on Linux hosts, OpenSearch Security Analytics, incidents and the tasks made from them. -->
+
+## How it works
+
+Every 5 minutes the agent on a Linux host sends new log entries to the portal. The portal passes them to rsyslog, rsyslog to Logstash, and Logstash stores them in OpenSearch. The Security Analytics module compares them with rules; every minute the portal fetches what it found and turns it into **incidents**.
+
+## Tools on the host
+
+The **Security** tab of a server or virtual machine shows what is on the host. An administrator selects the tools there.
+
+- **Selecting a tool that is missing installs additional packages on the host.** The agent does this at its next connection.
+- A tool found on the host is only read. The **Configure** button lets the agent set it up.
+- Clearing a tool stops data collection. The package stays.
+- A disabled SELinux is switched to logging only (permissive). You have to restart the host yourself afterwards.
+- Falco and osquery are only in their vendors’ repositories. Wazuh is only read.
+
+Collection has to be switched on once on the host, with the command shown in that tab (as root). It works on Linux; not on ESXi, Windows or hosts scanned only over SSH.
+
+## Routers, switches and firewalls
+
+Nothing is installed on these devices. The portal watches them in three ways and shows the result in `Network → Network security` and in the device’s **Security** tab.
+
+- **Configuration changes.** Every scan compares the configuration with the previous one. A change creates an incident with the list of added and removed lines. Changes to address lists, DHCP leases and static DNS only go to the history, unless the address list lets traffic through the firewall.
+- **Dangerous settings.** For example management access or DNS open to the internet, Telnet, SNMP with the `public` community, no firewall. The **Accept** button means it should stay that way. The incident closes by itself once everything is fixed or accepted.
+- **Logs.** The device sends them to the portal or to a relay agent, depending on which one can see it. Incidents are created by: 8 failed logins from one address within 5 minutes, a successful login after such a series, an account change, a restart, an attack detected by FortiGate and a login from a new address. During the first week the portal learns the addresses and reports only those from the internet.
+
+To enable logs, paste the commands from the device’s **Security** tab on the device. The portal fills in the right address and port. A device behind a relay agent sends logs to the agent, which passes them to the portal through the tunnel; when the tunnel is down, the logs wait at the agent. All addresses are listed in `Settings → SIEM`, under **Where to send logs**, where you can also enter an address the portal does not know. The `siemdb-number` tag tells the portal which device it is.
+
+The assessment needs the full configuration: MikroTik and FortiGate over SSH, Cisco with a privilege 15 account. A scan over the REST API or SNMP does not provide it. Syslog is neither encrypted nor signed, so send it only over the internal network or a VPN.
+
+## First-time setup
+
+1. **Settings → General**: rsyslog address, TCP protocol.
+2. **Settings → SIEM**: OpenSearch address, login, password and certificate, then **Test connection**.
+3. **Start detection**. The portal creates the rules and detectors itself.
+4. Under **Incident response** choose from which level a task is created, in which project, and which notification to send.
+
+## Incidents
+
+The same finding on the same host raises the counter of the open incident. After closing, the next finding creates a new one. The task has the device assigned, but no person.
+
+An incident is visible to those who can see the device and have **Incidents** enabled in their profile (by default only the administrator). Passwords in commands are masked, but logs may contain other sensitive data.

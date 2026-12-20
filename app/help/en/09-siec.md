@@ -25,6 +25,18 @@ The device card has tabs that depend on what the device reported:
 - The network card has the **Addresses in the network** tab – all devices from this class, also hosts known only from ARP.
 - A network can be linked to a VLAN, a company and a data center.
 
+## Network zones
+
+A zone says what a network is for: LAN, DMZ, WAN, guests. You edit the list in `Settings → Dictionaries → Network zones`. A network has one zone; choose it in the network’s data, or tick many networks at once on the zone’s card.
+
+The zones of devices, servers and machines are **worked out by the portal** and shown in the card header and in a list column. An element can be in several zones. It is placed in a zone when:
+
+- it has an address in a network of that zone,
+- another device sees it on an interface in that zone,
+- a relay agent whose network is in that zone sees it.
+
+Click the zones in the header to see the reason. When the interface through which a host is seen is unknown, the zone is passed on only by a device that is itself in one zone - otherwise a router would put every host into all zones.
+
 ## VLANs
 
 - The list of VLANs shows in the “Devices” column where each VLAN occurs.

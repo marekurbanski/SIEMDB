@@ -1,0 +1,43 @@
+# Sécurité et incidents (SIEM)
+<!-- grupa: Données et vues | opis: Outils de sécurité sur les hôtes Linux, OpenSearch Security Analytics, incidents et tâches qui en découlent. -->
+
+## Fonctionnement
+
+Toutes les 5 minutes, l’agent d’un hôte Linux envoie au portail les nouvelles entrées des journaux. Le portail les transmet à rsyslog, rsyslog à Logstash, et Logstash les enregistre dans OpenSearch. Le module Security Analytics les compare à des règles ; chaque minute, le portail récupère ce qu’il a trouvé et en fait des **incidents**.
+
+## Outils sur l’hôte
+
+L’onglet **Sécurité** d’un serveur ou d’une machine virtuelle montre ce qui est présent sur l’hôte. Un administrateur y coche les outils.
+
+- **Cocher un outil absent installe des paquets supplémentaires sur l’hôte.** L’agent s’en charge à sa prochaine connexion.
+- Un outil détecté sur l’hôte est seulement lu. Le bouton **Configurer** permet à l’agent de le paramétrer.
+- Le décocher arrête la collecte. Le paquet reste.
+- Un SELinux désactivé passe uniquement en mode journalisation (permissive). Il faut ensuite redémarrer l’hôte soi-même.
+- Falco et osquery ne sont que dans les dépôts de leurs éditeurs. Wazuh est seulement lu.
+
+La collecte s’active une fois sur l’hôte, avec la commande affichée dans cet onglet (en root). Elle fonctionne sous Linux, mais pas sous ESXi, Windows ni sur les hôtes analysés uniquement par SSH.
+
+## Routeurs, commutateurs et pare-feu
+
+Rien n’est installé sur ces équipements. Le portail les surveille de trois façons et affiche le résultat dans `Réseau → Sécurité du réseau` et dans l’onglet **Sécurité** de l’équipement.
+
+- **Modifications de la configuration.** Chaque scan compare la configuration à la précédente. Une modification crée un incident avec la liste des lignes ajoutées et supprimées. Les changements dans les listes d’adresses, les baux DHCP et le DNS statique ne vont que dans l’historique, sauf si la liste laisse passer du trafic à travers le pare-feu.
+- **Paramètres dangereux.** Par exemple l’administration ou le DNS accessibles depuis Internet, Telnet, SNMP avec la communauté `public`, aucun pare-feu. Le bouton **Accepter** signifie que cela doit rester ainsi. L’incident se ferme de lui-même quand tout est corrigé ou accepté.
+- **Journaux.** L’équipement les envoie au portail ou à un agent relay, selon celui qui le voit. Un incident est créé par : 8 échecs de connexion depuis une adresse en 5 minutes, une connexion réussie après une telle série, une modification des comptes, un redémarrage, une attaque détectée par FortiGate et une connexion depuis une nouvelle adresse. Pendant la première semaine, le portail apprend les adresses et ne signale que celles d’Internet.
+
+Pour activer les journaux, collez sur l’équipement les commandes de son onglet **Sécurité**. Le portail y met lui-même la bonne adresse et le bon port. Un équipement derrière un agent relay envoie ses journaux à l’agent, qui les transmet au portail par le tunnel ; si le tunnel est coupé, les journaux attendent chez l’agent. Toutes les adresses sont dans `Paramètres → SIEM`, partie **Où envoyer les journaux**, où l’on saisit aussi une adresse que le portail ne connaît pas. La marque `siemdb-numéro` indique au portail de quel équipement il s’agit.
+
+L’évaluation nécessite la configuration complète : MikroTik et FortiGate par SSH, Cisco avec un compte privilege 15. Un scan par API REST ou SNMP ne la fournit pas. Syslog n’est ni chiffré ni signé : envoyez-le uniquement par le réseau interne ou un VPN.
+
+## Première configuration
+
+1. **Paramètres → Général** : adresse de rsyslog, protocole TCP.
+2. **Paramètres → SIEM** : adresse, identifiant, mot de passe et certificat d’OpenSearch, puis **Tester la connexion**.
+3. **Lancer la détection**. Le portail crée lui-même les règles et les détecteurs.
+4. Dans **Réaction aux incidents**, choisissez à partir de quel niveau créer une tâche, dans quel projet, et quelle notification envoyer.
+
+## Incidents
+
+La même détection sur le même hôte augmente le compteur de l’incident ouvert. Une fois celui-ci fermé, la suivante en crée un nouveau. La tâche est liée à l’appareil, mais à aucune personne.
+
+Un incident est visible par ceux qui voient l’appareil et dont le profil active **Incidents** (par défaut, seulement l’administrateur). Les mots de passe des commandes sont masqués, mais les journaux peuvent contenir d’autres données sensibles.

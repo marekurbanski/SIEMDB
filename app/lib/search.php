@@ -409,7 +409,7 @@ function search_run(string $q, int $limit = 60, int $perSource = 12): array
             foreach ($stmt as $t) {
                 $push([
                     'title' => (string) $t['name'], 'kind' => t('Urządzenie skanowane'), 'menu' => $menu['agent_hosts']['path'] ?? t('Agenty skanujące'),
-                    'path' => ($menu['agent_hosts']['path'] ?? t('Agenty skanujące')) . ' → ' . $t['name'], 'url' => 'index.php?page=agents&edit=' . (int) $t['id'] . '#scan-form',
+                    'path' => ($menu['agent_hosts']['path'] ?? t('Agenty skanujące')) . ' → ' . $t['name'], 'url' => 'index.php?page=agents&edit=' . (int) $t['id'] . '',
                     'field' => t('Adres'), 'snippet' => $t['host'] . ' · ' . $t['device_type'], 'score' => search_score((string) $t['name'], $q, 36),
                 ]);
             }

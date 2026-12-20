@@ -950,7 +950,7 @@ function render_discovery_scan_form(PDO $pdo, array $host, array $assigned, arra
                 <p class="small text-muted mb-2"><?= e(mb_strimwidth(trim($parts[0]), 0, 400, '…')) ?></p>
             <?php endif; ?>
             <?php if ($existing['last_scan_at']): ?><a class="btn btn-sm btn-default" href="index.php?page=agents&amp;log=<?= (int) $existing['id'] ?>#scan-log"><i class="fas fa-file-alt mr-1"></i><?= te('Log ostatniego skanu') ?></a><?php endif; ?>
-            <a class="btn btn-sm btn-default" href="index.php?page=agents&amp;edit=<?= (int) $existing['id'] ?>#scan-form"><i class="fas fa-pen mr-1"></i><?= te('Zmień dostęp') ?></a>
+            <a class="btn btn-sm btn-default" href="index.php?page=agents&amp;edit=<?= (int) $existing['id'] ?>"><i class="fas fa-pen mr-1"></i><?= te('Zmień dostęp') ?></a>
             <a class="btn btn-sm btn-default" href="index.php?page=agents#scan-targets"><i class="fas fa-list mr-1"></i><?= te('Urządzenia skanowane') ?></a>
         </div>
         <?php

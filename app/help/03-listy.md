@@ -44,6 +44,10 @@ Po zaznaczeniu wierszy przycisk **Zmień hurtem** otwiera okno z listą operacji
 
 Każdy wiersz jest sprawdzany osobno: zmiana obejmuje tylko te, do których masz prawo edycji, a komunikat podaje, ile zmieniono, ile pominięto i ile nie wymagało zmiany.
 
+## Połącz – to ten sam host
+
+Ta sama maszyna wirtualna bywa wpisana dwa razy: raz z agenta, raz z listy maszyn wirtualizatora. Gdy wpisy mają ten sam adres MAC, portal pokazuje to nad listą maszyn i na stronie maszyny – kliknij **Połącz wpisy**. Inne wpisy zaznacz na liście i wybierz **Zmień hurtem → Połącz – to ten sam host**. Zobaczysz porównanie: wskażesz wpis, który zostaje, a potem osobno dla każdej wartości (nazwa, system, notatki…) i grupy danych (projekty, porty, konta…), z którego wpisu ją zachować. Potrzebne jest prawo edycji i usuwania obu wpisów; połączenia nie da się cofnąć.
+
 ## Eksport
 
 Przycisk **Eksport** zapisuje listę do Excela (`.xlsx`), CSV (średnik, poprawnie otwierany w polskim Excelu) albo PDF.

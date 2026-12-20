@@ -25,6 +25,18 @@ La ficha del dispositivo tiene pestañas que dependen de lo que este haya comuni
 - La ficha de la red tiene la pestaña **Direcciones en la red**: todos los dispositivos de esa clase, también los hosts conocidos solo por ARP.
 - Una red se puede vincular a una VLAN, una empresa y un centro de datos.
 
+## Zonas de red
+
+La zona indica para qué sirve una red: LAN, DMZ, WAN, invitados. La lista se cambia en `Ajustes → Diccionarios → Zonas de red`. Una red tiene una sola zona; elíjala en los datos de la red o marque muchas redes a la vez en la ficha de la zona.
+
+Las zonas de dispositivos, servidores y máquinas **las calcula el portal** y las muestra en la cabecera de la ficha y en una columna de la lista. Un elemento puede estar en varias zonas. Entra en una zona cuando:
+
+- tiene una dirección en una red de esa zona,
+- otro dispositivo lo ve en una interfaz de esa zona,
+- lo ve un agente relay cuya red está en esa zona.
+
+Haga clic en las zonas de la cabecera para ver el motivo. Si no se sabe por qué interfaz se ve un host, solo transmite su zona un dispositivo que esté en una única zona; de lo contrario, un router pondría cada host en todas las zonas.
+
 ## VLAN
 
 - La lista de VLAN muestra en la columna «Dispositivos» dónde aparece cada VLAN.

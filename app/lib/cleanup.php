@@ -184,6 +184,9 @@ function cleanup_entity_links(PDO $pdo, string $type, int $id): array
         case 'document_types':
             cleanup_exec($pdo, 'UPDATE documents SET document_type_id = NULL WHERE document_type_id = ?', [$id]);
             break;
+        case 'network_zones':
+            cleanup_exec($pdo, 'UPDATE networks SET zone_id = NULL WHERE zone_id = ?', [$id]);
+            break;
         case 'job_functions':
             foreach (array_merge(job_function_tables(), ['task_assignees']) as $table) {
                 cleanup_exec($pdo, "UPDATE {$table} SET function_id = NULL WHERE function_id = ?", [$id]);

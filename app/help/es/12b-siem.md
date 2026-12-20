@@ -1,0 +1,43 @@
+# Seguridad e incidentes (SIEM)
+<!-- grupa: Datos y vistas | opis: Herramientas de seguridad en hosts Linux, OpenSearch Security Analytics, incidentes y las tareas creadas a partir de ellos. -->
+
+## Cómo funciona
+
+El agente de un host Linux envía al portal cada 5 minutos las nuevas entradas de los registros. El portal las pasa a rsyslog, este a Logstash, y Logstash las guarda en OpenSearch. El módulo Security Analytics las compara con reglas; cada minuto el portal recoge lo encontrado y lo convierte en **incidentes**.
+
+## Herramientas en el host
+
+La pestaña **Seguridad** de un servidor o máquina virtual muestra lo que hay en el host. Ahí el administrador marca las herramientas.
+
+- **Marcar una herramienta que falta instala paquetes adicionales en el host.** Lo hace el agente en la próxima conexión.
+- Una herramienta detectada en el host solo se lee. El botón **Configurar** permite al agente configurarla.
+- Desmarcarla detiene la recogida de datos. El paquete se queda.
+- Un SELinux desactivado pasa únicamente al modo de registro (permissive). Después hay que reiniciar el host a mano.
+- Falco y osquery solo están en los repositorios de sus fabricantes. Wazuh solo se lee.
+
+La recogida se activa una vez en el host, con la orden que muestra esa pestaña (como root). Funciona en Linux; no en ESXi, Windows ni en hosts analizados solo por SSH.
+
+## Routers, switches y cortafuegos
+
+En estos dispositivos no se instala nada. El portal los vigila de tres formas y muestra el resultado en `Red → Seguridad de red` y en la pestaña **Seguridad** del dispositivo.
+
+- **Cambios de configuración.** Cada escaneo compara la configuración con la anterior. Un cambio crea un incidente con la lista de líneas añadidas y eliminadas. Los cambios en listas de direcciones, concesiones DHCP y DNS estático solo van al historial, salvo que la lista deje pasar tráfico por el cortafuegos.
+- **Ajustes peligrosos.** Por ejemplo, gestión o DNS accesibles desde Internet, Telnet, SNMP con la community `public`, sin cortafuegos. El botón **Aceptar** significa que debe quedarse así. El incidente se cierra solo cuando todo está corregido o aceptado.
+- **Registros.** El dispositivo los envía al portal o a un agente relay, según quién lo vea. Crean un incidente: 8 inicios de sesión fallidos desde una dirección en 5 minutos, un inicio correcto tras esa serie, un cambio de cuentas, un reinicio, un ataque detectado por FortiGate y un inicio de sesión desde una dirección nueva. Durante la primera semana el portal aprende las direcciones y solo avisa de las de Internet.
+
+Para activar los registros, pegue en el dispositivo los comandos de su pestaña **Seguridad**. El portal pone la dirección y el puerto correctos. Un dispositivo situado tras un agente relay envía los registros al agente, que los entrega al portal por el túnel; si el túnel no está activo, los registros esperan en el agente. Todas las direcciones están en `Ajustes → SIEM`, en **Adónde enviar los registros**, donde también se indica una dirección que el portal no conozca. La marca `siemdb-número` indica al portal de qué dispositivo se trata.
+
+La evaluación necesita la configuración completa: MikroTik y FortiGate por SSH, Cisco con una cuenta privilege 15. Un escaneo por API REST o SNMP no la proporciona. Syslog no está cifrado ni firmado; envíelo solo por la red interna o por una VPN.
+
+## Primera configuración
+
+1. **Ajustes → General**: dirección de rsyslog, protocolo TCP.
+2. **Ajustes → SIEM**: dirección, usuario, contraseña y certificado de OpenSearch, y luego **Probar la conexión**.
+3. **Iniciar la detección**. El portal crea por sí mismo las reglas y los detectores.
+4. En **Reacción a los incidentes** elige desde qué nivel se crea una tarea, en qué proyecto y qué notificación se envía.
+
+## Incidentes
+
+La misma detección en el mismo host aumenta el contador del incidente abierto. Una vez cerrado, la siguiente crea uno nuevo. La tarea tiene asignado el dispositivo, pero ninguna persona.
+
+Ve un incidente quien puede ver el dispositivo y tiene activado **Incidentes** en su perfil (por defecto, solo el administrador). Las contraseñas de las órdenes se ocultan, pero los registros pueden contener otros datos sensibles.

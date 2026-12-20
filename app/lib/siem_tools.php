@@ -1,0 +1,574 @@
+<?php
+
+/**
+ * Narzędzia bezpieczeństwa na hostach Linux (auditd, AIDE, Lynis...) i zdarzenia z nich.
+ *
+ * Agent (sysmon-agent.sh --security, co 5 minut) przysyła stan narzędzi i surowe linie logów. Portal odpowiada listą narzędzi,
+ * które administrator zaznaczył przy urządzeniu; agent zna tylko nazwy z własnej listy i nie wykonuje żadnych poleceń z portalu.
+ * Linie są tu zamieniane na dokumenty JSON i idą do rsysloga (program "siemdb-agent"), a stamtąd przez Logstash do OpenSearch.
+ */
+
+const SIEM_TOOL_LOG_LIMIT = 4_000_000;
+
+/** nazwa => [etykieta, czy agent umie doinstalować, czy wymaga pakietów spoza dystrybucji] */
+const SIEM_TOOLS = [
+    'auth' => ['Logowania (SSH, sudo)', false], 'auditd' => ['auditd', true], 'aide' => ['AIDE', true], 'lynis' => ['Lynis', true], 'openscap' => ['OpenSCAP', true],
+    'mac' => ['SELinux / AppArmor', true], 'suricata' => ['Suricata', true], 'clamav' => ['ClamAV', true], 'usbguard' => ['USBGuard', true],
+    'falco' => ['Falco', true], 'osquery' => ['osquery', true], 'wazuh' => ['Wazuh', false],
+];
+
+function migrate_siem_tools(PDO $pdo): void
+{
+    $pdo->exec("CREATE TABLE IF NOT EXISTS siem_host_tools (
+        agent_host_id INT NOT NULL,
+        tool VARCHAR(20) NOT NULL,
+        installed TINYINT(1) NOT NULL DEFAULT 0,
+        version VARCHAR(80) NULL,
+        running TINYINT(1) NULL,
+        state VARCHAR(20) NULL,
+        detail VARCHAR(500) NULL,
+        result TEXT NULL,
+        result_at DATETIME NULL,
+        wanted TINYINT(1) NULL,
+        revision INT NOT NULL DEFAULT 0,
+        wanted_by VARCHAR(190) NULL,
+        updated_at DATETIME NULL,
+        PRIMARY KEY (agent_host_id, tool)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    if (!$pdo->query("SHOW COLUMNS FROM agent_hosts LIKE 'security_at'")->fetch()) {
+        $pdo->exec('ALTER TABLE agent_hosts ADD COLUMN security_at DATETIME NULL');
+    }
+}
+
+/** Co robi narzędzie i co się stanie po włączeniu - pokazywane przy polu wyboru. */
+function siem_tool_hint(string $tool): string
+{
+    return [
+        'auth' => t('Udane i nieudane logowania SSH, użycie sudo, zmiany kont. Niczego nie instaluje.'),
+        'auditd' => t('Zapisuje polecenia użytkowników i serwera WWW oraz zmiany kont, sudo, SSH i crona. Dokłada własny plik reguł.'),
+        'aide' => t('Raz na dobę sprawdza, czy zmieniły się pliki w /etc, /boot i katalogach z programami.'),
+        'lynis' => t('Raz w tygodniu ocenia zabezpieczenia systemu (wynik od 0 do 100).'),
+        'openscap' => t('Raz w tygodniu sprawdza zgodność z profilem bezpieczeństwa dystrybucji.'),
+        'mac' => t('Wyłączony SELinux przejdzie w tryb samego logowania (permissive), nigdy blokowania. Działa po restarcie hosta, którego agent nie robi sam.'),
+        'suricata' => t('Analizuje ruch na głównej karcie sieciowej i zgłasza podejrzany. Tylko obserwuje. Potrzebuje około 500 MB RAM.'),
+        'clamav' => t('Raz na dobę szuka złośliwych plików w katalogach domowych, WWW i tymczasowych. Na czas skanu zajmuje około 1,5 GB RAM.'),
+        'usbguard' => t('Zgłasza nowe urządzenia USB. Niczego nie blokuje.'),
+        'falco' => t('Wykrywa podejrzane zachowanie w kontenerach. Pakiet jest tylko w repozytorium producenta – najpierw dodaj je na hoście.'),
+        'osquery' => t('Wyniki własnych zapytań osquery. Pakiet jest tylko w repozytorium producenta – najpierw dodaj je na hoście.'),
+        'wazuh' => t('Tylko odczyt alertów, jeśli Wazuh jest już na hoście. Portal go nie instaluje, bo wymaga własnego serwera.'),
+    ][$tool] ?? '';
+}
+
+/* ====================== Odbiór danych od agenta ====================== */
+
+/**
+ * Przyjmuje raport trybu --security i oddaje odpowiedź dla agenta.
+ * Format: linie "klucz<TAB>wartości". Wyjątek = agent nie przesuwa swoich znaczników i przyśle te same linie ponownie.
+ */
+function siem_tools_ingest(string $raw): array
+{
+    if (strlen($raw) > SIEM_TOOL_LOG_LIMIT) {
+        throw new RuntimeException('too_large');
+    }
+    $meta = ['uid' => '', 'host' => '', 'ip' => ''];
+    $tools = $results = $logs = [];
+    foreach (explode("\n", $raw) as $line) {
+        $part = explode("\t", rtrim($line, "\r"), 3);
+        if (isset($part[2]) && $part[0] === 'log' && isset(SIEM_TOOLS[$part[1]])) {
+            $logs[$part[1]][] = $part[2];
+        } elseif (isset($part[2]) && $part[0] === 'tool' && isset(SIEM_TOOLS[$part[1]])) {
+            $tools[$part[1]] = array_pad(explode("\t", $part[2], 5), 5, '');
+        } elseif (isset($part[2]) && $part[0] === 'result' && isset(SIEM_TOOLS[$part[1]])) {
+            $results[$part[1]] = mb_scrub(mb_substr($part[2], 0, 2000));
+        } elseif (isset($part[1]) && array_key_exists($part[0], $meta)) {
+            $meta[$part[0]] = mb_substr(mb_scrub(trim($part[1])), 0, 190);
+        }
+    }
+    $pdo = db();
+    $uid = agent_clean_uid($meta['uid']);
+    if (agent_block_lookup($pdo, $uid, agent_host_key($meta['host'], $meta['ip']))) {
+        throw new AgentBlockedException('Agent został usunięty w panelu i jest zablokowany.');
+    }
+    $stmt = $pdo->prepare('SELECT id, hostname, ip_address FROM agent_hosts WHERE agent_uid = ? ORDER BY last_seen_at DESC LIMIT 1');
+    $stmt->execute([$uid]);
+    $host = $uid !== '' ? $stmt->fetch() : false;
+    if (!$host) {
+        throw new RuntimeException('unknown_host');      // najpierw zwykły skan - on zakłada hosta w ewidencji
+    }
+    $hostId = (int) $host['id'];
+    $pdo->prepare('UPDATE agent_hosts SET security_at = NOW() WHERE id = ?')->execute([$hostId]);
+
+    $save = $pdo->prepare('INSERT INTO siem_host_tools (agent_host_id, tool, installed, version, running, state, detail, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, NOW())
+        ON DUPLICATE KEY UPDATE installed = VALUES(installed), version = VALUES(version), running = VALUES(running), state = VALUES(state), detail = VALUES(detail), updated_at = NOW()');
+    foreach ($tools as $tool => [$installed, $version, $running, $state, $detail]) {
+        $save->execute([$hostId, $tool, $installed === '1' ? 1 : 0, mb_substr(mb_scrub($version), 0, 80) ?: null, $running === '' ? null : ($running === '1' ? 1 : 0),
+            preg_match('/^[a-z_]{1,20}$/', $state) ? $state : null, mb_substr(mb_scrub($detail), 0, 500) ?: null]);
+    }
+    $saveResult = $pdo->prepare('UPDATE siem_host_tools SET result = ?, result_at = NOW() WHERE agent_host_id = ? AND tool = ?');
+    foreach ($results as $tool => $text) {
+        $saveResult->execute([$text, $hostId, $tool]);
+    }
+
+    $wanted = siem_tools_for($hostId);
+    $cfg = logs_syslog_config();
+    if ($cfg !== null && $logs) {
+        $docs = [];
+        foreach ($logs as $tool => $lines) {
+            if (($wanted[$tool]['wanted'] ?? null) !== 0) {
+                array_push($docs, ...siem_tool_docs($tool, $lines));
+            }
+        }
+        siem_forward($cfg, $docs, ['name' => $meta['host'] ?: (string) $host['hostname'], 'uid' => $uid, 'ip' => filter_var($meta['ip'], FILTER_VALIDATE_IP) ? $meta['ip'] : null]);
+    }
+    $list = [];
+    foreach ($wanted as $tool => $row) {
+        if ($row['wanted'] !== null) {
+            $list[] = $tool . '=' . ($row['wanted'] ? 'on' : 'off') . ':' . (int) $row['revision'];
+        }
+    }
+    return ['ok' => true, 'collect' => $cfg !== null ? 1 : 0, 'tools' => implode(' ', $list)];
+}
+
+/** Wysyła dokumenty do rsysloga jednym połączeniem. Brak połączenia po TCP jest wyjątkiem, żeby agent ponowił wysyłkę. */
+function siem_forward(array $cfg, array $docs, array $host): void
+{
+    if (!$docs) {
+        return;
+    }
+    $tcp = $cfg['proto'] === 'tcp';
+    $socket = @stream_socket_client(($tcp ? 'tcp' : 'udp') . '://' . $cfg['host'] . ':' . $cfg['port'], $errno, $errstr, 3.0);
+    if ($socket === false) {
+        throw new RuntimeException('syslog_unreachable');
+    }
+    stream_set_timeout($socket, 5);
+    $name = substr(preg_replace('/[^A-Za-z0-9.\-]/', '', $host['name']) ?: 'host', 0, 60);
+    $limit = $tcp ? 60000 : 8000;
+    foreach ($docs as $doc) {
+        $doc = ['host' => array_filter($host)] + $doc;
+        $doc['message'] = siem_mask(mb_substr((string) ($doc['message'] ?? ''), 0, 2000));
+        $json = json_encode($doc, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+        if (strlen((string) $json) > $limit) {
+            unset($doc['auditd'], $doc['user'], $doc['files']);
+            $doc['message'] = mb_substr($doc['message'], 0, 1000);
+            $doc['process']['command_line'] = mb_substr((string) ($doc['process']['command_line'] ?? ''), 0, 2000);
+            $json = json_encode($doc, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+        }
+        $packet = '<134>' . date('M d H:i:s') . ' ' . $name . ' siemdb-agent: ' . $json . ($tcp ? "\n" : '');
+        for ($sent = 0; $sent < strlen($packet); $sent += $wrote) {
+            $wrote = @fwrite($socket, $tcp ? substr($packet, $sent) : $packet);
+            if (!$wrote) {
+                fclose($socket);
+                throw new RuntimeException('syslog_unreachable');
+            }
+        }
+    }
+    fclose($socket);
+}
+
+/** Zasłania hasła podane w wierszu poleceń. */
+function siem_mask(string $text): string
+{
+    // "haslo=x", "haslo: x" albo "--password x"; sama spacja bez myślnika to zwykły tekst ("Failed password for root").
+    $text = (string) preg_replace('/((?:pass(?:word|wd)?|pwd|token|secret|api[_-]?key)\s*[=:]\s*|--?(?:pass(?:word|wd)?|pwd|token|secret|api[_-]?key)[\s\x00]+)("[^"]*"|\'[^\']*\'|[^\s\x00]+)/i', '$1***', $text);
+    $text = (string) preg_replace('/\b(mysql\w*|mariadb\w*|sshpass)\b(.*?[\s\x00]-p)([^\s\x00]+)/is', '$1$2***', $text);
+    return (string) preg_replace('~(\w+://[^\s:/@]+:)[^\s@/]+@~', '$1***@', $text);
+}
+
+/* ====================== Surowe linie → dokumenty ====================== */
+
+function siem_tool_docs(string $tool, array $lines): array
+{
+    $docs = match ($tool) {
+        'auth' => siem_docs_auth($lines),
+        'auditd' => siem_docs_audit($lines),
+        'aide' => siem_docs_aide($lines),
+        default => array_values(array_filter(array_map(fn ($line) => siem_doc_line($tool, $line), $lines))),
+    };
+    foreach ($docs as &$doc) {
+        $doc += ['@timestamp' => gmdate('Y-m-d\TH:i:s\Z'), 'index_kind' => 'tools', 'event_tool' => $tool, 'message' => ''];
+    }
+    return $docs;
+}
+
+/** Jedna linia = najwyżej jedno zdarzenie. */
+function siem_doc_line(string $tool, string $line): ?array
+{
+    $line = trim($line);
+    if ($line === '') {
+        return null;
+    }
+    $json = $line[0] === '{' ? json_decode($line, true) : null;
+    switch ($tool) {
+        case 'clamav':
+            return preg_match('/^(.+): (\S+) FOUND$/', $line, $m) ? ['event_name' => 'malware_found', 'tool_severity' => 'critical', 'file_path' => $m[1], 'threat' => $m[2], 'message' => $line] : null;
+        case 'usbguard':
+            return ['event_name' => 'usb_unknown', 'tool_severity' => 'medium', 'message' => $line];
+        case 'mac':
+            return preg_match('/apparmor="(DENIED|ALLOWED)"|avc:\s+denied/i', $line) ? ['event_name' => 'mac_denied', 'tool_severity' => 'low', 'message' => $line] : null;
+        case 'lynis':
+            return ['event_name' => 'lynis_warning', 'tool_severity' => 'low', 'message' => $line];
+        case 'openscap':
+            return ['event_name' => 'openscap_fail', 'tool_severity' => 'low', 'message' => $line];
+        case 'suricata':
+            if (($json['event_type'] ?? '') !== 'alert') {
+                return null;
+            }
+            return siem_time($json['timestamp'] ?? null) + ['event_name' => 'ids_alert', 'tool_severity' => [1 => 'high', 2 => 'medium'][(int) ($json['alert']['severity'] ?? 3)] ?? 'low',
+                'message' => ($json['alert']['signature'] ?? '') . ' (' . ($json['src_ip'] ?? '') . ' → ' . ($json['dest_ip'] ?? '') . ':' . ($json['dest_port'] ?? '') . ')',
+                'signature' => (string) ($json['alert']['signature'] ?? ''), 'category' => (string) ($json['alert']['category'] ?? '')]
+                + siem_ip('source', $json['src_ip'] ?? null) + siem_ip('destination', $json['dest_ip'] ?? null);
+        case 'falco':
+            $priority = $json['priority'] ?? (preg_match('/\b(Emergency|Alert|Critical|Error|Warning|Notice)\b/', $line, $m) ? $m[1] : '');
+            if ($priority === '') {
+                return null;
+            }
+            return siem_time($json['time'] ?? null) + ['event_name' => 'falco_alert', 'tool_severity' => in_array($priority, ['Emergency', 'Alert', 'Critical', 'Error'], true) ? 'high' : ($priority === 'Warning' ? 'medium' : 'low'),
+                'signature' => (string) ($json['rule'] ?? ''), 'message' => (string) ($json['output'] ?? $line)];
+        case 'osquery':
+            return ['event_name' => 'osquery_result', 'tool_severity' => 'low', 'signature' => (string) ($json['name'] ?? ''), 'message' => $line];
+        case 'wazuh':
+            if (!isset($json['rule']['level'])) {
+                return null;
+            }
+            $level = (int) $json['rule']['level'];
+            return siem_time($json['timestamp'] ?? null) + ['event_name' => 'wazuh_alert', 'tool_severity' => $level >= 12 ? 'high' : ($level >= 7 ? 'medium' : 'low'),
+                'signature' => (string) ($json['rule']['id'] ?? ''), 'message' => (string) ($json['rule']['description'] ?? '')] + siem_ip('source', $json['data']['srcip'] ?? null);
+    }
+    return null;
+}
+
+function siem_time(mixed $value): array
+{
+    $time = is_numeric($value) ? (int) $value : ($value ? strtotime((string) $value) : false);
+    return $time ? ['@timestamp' => gmdate('Y-m-d\TH:i:s\Z', $time)] : [];
+}
+
+function siem_ip(string $field, mixed $ip): array
+{
+    return filter_var($ip, FILTER_VALIDATE_IP) ? [$field => ['ip' => $ip]] : [];
+}
+
+/** Logi SSH i sudo. Osiem nieudanych prób z jednego adresu w jednej paczce (5 minut) = próba odgadnięcia hasła. */
+function siem_docs_auth(array $lines): array
+{
+    $docs = $fails = $success = [];
+    foreach ($lines as $line) {
+        $line = mb_scrub($line);
+        $base = ['index_kind' => 'linux', 'message' => $line];
+        if (preg_match('/Failed (\S+) for (?:invalid user )?(.*?) from ([0-9a-fA-F:.]+) port/', $line, $m)) {
+            $fails[$m[3]][] = $m[2];
+            $docs[] = $base + ['event_name' => 'ssh_failed', 'user' => ['name' => $m[2]]] + siem_ip('source', $m[3]);
+        } elseif (preg_match('/Accepted (\S+) for (\S+) from ([0-9a-fA-F:.]+) port/', $line, $m)) {
+            if (count($fails[$m[3]] ?? []) >= 8) {
+                $success[$m[3]] = $m[2];
+            }
+            $docs[] = $base + ['event_name' => 'ssh_login', 'auth_method' => $m[1], 'user' => ['name' => $m[2]]] + siem_ip('source', $m[3]);
+        } elseif (preg_match('/sudo(?:\[\d+\])?:\s+(\S+) : .*COMMAND=(.*)$/', $line, $m)) {
+            $docs[] = $base + ['event_name' => 'sudo', 'user' => ['name' => $m[1]], 'sudo_command' => siem_mask($m[2])];
+        } elseif (preg_match('/\b(useradd|userdel|usermod|groupadd|passwd|chpasswd)(?:\[\d+\])?:/', $line, $m)) {
+            $docs[] = $base + ['event_name' => 'account_change', 'program' => $m[1]];
+        }
+    }
+    foreach ($fails as $ip => $users) {
+        if (count($users) >= 8) {
+            $docs[] = ['event_name' => isset($success[$ip]) ? 'ssh_bruteforce_success' : 'ssh_bruteforce', 'tool_severity' => isset($success[$ip]) ? 'critical' : 'high', 'attempts' => count($users),
+                'message' => count($users) . ' failed SSH logins from ' . $ip . ' (users: ' . implode(', ', array_slice(array_unique($users), 0, 10)) . ')' . (isset($success[$ip]) ? ', then login as ' . $success[$ip] : '')] + siem_ip('source', $ip);
+        }
+    }
+    return $docs;
+}
+
+/** AIDE: wszystkie zmiany z jednego sprawdzenia to jedno zdarzenie z listą plików. */
+function siem_docs_aide(array $lines): array
+{
+    $updated = in_array('#updated', $lines, true);
+    $files = array_values(array_filter($lines, fn ($l) => str_contains($l, '/')));
+    if (!$files) {
+        return [];
+    }
+    return [['event_name' => $updated ? 'file_changed_update' : 'file_changed', 'tool_severity' => $updated ? 'low' : 'high', 'files' => array_map('mb_scrub', array_slice($files, 0, 200)), 'files_count' => count($files),
+        'message' => count($files) . ' changed files: ' . implode('; ', array_slice($files, 0, 20))]];
+}
+
+/** Dziennik auditd: rekordy o tym samym numerze to jedno zdarzenie. Nazwy pól są takie, jakich szukają gotowe reguły Sigma. */
+function siem_docs_audit(array $lines): array
+{
+    $groups = [];
+    foreach ($lines as $line) {
+        if (preg_match('/^(?:node=\S+ )?type=(\S+) msg=audit\((\d+)\.\d+:(\d+)\):\s*(.*)$/s', $line, $m)) {
+            $groups[$m[2] . ':' . $m[3]][] = [$m[1], (int) $m[2], explode("\x1d", $m[4])[0]];
+        }
+    }
+    $docs = [];
+    foreach ($groups as $records) {
+        $types = $paths = $args = $audit = [];
+        $doc = ['index_kind' => 'linux', 'event_name' => 'audit', '@timestamp' => gmdate('Y-m-d\TH:i:s\Z', $records[0][1])];
+        $process = [];
+        $keep = false;
+        $text = '';
+        foreach ($records as [$type, , $body]) {
+            $types[] = $type;
+            preg_match_all('/(\w+)=("[^"]*"|\'[^\']*\'|\S+)/', $body, $found, PREG_SET_ORDER);
+            $kv = [];
+            foreach ($found as [, $k, $v]) {
+                $kv[$k] = $v;
+            }
+            if ($type === 'SYSCALL') {
+                $key = siem_audit_value($kv['key'] ?? '(null)');
+                $keep = $keep || ($key !== '' && $key !== '(null)');
+                $process['exe'] = siem_audit_value($kv['exe'] ?? '');
+                $process['pid'] = (int) ($kv['pid'] ?? 0);
+                $process['real_user'] = ['id' => (string) ($kv['uid'] ?? '')];
+                $audit += ['exe' => $process['exe'], 'comm' => siem_audit_value($kv['comm'] ?? ''), 'uid' => (string) ($kv['uid'] ?? ''), 'auid' => (string) ($kv['auid'] ?? '')];
+                $doc += ['key' => $key, 'syscall' => (string) ($kv['syscall'] ?? ''), 'success' => (string) ($kv['success'] ?? '')];
+            } elseif ($type === 'EXECVE') {
+                for ($i = 0; $i < 60 && isset($kv['a' . $i]); $i++) {
+                    $args[] = siem_audit_value($kv['a' . $i]);
+                }
+            } elseif ($type === 'PATH' && isset($kv['name'])) {
+                $paths[] = siem_audit_value($kv['name']);
+                $doc['nametype'][] = (string) ($kv['nametype'] ?? '');
+            } elseif ($type === 'CWD') {
+                $doc['cwd'] = $process['working_directory'] = siem_audit_value($kv['cwd'] ?? '');
+            } elseif (in_array($type, ['ADD_USER', 'DEL_USER', 'ADD_GROUP', 'DEL_GROUP', 'USER_CHAUTHTOK', 'GRP_MGMT', 'USER_MGMT'], true) || str_starts_with($type, 'ANOM_')) {
+                $keep = true;
+                $text = $type . ' ' . $body;
+            } elseif (in_array($type, ['AVC', 'USER_AVC'], true)) {
+                $docs[] = ['event_tool' => 'mac', 'index_kind' => 'tools', 'event_name' => 'mac_denied', 'tool_severity' => 'low', 'message' => mb_scrub($body), '@timestamp' => $doc['@timestamp']];
+            }
+        }
+        if (!$keep) {
+            continue;
+        }
+        if ($args) {
+            $process['command_line'] = siem_mask(mb_substr(implode(' ', $args), 0, 8000));
+            $masked = siem_mask(implode("\x00", $args));
+            foreach (array_slice(explode("\x00", $masked), 0, 8) as $i => $arg) {
+                $i === 0 ? $audit['a0'] = $arg : $doc['a' . $i] = $arg;
+            }
+        }
+        $doc['type'] = array_values(array_unique($types));
+        if ($process) {
+            $doc['process'] = $process;
+        }
+        if ($audit) {
+            $doc['auditd'] = ['log' => $audit];
+        }
+        if ($paths) {
+            $doc['user'] = ['filesystem' => ['name' => array_values(array_unique($paths))]];
+        }
+        $doc['message'] = $text ?: ($process['command_line'] ?? trim(($process['exe'] ?? '') . ' ' . implode(' ', $paths)));
+        $docs[] = $doc;
+    }
+    return $docs;
+}
+
+/** Wartość z dziennika auditd: w cudzysłowie albo - gdy ma spacje lub znaki specjalne - zapisana szesnastkowo. */
+function siem_audit_value(string $value): string
+{
+    if ($value !== '' && ($value[0] === '"' || $value[0] === "'")) {
+        return mb_scrub(substr($value, 1, -1));
+    }
+    if (strlen($value) % 2 === 0 && strlen($value) >= 2 && preg_match('/^[0-9A-F]+$/', $value)) {
+        return mb_scrub(str_replace("\0", ' ', (string) hex2bin($value)));
+    }
+    return mb_scrub($value);
+}
+
+/* ====================== Wybór narzędzi przy urządzeniu ====================== */
+
+/** [narzędzie => wiersz] */
+function siem_tools_for(int $agentHostId): array
+{
+    $stmt = db()->prepare('SELECT * FROM siem_host_tools WHERE agent_host_id = ?');
+    $stmt->execute([$agentHostId]);
+    $rows = [];
+    foreach ($stmt->fetchAll() as $row) {
+        $row['wanted'] = $row['wanted'] === null ? null : (int) $row['wanted'];
+        $rows[$row['tool']] = $row;
+    }
+    return $rows;
+}
+
+/** Pole jest zaznaczone, gdy administrator włączył narzędzie albo gdy jest na hoście i nikt go nie wyłączył. */
+function siem_tool_checked(?array $row, string $tool): bool
+{
+    return $row === null ? $tool === 'auth' : ($row['wanted'] === null ? (bool) $row['installed'] : $row['wanted'] === 1);
+}
+
+/** Zapisuje tylko to, co administrator zmienił. Nowy numer wersji mówi agentowi, że ma wykonać (albo powtórzyć) zmianę. */
+function siem_tools_save(int $agentHostId, array $checked, ?string $apply = null): int
+{
+    $rows = siem_tools_for($agentHostId);
+    $by = (string) (current_user()['name'] ?? '');
+    $save = db()->prepare('INSERT INTO siem_host_tools (agent_host_id, tool, wanted, revision, wanted_by) VALUES (?, ?, ?, 1, ?) ON DUPLICATE KEY UPDATE wanted = VALUES(wanted), revision = revision + 1, wanted_by = VALUES(wanted_by)');
+    $changed = [];
+    foreach (array_keys(SIEM_TOOLS) as $tool) {
+        $on = in_array($tool, $checked, true);
+        $row = $rows[$tool] ?? null;
+        if ($apply === $tool) {
+            $on = true;
+        } elseif ($apply !== null || $on === siem_tool_checked($row, $tool)) {
+            continue;
+        }
+        $save->execute([$agentHostId, $tool, $on ? 1 : 0, $by]);
+        $changed[] = $tool . ($on ? ' +' : ' -');
+    }
+    if ($changed) {
+        log_event('data', 'siem_tools', 'Narzędzia bezpieczeństwa, agent #' . $agentHostId . ': ' . implode(', ', $changed));
+    }
+    return count($changed);
+}
+
+/** Raport agenta przypięty do elementu (najświeższy). */
+function siem_agent_host(string $type, int $id): ?array
+{
+    $column = ['virtual_machines' => 'virtual_machine_id', 'physical_servers' => 'physical_server_id'][$type] ?? null;
+    if ($column === null) {
+        return null;
+    }
+    $stmt = db()->prepare("SELECT * FROM agent_hosts WHERE {$column} = ? ORDER BY security_at DESC, last_seen_at DESC LIMIT 1");
+    $stmt->execute([$id]);
+    return $stmt->fetch() ?: null;
+}
+
+/** Stan agenta bezpieczeństwa na hoście albo polecenie, które trzeba na nim raz uruchomić. */
+function render_security_status(array $host): string
+{
+    $active = $host['security_at'] !== null;
+    ob_start(); ?>
+    <?php if (!$active): ?>
+        <p><?= te('Agent na tym hoście nie przysyła jeszcze danych o bezpieczeństwie. Uruchom na nim raz, jako root (token weź z menu „API i tokeny”, zakres „ingest”):') ?></p>
+        <pre class="code-box"><?php $base = portal_url() ?: 'http://portal:8080'; ?>curl -fsSk "<?= e($base) ?>/agent.php?download" -o /tmp/sysmon-agent.sh
+SYS_MON_URL="<?= e($base) ?>/agent.php" SYS_MON_TOKEN="TOKEN" sh /tmp/sysmon-agent.sh --security-install</pre>
+        <p class="text-muted"><?= te('Możesz już teraz zaznaczyć narzędzia – agent zajmie się nimi po pierwszym połączeniu.') ?></p>
+    <?php else: ?>
+        <p class="text-muted"><?= te('Ostatni kontakt agenta') ?>: <?= e($host['security_at']) ?><?= logs_syslog_config() === null ? ' · ' . te('Zdarzenia nie są wysyłane: podaj serwer syslog w Ustawieniach.') : '' ?></p>
+    <?php endif; ?>
+    <?php
+    return (string) ob_get_clean();
+}
+
+/** Tabela narzędzi z polami wyboru (bez formularza - wstawia ją zakładka "Bezpieczeństwo" i edycja urządzenia skanowanego). */
+function render_security_tools(array $host): string
+{
+    $rows = siem_tools_for((int) $host['id']);
+    $admin = user_is_admin_role();
+    ob_start(); ?>
+    <div class="alert alert-warning"><i class="fas fa-exclamation-triangle mr-1"></i><?= te('Zaznaczenie narzędzia, którego nie ma na hoście, doinstaluje na nim dodatkowe pakiety. Odznaczenie zatrzymuje zbieranie danych, ale niczego nie odinstalowuje.') ?></div>
+    <div class="table-responsive"><table class="table table-sm">
+        <thead><tr><th><?= te('Narzędzie') ?></th><th><?= te('Stan na hoście') ?></th><th><?= te('Ostatni wynik') ?></th></tr></thead>
+        <tbody>
+        <?php foreach (SIEM_TOOLS as $tool => [$label, $installable]): ?>
+            <?php $row = $rows[$tool] ?? null; $locked = !$admin || (!$installable && $tool !== 'auth' && empty($row['installed'])); ?>
+            <tr>
+                <td class="text-wrap"><div class="custom-control custom-checkbox"><input type="checkbox" class="custom-control-input" id="st-<?= $tool ?>" name="tools[]" value="<?= $tool ?>"<?= siem_tool_checked($row, $tool) ? ' checked' : '' ?><?= $locked ? ' disabled' : '' ?>><label class="custom-control-label" for="st-<?= $tool ?>"><?= e(td($label)) ?></label></div>
+                    <small class="text-muted d-block pl-4"><?= e(siem_tool_hint($tool)) ?></small></td>
+                <td class="text-wrap"><?= siem_tool_state($row, $tool, $admin && $installable) ?></td>
+                <td class="text-wrap small"><?= !empty($row['result']) ? e(td($row['result'])) . '<br><span class="text-muted">' . e((string) $row['result_at']) . '</span>' : '<span class="text-muted">–</span>' ?></td>
+            </tr>
+        <?php endforeach; ?>
+        </tbody>
+    </table></div>
+    <?php
+    return (string) ob_get_clean();
+}
+
+/** Raport agenta dla urządzenia z listy skanowania: z jego skanu albo przypięty do tego samego elementu. */
+function siem_agent_host_for_target(array $target): ?array
+{
+    if (empty($target['id'])) {
+        return null;
+    }
+    $host = !empty($target['linked_id']) ? siem_agent_host((string) $target['linked_type'], (int) $target['linked_id']) : null;
+    if (!$host) {
+        $stmt = db()->prepare('SELECT * FROM agent_hosts WHERE scan_target_id = ? ORDER BY security_at DESC, last_seen_at DESC LIMIT 1');
+        $stmt->execute([(int) $target['id']]);
+        $host = $stmt->fetch() ?: null;
+    }
+    return $host && siem_tools_supported($host) ? $host : null;
+}
+
+/** Narzędzia działają tylko na Linuksie (także Proxmox). */
+function siem_tools_supported(array $host): bool
+{
+    return !preg_match('/esxi|windows/i', (string) $host['os_name']);
+}
+
+/** Część formularza edycji urządzenia skanowanego: narzędzia bezpieczeństwa albo wyjaśnienie, czemu ich nie ma. */
+function render_target_security(?array $target): string
+{
+    $host = $target ? siem_agent_host_for_target($target) : null;
+    $linux = !$target || in_array($target['device_type'], ['linux', 'proxmox'], true);
+    ob_start(); ?>
+    <div class="card-body border-top" id="scan-security">
+        <h5><i class="fas fa-shield-alt mr-1"></i><?= te('Bezpieczeństwo') ?></h5>
+        <?php if ($host): ?>
+            <?php if (user_is_admin_role()): ?><input type="hidden" name="tools_form" value="1"><?php endif; ?>
+            <?= render_security_status($host) ?>
+            <?= render_security_tools($host) ?>
+            <?php if (!user_is_admin_role()): ?><p class="text-muted mb-0"><?= te('Narzędzia włącza i wyłącza administrator.') ?></p><?php endif; ?>
+        <?php elseif ($linux): ?>
+            <p class="text-muted mb-0"><?= te('Narzędzia (Lynis, auditd, AIDE i inne) wybierzesz tutaj po pierwszym udanym skanie, gdy portal pozna system hosta. Działają tylko na Linuksie.') ?></p>
+        <?php else: ?>
+            <p class="text-muted mb-0"><?= te('Na tym urządzeniu nie da się zainstalować narzędzi bezpieczeństwa – agent obsługuje tylko Linuksa (także Proxmox).') ?></p>
+        <?php endif; ?>
+    </div>
+    <?php
+    return (string) ob_get_clean();
+}
+
+/** Zakładka "Bezpieczeństwo" serwera i maszyny wirtualnej. Pusta dla systemów, których agent nie obsługuje (ESXi, Windows). */
+function render_security_tab(string $type, int $id): string
+{
+    $host = siem_agent_host($type, $id);
+    if (!$host || !siem_tools_supported($host)) {
+        return '';
+    }
+    $admin = user_is_admin_role();
+    $stmt = db()->prepare('SELECT * FROM siem_incidents WHERE entity_type = ? AND entity_id = ? ORDER BY status = "closed", last_seen DESC LIMIT 30');
+    $stmt->execute([$type, $id]);
+    $incidents = menu_allowed('incidents') ? $stmt->fetchAll() : [];
+    ob_start(); ?>
+    <?= siem_render_incident_rows($incidents) ?>
+    <?= render_security_status($host) ?>
+    <form method="post" action="index.php?page=siem" onsubmit="return this.dataset.ok || confirm(this.dataset.confirm)" data-confirm="<?= te('Agent doinstaluje na tym hoście pakiety zaznaczonych narzędzi. Zapisać?') ?>">
+        <input type="hidden" name="csrf" value="<?= e(sysmon_csrf()) ?>"><input type="hidden" name="action" value="host_tools">
+        <input type="hidden" name="entity_type" value="<?= e($type) ?>"><input type="hidden" name="entity_id" value="<?= $id ?>">
+        <?= render_security_tools($host) ?>
+        <?php if ($admin): ?><button class="btn btn-primary"><i class="fas fa-save mr-1"></i><?= te('Zapisz') ?></button><?php else: ?><p class="text-muted"><?= te('Narzędzia włącza i wyłącza administrator.') ?></p><?php endif; ?>
+    </form>
+    <?php
+    return (string) ob_get_clean();
+}
+
+function siem_tool_state(?array $row, string $tool, bool $canApply): string
+{
+    if ($tool === 'auth') {
+        return siem_tool_checked($row, $tool) ? badge(t('zbierane'), 'success') : badge(t('wyłączone'), 'secondary');
+    }
+    $pending = $row && $row['wanted'] === 1 && !in_array($row['state'], ['ok', 'failed', 'restart'], true);
+    if (!$row || ($row['updated_at'] === null && !$pending)) {
+        return '<span class="text-muted">' . te('nieznany') . '</span>';
+    }
+    $html = match (true) {
+        $row['state'] === 'failed' && $row['wanted'] === 1 => badge(t('nie udało się'), 'danger'),
+        $row['state'] === 'restart' => badge(t('czeka na restart hosta'), 'warning'),
+        $pending => badge(t('czeka na agenta'), 'info'),
+        !$row['installed'] => badge(t('brak'), 'secondary'),
+        $row['wanted'] === 0 => badge(t('wyłączone'), 'secondary'),
+        $row['running'] === '0' || $row['running'] === 0 => badge(t('zainstalowane, nie działa'), 'warning'),
+        default => badge(t('działa'), 'success'),
+    };
+    if ($row['version']) {
+        $html .= ' <small class="text-muted">' . e($row['version']) . '</small>';
+    }
+    if ($row['detail']) {
+        $html .= '<div class="small">' . e(td($row['detail'])) . '</div>';
+    }
+    if ($canApply && (($row['wanted'] === null && $row['installed']) || $row['state'] === 'failed')) {
+        $html .= '<div class="mt-1"><button class="btn btn-xs btn-default" name="apply" value="' . e($tool) . '" onclick="this.form.dataset.ok=1">' . ($row['state'] === 'failed' ? te('Spróbuj ponownie') : te('Skonfiguruj')) . '</button>'
+            . ($row['state'] === 'failed' ? '' : ' <small class="text-muted">' . te('wykryte na hoście, teraz tylko odczyt') . '</small>') . '</div>';
+    }
+    return $html;
+}

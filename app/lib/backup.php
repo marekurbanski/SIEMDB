@@ -9,7 +9,7 @@
  */
 
 /** Zostają zawsze: stan struktury, słowniki i katalog podatności (dane publiczne, pobierają się wiele godzin). */
-const WIPE_KEEP_ALWAYS = ['sysmon_schema_state', 'sysmon_seed_state', 'sysmon_versions', 'job_functions', 'document_types',
+const WIPE_KEEP_ALWAYS = ['sysmon_schema_state', 'sysmon_seed_state', 'sysmon_versions', 'job_functions', 'document_types', 'network_zones',
     'cve_feeds', 'cve_records', 'cve_criteria', 'cve_distro_fixes', 'cve_distro_text', 'cve_kev', 'cve_checks', 'cve_hits'];
 
 /** Zostają przy czyszczeniu samych danych: konta, ustawienia i połączenia agentów. */

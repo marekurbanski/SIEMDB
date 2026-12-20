@@ -1,0 +1,4 @@
+api.http.host: 127.0.0.1
+pipeline.ecs_compatibility: disabled
+queue.type: persisted
+queue.max_bytes: 1gb

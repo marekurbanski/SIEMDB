@@ -16,7 +16,9 @@ services:
       APP_NAME: "${APP_NAME:-SIEMDB}"
       APP_TZ: "${APP_TZ:-Europe/Warsaw}"
       TZ: "${APP_TZ:-Europe/Warsaw}"
-      DB_HOST: "${DB_HOST:-db}"
+      # Baza na innym serwerze: SYSMON_DB_HOST i SYSMON_DB_HOST_PORT w .env (pyta o nie ./install.sh).
+      DB_HOST: "${SYSMON_DB_HOST:-db}"
+      DB_PORT: "${SYSMON_DB_HOST_PORT:-3306}"
       DB_NAME: "${DB_NAME:-sysmon}"
       DB_USER: "${DB_USER:-sysmon}"
       DB_PASS: "${DB_PASS:?brak hasla bazy w .env - uruchom ./install.sh}"

@@ -44,6 +44,10 @@ Nach der Auswahl von Zeilen öffnet die Schaltfläche **Sammeländerung** ein Fe
 
 Jede Zeile wird einzeln geprüft: Die Änderung gilt nur für Elemente, die Sie bearbeiten dürfen, und die Meldung nennt, wie viele geändert und wie viele übersprungen wurden und bei wie vielen keine Änderung nötig war.
 
+## Zusammenführen – derselbe Host
+
+Dieselbe virtuelle Maschine ist manchmal doppelt eingetragen: einmal vom Agenten, einmal aus der Maschinenliste des Hypervisors. Haben die Einträge dieselbe MAC-Adresse, zeigt das Portal das über der Maschinenliste und auf der Seite der Maschine an – klicken Sie auf **Einträge zusammenführen**. Andere Einträge markieren Sie in der Liste und wählen **Sammeländerung → Zusammenführen – derselbe Host**. Sie sehen einen Vergleich: Sie wählen den Eintrag, der bleibt, und danach für jeden Wert (Name, System, Notizen…) und jede Datengruppe (Projekte, Ports, Konten…), aus welchem Eintrag sie stammen. Nötig ist das Recht, beide Einträge zu bearbeiten und zu löschen; rückgängig machen geht nicht.
+
 ## Export
 
 Die Schaltfläche **Export** speichert die Liste als Excel (`.xlsx`), CSV (durch Semikolon getrennt, wird auch in deutschem Excel richtig geöffnet) oder PDF.

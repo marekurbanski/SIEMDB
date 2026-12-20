@@ -5,9 +5,12 @@
 
 `Karten → Ebenenkarte` zeichnet das gesamte Inventar in ein- und ausblendbaren Ebenen: Standorte, Server, VMs, Netzwerkgeräte, Netzwerke, VLANs, Kabel, Projekte, Pfade und – in der Ebene „Entdeckte Hosts“ – noch nicht beschriebene Hosts. Blenden Sie nur die Ebenen ein, die Sie gerade brauchen.
 
+Das Feld **Spalten** teilt die Karte in Rechenzentren oder Netzwerkzonen, das Feld **Netzwerkzone** lässt nur eine Zone übrig. Geräte, die Zonen verbinden, haben eine eigene Spalte.
+
 ## Klassische Diagramme
 
 `Karten → Klassische Diagramme` zeigt Diagramme von Standorten, Netzwerken und Infrastruktur mit Verbindungslinien.
+Das Feld **Gruppierung** zeichnet Rahmen nach Rechenzentren oder Netzwerkzonen.
 
 | Aktion | Wirkung |
 |---|---|

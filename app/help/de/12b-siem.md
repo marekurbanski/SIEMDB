@@ -1,0 +1,43 @@
+# Sicherheit und Vorfälle (SIEM)
+<!-- grupa: Daten und Ansichten | opis: Sicherheitswerkzeuge auf Linux-Hosts, OpenSearch Security Analytics, Vorfälle und daraus erstellte Aufgaben. -->
+
+## So funktioniert es
+
+Der Agent auf einem Linux-Host sendet alle 5 Minuten neue Logeinträge an das Portal. Das Portal gibt sie an rsyslog weiter, rsyslog an Logstash, und Logstash speichert sie in OpenSearch. Das Modul Security Analytics vergleicht sie mit Regeln; das Portal holt jede Minute die Funde ab und macht daraus **Vorfälle**.
+
+## Werkzeuge auf dem Host
+
+Der Reiter **Sicherheit** eines Servers oder einer virtuellen Maschine zeigt, was auf dem Host vorhanden ist. Dort wählt ein Administrator die Werkzeuge aus.
+
+- **Die Auswahl eines fehlenden Werkzeugs installiert zusätzliche Pakete auf dem Host.** Das erledigt der Agent bei der nächsten Verbindung.
+- Ein auf dem Host gefundenes Werkzeug wird nur gelesen. Mit **Konfigurieren** darf der Agent es einrichten.
+- Abwählen stoppt die Datenerfassung. Das Paket bleibt.
+- Ein deaktiviertes SELinux wird nur auf Protokollierung (permissive) gestellt. Den Host muss man danach selbst neu starten.
+- Falco und osquery gibt es nur in den Repositories der Hersteller. Wazuh wird nur gelesen.
+
+Die Erfassung muss einmal auf dem Host eingeschaltet werden, mit dem im Reiter gezeigten Befehl (als root). Sie funktioniert unter Linux, nicht unter ESXi, Windows oder auf nur per SSH gescannten Hosts.
+
+## Router, Switches und Firewalls
+
+Auf diesen Geräten wird nichts installiert. Das Portal überwacht sie auf drei Arten und zeigt das Ergebnis unter `Netzwerk → Netzwerksicherheit` und im Reiter **Sicherheit** des Geräts.
+
+- **Konfigurationsänderungen.** Jeder Scan vergleicht die Konfiguration mit der vorherigen. Eine Änderung erzeugt einen Vorfall mit der Liste der hinzugefügten und entfernten Zeilen. Änderungen an Adresslisten, DHCP-Leases und statischem DNS landen nur im Verlauf, es sei denn, die Adressliste lässt Verkehr durch die Firewall.
+- **Gefährliche Einstellungen.** Zum Beispiel Verwaltungszugang oder DNS aus dem Internet erreichbar, Telnet, SNMP mit der Community `public`, keine Firewall. Die Schaltfläche **Akzeptieren** bedeutet, dass es so bleiben soll. Der Vorfall schließt sich von selbst, wenn alles behoben oder akzeptiert ist.
+- **Logs.** Das Gerät sendet sie an das Portal oder an einen Relay-Agenten, je nachdem, wer es sieht. Vorfälle entstehen durch: 8 fehlgeschlagene Anmeldungen von einer Adresse in 5 Minuten, eine erfolgreiche Anmeldung nach einer solchen Serie, eine Kontenänderung, einen Neustart, einen von FortiGate erkannten Angriff und eine Anmeldung von einer neuen Adresse. In der ersten Woche lernt das Portal die Adressen und meldet nur solche aus dem Internet.
+
+Um Logs zu aktivieren, fügen Sie auf dem Gerät die Befehle aus seinem Reiter **Sicherheit** ein. Das Portal setzt die richtige Adresse und den Port selbst ein. Ein Gerät hinter einem Relay-Agenten sendet Logs an den Agenten, der sie durch den Tunnel an das Portal weitergibt; steht der Tunnel nicht, warten die Logs beim Agenten. Alle Adressen finden Sie unter `Einstellungen → SIEM` im Abschnitt **Wohin Logs gesendet werden**; dort tragen Sie auch eine Adresse ein, die das Portal nicht kennt. Die Kennung `siemdb-Nummer` sagt dem Portal, welches Gerät es ist.
+
+Die Bewertung braucht die vollständige Konfiguration: MikroTik und FortiGate über SSH, Cisco mit einem Konto mit privilege 15. Ein Scan über REST-API oder SNMP liefert sie nicht. Syslog ist weder verschlüsselt noch signiert; senden Sie es daher nur über das interne Netz oder ein VPN.
+
+## Ersteinrichtung
+
+1. **Einstellungen → Allgemein**: Adresse von rsyslog, Protokoll TCP.
+2. **Einstellungen → SIEM**: Adresse, Login, Passwort und Zertifikat von OpenSearch, dann **Verbindung testen**.
+3. **Erkennung starten**. Das Portal legt Regeln und Detektoren selbst an.
+4. Unter **Reaktion auf Vorfälle** festlegen, ab welcher Stufe eine Aufgabe entsteht, in welchem Projekt und welche Benachrichtigung gesendet wird.
+
+## Vorfälle
+
+Derselbe Fund auf demselben Host erhöht den Zähler des offenen Vorfalls. Nach dem Schließen erzeugt der nächste Fund einen neuen. Der Aufgabe ist das Gerät zugewiesen, aber keine Person.
+
+Einen Vorfall sieht, wer das Gerät sehen darf und im Profil **Vorfälle** aktiviert hat (standardmäßig nur der Administrator). Passwörter in Befehlen werden verdeckt, Logs können aber andere sensible Daten enthalten.

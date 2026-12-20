@@ -1,9 +1,11 @@
 # Skanowanie urządzeń
-<!-- grupa: Skanowanie | strony: agent_hosts | opis: Dodawanie urządzeń do skanowania przez SSH, WinRM, Telnet, API albo SNMP, harmonogram, log i hasła. -->
+<!-- grupa: Skanowanie | strony: agent_hosts, agent_add | opis: Dodawanie urządzeń do skanowania przez SSH, WinRM, Telnet, API albo SNMP, harmonogram, log i hasła. -->
 
 `Agenty skanujące` to miejsce, w którym wskazujesz urządzenia, a system sam łączy się z nimi i uzupełnia ewidencję: sprzęt, system i wersje, interfejsy, VLAN-y, adresy, maszyny wirtualne, sąsiadów w sieci. Skan tylko czyta dane – nie zmienia konfiguracji urządzeń.
 
 ## Dodanie urządzenia
+
+Formularz otwiera się z menu `Ustawienia → Agenty → Dodaj urządzenie` albo przyciskiem nad listą; zapis i **Anuluj** wracają do listy. Na dole edycji hosta z Linuksem są też narzędzia bezpieczeństwa ([SIEM](help:siem)). Pod listą urządzeń jest tabela **Raporty z hostów** – to wynik skanów i agentów, nie ustawienia.
 
 Formularz „Dodaj urządzenie do skanowania”:
 

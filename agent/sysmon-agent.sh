@@ -1,6 +1,9 @@
 #!/bin/sh
 set -eu
 
+if [ "${1:-}" = "--security" ] && [ -z "${SYS_MON_TOKEN:-}" ] && [ -r /etc/siemdb-agent.conf ]; then
+  . /etc/siemdb-agent.conf      # adres i token zapisane przez --security-install
+fi
 SYS_MON_URL="${SYS_MON_URL:-https://localhost:8080/agent.php}"
 SYS_MON_TOKEN="${SYS_MON_TOKEN:-demo-agent-token}"
 SYS_MON_OUT_DIR="${SYS_MON_OUT_DIR:-/var/tmp/sysmon-agent}"
@@ -123,6 +126,456 @@ if [ -z "$ram_mb" ] && have esxcli; then
 fi
 ram_mb="${ram_mb:-0}"
 
+
+# ==================== Tryb bezpieczeństwa (--security) ====================
+# Co 5 minut z crona, tylko Linux i tylko root: wysyła do portalu stan narzędzi bezpieczeństwa i nowe linie ich logów,
+# a w odpowiedzi dostaje listę narzędzi zaznaczonych przy tym hoście w portalu. Z portalu nie są wykonywane żadne polecenia:
+# brane są pod uwagę tylko nazwy z SEC_TOOLS, a co się dla nich dzieje, zapisane jest niżej.
+SEC_DIR="/var/lib/siemdb-agent"
+SEC_CONF="/etc/siemdb-agent.conf"
+SEC_SCRIPT="/usr/local/lib/siemdb/sysmon-agent.sh"
+SEC_TOOLS="auth auditd aide lynis openscap mac suricata clamav usbguard falco osquery wazuh"
+SEC_CHUNK=600000
+
+sec_service() {   # sec_service start|stop nazwa
+  if have systemctl && [ -d /run/systemd/system ]; then
+    if [ "$1" = "start" ]; then systemctl enable "$2"; systemctl restart "$2" || service "$2" restart
+    else systemctl disable --now "$2" || service "$2" stop; fi
+  elif have service; then
+    if [ "$1" = "start" ]; then service "$2" restart; else service "$2" stop; fi
+  fi
+}
+
+sec_running() {   # wypisuje 1 / 0
+  if pgrep -f "$1" >/dev/null 2>&1; then printf 1; else printf 0; fi
+}
+
+sec_pkg_installed() {
+  if have dpkg-query; then dpkg-query -W -f='${Status}' "$1" 2>/dev/null | grep -q 'ok installed'; else rpm -q "$1" >/dev/null 2>&1; fi
+}
+
+sec_install() {   # instaluje brakujące pakiety i zapamiętuje, które doszły
+  sec_new=""
+  for sec_pkg in "$@"; do sec_pkg_installed "$sec_pkg" || sec_new="$sec_new $sec_pkg"; done
+  [ -n "$sec_new" ] || return 0
+  if have apt-get; then
+    apt-get update -q || true
+    # shellcheck disable=SC2086
+    DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends -o Dpkg::Options::=--force-confold $sec_new || return 1
+  elif have dnf; then dnf install -y -q $sec_new || return 1
+  elif have yum; then yum install -y -q $sec_new || return 1
+  elif have zypper; then zypper --non-interactive install $sec_new || return 1
+  else echo "unsupported package manager"; return 1
+  fi
+  for sec_pkg in $sec_new; do sec_pkg_installed "$sec_pkg" || return 1; done
+  printf '%s\n' $sec_new >> "$SEC_DIR/packages"
+}
+
+sec_ours() { grep -qx "$1" "$SEC_DIR/packages" 2>/dev/null; }   # czy pakiet doinstalował ten agent
+
+sec_fail() { printf '%s' "$1" > "$SEC_DIR/$sec_tool.detail"; return 1; }
+
+# ---- włączanie: każda funkcja kończy się kodem 0 (gotowe), 1 (błąd) albo 2 (zadziała po restarcie hosta) ----
+
+sec_on_auditd() {
+  if have apt-get; then sec_install auditd || return 1; else sec_install audit || return 1; fi
+  mkdir -p /etc/audit/rules.d
+  {
+    echo '# SIEMDB: polecenia zalogowanych użytkowników i serwera WWW oraz zmiany ważnych plików'
+    sec_archs="b64"; [ "$(uname -m)" = "x86_64" ] && sec_archs="b64 b32"
+    for sec_arch in $sec_archs; do
+      echo "-a always,exit -F arch=$sec_arch -S execve -F auid>=1000 -F auid!=4294967295 -k siemdb_exec"
+      for sec_user in www-data apache nginx httpd; do
+        sec_uid="$(id -u "$sec_user" 2>/dev/null)" && echo "-a always,exit -F arch=$sec_arch -S execve -F uid=$sec_uid -k siemdb_web"
+      done
+    done
+    for sec_path in /etc/passwd /etc/shadow /etc/group /etc/sudoers /etc/sudoers.d /etc/ssh/sshd_config /etc/crontab /etc/cron.d /root/.ssh /etc/ld.so.preload; do
+      [ -e "$sec_path" ] && echo "-w $sec_path -p wa -k siemdb_files"
+    done
+  } > /etc/audit/rules.d/siemdb.rules
+  chmod 640 /etc/audit/rules.d/siemdb.rules
+  sec_service start auditd
+  augenrules --load >/dev/null 2>&1
+  auditctl -l 2>/dev/null | grep -q siemdb_ && return 0
+  auditctl -s 2>/dev/null | grep -q 'enabled 2' && return 2
+  sec_fail "Reguły auditd nie dały się załadować."
+}
+sec_off_auditd() {
+  rm -f /etc/audit/rules.d/siemdb.rules
+  augenrules --load >/dev/null 2>&1
+  if sec_ours auditd || sec_ours audit; then sec_service stop auditd; fi
+}
+
+# Własna konfiguracja i baza, żeby nie ruszać tej, której używa administrator.
+sec_aide_conf() {
+  sec_dbin="database_in"
+  aide --version 2>&1 | grep -qE '0\.1[0-6]([^0-9]|$)' && sec_dbin="database"
+  {
+    echo "$sec_dbin=file:$SEC_DIR/aide.db"
+    echo "database_out=file:$SEC_DIR/aide.db.new"
+    echo 'gzip_dbout=no'
+    echo 'report_url=stdout'
+    echo 'SIEMDB = p+u+g+ftype+sha256'
+    for sec_path in /etc /boot /root/.ssh /usr/bin /usr/sbin /usr/local/bin /usr/local/sbin /usr/lib/systemd/system /bin /sbin; do
+      [ -d "$sec_path" ] && [ ! -L "$sec_path" ] && echo "$sec_path SIEMDB"
+    done
+    printf '!/etc/%s$\n' mtab 'resolv\.conf' adjtime 'ld\.so\.cache'
+    echo '!/etc/lvm/(archive|backup|cache)'
+  } > "$SEC_DIR/aide.conf"
+}
+sec_on_aide() {
+  sec_install aide || return 1
+  sec_aide_conf
+  rm -f /var/lib/siemdb-agent/aide.db
+  sec_job_aide || sec_fail "Nie udało się utworzyć bazy AIDE."
+}
+sec_off_aide() { rm -f /var/lib/siemdb-agent/aide.db /var/lib/siemdb-agent/aide.conf; }
+
+sec_on_lynis() { sec_install lynis; }
+
+sec_on_openscap() {
+  if have apt-get; then
+    sec_install openscap-scanner || sec_install libopenscap8 || return 1
+    case "$os_name" in *Ubuntu*) sec_install ssg-debderived || sec_install ssg-base ;; *) sec_install ssg-debian ;; esac
+  else sec_install openscap-scanner scap-security-guide || return 1; fi
+  [ -n "$(sec_scap_content)" ] || sec_fail "Dystrybucja nie ma profilu OpenSCAP dla tej wersji systemu."
+}
+
+sec_on_mac() {
+  if [ -f /etc/selinux/config ]; then
+    case "$(getenforce 2>/dev/null)" in
+      Enforcing|Permissive) return 0 ;;     # działa - trybu ustawionego przez administratora nie zmieniamy
+    esac
+    # Wyłączony: tylko permissive (samo logowanie). Tryb enforcing mógłby odciąć dostęp do hosta.
+    sed -i 's/^SELINUX=.*/SELINUX=permissive/' /etc/selinux/config
+    grep -q '^SELINUX=permissive' /etc/selinux/config || return 1
+    if have grubby && grep -qw 'selinux=0' /proc/cmdline; then grubby --update-kernel ALL --remove-args selinux; fi
+    return 2
+  fi
+  if have apt-get || have zypper; then
+    if [ -d /sys/kernel/security/apparmor ] && have aa-status; then return 0; fi
+    sec_install apparmor apparmor-utils || return 1
+    sec_ours apparmor && aa-complain /etc/apparmor.d/* >/dev/null 2>&1     # profile, które doszły teraz, tylko logują
+    [ -d /sys/kernel/security/apparmor ] || return 2
+    return 0
+  fi
+  sec_fail "Ten system nie ma SELinux ani AppArmor."
+}
+
+sec_on_suricata() {
+  if have apt-get; then sec_install suricata suricata-update || sec_install suricata || return 1; else sec_install suricata || return 1; fi
+  sec_if="$(ip route show default 2>/dev/null | awk '{for (i = 1; i < NF; i++) if ($i == "dev") {print $(i + 1); exit}}')"
+  sec_yaml=/etc/suricata/suricata.yaml
+  if sec_ours suricata && [ -n "$sec_if" ] && [ -f "$sec_yaml" ]; then
+    [ -f "$sec_yaml.siemdb-orig" ] || cp -p "$sec_yaml" "$sec_yaml.siemdb-orig"
+    awk -v dev="$sec_if" '/^af-packet:/ {a=1} a && /^  - interface:/ {print "  - interface: " dev; a=0; next} {print}' "$sec_yaml.siemdb-orig" > "$sec_yaml"
+    [ -f /etc/sysconfig/suricata ] && sed -i "s/-i [a-z0-9]*/-i $sec_if/" /etc/sysconfig/suricata
+  fi
+  suricata-update >/dev/null 2>&1 || echo "suricata-update failed"
+  sec_service start suricata
+}
+sec_off_suricata() { if sec_ours suricata; then sec_service stop suricata; fi; }
+
+sec_on_clamav() {
+  if have apt-get; then sec_install clamav clamav-freshclam || return 1; else sec_install clamav clamav-update || sec_install clamav clamav-freshclam || return 1; fi
+  ls /var/lib/clamav/*.c[vl]d >/dev/null 2>&1 || freshclam --quiet
+  ls /var/lib/clamav/*.c[vl]d >/dev/null 2>&1 || sec_fail "Nie udało się pobrać bazy wirusów ClamAV."
+}
+
+# Domyślna polityka USBGuard odcina klawiaturę i dyski, dlatego usługa rusza dopiero po ustawieniu "zezwalaj na wszystko, tylko zgłaszaj".
+sec_on_usbguard() {
+  sec_masked=0
+  if ! sec_pkg_installed usbguard && have systemctl; then systemctl mask usbguard && sec_masked=1; fi
+  sec_rc2=0; sec_install usbguard || sec_rc2=1
+  if [ "$sec_rc2" = 0 ] && sec_ours usbguard; then
+    sec_usb=/etc/usbguard/usbguard-daemon.conf
+    for sec_key in ImplicitPolicyTarget PresentDevicePolicy PresentControllerPolicy InsertedDevicePolicy; do
+      sed -i "s/^$sec_key=.*/$sec_key=allow/" "$sec_usb"
+      grep -q "^$sec_key=allow" "$sec_usb" || echo "$sec_key=allow" >> "$sec_usb"
+    done
+    sed -i 's/^InsertedDevicePolicy=.*/InsertedDevicePolicy=apply-policy/' "$sec_usb"     # tu "allow" nie jest dozwolone; bez reguł działa ImplicitPolicyTarget=allow
+    : > /etc/usbguard/rules.conf; chmod 600 /etc/usbguard/rules.conf
+  fi
+  [ "$sec_masked" = 0 ] || systemctl unmask usbguard
+  [ "$sec_rc2" = 0 ] || return 1
+  sec_service start usbguard
+}
+sec_off_usbguard() { if sec_ours usbguard; then sec_service stop usbguard; fi; }
+
+sec_on_falco() { sec_install falco || sec_fail "Pakietu nie ma w repozytoriach hosta. Dodaj repozytorium producenta i spróbuj ponownie."; }
+sec_on_osquery() { sec_install osquery || sec_fail "Pakietu nie ma w repozytoriach hosta. Dodaj repozytorium producenta i spróbuj ponownie."; }
+sec_off_falco() { if sec_ours falco; then sec_service stop falco; fi; }
+sec_off_osquery() { if sec_ours osquery; then sec_service stop osqueryd; fi; }
+
+# ---- okresowe sprawdzenia (w tle, z niskim priorytetem); wynik czeka w out/ na wysłanie ----
+
+sec_scap_content() {   # plik profilu dla tej dystrybucji: debian12, ubuntu2204, rhel9...
+  sec_os="$(. /etc/os-release; printf '%s' "$ID")"; sec_ver="$(. /etc/os-release; printf '%s' "${VERSION_ID:-}")"
+  if [ "$sec_os" = "ubuntu" ]; then sec_ver="$(printf '%s' "$sec_ver" | sed 's/\.//')"; else sec_ver="${sec_ver%%.*}"; fi
+  ls "/usr/share/xml/scap/ssg/content/ssg-$sec_os$sec_ver-ds.xml" 2>/dev/null
+}
+
+sec_job_aide() {
+  [ -f "$SEC_DIR/aide.conf" ] || sec_aide_conf
+  sec_pkgdb=/var/lib/dpkg/status
+  [ -f "$sec_pkgdb" ] || sec_pkgdb="$(ls -t /var/lib/rpm/rpmdb.sqlite /var/lib/rpm/Packages /usr/lib/sysimage/rpm/rpmdb.sqlite 2>/dev/null | head -1)"
+  if [ ! -f "$SEC_DIR/aide.db" ]; then
+    nice -n 19 aide --config="$SEC_DIR/aide.conf" --init >/dev/null 2>"$SEC_DIR/aide.err"
+    [ -s "$SEC_DIR/aide.db.new" ] || return 1
+    mv "$SEC_DIR/aide.db.new" "$SEC_DIR/aide.db"
+    printf 'result\taide\tBaza gotowa, plików: %s\n' "$(grep -c '^/' "$SEC_DIR/aide.db")" > "$SEC_DIR/out/aide"
+    return 0
+  fi
+  nice -n 19 aide --config="$SEC_DIR/aide.conf" --update > "$SEC_DIR/aide.txt" 2>"$SEC_DIR/aide.err"
+  [ -s "$SEC_DIR/aide.db.new" ] || return 1
+  sed '/^Detailed information/,$d' "$SEC_DIR/aide.txt" | grep -E '^[fdlbcpsD][^:]*: /' | head -2000 > "$SEC_DIR/aide.lst"
+  {
+    printf 'result\taide\tZmienionych plików: %s\n' "$(awk 'END {print NR}' "$SEC_DIR/aide.lst")"
+    [ -n "$sec_pkgdb" ] && [ -n "$(find "$sec_pkgdb" -newer "$SEC_DIR/aide.db" 2>/dev/null)" ] && printf 'log\taide\t#updated\n'
+    awk '{print "log\taide\t" $0}' "$SEC_DIR/aide.lst"
+  } > "$SEC_DIR/out/aide"
+  mv "$SEC_DIR/aide.db.new" "$SEC_DIR/aide.db"
+}
+
+sec_job_lynis() {
+  nice -n 19 lynis audit system --cronjob --report-file "$SEC_DIR/lynis.dat" --logfile "$SEC_DIR/lynis.log" >/dev/null 2>&1
+  [ -s "$SEC_DIR/lynis.dat" ] || return 1
+  {
+    printf 'result\tlynis\tWynik %s/100, ostrzeżeń: %s, sugestii: %s\n' "$(sed -n 's/^hardening_index=//p' "$SEC_DIR/lynis.dat" | tail -1)" "$(grep -c '^warning\[\]=' "$SEC_DIR/lynis.dat")" "$(grep -c '^suggestion\[\]=' "$SEC_DIR/lynis.dat")"
+    sed -n 's/^warning\[\]=//p' "$SEC_DIR/lynis.dat" | awk '{print "log\tlynis\t" $0}'
+  } > "$SEC_DIR/out/lynis"
+}
+
+sec_job_openscap() {
+  sec_ds="$(sec_scap_content)"; [ -n "$sec_ds" ] || return 1
+  sec_profile="$(oscap info --profiles "$sec_ds" 2>/dev/null | cut -d: -f1 | grep -E 'profile_(standard|cis_level1_server|cis|ospp|anssi_np_nt28_average)$' | sort -r | head -1)"
+  [ -n "$sec_profile" ] || return 1
+  nice -n 19 oscap xccdf eval --profile "$sec_profile" "$sec_ds" > "$SEC_DIR/scap.txt" 2>/dev/null
+  grep -q '^Result' "$SEC_DIR/scap.txt" || return 1
+  {
+    printf 'result\topenscap\t%s: spełnione %s, niespełnione %s\n' "${sec_profile##*profile_}" "$(grep -c '^Result.*pass$' "$SEC_DIR/scap.txt")" "$(grep -c '^Result.*fail$' "$SEC_DIR/scap.txt")"
+    awk -F'\t' '/^Title/ {t=$NF} /^Result/ && $NF=="fail" {print "log\topenscap\t" t}' "$SEC_DIR/scap.txt" | head -500
+  } > "$SEC_DIR/out/openscap"
+}
+
+sec_job_clamav() {
+  set --
+  for sec_path in /home /root /tmp /var/tmp /var/www /srv /opt; do [ -d "$sec_path" ] && set -- "$@" "$sec_path"; done
+  nice -n 19 clamscan -r -i --no-summary --cross-fs=no --max-filesize=50M --max-scansize=100M "$@" > "$SEC_DIR/clam.txt" 2>"$SEC_DIR/clam.err"
+  sec_rc2=$?
+  [ "$sec_rc2" -le 1 ] || [ -s "$SEC_DIR/clam.txt" ] || return 1
+  {
+    printf 'result\tclamav\tZłośliwych plików: %s\n' "$(grep -c ' FOUND$' "$SEC_DIR/clam.txt")"
+    grep ' FOUND$' "$SEC_DIR/clam.txt" | head -500 | awk '{print "log\tclamav\t" $0}'
+  } > "$SEC_DIR/out/clamav"
+}
+
+# Pracownik w tle: wykonuje zmiany zlecone w portalu, potem sprawdzenia, na które przyszła pora. Jeden naraz.
+sec_worker() {
+  sec_lock worker || return 0
+  for sec_tool in $SEC_TOOLS; do
+    [ -f "$SEC_DIR/$sec_tool.want" ] || continue
+    sec_want="$(cat "$SEC_DIR/$sec_tool.want")"
+    [ "$sec_want" != "$(cat "$SEC_DIR/$sec_tool.done" 2>/dev/null)" ] || continue
+    : > "$SEC_DIR/$sec_tool.detail"
+    sec_rc=0
+    case "$sec_want" in
+      on:*)
+        echo working > "$SEC_DIR/$sec_tool.state"
+        if type "sec_on_$sec_tool" >/dev/null 2>&1; then "sec_on_$sec_tool" > "$SEC_DIR/$sec_tool.log" 2>&1 || sec_rc=$?; fi
+        case "$sec_rc" in
+          0) echo ok > "$SEC_DIR/$sec_tool.state" ;;
+          2) echo restart > "$SEC_DIR/$sec_tool.state" ;;
+          *) echo failed > "$SEC_DIR/$sec_tool.state"
+             [ -s "$SEC_DIR/$sec_tool.detail" ] || tail -n 3 "$SEC_DIR/$sec_tool.log" | awk '{printf "%s ", $0}' | cut -c1-400 > "$SEC_DIR/$sec_tool.detail" ;;
+        esac
+        touch -d '2000-01-01' "$SEC_DIR/$sec_tool.last" ;;
+      off:*)
+        if type "sec_off_$sec_tool" >/dev/null 2>&1; then "sec_off_$sec_tool" > "$SEC_DIR/$sec_tool.log" 2>&1; fi
+        echo off > "$SEC_DIR/$sec_tool.state" ;;
+    esac
+    printf '%s' "$sec_want" > "$SEC_DIR/$sec_tool.done"
+  done
+  for sec_job in aide:1 clamav:1 lynis:7 openscap:7; do
+    sec_tool="${sec_job%:*}"
+    [ "$(cat "$SEC_DIR/$sec_tool.state" 2>/dev/null)" = "ok" ] || continue
+    if [ -f "$SEC_DIR/$sec_tool.last" ] && [ -z "$(find "$SEC_DIR/$sec_tool.last" -mmin +$(( ${sec_job#*:} * 1440 - 10 )) 2>/dev/null)" ]; then continue; fi
+    touch "$SEC_DIR/$sec_tool.last"
+    if "sec_job_$sec_tool"; then : > "$SEC_DIR/$sec_tool.detail"; else printf 'Ostatnie sprawdzenie nie powiodło się.' > "$SEC_DIR/$sec_tool.detail"; fi
+  done
+  sec_unlock worker
+}
+
+# Blokada to plik z numerem procesu; po procesie, którego już nie ma, jest przejmowana.
+sec_lock() {
+  sec_pid="$(sh -c 'echo $PPID')"
+  if ! ( set -C; echo "$sec_pid" > "$SEC_DIR/$1.lock" ) 2>/dev/null; then
+    kill -0 "$(cat "$SEC_DIR/$1.lock" 2>/dev/null)" 2>/dev/null && return 1
+    echo "$sec_pid" > "$SEC_DIR/$1.lock"
+  fi
+}
+sec_unlock() { : > "$SEC_DIR/$1.lock"; }
+
+# ---- logi: tylko to, co doszło od ostatniej udanej wysyłki ----
+
+sec_tail() {   # sec_tail narzędzie plik [filtr grep -E]
+  [ -r "$2" ] || return 0
+  sec_pos="$SEC_DIR/pos/$1-$(printf '%s' "$2" | sed 's/[^A-Za-z0-9]/_/g')"
+  sec_inode="$(stat -c %i "$2")"; sec_size="$(stat -c %s "$2")"
+  if [ ! -f "$sec_pos" ]; then printf '%s %s\n' "$sec_inode" "$sec_size" > "$sec_pos.new"; return 0; fi     # pierwszy raz: bez historii
+  read -r sec_old_inode sec_off < "$sec_pos"
+  if [ "$sec_old_inode" != "$sec_inode" ]; then
+    for sec_rot in "$2.1" "$2-$(date +%Y%m%d)"; do       # plik po rotacji: dokończ stary
+      [ -f "$sec_rot" ] && [ "$(stat -c %i "$sec_rot")" = "$sec_old_inode" ] && tail -c +$((sec_off + 1)) "$sec_rot" | tail -c "$SEC_CHUNK" | grep -aE "${3:-.}" | awk -v t="$1" '{print "log\t" t "\t" $0}'
+    done
+    sec_off=0
+  fi
+  [ "$sec_size" -ge "$sec_off" ] || sec_off=0
+  if [ $((sec_size - sec_off)) -gt 20000000 ]; then sec_off=$((sec_size - SEC_CHUNK)); fi     # bardzo duża zaległość: tylko najnowsze
+  tail -c +$((sec_off + 1)) "$2" | head -c "$SEC_CHUNK" > "$SEC_DIR/chunk"
+  if [ -n "$(tail -c 1 "$SEC_DIR/chunk")" ]; then                 # niedokończona ostatnia linia poczeka
+    head -n "$(wc -l < "$SEC_DIR/chunk")" "$SEC_DIR/chunk" > "$SEC_DIR/chunk2"; mv "$SEC_DIR/chunk2" "$SEC_DIR/chunk"
+  fi
+  printf '%s %s\n' "$sec_inode" "$((sec_off + $(stat -c %s "$SEC_DIR/chunk")))" > "$sec_pos.new"
+  grep -aE "${3:-.}" "$SEC_DIR/chunk" | awk -v t="$1" '{print "log\t" t "\t" $0}'
+}
+
+sec_journal() {   # sec_journal narzędzie filtr argumenty journalctl...
+  sec_name="$1"; sec_filter="$2"; shift 2
+  sec_cur="$SEC_DIR/pos/journal-$sec_name"
+  if [ ! -s "$sec_cur" ]; then
+    journalctl -n 1 --show-cursor 2>/dev/null | sed -n 's/^-- cursor: //p' > "$sec_cur.new"; return 0
+  fi
+  journalctl --no-pager -o short-iso --show-cursor --after-cursor="$(cat "$sec_cur")" "$@" > "$SEC_DIR/chunk" 2>/dev/null
+  sec_next="$(sed -n 's/^-- cursor: //p' "$SEC_DIR/chunk" | tail -1)"
+  if [ -n "$sec_next" ]; then printf '%s' "$sec_next" > "$sec_cur.new"; fi
+  grep -v '^-- ' "$SEC_DIR/chunk" | grep -aE "$sec_filter" | tail -n 5000 | awk -v t="$sec_name" '{print "log\t" t "\t" $0}'
+}
+
+sec_active() { case "$(cat "$SEC_DIR/$1.want" 2>/dev/null)" in off:*) return 1 ;; esac; return 0; }
+
+sec_logs() {
+  sec_auth='sshd|sudo|useradd|userdel|usermod|groupadd|passwd'
+  if sec_active auth; then
+    if [ -r /var/log/auth.log ]; then sec_tail auth /var/log/auth.log "$sec_auth"
+    elif [ -r /var/log/secure ]; then sec_tail auth /var/log/secure "$sec_auth"
+    elif have journalctl; then sec_journal auth "$sec_auth" -t sshd -t sshd-session -t sudo -t useradd -t userdel -t usermod -t groupadd -t passwd
+    fi
+  fi
+  if sec_active auditd; then sec_tail auditd /var/log/audit/audit.log 'type=(SYSCALL|EXECVE|PATH|CWD|AVC|USER_AVC|ADD_USER|DEL_USER|ADD_GROUP|DEL_GROUP|USER_CHAUTHTOK|GRP_MGMT|USER_MGMT|ANOM_)'; fi
+  if sec_active mac && [ ! -r /var/log/audit/audit.log ] && have journalctl; then sec_journal mac 'apparmor="(DENIED|ALLOWED)"|avc: +denied' -k; fi
+  if sec_active suricata; then sec_tail suricata /var/log/suricata/eve.json '"event_type": ?"alert"'; fi
+  if sec_active falco; then
+    if [ -r /var/log/falco.log ]; then sec_tail falco /var/log/falco.log; elif have falco && have journalctl; then sec_journal falco 'Emergency|Alert|Critical|Error|Warning' -t falco; fi
+  fi
+  if sec_active osquery; then sec_tail osquery /var/log/osquery/osqueryd.results.log; fi
+  if sec_active wazuh; then sec_tail wazuh /var/ossec/logs/alerts/alerts.json; fi
+  if sec_active usbguard && have usbguard; then
+    usbguard list-devices 2>/dev/null | sed -n 's/^[0-9]*: [a-z]* //p' | sort -u > "$SEC_DIR/usb.now"
+    if [ -f "$SEC_DIR/usb" ]; then awk 'NR == FNR {seen[$0] = 1; next} !($0 in seen) {print "log\tusbguard\t" $0}' "$SEC_DIR/usb" "$SEC_DIR/usb.now"; fi
+  fi
+}
+
+sec_tool_line() {   # narzędzie zainstalowane(0/1) wersja działa(0/1/puste)
+  printf 'tool\t%s\t%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$(printf '%s' "$3" | head -1 | cut -c1-80)" "$4" "$(cat "$SEC_DIR/$1.state" 2>/dev/null)" "$(cat "$SEC_DIR/$1.detail" 2>/dev/null | tr '\t\n' '  ')"
+}
+
+sec_status() {
+  sec_tool_line auth 1 "" 1
+  if have auditctl; then sec_tool_line auditd 1 "$(auditctl -v 2>/dev/null | awk '{print $NF}')" "$(sec_running '(^|/)auditd')"; else sec_tool_line auditd 0 "" ""; fi
+  if have aide; then sec_tool_line aide 1 "$(aide --version 2>&1 | grep -oE '[0-9]+\.[0-9.]+' | head -1)" ""; else sec_tool_line aide 0 "" ""; fi
+  if have lynis; then sec_tool_line lynis 1 "$(lynis show version 2>/dev/null)" ""; else sec_tool_line lynis 0 "" ""; fi
+  if have oscap; then sec_tool_line openscap 1 "$(oscap --version 2>/dev/null | grep -oE '[0-9]+\.[0-9.]+' | head -1)" ""; else sec_tool_line openscap 0 "" ""; fi
+  if have getenforce && [ -f /etc/selinux/config ]; then
+    sec_mode="$(getenforce 2>/dev/null)"
+    if [ "$sec_mode" = "Disabled" ]; then sec_tool_line mac 0 "SELinux: $sec_mode" 0
+    else
+      [ "$(cat "$SEC_DIR/mac.state" 2>/dev/null)" = "restart" ] && echo ok > "$SEC_DIR/mac.state"
+      sec_tool_line mac 1 "SELinux: $sec_mode" 1
+    fi
+  elif [ -d /sys/kernel/security/apparmor ] && have aa-status; then sec_tool_line mac 1 "AppArmor" 1
+  else sec_tool_line mac 0 "" ""; fi
+  if have suricata; then sec_tool_line suricata 1 "$(suricata -V 2>/dev/null | grep -oE '[0-9]+\.[0-9.]+' | head -1)" "$(sec_running '[Ss]uricata.*-c')"; else sec_tool_line suricata 0 "" ""; fi
+  if have clamscan; then sec_tool_line clamav 1 "$(clamscan --version 2>/dev/null | cut -d/ -f1)" ""; else sec_tool_line clamav 0 "" ""; fi
+  if have usbguard; then sec_tool_line usbguard 1 "$(usbguard --version 2>/dev/null | awk '{print $2; exit}')" "$(sec_running usbguard-daemon)"; else sec_tool_line usbguard 0 "" ""; fi
+  if have falco; then sec_tool_line falco 1 "$(falco --version 2>/dev/null | grep -oE '[0-9]+\.[0-9.]+' | head -1)" "$(sec_running '(^|/)falco')"; else sec_tool_line falco 0 "" ""; fi
+  if have osqueryd || have osqueryi; then sec_tool_line osquery 1 "$(osqueryi --version 2>/dev/null | awk '{print $NF}')" "$(sec_running osqueryd)"; else sec_tool_line osquery 0 "" ""; fi
+  if [ -d /var/ossec/bin ]; then sec_tool_line wazuh 1 "" "$(sec_running /var/ossec/bin)"; else sec_tool_line wazuh 0 "" ""; fi
+}
+
+sec_send() {
+  sec_url="${SYS_MON_URL}?security=1"
+  if have curl; then
+    curl -k -sS --connect-timeout 10 --max-time 60 -X POST "$sec_url" -H 'Content-Type: text/plain; charset=UTF-8' -H "Authorization: Bearer ${SYS_MON_TOKEN}" --data-binary "@$1"
+  else
+    wget --no-check-certificate -q -T 60 -O - --header='Content-Type: text/plain; charset=UTF-8' --header="Authorization: Bearer ${SYS_MON_TOKEN}" --post-file="$1" "$sec_url"
+  fi
+}
+
+sec_main() {
+  umask 077
+  mkdir -p /var/lib/siemdb-agent/pos /var/lib/siemdb-agent/out
+  sec_lock main || exit 0
+  for sec_pos in /var/lib/siemdb-agent/pos/*.new; do [ -f "$sec_pos" ] && : > "$sec_pos"; done     # resztki po nieudanej wysyłce
+  : > "$SEC_DIR/sent"
+  {
+    printf 'uid\t%s\nhost\t%s\nip\t%s\n' "$agent_uid" "$hostname_value" "$primary_ip"
+    sec_status
+    if [ "$(cat "$SEC_DIR/collect" 2>/dev/null)" = "1" ]; then sec_logs; fi
+    for sec_name in $SEC_TOOLS; do
+      if [ -s "$SEC_DIR/out/$sec_name" ]; then cat "$SEC_DIR/out/$sec_name"; echo "$sec_name" >> "$SEC_DIR/sent"; fi
+    done
+  } > "$SEC_DIR/body"
+  sec_reply="$(sec_send "$SEC_DIR/body" 2>&1)"
+  : > "$SEC_DIR/body"
+  case "$sec_reply" in
+    '{"ok":true'*) ;;
+    *unknown_host*) sec_unlock main; printf 'Portal nie zna jeszcze tego hosta. Uruchom najpierw zwykły skan: sh %s\n' "$0" >&2; exit 1 ;;
+    *) sec_unlock main; printf '%s\n' "$sec_reply" | cut -c1-300 >&2; exit 1 ;;
+  esac
+  # Dopiero teraz portal na pewno ma te linie.
+  for sec_pos in /var/lib/siemdb-agent/pos/*.new; do [ -s "$sec_pos" ] && mv "$sec_pos" "${sec_pos%.new}"; done
+  if [ -s "$SEC_DIR/usb.now" ]; then mv "$SEC_DIR/usb.now" "$SEC_DIR/usb"; fi
+  while read -r sec_name; do : > "$SEC_DIR/out/$sec_name"; done < "$SEC_DIR/sent"
+  printf '%s' "$sec_reply" | sed -n 's/.*"collect":\([01]\).*/\1/p' > "$SEC_DIR/collect"
+  sec_list="$(printf '%s' "$sec_reply" | sed -n 's/.*"tools":"\([a-z0-9=: ]*\)".*/\1/p' | tr ' ' '\n')"
+  for sec_tool in $SEC_TOOLS; do
+    sec_want="$(printf '%s\n' "$sec_list" | sed -n "s/^$sec_tool=\(o[nf]*:[0-9]*\)\$/\1/p" | head -1)"
+    if [ -n "$sec_want" ]; then printf '%s' "$sec_want" > "$SEC_DIR/$sec_tool.want"; fi
+  done
+  sec_unlock main
+  # Instalacja i skany trwają, więc idą w tle; ich wynik pojedzie przy następnym połączeniu.
+  ( sec_worker ) </dev/null >/dev/null 2>&1 &
+  printf 'SIEMDB: wysłano.\n'
+}
+
+agent_path() { case "$0" in /*) printf '%s' "$0" ;; *) printf '%s/%s' "$(pwd)" "$0" ;; esac; }
+
+sec_install_cron() {
+  for sec_value in "$SYS_MON_URL" "$SYS_MON_TOKEN"; do
+    case "$sec_value" in *[!A-Za-z0-9:/._-]*) echo "Niedozwolony znak w SYS_MON_URL albo SYS_MON_TOKEN." >&2; exit 1 ;; esac
+  done
+  ( umask 077; printf 'SYS_MON_URL="%s"\nSYS_MON_TOKEN="%s"\n' "$SYS_MON_URL" "$SYS_MON_TOKEN" > "$SEC_CONF" )
+  chmod 600 "$SEC_CONF"
+  mkdir -p /usr/local/lib/siemdb /etc/cron.d
+  [ "$(agent_path)" = "$SEC_SCRIPT" ] || cp "$(agent_path)" "$SEC_SCRIPT"
+  chmod 755 "$SEC_SCRIPT"
+  printf '# SIEMDB: dane o bezpieczeństwie hosta co 5 minut\nPATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin\n*/5 * * * * root /bin/sh %s --security >/dev/null 2>&1\n' "$SEC_SCRIPT" > /etc/cron.d/siemdb-security
+  chmod 644 /etc/cron.d/siemdb-security
+  echo "Dodano /etc/cron.d/siemdb-security (co 5 minut)."
+  if ! pgrep -x cron >/dev/null 2>&1 && ! pgrep -x crond >/dev/null 2>&1; then echo "Uwaga: na tym hoście nie działa cron." >&2; fi
+}
+
+case "${1:-}" in
+  --security|--security-install)
+    set +e
+    if have esxcli || [ "$(uname -s)" != "Linux" ]; then echo "Tryb --security działa tylko na Linuksie." >&2; exit 1; fi
+    if [ "$(id -u)" != "0" ]; then echo "Tryb --security wymaga uprawnień root." >&2; exit 1; fi
+    if [ "$1" = "--security-install" ]; then sec_install_cron; fi
+    sec_main
+    exit 0
+    ;;
+esac
 
 detect_hypervisor_type() {
   if have pveversion || [ -d /etc/pve ]; then

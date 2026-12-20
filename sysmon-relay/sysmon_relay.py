@@ -6,6 +6,7 @@ SysMon - skrypty agenta relay. Tę część portal wymienia sam przez tunel; sta
     dostępowe - tym samym kodem PHP co portal, kilka naraz (SYSMON_SCAN_WORKERS),
   - wykonuje zlecenia (skrypty RCE) z portalu,
   - wyniki zapisuje w kolejce na dysku i wysyła po API portalu przez tunel. Bez tunelu skanuje dalej, a wyniki czekają,
+  - odbiera logi (syslog, UDP i TCP) od urządzeń ze swojej sieci i oddaje je portalowi tą samą drogą,
   - hasła urządzeń trzyma tylko w pamięci i tylko zaszyfrowane; odszyfrowuje je dopiero proces, który się łączy.
 
 Wejście do API to gniazdo /run/sysmon/api.sock - istnieje tylko wtedy, gdy tunel stoi.
@@ -23,6 +24,7 @@ import os
 import re
 import shutil
 import socket
+import socketserver
 import sqlite3
 import subprocess
 import sys
@@ -49,6 +51,11 @@ CONFIRM_SECONDS = int(os.environ.get("SYSMON_CONFIRM_SECONDS") or 300)   # tyle 
 SCAN_INTERVAL = max(60, int(os.environ.get("SCAN_INTERVAL_SECONDS") or 900))
 SCAN_WORKERS = max(1, min(100, int(os.environ.get("SYSMON_SCAN_WORKERS") or 10)))
 SCAN_TIMEOUT = 900         # jedno urządzenie
+SYSLOG_PORT = int(os.environ.get("SYSMON_SYSLOG_PORT") or 514)     # 0 = agent nie odbiera logów
+SYSLOG_MAX_LINE = 16 * 1024
+SYSLOG_MAX_QUEUE = 500000  # linii na dysku; potem znikają najstarsze
+SYSLOG_MAX_MEMORY = 50000  # linii czekających na zapis (zalew logów nie może zająć całej pamięci)
+SYSLOG_BATCH = 2000
 
 
 def log(msg):
@@ -307,6 +314,121 @@ class Queue:
             return self.db.execute("SELECT 1 FROM done WHERE job = ?", (job,)).fetchone() is not None
 
 
+class SyslogQueue:
+    """Osobna kolejka logów - ich zalew nie może wyprzeć wyników skanów. Wiersz: [czas odebrania, adres nadawcy, linia]."""
+
+    def __init__(self, path):
+        self.lock = threading.Lock()
+        self.rows, self.received, self.dropped, self.last = [], 0, 0, None
+        self.db = sqlite3.connect(path, check_same_thread=False)
+        self.db.execute("PRAGMA journal_mode=WAL")
+        self.db.execute("PRAGMA synchronous=NORMAL")
+        self.db.execute("CREATE TABLE IF NOT EXISTS lines (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER, ip TEXT, line TEXT)")
+        self.db.commit()
+        self.disk = self.db.execute("SELECT COUNT(*) FROM lines").fetchone()[0]
+
+    def add(self, ip, data):
+        line = data[:SYSLOG_MAX_LINE].decode("utf-8", "replace").replace("\x00", "").strip()
+        if not line:
+            return
+        with self.lock:
+            if len(self.rows) >= SYSLOG_MAX_MEMORY:
+                self.dropped += 1
+                return
+            self.last = int(time.time())
+            self.received += 1
+            self.rows.append((self.last, ip[7:] if ip.startswith("::ffff:") else ip, " ".join(line.splitlines())))
+
+    def flush(self):
+        with self.lock:
+            rows, self.rows = self.rows, []
+            if not rows:
+                return
+            with self.db:
+                self.db.executemany("INSERT INTO lines (at, ip, line) VALUES (?, ?, ?)", rows)
+                self.disk += len(rows)
+                over = self.disk - SYSLOG_MAX_QUEUE
+                if over > 0:
+                    self.db.execute("DELETE FROM lines WHERE id IN (SELECT id FROM lines ORDER BY id LIMIT ?)", (over,))
+                    self.disk -= over
+                    self.dropped += over
+
+    def batch(self):
+        with self.lock:
+            rows = self.db.execute("SELECT id, at, ip, line FROM lines ORDER BY id LIMIT ?", (SYSLOG_BATCH,)).fetchall()
+        out, size, last = [], 0, 0
+        for rid, at, ip, line in rows:
+            size += len(line)
+            if out and size > MAX_BATCH_BYTES // 2:
+                break
+            out.append([at, ip, line])
+            last = rid
+        return last, out
+
+    def remove(self, last):
+        with self.lock, self.db:
+            self.disk -= self.db.execute("DELETE FROM lines WHERE id <= ?", (last,)).rowcount
+
+
+def read_syslog_stream(stream):
+    """Linie z TCP: zakończone znakiem nowej linii albo poprzedzone długością (RFC 6587)."""
+    while True:
+        head = stream.read(1)
+        if not head:
+            return
+        if head.isdigit():
+            size = head
+            while len(size) < 7:
+                char = stream.read(1)
+                if not char.isdigit():
+                    break
+                size += char
+            if char == b" ":
+                yield stream.read(int(size))
+                continue
+            head = size + char
+        if head == b"\n":
+            continue
+        yield head + stream.readline(SYSLOG_MAX_LINE * 2)
+
+
+class SyslogUdp(socketserver.BaseRequestHandler):
+    def handle(self):
+        self.server.queue.add(self.client_address[0], self.request[0])
+
+
+class SyslogTcp(socketserver.StreamRequestHandler):
+    timeout = 3600
+
+    def handle(self):
+        if not self.server.slots.acquire(blocking=False):
+            return
+        try:
+            for line in read_syslog_stream(self.rfile):
+                self.server.queue.add(self.client_address[0], line)
+        except (OSError, ValueError):
+            pass
+        finally:
+            self.server.slots.release()
+
+
+class UdpServer(socketserver.UDPServer):
+    allow_reuse_address = True
+    max_packet_size = 65535
+
+    def server_bind(self):
+        self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 8 * 1024 * 1024)
+        super().server_bind()
+
+
+class TcpServer(socketserver.ThreadingTCPServer):
+    allow_reuse_address = True
+    daemon_threads = True
+
+    def handle_error(self, request, client_address):
+        pass
+
+
 class PortalError(Exception):
     status = 0
 
@@ -335,11 +457,13 @@ class Agent:
         self.send_errors = 0          # kolejne odmowy portalu dla paczki wyników
         self.working = 0              # trwające skany i zlecenia
         self.stopping = False
+        self.logs = SyslogQueue(os.path.join(DATA, "syslog.db")) if SYSLOG_PORT > 0 else None
+        self.logs_error = ""
 
     # --- API portalu przez tunel ---
     def info(self):
         return {"version": self.version, "build": self.build, "image": read_json("/app/package.json").get("image", 0),
-                "failed": read_json(STATE).get("failed") or {}, "queue": self.queue.size()}
+                "failed": read_json(STATE).get("failed") or {}, "queue": self.queue.size(), "syslog": self.syslog_info()}
 
     def call(self, method, path, body=None, timeout=60):
         stamp = datetime.now(timezone.utc).strftime("%Y%m%d%H")
@@ -405,6 +529,8 @@ class Agent:
                     self.stopping = True      # nie zaczynamy nowych skanów
                     idle = self.working == 0
                 if idle:
+                    if self.logs:
+                        self.logs.flush()
                     sys.stdout.flush()
                     os._exit(RESTART)
             # Liczy się tylko czas z działającym tunelem: zerwane łącze to nie wina nowej wersji.
@@ -549,6 +675,60 @@ class Agent:
         except (ValueError, IndexError):
             return {"status": "error", "message": "Brak wyniku: " + (proc.stderr[-300:] or "pusty wynik"), "output": proc.stdout}
 
+    # --- logi urządzeń (syslog) ---
+    def syslog_info(self):
+        info = {"port": SYSLOG_PORT, "net": os.environ.get("SYSMON_NET", ""), "addrs": self.own_addresses()}
+        if self.logs:
+            info.update(error=self.logs_error, queue=self.logs.disk, received=self.logs.received, dropped=self.logs.dropped, last=self.logs.last)
+        return info
+
+    @staticmethod
+    def own_addresses():
+        """Adresy, na które urządzenia mogą wysyłać logi. W sieci Dockera (Docker Desktop) agent nie zna adresu swojego komputera."""
+        if os.environ.get("SYSMON_NET") == "bridge":
+            return []
+        first, out = gateway_to_internet()[2], []
+        for iface, addr in re.findall(r"^\d+:\s+(\S+)\s+inet (\S+)", run_cmd(["ip", "-4", "-o", "addr", "show", "scope", "global"]), re.M):
+            if not iface.startswith(IGNORED_IFACE_PREFIXES):
+                out.insert(0 if addr.split("/")[0] == first else len(out), addr)
+        return out[:20]
+
+    def listen_logs(self):
+        """Nasłuch UDP i TCP. Zajęty port (np. własny rsyslog komputera) nie zatrzymuje agenta - próbuje co minutę."""
+        while True:
+            servers = []
+            try:
+                for kind, handler in ((UdpServer, SyslogUdp), (TcpServer, SyslogTcp)):
+                    servers.append(kind(("0.0.0.0", SYSLOG_PORT), handler))
+                    servers[-1].queue = self.logs
+                    servers[-1].slots = threading.BoundedSemaphore(500)
+                break
+            except OSError as exc:
+                for server in servers:
+                    server.server_close()
+                error = f"port {SYSLOG_PORT}: {exc.strerror or exc}"
+                if error != self.logs_error:
+                    log(f"Nie odbieram logów, {error}. Ponawiam co minutę.")
+                self.logs_error = error
+                time.sleep(60)
+        self.logs_error = ""
+        log(f"Odbieram logi urządzeń (syslog) na porcie {SYSLOG_PORT}, UDP i TCP.")
+        for server in servers:
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+
+    def send_logs(self):
+        while True:
+            last, lines = self.logs.batch()
+            if not lines:
+                return
+            try:
+                self.call("POST", "/v1/relay/ingest", {"sent_by": self.agent_id, "sent_at": int(time.time()), "syslog": lines}, timeout=120)
+            except PortalError as exc:
+                if exc.status not in (400, 413, 422):
+                    raise
+                log(f"Pomijam {len(lines)} linii logów, których portal nie przyjmuje: {exc}")
+            self.logs.remove(last)
+
     # --- wysyłka wyników ---
     def send(self):
         """Wysyła całą kolejkę, paczka po paczce. Rekordy znikają po potwierdzeniu przez portal."""
@@ -607,6 +787,10 @@ def main():
     threading.Thread(target=agent.watch_updates, daemon=True).start()
     every(30, agent.run_jobs, "Zlecenia", agent)
     every(10, agent.send, "Wysyłka")
+    if agent.logs:
+        threading.Thread(target=agent.listen_logs, daemon=True).start()
+        every(1, agent.logs.flush, "Zapis logów")
+        every(3, agent.send_logs, "Wysyłka logów")
     every(SCAN_INTERVAL, agent.discover, "Wykrywanie sieci", agent, offset)
     every(SCAN_INTERVAL, agent.scan_devices, "Skan urządzeń", agent, offset)
     while True:

@@ -44,6 +44,10 @@ Tras seleccionar filas, el botón **Cambio masivo** abre una ventana con una lis
 
 Cada fila se comprueba por separado: el cambio afecta solo a las que tiene permiso para editar, y el mensaje indica cuántas se han modificado, cuántas se han omitido y cuántas no necesitaban cambios.
 
+## Unir: es el mismo host
+
+A veces la misma máquina virtual aparece dos veces: una del agente y otra de la lista de máquinas del hipervisor. Si las entradas comparten dirección MAC, el portal lo indica encima de la lista y en la página de la máquina: pulse **Unir entradas**. Para otras entradas, selecciónelas en la lista y elija **Cambio masivo → Unir: es el mismo host**. Verá una comparación: elija la entrada que se conserva y, para cada valor (nombre, sistema, notas…) y grupo de datos (proyectos, puertos, cuentas…), de qué entrada conservarlo. Hace falta permiso de edición y eliminación en ambas; no se puede deshacer.
+
 ## Exportación
 
 El botón **Exportar** guarda la lista en Excel (`.xlsx`), CSV (separado por punto y coma, se abre correctamente en Excel en polaco) o PDF.

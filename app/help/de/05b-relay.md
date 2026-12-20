@@ -4,6 +4,7 @@
 
 Ein Relay-Agent ist ein Docker-Container, den Sie in einem Netzwerk aufstellen, das das Portal nicht sieht. Er hält einen **dauerhaften SSH-Tunnel** zum Portal und:
 
+- empfängt **Logs** (Syslog) von Geräten in seinem Netz und gibt sie an das Portal weiter,
 - **scannt** sein eigenes Netzwerk und dessen Geräte und sendet die Ergebnisse durch diesen Tunnel über die API an das Portal,
 - ist ein **Hop**: Eine SSH-/Telnet-Konsole aus dem Portal geht durch den Tunnel zum Agenten und von dort zum Gerät.
 
@@ -70,6 +71,17 @@ gehören sie zu verschiedenen Inventarelementen, bleiben sie getrennt.
 
 Den Tiefenscan führt das Portal aus, deshalb funktioniert er nicht für Hosts im Netzwerk eines Agenten. Die Liste der Netzwerke und VLANs ist gemeinsam: Das Netz `192.168.1.0/24`, das
 an zwei Stellen verwendet wird, ist dort ein einziger Eintrag.
+
+## Logs der Geräte
+
+Der Agent empfängt Syslog auf Port 514 (UDP und TCP) und gibt es durch den Tunnel an das Portal weiter, dieses an rsyslog. Den Port wählen Sie beim Herunterladen des Pakets; 0 schaltet den Empfang aus. Spätere Änderung: `SYSMON_SYSLOG_PORT` in der `.env` des Agenten, in Docker Desktop auch in `docker-compose.desktop.yml`.
+
+Fertige Befehle stehen im Reiter **Sicherheit** des Geräts. Unter Linux meldet der Agent dem Portal seine Adresse selbst. In Docker Desktop kennt er die Adresse des Computers nicht; tragen Sie sie unter `Einstellungen → SIEM` ein.
+
+- Port 514 kann vom rsyslog dieses Computers belegt sein. Der Agent meldet das in der Tabelle (Spalte **Logs**) und versucht es jede Minute erneut.
+- Der Port muss in der Firewall des Agenten-Computers offen sein, aber nur für das Netz der Geräte. Wer dorthin senden kann, kann falsche Logs einschleusen.
+- Ohne Tunnel warten Logs auf der Festplatte des Agenten: bis zu 500 000 Einträge, danach verschwinden die ältesten.
+- Ein Agent aus einem Paket vor Version 2.1 empfängt Logs unter Linux bereits nach der Aktualisierung der Skripte. In Docker Desktop müssen Sie ein neues Paket herunterladen.
 
 ## Wenn der Tunnel abbricht
 

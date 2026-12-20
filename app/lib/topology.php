@@ -240,17 +240,19 @@ function topology_build(): array
 
     $networkDc = [];
     $networkVlan = [];
+    $networkZone = [];
     foreach ($pdo->query('SELECT * FROM networks ORDER BY cidr') as $r) {
         $id = (int) $r['id'];
         $dcId = $r['data_center_id'] ? (int) $r['data_center_id'] : $single($networkDcVotes[$id] ?? []);
         $networkDc[$id] = $dcId;
+        $networkZone[$id] = (int) $r['zone_id'];
         $networkVlan[$id] = $r['vlan_id'] ? (int) $r['vlan_id'] : null;
         $addNode('networks', $id, 'network', $r['cidr'], [
             t('Nazwa') => $r['name'],
             'CIDR' => $r['cidr'],
             t('Brama') => $r['gateway'] ?? '',
             t('Przeznaczenie') => $r['purpose'] ?? '',
-            t('Strefa') => $r['security_zone'] ?? '',
+            t('Strefa sieciowa') => zones_all()[(int) $r['zone_id']]['name'] ?? '',
         ], $dcId, $r['company_id'] ? (int) $r['company_id'] : $companyOfDc($dcId), entity_url('networks', $id, 'network-members'));
         if ($r['vlan_id']) {
             $vote($vlanDcVotes, (int) $r['vlan_id'], $dcId);
@@ -520,6 +522,29 @@ function topology_build(): array
     }
     unset($node);
 
+    /* ---------- Układ według stref sieciowych: 0 = bez strefy, -1 = w kilku strefach ---------- */
+    $zones = zones_all();
+    foreach ($nodes as $key => &$node) {
+        $id = (int) substr((string) strrchr($key, ':'), 1);
+        $node['zones'] = array_values(array_filter(array_map('intval', match ($node['table']) {
+            'networks' => [$networkZone[$id] ?? 0],
+            'vlans' => array_unique(array_intersect_key($networkZone, array_filter($networkVlan, fn ($vlan) => $vlan === $id))),
+            'applications' => array_keys(zones_of('virtual_machines', $appVm[$id] ?? 0)),
+            default => array_keys(zones_of((string) $node['table'], $id)),
+        }), fn ($zone) => isset($zones[$zone])));
+        $node['zone'] = count($node['zones']) > 1 ? -1 : ($node['zones'][0] ?? 0);
+        if ($node['zones'] && $node['table'] !== 'networks') {
+            $node['facts'][] = [t('Strefy sieciowe'), implode(', ', array_map(fn ($zone) => $zones[$zone]['name'], $node['zones']))];
+        }
+    }
+    unset($node);
+    $zoneColumns = [];
+    foreach ($zones as $id => $zone) {
+        $zoneColumns[] = ['id' => $id, 'label' => $zone['name'], 'sub' => (string) $zone['description'], 'color' => (string) $zone['color']];
+    }
+    $zoneColumns[] = ['id' => -1, 'label' => t('Kilka stref'), 'sub' => t('urządzenia łączące strefy'), 'color' => ''];
+    $zoneColumns[] = ['id' => 0, 'label' => t('Bez strefy'), 'sub' => t('sieci i elementy bez przypisanej strefy'), 'color' => ''];
+
     $kindMeta = [];
     foreach ($kinds as $kind => [$layer, $label, $row, $icon]) {
         $kindMeta[$kind] = ['layer' => $layer, 'label' => $label, 'row' => $row, 'icon' => $icon];
@@ -560,6 +585,7 @@ function topology_build(): array
         'layers' => topology_layers(),
         'kinds' => $kindMeta,
         'columns' => $columns,
+        'zoneColumns' => $zoneColumns,
         'companies' => $companyList,
         'projects' => $projectList,
         'nodes' => array_values($nodes),

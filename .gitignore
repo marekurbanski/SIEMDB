@@ -22,3 +22,6 @@ sysmon-relay/README.md
 .idea/
 config.toml
 __pycache__/
+
+# Prywatne notatki
+WYMAGANIA.md

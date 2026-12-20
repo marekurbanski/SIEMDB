@@ -47,6 +47,11 @@ $(function () {
     document.addEventListener('fullscreenchange', syncFullscreen);
     document.addEventListener('webkitfullscreenchange', syncFullscreen);
 
+    // Łączenie wpisów: zmiana zostawianego wpisu podpowiada jego wartości (pustych nie wybiera).
+    $(document).on('change', '[data-merge-main]', function () {
+        $('[data-merge-from="' + $(this).data('merge-main') + '"]').not('[data-empty]').prop('checked', true);
+    });
+
     var types = window.SYSMON_SCAN_TYPES;
     var $type = $('#scan-device-type');
     if (!types || !$type.length) {
@@ -710,3 +715,52 @@ jQuery(function ($) {
         });
     });
 });
+
+/* Okienko „O programie”: wysyłka sugestii bez przeładowania strony */
+(function () {
+    var form = document.getElementById('about-form');
+    if (!form) { return; }
+    var result = document.getElementById('about-result');
+    var text = document.getElementById('about-text');
+    var button = form.querySelector('[type="submit"]');
+    function mailto() {
+        return 'mailto:' + form.dataset.mail + '?subject=' + encodeURIComponent(form.dataset.subject) + '&body=' + encodeURIComponent(text.value);
+    }
+    function show(kind, message, withLink) {
+        result.textContent = '';
+        var box = document.createElement('div');
+        box.className = 'alert alert-' + kind + ' mb-0';
+        box.textContent = message;
+        if (withLink) {
+            var link = document.createElement('a');
+            link.href = mailto();
+            link.className = 'd-block';
+            link.textContent = T('Wyślij ze swojego programu pocztowego');
+            box.appendChild(link);
+        }
+        result.appendChild(box);
+    }
+    // Przy każdym otwarciu: adres z zalogowanego konta (przeglądarka potrafi wstawić własny albo zostawić pusty).
+    $('#about-modal').on('show.bs.modal', function () {
+        var reply = document.getElementById('about-reply');
+        if (reply) { reply.value = reply.defaultValue; }
+        result.textContent = '';
+    });
+    form.addEventListener('submit', function (event) {
+        event.preventDefault();
+        if (form.dataset.ready !== '1') {
+            window.location.href = mailto();
+            return;
+        }
+        button.disabled = true;
+        result.textContent = T('Wysyłanie…');
+        fetch(form.action, { method: 'POST', body: new FormData(form), credentials: 'same-origin' })
+            .then(function (response) { return response.json().then(function (data) { return { status: response.status, data: data }; }); })
+            .then(function (answer) {
+                show(answer.data.ok ? 'success' : 'danger', answer.data.message, answer.status === 502);
+                if (answer.data.ok) { text.value = ''; }
+            })
+            .catch(function () { show('danger', T('Nie udało się wysłać wiadomości.'), true); })
+            .then(function () { button.disabled = false; });
+    });
+})();

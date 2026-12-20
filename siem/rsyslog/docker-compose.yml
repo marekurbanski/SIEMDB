@@ -1,0 +1,24 @@
+# rsyslog: odbiera syslog z urządzeń i serwerów. Instalacja: ../install-rsyslog.sh
+name: siemdb-rsyslog
+
+services:
+  rsyslog:
+    build:
+      context: .
+    image: siemdb-rsyslog
+    container_name: siemdb_rsyslog
+    restart: unless-stopped
+    logging: { driver: json-file, options: { max-size: "20m", max-file: "3" } }
+    ports:
+      - "${RSYSLOG_BIND:-0.0.0.0}:${RSYSLOG_PORT:-514}:5514/udp"
+      - "${RSYSLOG_BIND:-0.0.0.0}:${RSYSLOG_PORT:-514}:5514/tcp"
+    environment:
+      LOGSTASH_HOST: "${LOGSTASH_HOST:?}"
+      LOGSTASH_PORT: "${LOGSTASH_PORT:?}"
+      TZ: "${SIEM_TZ:-Europe/Warsaw}"
+    volumes:
+      - queue:/var/spool/rsyslog
+
+volumes:
+  queue:
+    name: siemdb_rsyslog_queue

@@ -1,0 +1,36 @@
+# OpenSearch z wtyczką Security Analytics (detekcja i korelacja). Instalacja: ../install-opensearch.sh
+name: siemdb-opensearch
+
+services:
+  opensearch:
+    image: opensearchproject/opensearch:${OPENSEARCH_VERSION:-3.10.1}
+    container_name: siemdb_opensearch
+    restart: unless-stopped
+    logging: { driver: json-file, options: { max-size: "20m", max-file: "3" } }
+    ports:
+      - "${OPENSEARCH_BIND:-0.0.0.0}:${OPENSEARCH_PORT:-9200}:9200"
+    environment:
+      discovery.type: single-node
+      OPENSEARCH_JAVA_OPTS: "-Xms${OPENSEARCH_HEAP:-1g} -Xmx${OPENSEARCH_HEAP:-1g}"
+      # Instalator robi własne certyfikaty i hasła. Konfiguracja demo używa publicznie znanego klucza administratora.
+      DISABLE_INSTALL_DEMO_CONFIG: "true"
+      DISABLE_PERFORMANCE_ANALYZER_AGENT_CLI: "true"
+    ulimits:
+      memlock: { soft: -1, hard: -1 }
+      nofile: { soft: 65536, hard: 65536 }
+    volumes:
+      - data:/usr/share/opensearch/data
+      - ./config/opensearch.yml:/usr/share/opensearch/config/opensearch.yml:ro
+      - ./secrets/internal_users.yml:/usr/share/opensearch/config/opensearch-security/internal_users.yml:ro
+      - ./config/roles.yml:/usr/share/opensearch/config/opensearch-security/roles.yml:ro
+      - ./config/roles_mapping.yml:/usr/share/opensearch/config/opensearch-security/roles_mapping.yml:ro
+      - ./secrets/certs:/usr/share/opensearch/config/certs:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s -o /dev/null -w '%{http_code}' --cacert config/certs/ca.crt https://localhost:9200/ | grep -q 401"]
+      interval: 20s
+      timeout: 5s
+      retries: 15
+
+volumes:
+  data:
+    name: siemdb_opensearch_data

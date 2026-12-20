@@ -197,6 +197,9 @@ if (!empty($_SESSION['entity_notice'])) {
     $message = '<div class="alert alert-success">' . e((string) $_SESSION['entity_notice']) . '</div>';
     unset($_SESSION['entity_notice']);
 }
+if ($type === 'virtual_machines' && $_SERVER['REQUEST_METHOD'] === 'GET' && in_array($action, ['list', 'edit'], true)) {
+    $message .= vm_merge_notice(db(), $action === 'edit' ? $id : null);
+}
 
 if ($action === 'new' || ($action === 'edit' && $id)) {
     $row = [];
@@ -287,6 +290,7 @@ if ($action === 'new' || ($action === 'edit' && $id)) {
         <?php endif; ?>
         <?php if (isset(versions_types()[$type])): ?><span class="ml-3"><span class="text-muted small mr-1">CVE:</span><?= render_cve_badge($type, $id, cve_reports($type, $id)[$id] ?? null) ?></span><?php endif; ?>
         <?= versions_maintainer_header($type, $row) ?>
+        <?= zones_header($type, $row) ?>
         <div class="ml-auto"><?= render_power_buttons($type, $id) ?></div>
     </div>
     <?php if ($type === 'network_device_interfaces'): ?><?= netdev_interface_facts($row) ?><?php endif; ?>
@@ -645,7 +649,7 @@ function delete_owned_dependencies(PDO $pdo, string $type, int $id): string
     $report = ($parts ? t('Razem z tym wpisem usunięto') . ' – ' . implode(', ', $parts) . '. ' : '') . implode(' ', $notes);
     $GLOBALS['sysmon_delete_notes'] = array_merge($GLOBALS['sysmon_delete_notes'] ?? [], $notes);
 
-    if ($type === 'vlans' || $type === 'tags' || $type === 'projects' || $type === 'contacts' || $type === 'licenses' || in_array($type, ['tasks', 'documents', 'document_types', 'job_functions', 'sim_cards'], true)) {
+    if ($type === 'vlans' || $type === 'tags' || $type === 'projects' || $type === 'contacts' || $type === 'licenses' || in_array($type, ['tasks', 'documents', 'document_types', 'job_functions', 'network_zones', 'sim_cards'], true)) {
         return $report;     // słowniki: wszystko załatwiło sprzątanie powiązań
     }
 
@@ -810,6 +814,9 @@ function render_cell(array $def, string $column, mixed $value, array $row = []):
 {
     if ($column === 'ipam_summary') {
         return ipam_summary_html($row);
+    }
+    if ($column === 'zones') {
+        return zones_badges((string) $def['table'], (int) ($row['id'] ?? 0));
     }
     $meta = $def['fields'][$column] ?? [];
 
@@ -1121,7 +1128,7 @@ function render_virtual_machine_interfaces_panel(string $type, int $resourceId):
         return '';
     }
 
-    $stmt = db()->prepare('SELECT vmn.*, n.name AS network_name, n.cidr, n.gateway, n.security_zone, v.vlan_tag, v.name AS vlan_name
+    $stmt = db()->prepare('SELECT vmn.*, n.name AS network_name, n.cidr, n.gateway, n.zone_id, v.vlan_tag, v.name AS vlan_name
         FROM virtual_machine_networks vmn
         JOIN networks n ON n.id = vmn.network_id
         LEFT JOIN vlans v ON v.id = n.vlan_id
@@ -1150,7 +1157,7 @@ function render_virtual_machine_interfaces_panel(string $type, int $resourceId):
                     <tr>
                         <td><code><?= e(td($row['interface_name'])) ?></code></td>
                         <td><?= ip_link($row['ip_address'], false) ?></td>
-                        <td><?= entity_link('networks', (int) $row['network_id'], $row['network_name'], 'network-members') ?><br><small class="text-muted"><?= e($row['cidr']) ?><?= $row['gateway'] ? ' / GW ' . e($row['gateway']) : '' ?><?= $row['security_zone'] ? ' / ' . e($row['security_zone']) : '' ?></small></td>
+                        <td><?= entity_link('networks', (int) $row['network_id'], $row['network_name'], 'network-members') ?><br><small class="text-muted"><?= e($row['cidr']) ?><?= $row['gateway'] ? ' / GW ' . e($row['gateway']) : '' ?><?= $row['zone_id'] ? ' / ' . zone_badge((int) $row['zone_id']) : '' ?></small></td>
                         <td><?= $row['vlan_tag'] ? vlan_link_by_tag($row['vlan_tag']) : '<span class="text-muted">' . te('brak') . '</span>' ?></td>
                         <td><code><?= e($row['mac_address']) ?></code></td>
                         <td><?= e($row['open_ports']) ?></td>

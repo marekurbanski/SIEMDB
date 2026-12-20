@@ -75,6 +75,10 @@ function scan_import_host_payload(array &$ctx, array $payload): array
         return ['message' => '', 'summary' => []];
     }
     $result = import_agent_payload($payload, (int) $ctx['target']['id']);
+    if (!empty($result['hypervisor_id']) && in_array($payload['hypervisor_type'] ?? '', ['esxi', 'proxmox'], true)) {
+        db()->prepare('UPDATE scan_targets SET device_type = ? WHERE id = ? AND device_type = "linux" AND connection_type = "ssh"')
+            ->execute([$payload['hypervisor_type'], (int) $ctx['target']['id']]);
+    }
     $summary = [
         'vms' => (int) ($result['hypervisor_vms'] ?? 0),
         'interfaces' => count($payload['interfaces'] ?? []),
@@ -108,6 +112,12 @@ function scan_import_host_payload(array &$ctx, array $payload): array
 function scan_host_linux_ssh(array &$ctx): array
 {
     $payload = scan_run_agent_over_ssh($ctx, 'linux');
+    // Urządzenie dodane jako Linux, a to ESXi albo Proxmox: skan idzie od nowa właściwym sposobem (typ we wpisie poprawia import).
+    $found = agent_normalize_hypervisor_type($payload['hypervisor_type'] ?? '');
+    if ($ctx['target']['connection_type'] === 'ssh' && in_array($found, ['esxi', 'proxmox'], true)) {
+        scan_log($ctx, 'Wpis ma typ Linux, ale host to ' . $found . ' - skanuję go jako wirtualizator.');
+        return $found === 'esxi' ? scan_host_esxi_ssh($ctx) : scan_host_proxmox_ssh($ctx);
+    }
     return scan_import_host_payload($ctx, $payload);
 }
 

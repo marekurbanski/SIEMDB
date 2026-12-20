@@ -193,7 +193,8 @@ function entity_peek(string $type, int $id): ?array
             t('Brama') => e((string) $row['gateway']),
             'VLAN' => $row['vlan_id'] ? entity_link('vlans', (int) $row['vlan_id']) : '',
             t('Serwerownia') => $row['data_center_id'] ? entity_link('data_centers', (int) $row['data_center_id']) : '',
-            t('Przeznaczenie') => e(trim(($row['purpose'] ?? '') . ' ' . ($row['security_zone'] ?? ''))),
+            t('Przeznaczenie') => e((string) ($row['purpose'] ?? '')),
+            t('Strefa sieciowa') => zone_badge((int) ($row['zone_id'] ?? 0)),
             t('Znane adresy') => '<a href="' . e(entity_url($type, $id, 'network-members')) . '">' . count(array_unique(array_column($members, 'ip'))) . '</a>',
         ];
         $peek['extra'] = $list !== '' ? '<div class="peek-section-title">' . te('Urządzenia w sieci') . (count($members) > count($known) ? ' (' . te('pierwsze') . ' ' . count($known) . ')' : '') . '</div>' . $list : '';

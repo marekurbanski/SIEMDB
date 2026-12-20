@@ -43,6 +43,7 @@ function menu_items_all(): array
             ['wifi_networks', 'Sieci WiFi', 'fas fa-wifi', $e('wifi_networks')],
             ['sim_cards', 'Karty SIM', 'fas fa-sim-card', $e('sim_cards')],
             ['network_links', 'Połączenia (kable)', 'fas fa-link', $e('network_links')],
+            ['netsec', 'Bezpieczeństwo sieci', 'fas fa-user-shield', 'index.php?page=netsec'],
             ['discovery', 'Wykryte hosty', 'fas fa-search-location', 'index.php?page=discovery'],
             ['hostmerge', 'Scalanie hostów', 'fas fa-object-group', 'index.php?page=hostmerge'],
             ['rce', 'RCE (skrypty)', 'fas fa-code', 'index.php?page=rce'],
@@ -58,6 +59,7 @@ function menu_items_all(): array
             ['maps', 'Schematy klasyczne', 'fas fa-map', 'index.php?page=maps'],
         ]],
         ['alerts', 'Alarmy', 'fas fa-bell', 'index.php?page=alerts'],
+        ['incidents', 'Incydenty', 'fas fa-shield-alt', 'index.php?page=incidents'],
         ['access_matrix', 'Dostępy zasobów', 'fas fa-user-lock', 'index.php?page=access'],
         [null, 'Ustawienia', 'fas fa-cog', [
             ['settings', 'Ogólne', 'fas fa-sliders-h', 'index.php?page=settings'],
@@ -68,11 +70,14 @@ function menu_items_all(): array
                 ['schedules', 'Harmonogramy', 'fas fa-calendar-alt', 'index.php?page=schedules'],
                 ['messaging', 'E-mail i SMS', 'fas fa-envelope', 'index.php?page=messaging'],
             ]],
+            ['siem', 'SIEM', 'fas fa-shield-alt', 'index.php?page=siem'],
             [null, 'Agenty', 'fas fa-satellite-dish', [
                 ['agent_hosts', 'Agenty skanujące', 'fas fa-satellite-dish', 'index.php?page=agents'],
+                ['agent_add', 'Dodaj urządzenie', 'fas fa-plus-circle', 'index.php?page=agents&add=1'],
                 ['agent_relay', 'Agent relay', 'fas fa-project-diagram', 'index.php?page=relay'],
             ]],
             [null, 'Słowniki', 'fas fa-list-ul', [
+                ['network_zones', 'Strefy sieciowe', 'fas fa-border-all', $e('network_zones')],
                 ['job_functions', 'Funkcje osób', 'fas fa-user-tag', $e('job_functions')],
                 ['document_types', 'Rodzaje dokumentów', 'fas fa-file-alt', $e('document_types')],
                 ['tags', 'Tagi', 'fas fa-tags', $e('tags')],
@@ -172,7 +177,7 @@ function render_layout(string $title, string $content, ?string $active = null): 
         <title><?= e(app_name()) ?> | <?= e($title) ?></title>
         <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/admin-lte@3.2/dist/css/adminlte.min.css">
         <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@5.15.4/css/all.min.css">
-        <link rel="stylesheet" href="assets/app.css?v=20261220-siemdb1">
+        <link rel="stylesheet" href="assets/app.css?v=20261220-foot2">
         <link rel="stylesheet" href="assets/faceplate.css?v=20261203-fp26">
         <link rel="stylesheet" href="assets/cve.css?v=20261202-2">
         <link rel="stylesheet" href="assets/lang.css?v=2">
@@ -207,6 +212,11 @@ function render_layout(string $title, string $content, ?string $active = null): 
                     <?php $helpTopic = function_exists('help_topic_for_page') ? help_topic_for_page($active) : ''; ?>
                     <a class="nav-link" href="<?= e(help_url($helpTopic)) ?>" title="<?= te('Pomoc') ?><?= $helpTopic !== '' ? ': ' . e(help_topics()[$helpTopic]['title']) : '' ?>" aria-label="<?= te('Pomoc do tej strony') ?>"><i class="far fa-question-circle"></i></a>
                 </li>
+                <?php if (menu_allowed('incidents') && ($incidentCount = siem_open_count()) > 0): ?>
+                <li class="nav-item">
+                    <a class="nav-link text-danger" href="index.php?page=incidents" title="<?= te('Nowe incydenty') ?>: <?= $incidentCount ?>" aria-label="<?= te('Nowe incydenty') ?>: <?= $incidentCount ?>"><i class="fas fa-shield-alt"></i><span class="badge badge-danger navbar-badge"><?= $incidentCount ?></span></a>
+                </li>
+                <?php endif; ?>
                 <?php if (menu_allowed('alerts') && ($alertCount = count(alerts_active())) > 0): ?>
                 <li class="nav-item">
                     <a class="nav-link text-danger" href="index.php?page=alerts" title="<?= te('Aktywne alarmy') ?>: <?= $alertCount ?>" aria-label="<?= te('Aktywne alarmy') ?>: <?= $alertCount ?>"><i class="fas fa-bell"></i><span class="badge badge-danger navbar-badge"><?= $alertCount ?></span></a>
@@ -264,7 +274,9 @@ function render_layout(string $title, string $content, ?string $active = null): 
                 </div>
             </section>
         </div>
+        <?= render_footer_author($user ?? []) ?>
     </div>
+    <?= render_about_modal(current_user_record() ?? $user ?? []) ?>
 
     <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/js/bootstrap.bundle.min.js"></script>
@@ -280,9 +292,9 @@ function render_layout(string $title, string $content, ?string $active = null): 
             return window.T(source, params).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; });
         };
     </script>
-    <script src="assets/app.js?v=20261220-siemdb1"></script>
-    <script src="assets/records.js?v=20261220-siemdb1"></script>
-    <script src="assets/tables.js?v=20261220-siemdb1"></script>
+    <script src="assets/app.js?v=20261220-foot3"></script>
+    <script src="assets/records.js?v=20261220-foot2"></script>
+    <script src="assets/tables.js?v=20261220-foot2"></script>
     <?php foreach ($GLOBALS['sysmon_extra_scripts'] ?? [] as $src): ?><script src="<?= e($src) ?>"></script>
     <?php endforeach; ?>
     <?php if (!empty($GLOBALS['sysmon_i18n_collect'])): ?>

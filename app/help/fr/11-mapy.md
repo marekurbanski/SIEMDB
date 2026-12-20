@@ -5,9 +5,12 @@
 
 `Cartes → Carte en couches` dessine tout l'inventaire sous forme de couches activables : emplacements, serveurs, VM, équipements réseau, réseaux, VLAN, câbles, projets, chemins et – dans la couche « Hôtes découverts » – les hôtes pas encore décrits. N'activez que les couches dont vous avez besoin sur le moment.
 
+Le champ **Colonnes** divise la carte en centres de données ou en zones réseau, et le champ **Zone réseau** ne garde qu'une zone. Les équipements reliant des zones ont leur propre colonne.
+
 ## Schémas classiques
 
 `Cartes → Schémas classiques` affiche des schémas des emplacements, des réseaux et de l'infrastructure avec les lignes de liaison.
+Le champ **Regroupement** trace les cadres par centre de données ou par zone réseau.
 
 | Action | Effet |
 |---|---|

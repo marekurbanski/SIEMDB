@@ -28,7 +28,7 @@ $servers = db()->query('
     ORDER BY dc.city, ps.hostname
 ')->fetchAll();
 $vms = db()->query('
-    SELECT vm.*, h.physical_server_id, ps.hostname AS physical_hostname, dc.id AS data_center_id, n.name AS network_name, n.security_zone
+    SELECT vm.*, h.physical_server_id, ps.hostname AS physical_hostname, dc.id AS data_center_id, n.name AS network_name
     FROM virtual_machines vm
     JOIN hypervisors h ON h.id = vm.hypervisor_id
     JOIN physical_servers ps ON ps.id = h.physical_server_id
@@ -43,7 +43,8 @@ $networks = db()->query('
     FROM networks n
     LEFT JOIN data_centers dc ON dc.id = n.data_center_id
     LEFT JOIN vlans v ON v.id = n.vlan_id
-    ORDER BY dc.city, n.name
+    LEFT JOIN network_zones z ON z.id = n.zone_id
+    ORDER BY n.zone_id IS NULL, z.sort_order, z.name, dc.city, n.name
 ')->fetchAll();
 $links = db()->query('SELECT * FROM network_links ORDER BY name')->fetchAll();
 $serverLinks = db()->query('SELECT * FROM physical_server_networks')->fetchAll();
@@ -89,6 +90,25 @@ if ($scope) {
     $dataCenters = array_values(array_filter($dataCenters, fn ($dc) => in_array((int) $dc['id'], $dcIds, true)));
 }
 
+// Podział na strefy sieciowe zamiast serwerowni: te same ramki, inny klucz.
+$groupByZone = ($_GET['group'] ?? '') === 'zone';
+if ($groupByZone) {
+    foreach ([['network_devices', &$devices], ['physical_servers', &$servers], ['virtual_machines', &$vms]] as [$groupType, &$groupRows]) {
+        foreach ($groupRows as &$groupRow) {
+            $rowZones = array_keys(zones_of($groupType, (int) $groupRow['id']));
+            $groupRow['data_center_id'] = count($rowZones) > 1 ? -1 : ($rowZones[0] ?? 0);
+        }
+        unset($groupRow);
+    }
+    unset($groupRows);
+    $usedZones = array_fill_keys(array_map(fn ($row) => (int) $row['data_center_id'], array_merge($devices, $servers, $vms)), true);
+    $dataCenters = [];
+    foreach (zones_all() + [-1 => ['name' => t('Kilka stref')]] as $zoneId => $zone) {
+        if (isset($usedZones[$zoneId])) {
+            $dataCenters[] = ['id' => $zoneId, 'city' => $zone['name'], 'name' => ''];
+        }
+    }
+}
 $hasUnassignedResources = false;
 foreach (array_merge($devices, $servers, $vms) as $resource) {
     if (empty($resource['data_center_id'])) {
@@ -101,24 +121,35 @@ if ($hasUnassignedResources) {
         'id' => 0,
         'company_id' => null,
         'company_name' => '',
-        'name' => t('Nieprzypisane zasoby'),
-        'city' => t('Bez lokalizacji'),
+        'name' => $groupByZone ? '' : t('Nieprzypisane zasoby'),
+        'city' => $groupByZone ? t('Bez strefy') : t('Bez lokalizacji'),
         'address' => '',
         'notes' => '',
     ];
 }
 
+$byDc = function (array $rows, int $dcId): array {
+    return array_values(array_filter($rows, fn ($row) => (int) ($row['data_center_id'] ?? 0) === $dcId));
+};
+
+// Ramka: nagłówek, potem urządzenia, serwery i maszyny po trzy w wierszu. Wysokość zależy od liczby elementów.
 $nodes = [];
 $edges = [];
 $dcPos = [];
-$width = 1380;
+$dcHeights = [];
 $dcWidth = 500;
-$dcHeight = 300;
-foreach ($dataCenters as $i => $dc) {
-    $dcPos[(int) $dc['id']] = [260 + ($i % 2) * 560, 80 + intdiv($i, 2) * 360];
+$columnY = [80, 80];
+foreach ($dataCenters as $dc) {
+    $dcId = (int) $dc['id'];
+    $lines = 0;
+    foreach ([$devices, $servers, $vms] as $group) {
+        $lines += (int) ceil(count($byDc($group, $dcId)) / 3);
+    }
+    $column = $columnY[0] <= $columnY[1] ? 0 : 1;
+    $dcPos[$dcId] = [260 + $column * 560, $columnY[$column]];
+    $dcHeights[$dcId] = max(130, 90 + $lines * 62 + 30);
+    $columnY[$column] += $dcHeights[$dcId] + 60;
 }
-$rows = max(1, (int) ceil(count($dataCenters) / 2));
-$height = 120 + $rows * 360;
 
 add_node($nodes, 'vpn', 'VPN / Internet', 'users', 45, 230, 'cloud');
 add_node($nodes, 'wan', 'WAN MPLS', '172.16.0.0/24', 610, 25, 'wan');
@@ -126,30 +157,32 @@ add_node($nodes, 'wan', 'WAN MPLS', '172.16.0.0/24', 610, 25, 'wan');
 foreach ($dataCenters as $dc) {
     $dcId = (int) $dc['id'];
     [$x, $y] = $dcPos[$dcId];
-    add_node($nodes, 'dc_' . $dcId, $dc['city'], $dc['name'], $x, $y, 'dc');
+    add_node($nodes, 'dc_' . $dcId, $dc['city'], $dc['name'], $x, $y, $groupByZone ? 'zone' : 'dc');
+    if ($groupByZone && $dcId > 0) {
+        $nodes['dc_' . $dcId]['ref'] = ['network_zones', $dcId];
+    }
 }
-
-$byDc = function (array $rows, int $dcId): array {
-    return array_values(array_filter($rows, fn ($row) => (int) ($row['data_center_id'] ?? 0) === $dcId));
-};
 
 foreach ($dataCenters as $dc) {
     $dcId = (int) $dc['id'];
     [$baseX, $baseY] = $dcPos[$dcId];
+    $baseY += 58;
     foreach ($byDc($devices, $dcId) as $idx => $device) {
         $x = $baseX + 22 + ($idx % 3) * 150;
-        $y = $baseY + 58 + intdiv($idx, 3) * 62;
+        $y = $baseY + intdiv($idx, 3) * 62;
         add_node($nodes, 'dev_' . (int) $device['id'], $device['name'], $device['type'] . ' ' . $device['management_ip'], $x, $y, $device['type']);
         $edges[] = ['wan', 'dev_' . (int) $device['id'], 'wan'];
     }
+    $baseY += (int) ceil(count($byDc($devices, $dcId)) / 3) * 62 + 10;
     foreach ($byDc($servers, $dcId) as $idx => $server) {
         $x = $baseX + 22 + ($idx % 3) * 150;
-        $y = $baseY + 145 + intdiv($idx, 3) * 62;
+        $y = $baseY + intdiv($idx, 3) * 62;
         add_node($nodes, 'srv_' . (int) $server['id'], $server['hostname'], $server['management_ip'], $x, $y, 'server');
     }
+    $baseY += (int) ceil(count($byDc($servers, $dcId)) / 3) * 62 + 10;
     foreach ($byDc($vms, $dcId) as $idx => $vm) {
         $x = $baseX + 22 + ($idx % 3) * 150;
-        $y = $baseY + 230 + intdiv($idx, 3) * 62;
+        $y = $baseY + intdiv($idx, 3) * 62;
         add_node($nodes, 'vm_' . (int) $vm['id'], $vm['name'], $vm['ip_address'] . ' ' . $vm['network_name'], $x, $y, 'vm');
         $edges[] = ['srv_' . (int) $vm['physical_server_id'], 'vm_' . (int) $vm['id'], 'host'];
     }
@@ -178,6 +211,11 @@ ob_start();
                     <option value="<?= (int) $projectOption['id'] ?>" <?= $selectedProjectId === (int) $projectOption['id'] ? 'selected' : '' ?>><?= e($projectOption['name']) ?></option>
                 <?php endforeach; ?>
             </select>
+            <label class="mr-2" for="map_group"><?= te('Podział') ?></label>
+            <select class="form-control mr-2" name="group" id="map_group" onchange="this.form.submit()">
+                <option value="dc"><?= te('Serwerownie') ?></option>
+                <option value="zone"<?= $groupByZone ? ' selected' : '' ?>><?= te('Strefy sieciowe') ?></option>
+            </select>
             <button class="btn btn-primary" type="submit"><i class="fas fa-filter mr-1"></i><?= te('Pokaż') ?></button>
             <?php if ($selectedProject): ?>
                 <a class="btn btn-default ml-2" href="index.php?page=project&id=<?= (int) $selectedProject['id'] ?>"><i class="fas fa-project-diagram mr-1"></i><?= te('Mapa projektu') ?></a>
@@ -199,12 +237,12 @@ ob_start();
         }
         foreach ($dataCenters as $dc) {
             [$frameX, $frameY] = $dcPos[(int) $dc['id']];
-            $mapStyle['frames'][] = [$frameX - 12, $frameY - 18, $dcWidth, $dcHeight, $dc['city'] . ' · ' . $dc['name']];
+            $mapStyle['frames'][] = [$frameX - 12, $frameY - 18, $dcWidth, $dcHeights[(int) $dc['id']], trim($dc['city'] . ' · ' . $dc['name'], ' ·')];
         }
         // Elementy schematu wskazują na swoje strony: identyfikator węzła niesie typ i numer.
         $mapRefTypes = ['dev' => 'network_devices', 'srv' => 'physical_servers', 'vm' => 'virtual_machines', 'dc' => 'data_centers'];
         foreach ($nodes as $mapNodeId => $mapNode) {
-            if (preg_match('/^(dev|srv|vm|dc)_(\d+)$/', (string) $mapNodeId, $mapMatch)) {
+            if (!isset($mapNode['ref']) && preg_match('/^(dev|srv|vm|dc)_([1-9]\d*)$/', (string) $mapNodeId, $mapMatch)) {
                 $nodes[$mapNodeId]['ref'] = [$mapRefTypes[$mapMatch[1]], (int) $mapMatch[2]];
             }
         }
@@ -217,13 +255,19 @@ ob_start();
     <div class="col-lg-7">
         <div class="card">
             <div class="card-header"><h3 class="card-title"><?= te('Sieci / VLAN') ?></h3></div>
-            <div class="card-body network-grid">
-                <?php foreach ($networks as $network): ?>
+            <div class="card-body">
+                <?php $networkGroups = []; foreach ($networks as $network) { $networkGroups[(int) $network['zone_id']][] = $network; } ?>
+                <?php foreach ($networkGroups as $zoneId => $zoneNetworks): ?>
+                <h6 class="mt-2"><?= isset(zones_all()[$zoneId]) ? zone_badge($zoneId) : te('Bez strefy') ?> <small class="text-muted"><?= count($zoneNetworks) ?></small></h6>
+                <div class="network-grid mb-3">
+                <?php foreach ($zoneNetworks as $network): ?>
                     <div class="map-node network-node">
                         <strong><?= e($network['name']) ?></strong>
                         <span><?= e($network['cidr']) ?> · <?= e($network['gateway']) ?></span>
-                        <small><?= $network['vlan_tag'] ? 'VLAN ' . (int) $network['vlan_tag'] . ' · ' : '' ?><?= e($network['security_zone']) ?> · <?= e($network['city']) ?></small>
+                        <small><?= e(implode(' · ', array_filter([$network['vlan_tag'] ? 'VLAN ' . (int) $network['vlan_tag'] : '', (string) $network['city']]))) ?></small>
                     </div>
+                <?php endforeach; ?>
+                </div>
                 <?php endforeach; ?>
             </div>
         </div>
@@ -365,7 +409,7 @@ function node_center(array $node): array
 
 function render_svg_node(array $node): string
 {
-    $icon = ['router' => 'R', 'switch' => 'S', 'firewall' => 'F', 'server' => 'SRV', 'vm' => 'VM', 'cloud' => 'VPN', 'wan' => 'WAN', 'dc' => 'DC'][$node['kind']] ?? 'N';
+    $icon = ['zone' => 'Z', 'router' => 'R', 'switch' => 'S', 'firewall' => 'F', 'server' => 'SRV', 'vm' => 'VM', 'cloud' => 'VPN', 'wan' => 'WAN', 'dc' => 'DC'][$node['kind']] ?? 'N';
     ob_start();
     ?>
     <g class="topology-node node-<?= e($node['kind']) ?>">

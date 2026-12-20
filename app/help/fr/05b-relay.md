@@ -4,6 +4,7 @@
 
 Un agent relais est un conteneur Docker que vous installez dans un réseau que le portail ne voit pas. Il maintient un **tunnel SSH permanent** vers le portail et :
 
+- reçoit les **journaux** (syslog) des équipements de son réseau et les transmet au portail,
 - **scanne** son propre réseau et ses équipements, et envoie les résultats au portail par l'API à travers ce tunnel,
 - sert de **saut** : une console SSH/Telnet depuis le portail passe par le tunnel jusqu'à l'agent, puis de l'agent à l'équipement.
 
@@ -70,6 +71,17 @@ si elles appartiennent à des éléments d'inventaire différents, elles restent
 
 Le scan approfondi est exécuté par le portail, il ne fonctionne donc pas pour les hôtes du réseau d'un agent. La liste des réseaux et des VLAN est commune : la classe `192.168.1.0/24` utilisée
 à deux endroits y constitue une seule entrée.
+
+## Journaux des équipements
+
+L'agent reçoit syslog sur le port 514 (UDP et TCP) et le transmet par le tunnel au portail, qui l'envoie à rsyslog. Le port se choisit au téléchargement du paquet ; 0 désactive la réception. Pour le changer ensuite : `SYSMON_SYSLOG_PORT` dans le `.env` de l'agent et, dans Docker Desktop, aussi dans `docker-compose.desktop.yml`.
+
+Les commandes prêtes sont dans l'onglet **Sécurité** de l'équipement. Sous Linux, l'agent indique lui-même son adresse au portail. Dans Docker Desktop, il ne connaît pas l'adresse de l'ordinateur ; saisissez-la dans `Paramètres → SIEM`.
+
+- Le port 514 peut être occupé par le rsyslog de cet ordinateur. L'agent le signale dans le tableau (colonne **Journaux**) et réessaie chaque minute.
+- Le port doit être ouvert dans le pare-feu de l'ordinateur de l'agent, mais uniquement pour le réseau des équipements. Quiconque peut y envoyer des données peut introduire de faux journaux.
+- Sans tunnel, les journaux attendent sur le disque de l'agent : jusqu'à 500 000 entrées, puis les plus anciennes disparaissent.
+- Un agent issu d'un paquet antérieur à la version 2.1 reçoit les journaux sous Linux après la simple mise à jour des scripts. Dans Docker Desktop, il faut télécharger un nouveau paquet.
 
 ## Lorsque le tunnel est coupé
 

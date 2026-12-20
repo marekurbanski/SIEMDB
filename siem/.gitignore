@@ -1,0 +1,5 @@
+.env
+.env.tmp
+opensearch/secrets/
+logstash/ca.crt
+rsyslog/docker-compose.override.yml

@@ -1,0 +1,36 @@
+# Logstash: porządkuje logi z rsysloga i zapisuje je w OpenSearch. Instalacja: ../install-logstash.sh
+name: siemdb-logstash
+
+services:
+  logstash:
+    build:
+      context: .
+      args:
+        LOGSTASH_VERSION: "${LOGSTASH_VERSION:-9.5.8}"
+    image: siemdb-logstash
+    container_name: siemdb_logstash
+    restart: unless-stopped
+    logging: { driver: json-file, options: { max-size: "20m", max-file: "3" } }
+    ports:
+      - "${LOGSTASH_BIND:-0.0.0.0}:${LOGSTASH_PORT:-5140}:5140/tcp"
+    environment:
+      LS_JAVA_OPTS: "-Xms${LOGSTASH_HEAP:-512m} -Xmx${LOGSTASH_HEAP:-512m}"
+      OPENSEARCH_URL: "https://${OPENSEARCH_HOST:?}:${OPENSEARCH_PORT:?}"
+      OPENSEARCH_USER: "${OPENSEARCH_USER:-siemdb_logstash}"
+      OPENSEARCH_PASSWORD: "${OPENSEARCH_PASSWORD:?}"
+      TZ: "${SIEM_TZ:-Europe/Warsaw}"
+    volumes:
+      - ./logstash.yml:/usr/share/logstash/config/logstash.yml:ro
+      - ./pipeline:/usr/share/logstash/pipeline:ro
+      - ./ca.crt:/usr/share/logstash/config/ca.crt:ro
+      # Kolejka na dysku: gdy OpenSearch nie działa, logi czekają tutaj.
+      - queue:/usr/share/logstash/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s http://localhost:9600/_node/pipelines | grep -q '\"main\"'"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+
+volumes:
+  queue:
+    name: siemdb_logstash_queue

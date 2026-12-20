@@ -16,7 +16,7 @@ if (($_GET['format'] ?? '') === 'json') {
 
 layout_add_style('assets/topology.css?v=4');
 layout_add_script('https://cdn.jsdelivr.net/npm/vis-network@9.1.9/standalone/umd/vis-network.min.js');
-layout_add_script('assets/topology.js?v=20261219-lang3');
+layout_add_script('assets/topology.js?v=20261220-zones');
 
 $layers = $graph['layers'];
 $kindsByLayer = [];
@@ -77,6 +77,20 @@ ob_start();
             </div>
             <?php endif; ?>
             <div class="col-auto">
+                <label class="small mb-1" for="topo-zone"><?= te('Strefa sieciowa') ?></label>
+                <select class="form-control form-control-sm" id="topo-zone">
+                    <option value=""><?= te('wszystkie') ?></option>
+                    <?php foreach (zones_all() as $zoneId => $zone): ?><option value="<?= $zoneId ?>"><?= e($zone['name']) ?></option><?php endforeach; ?>
+                </select>
+            </div>
+            <div class="col-auto">
+                <label class="small mb-1" for="topo-group"><?= te('Kolumny') ?></label>
+                <select class="form-control form-control-sm" id="topo-group">
+                    <option value="dc"><?= te('Serwerownie') ?></option>
+                    <option value="zone"<?= ($_GET['group'] ?? '') === 'zone' ? ' selected' : '' ?>><?= te('Strefy sieciowe') ?></option>
+                </select>
+            </div>
+            <div class="col-auto">
                 <label class="small mb-1" for="topo-path"><?= te('Ścieżka') ?></label>
                 <select class="form-control form-control-sm" id="topo-path" <?= $graph['paths'] ? '' : 'disabled' ?>>
                     <option value=""><?= $graph['paths'] ? te('nie podświetlaj') : te('brak zdefiniowanych ścieżek') ?></option>
@@ -118,7 +132,7 @@ ob_start();
         <div class="row no-gutters topo-main">
             <div class="col-lg-9">
                 <div id="topo-canvas" class="topo-canvas" aria-label="<?= te('Mapa infrastruktury') ?>"></div>
-                <div class="small text-muted mt-1"><?= te('Kolumny to serwerownie, wiersze to rodzaje elementów. Przeciągnij tło, żeby przesunąć; kółko myszy przybliża; kliknij element po szczegóły; najechanie podświetla sąsiadów.') ?></div>
+                <div class="small text-muted mt-1"><?= te('Kolumny to serwerownie albo strefy sieciowe, wiersze to rodzaje elementów. Przeciągnij tło, żeby przesunąć; kółko myszy przybliża; kliknij element po szczegóły; najechanie podświetla sąsiadów.') ?></div>
             </div>
             <div class="col-lg-3">
                 <div class="topo-panel" id="topo-panel">

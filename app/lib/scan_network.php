@@ -466,7 +466,13 @@ function scan_net_mikrotik_ssh(array &$ctx): array
 
     // Zrzut konfiguracji osobno (duży; opcjonalny)
     try {
-        $export = scan_ssh_run($ctx, netdev_mikrotik_export_command($data['resource'] ?? []), true, 120);
+        // Znacznik na końcu mówi, że zrzut doszedł w całości (porównanie z poprzednim nie może pomylić urwanego z usuniętym).
+        $export = scan_ssh_run($ctx, netdev_mikrotik_export_command($data['resource'] ?? []) . '; :put "@@SYSMON _end"', true, 120);
+        if (trim($export) === '' || !str_contains($export, "\n")) {
+            $export = scan_ssh_run($ctx, netdev_mikrotik_export_command($data['resource'] ?? []), true, 120);
+        }
+        $data['export_complete'] = str_contains($export, '@@SYSMON _end');
+        $export = (string) preg_replace('/^@@SYSMON _end.*$/m', '', $export);
         $data['export'] = preg_match('/^(bad command|syntax error|expected end of command|no such item|input does not match)/mi', $export) ? '' : $export;
     } catch (Throwable $e) {
         scan_log($ctx, '  (/export: ' . $e->getMessage() . ')');
@@ -1027,6 +1033,13 @@ function import_network_device_scan(array &$ctx, array $dev): array
     $extras = netdev_store_extras($pdo, $deviceId, $dev);
     if (!empty($extras['error'])) {
         $ctx['warnings'][] = 'Dane rozszerzone zapisane częściowo: ' . $extras['error'];
+    }
+    try {
+        if (($security = netsec_scan($pdo, $deviceId, $dev)) !== '') {
+            scan_log($ctx, $security);
+        }
+    } catch (Throwable $e) {
+        $ctx['warnings'][] = 'Ocena bezpieczeństwa nie została zapisana: ' . $e->getMessage();
     }
     // 5b. Sieci WiFi: z danych skanera, a gdy skaner ich nie podał - ze zrzutu konfiguracji (FortiGate po SSH, Cisco).
     try {

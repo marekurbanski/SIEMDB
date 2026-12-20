@@ -1,0 +1,43 @@
+# Bezpieczeństwo i incydenty (SIEM)
+<!-- grupa: Dane i widoki | strony: incidents, siem, netsec | opis: Narzędzia bezpieczeństwa na hostach Linux, OpenSearch Security Analytics, incydenty i zadania z nich. -->
+
+## Jak to działa
+
+Agent na hoście Linux co 5 minut wysyła do portalu nowe wpisy z logów. Portal przekazuje je do rsysloga, ten do Logstasha, a Logstash zapisuje je w OpenSearch. Moduł Security Analytics porównuje je z regułami, a portal co minutę pobiera to, co znalazł, i robi z tego **incydenty**.
+
+## Narzędzia na hoście
+
+Zakładka **Bezpieczeństwo** serwera lub maszyny wirtualnej pokazuje, co jest na hoście. Administrator zaznacza tam narzędzia.
+
+- **Zaznaczenie narzędzia, którego nie ma, instaluje na hoście dodatkowe pakiety.** Robi to agent, przy najbliższym połączeniu.
+- Narzędzie wykryte na hoście jest tylko odczytywane. Przycisk **Skonfiguruj** pozwala agentowi je ustawić.
+- Odznaczenie zatrzymuje zbieranie danych. Pakiet zostaje.
+- Wyłączony SELinux przechodzi wyłącznie w tryb logowania (permissive). Host trzeba potem zrestartować samemu.
+- Falco i osquery są tylko w repozytoriach producentów. Wazuh jest tylko odczytywany.
+
+Zbieranie trzeba raz włączyć na hoście, poleceniem pokazanym w tej zakładce (jako root). Działa na Linuksie; nie działa na ESXi, w Windows i na hostach skanowanych tylko przez SSH.
+
+## Routery, przełączniki i zapory
+
+Na tych urządzeniach nic się nie instaluje. Portal pilnuje ich na trzy sposoby, a wynik pokazuje w menu `Sieć → Bezpieczeństwo sieci` i w zakładce **Bezpieczeństwo** urządzenia.
+
+- **Zmiany konfiguracji.** Każdy skan porównuje konfigurację z poprzednią. Zmiana tworzy incydent z listą dodanych i usuniętych wierszy. Zmiany w listach adresów, dzierżawach DHCP i statycznym DNS trafiają tylko do historii, chyba że lista adresów wpuszcza przez zaporę.
+- **Niebezpieczne ustawienia.** Na przykład panel zarządzania lub DNS dostępny z internetu, Telnet, SNMP z community `public`, brak zapory. Przycisk **Akceptuję** oznacza, że tak ma zostać. Incydent zamyka się sam, gdy wszystko jest poprawione albo zaakceptowane.
+- **Logi.** Urządzenie wysyła je do portalu albo do agenta relay, zależnie od tego, kto je widzi. Incydent tworzą: 8 nieudanych logowań z jednego adresu w 5 minut, udane logowanie po takiej serii, zmiana kont, restart, atak wykryty przez FortiGate i logowanie z nowego adresu. Przez pierwszy tydzień portal uczy się adresów i zgłasza tylko te z internetu.
+
+Żeby włączyć logi, wklej na urządzeniu polecenia z jego zakładki **Bezpieczeństwo**. Portal sam wstawia właściwy adres i port. Urządzenie za agentem relay wysyła logi do agenta, a ten oddaje je portalowi tunelem; gdy tunel nie stoi, logi czekają u agenta. Wszystkie adresy widać w `Ustawienia → SIEM`, w części **Dokąd wysyłać logi**; tam też wpisuje się adres, którego portal nie zna. Znacznik `siemdb-numer` mówi portalowi, które to urządzenie.
+
+Ocena wymaga pełnej konfiguracji: MikroTik i FortiGate przez SSH, Cisco z kontem privilege 15. Skan przez REST API albo SNMP jej nie daje. Logi syslog nie są szyfrowane ani podpisane, więc wysyłaj je tylko siecią wewnętrzną lub przez VPN.
+
+## Ustawienie po raz pierwszy
+
+1. **Ustawienia → Ogólne**: adres rsysloga, protokół TCP.
+2. **Ustawienia → SIEM**: adres, login, hasło i certyfikat OpenSearch, potem **Sprawdź połączenie**.
+3. **Uruchom detekcję**. Portal sam założy reguły i detektory.
+4. W części **Reakcja na incydent** wybierz, od jakiego poziomu ma powstać zadanie, w którym projekcie i jakie powiadomienie wysłać.
+
+## Incydenty
+
+To samo wykrycie na tym samym hoście zwiększa licznik otwartego incydentu. Po zamknięciu kolejne wykrycie tworzy nowy. Zadanie ma przypisane urządzenie, ale nie ma osoby.
+
+Incydent widzi ten, kto widzi urządzenie i ma w profilu włączoną pozycję **Incydenty** (domyślnie tylko administrator). Hasła w poleceniach są zasłaniane, ale logi mogą zawierać inne wrażliwe dane.

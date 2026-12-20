@@ -16,13 +16,11 @@ cd "$(dirname "$0")"
 
 . scripts/lib.sh
 
-DB_ROOT_PASS=$(env_get DB_ROOT_PASS)
-DB_ROOT_PASS=${DB_ROOT_PASS:-root_pass}
 P=$(prefix)
 
 export_backup() {
     need_docker
-    if ! docker ps --format '{{.Names}}' | grep -qx "${P}_db"; then
+    if ! db_remote && ! docker ps --format '{{.Names}}' | grep -qx "${P}_db"; then
         echo "Kontener sysmon_db nie działa - uruchom najpierw ./run.sh." >&2
         exit 1
     fi
@@ -30,9 +28,8 @@ export_backup() {
     work=$(mktemp -d)
     trap 'rm -rf "$work"' EXIT
     echo "Zrzut bazy (mysqldump)..."
-    docker exec -e MYSQL_PWD="$DB_ROOT_PASS" "${P}_db" mysqldump -uroot --single-transaction --routines --triggers --databases sysmon > "$work/sysmon.sql"
-    if [ ! -s "$work/sysmon.sql" ]; then
-        echo "Zrzut bazy jest pusty - przerywam." >&2
+    if ! db_dump_sql "$work/sysmon.sql"; then
+        echo "Nie udało się zrobić pełnego zrzutu bazy - przerywam." >&2
         exit 1
     fi
     if [ -f app/storage/scan_secret.key ]; then
@@ -83,19 +80,11 @@ import_backup() {
     fi
     echo "Zatrzymuję app i scheduler..."
     compose_app stop app scheduler >/dev/null 2>&1 || true
-    compose_db up -d
+    db_remote || compose_db up -d
     echo "Czekam na bazę..."
-    i=0
-    until docker exec -e MYSQL_PWD="$DB_ROOT_PASS" "${P}_db" mysqladmin -uroot ping >/dev/null 2>&1; do
-        i=$((i + 1))
-        if [ "$i" -gt 60 ]; then
-            echo "Baza nie odpowiada." >&2
-            exit 1
-        fi
-        sleep 2
-    done
+    wait_for_db || exit 1
     echo "Wczytuję bazę..."
-    docker exec -i -e MYSQL_PWD="$DB_ROOT_PASS" "${P}_db" mysql -uroot < "$work/sysmon.sql"
+    db_client mysql < "$work/sysmon.sql"
     if [ -f "$work/scan_secret.key" ]; then
         mkdir -p app/storage
         if [ -f app/storage/scan_secret.key ]; then
@@ -131,7 +120,7 @@ import_backup() {
 stop_stack() {
     need_docker
     compose_app down
-    compose_db down
+    db_remote || compose_db down
     # Kontenery SIEMDB spoza projektu compose (np. uruchomione ręcznie albo z innego katalogu).
     stray=$(docker ps -a --format '{{.Names}}' | grep "^${P}_" || true)
     if [ -n "$stray" ]; then
@@ -189,7 +178,7 @@ case "${1:-start}" in
         ;;
     status)
         need_docker
-        compose_db ps
+        if db_remote; then echo "Baza: $(env_get SYSMON_DB_HOST):$(env_get SYSMON_DB_HOST_PORT) (inny serwer)"; else compose_db ps; fi
         compose_app ps
         ;;
     export)

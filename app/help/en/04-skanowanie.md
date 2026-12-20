@@ -5,6 +5,8 @@
 
 ## Adding a device
 
+The form opens from the menu `Settings → Agents → Add device` or with the button above the list; saving and **Cancel** return to the list. At the bottom of a Linux host’s edit page you will also find the security tools ([SIEM](help:siem)). Below the device list is the **Host reports** table – results of scans and agents, not settings.
+
 The form “Add a device to scan”:
 
 1. Choose the **device** and the **connection** – the port is filled in by itself.

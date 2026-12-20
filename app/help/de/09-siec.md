@@ -25,6 +25,18 @@ Welche Registerkarten die Geräteseite hat, hängt davon ab, was das Gerät geme
 - Die Seite des Netzwerks hat die Registerkarte **Adressen im Netzwerk** – alle Geräte aus diesem Adressbereich, auch nur aus ARP bekannte Hosts.
 - Ein Netzwerk kann mit einem VLAN, einer Firma und einem Rechenzentrum verknüpft werden.
 
+## Netzwerkzonen
+
+Eine Zone sagt, wozu ein Netz dient: LAN, DMZ, WAN, Gäste. Die Liste ändern Sie unter `Einstellungen → Wörterbücher → Netzwerkzonen`. Ein Netz hat eine Zone; Sie wählen sie in den Daten des Netzes oder markieren auf der Seite der Zone viele Netze auf einmal.
+
+Die Zonen von Geräten, Servern und Maschinen **ermittelt das Portal selbst** und zeigt sie in der Kopfzeile und in einer Listenspalte. Ein Element kann in mehreren Zonen sein. Es gehört zu einer Zone, wenn:
+
+- es eine Adresse in einem Netz dieser Zone hat,
+- ein anderes Gerät es an einer Schnittstelle dieser Zone sieht,
+- ein Relay-Agent es sieht, dessen Netz in dieser Zone liegt.
+
+Klicken Sie in der Kopfzeile auf die Zonen, um den Grund zu sehen. Ist unbekannt, über welche Schnittstelle ein Host gesehen wird, gibt nur ein Gerät seine Zone weiter, das selbst in einer einzigen Zone ist - sonst würde ein Router jeden Host in alle Zonen eintragen.
+
 ## VLANs
 
 - Die VLAN-Liste zeigt in der Spalte „Geräte“, wo das jeweilige VLAN vorkommt.

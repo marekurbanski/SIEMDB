@@ -1,5 +1,26 @@
 # Zmiany
 
+## 2.1.0
+
+- Baza może stać na osobnym serwerze: `install-sql.sh`, a portal łączy się z nią przez `./install.sh --db-host`. Kopie i aktualizacje działają tak samo.
+- Instalatory OpenSearch, Logstasha i rsysloga same instalują Dockera.
+- SIEM (w budowie): menu „Incydenty”, połączenie z OpenSearch Security Analytics (Ustawienia → SIEM), automatyczne zadania i powiadomienia z incydentów.
+- Zakładka „Bezpieczeństwo” przy serwerach i maszynach Linux: administrator zaznacza narzędzia (auditd, AIDE, Lynis, OpenSCAP, SELinux/AppArmor, Suricata, ClamAV, USBGuard, Falco, osquery), a agent doinstalowuje brakujące.
+- Bezpieczeństwo sieci (routery, przełączniki, zapory): historia konfiguracji z listą zmian, wykrywanie niebezpiecznych ustawień (MikroTik, Cisco, FortiGate) i reguły dla logów syslog (próby logowania, nowe adresy, zmiany kont, restarty). Wszystko tworzy incydenty.
+- Hasła i klucze są zasłaniane, zanim portal zapisze konfigurację urządzenia.
+- Logi urządzeń za agentem relay: agent odbiera syslog (UDP i TCP, domyślnie port 514) i oddaje go portalowi tunelem. Bez tunelu logi czekają u agenta. W Docker Desktop potrzebna jest nowa paczka agenta.
+- Przy każdym urządzeniu sieciowym: dokąd ma wysyłać logi i gotowe polecenia z właściwym adresem. W „Ustawienia → SIEM” lista wszystkich miejsc odbioru logów.
+- Strefy sieciowe: lista w „Ustawienia → Słowniki” zastępuje pole tekstowe „Strefa bezpieczeństwa”. Portal sam wylicza strefy urządzeń, serwerów i maszyn; mapa warstwowa i schematy klasyczne mogą się na nie dzielić.
+- Agenty skanujące: dodawanie i edycja urządzenia na osobnej stronie (dodawanie także w menu), narzędzia bezpieczeństwa w edycji hosta z Linuksem, wyraźny podział na urządzenia skanowane i raporty z hostów.
+- Łączenie wpisów: wybór każdej wartości i grupy danych osobno.
+- Maszyny wirtualne: łączenie podwójnych wpisów tego samego hosta (podpowiedź po adresie MAC albo „Zmień hurtem”). Skan wirtualizatora przejmuje maszynę dodaną wcześniej przez agenta, zamiast tworzyć drugą.
+- Skan wirtualizatora: maszyny z tym samym adresem IP nie są już sklejane w jedną.
+- Skan: ESXi albo Proxmox dodany omyłkowo jako Linux jest rozpoznawany i zapisywany jako wirtualizator.
+- Katalog `siem/`: instalatory OpenSearch (z Security Analytics), Logstasha i rsysloga, każdy jednym poleceniem, także na osobnych serwerach.
+- Agent: nowy tryb `--security` (włączenie: `--security-install`) wysyła co 5 minut stan narzędzi i nowe wpisy logów.
+- Stopka z wersją i autorem. Po kliknięciu otwiera się okienko z opisem i formularzem sugestii do autora.
+- Telefon: górny pasek zawija się, więc konto, wylogowanie i okienka mieszczą się na ekranie.
+
 ## 2.0.0
 
 - **Nowa nazwa: SIEMDB** (dawniej SysMon). Kontenery, zmienne w `.env` i agenty zachowują dotychczasowe nazwy, więc niczego nie trzeba przestawiać.

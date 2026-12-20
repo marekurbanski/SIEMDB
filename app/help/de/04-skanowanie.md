@@ -5,6 +5,8 @@ Unter `Scan-Agenten` geben Sie die Geräte an, und das System verbindet sich sel
 
 ## Gerät hinzufügen
 
+Das Formular öffnet sich über das Menü `Einstellungen → Agenten → Gerät hinzufügen` oder über die Schaltfläche über der Liste; Speichern und **Abbrechen** führen zurück zur Liste. Unten auf der Bearbeitungsseite eines Linux-Hosts finden Sie auch die Sicherheitswerkzeuge ([SIEM](help:siem)). Unter der Geräteliste steht die Tabelle **Berichte der Hosts** – Ergebnisse von Scans und Agenten, keine Einstellungen.
+
 Das Formular „Gerät zum Scannen hinzufügen“:
 
 1. Wählen Sie das **Gerät** und die **Verbindung** – der Port wird automatisch eingetragen.

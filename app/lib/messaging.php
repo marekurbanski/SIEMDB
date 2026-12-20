@@ -4,7 +4,7 @@
  * Wysyłka wiadomości: e-mail (SMTP), SMS (SMSAPI) i wywołania HTTP (POST / GET).
  *
  * Konfiguracja (Ustawienia → E-mail i SMS) leży w bazie, a hasło SMTP i token SMSAPI są zaszyfrowane kluczem z app/storage.
- * W plikach programu nie ma żadnych adresów, loginów ani tokenów.
+ * W plikach programu nie ma żadnych adresów, loginów ani tokenów (wyjątek: adres autora w feedback.php).
  *
  * outbox_add() odkłada wiadomość do kolejki, a wysyła ją cli/notify.php co kilka sekund (3 próby).
  * Kody logowania idą od razu (sms_send), bo użytkownik na nie czeka.
@@ -100,7 +100,7 @@ function mail_html(string $body): string
 }
 
 /** Wysyła jedną wiadomość. Błąd = wyjątek z opisem dla administratora (bez hasła). */
-function mail_send(string $to, string $subject, string $body, ?array $cfg = null): void
+function mail_send(string $to, string $subject, string $body, ?array $cfg = null, string $replyTo = ''): void
 {
     $cfg ??= mail_config();
     if ($cfg['host'] === '' || $cfg['from'] === '') {
@@ -161,7 +161,7 @@ function mail_send(string $to, string $subject, string $body, ?array $cfg = null
         $cmd('DATA', [354], 'DATA');
         $boundary = 'sm' . bin2hex(random_bytes(12));
         $name = mail_header_text($cfg['from_name']);
-        $message = implode("\r\n", [
+        $message = ($replyTo !== '' && filter_var($replyTo, FILTER_VALIDATE_EMAIL) ? 'Reply-To: <' . $replyTo . ">\r\n" : '') . implode("\r\n", [
             'Date: ' . date('r'),
             'From: ' . (str_starts_with($name, '=?') ? $name : '"' . addcslashes($name, '"\\') . '"') . ' <' . $cfg['from'] . '>',
             'To: <' . $to . '>',

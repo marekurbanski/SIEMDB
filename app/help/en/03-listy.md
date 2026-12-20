@@ -44,6 +44,10 @@ After you select rows, the **Bulk change** button opens a window with a list of 
 
 Each row is checked separately: the change covers only those you have the right to edit, and the message says how many were changed, how many skipped and how many needed no change.
 
+## Merge – it is the same host
+
+The same virtual machine is sometimes listed twice: once from the agent and once from the hypervisor’s machine list. When the entries share a MAC address, the portal shows this above the machine list and on the machine’s page – click **Merge entries**. For other entries, select them in the list and choose **Bulk change → Merge – it is the same host**. You will see a comparison: pick the entry to keep, then for each value (name, system, notes…) and each group of data (projects, ports, accounts…) which entry to keep it from. You need edit and delete rights to both entries; merging cannot be undone.
+
 ## Export
 
 The **Export** button saves the list to Excel (`.xlsx`), CSV (semicolon-separated, opens correctly in Polish Excel) or PDF.

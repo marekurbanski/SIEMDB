@@ -5,6 +5,8 @@
 
 ## Ajouter un équipement
 
+Le formulaire s’ouvre depuis le menu `Paramètres → Agents → Ajouter un équipement` ou avec le bouton au-dessus de la liste ; l’enregistrement et **Annuler** ramènent à la liste. En bas de la page de modification d’un hôte Linux se trouvent aussi les outils de sécurité ([SIEM](help:siem)). Sous la liste des équipements, le tableau **Rapports des hôtes** présente les résultats des scans et des agents, pas des paramètres.
+
 Le formulaire « Ajouter un équipement à scanner » :
 
 1. Choisissez l'**équipement** et la **connexion** – le port se remplit tout seul.

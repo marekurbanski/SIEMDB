@@ -408,8 +408,8 @@ function agent_ensure_network(PDO $pdo, string $cidr, ?int $companyId, ?int $dat
     }
 
     $name = 'Agent ' . $cidr;
-    $insert = $pdo->prepare('INSERT INTO networks (company_id, data_center_id, vlan_id, name, cidr, gateway, purpose, security_zone, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
-    $insert->execute([$companyId, $dataCenterId, $vlanId, $name, $cidr, null, 'agent-discovered', 'discovered', 'Sieć utworzona automatycznie z importu agenta.']);
+    $insert = $pdo->prepare('INSERT INTO networks (company_id, data_center_id, vlan_id, name, cidr, gateway, purpose, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+    $insert->execute([$companyId, $dataCenterId, $vlanId, $name, $cidr, null, 'agent-discovered', 'Sieć utworzona automatycznie z importu agenta.']);
     return (int) $pdo->lastInsertId();
 }
 
@@ -796,7 +796,8 @@ function import_hypervisor_inventory(PDO $pdo, int $hypervisorId, array $payload
     ] + $dsMetrics, $now);
 
     $select = $pdo->prepare('SELECT id FROM virtual_machines WHERE hypervisor_id = ? AND name = ? LIMIT 1');
-    $selectByIp = $pdo->prepare('SELECT id FROM virtual_machines WHERE hypervisor_id = ? AND ip_address = ? LIMIT 1');
+    $selectByIp = $pdo->prepare('SELECT id, name FROM virtual_machines WHERE hypervisor_id = ? AND ip_address = ? ORDER BY id');
+    $inventoryNames = array_flip(array_map(static fn ($vm) => mb_strtolower(trim((string) ($vm['name'] ?? ''))), $vms));
     $insert = $pdo->prepare('INSERT INTO virtual_machines (hypervisor_id, vlan_id, name, os_type, cpu_count, ram_gb, storage_gb, ip_address, power_state, guest_os, hypervisor_path, notes, last_hypervisor_scan_at) VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())');
     $updateVm = $pdo->prepare('UPDATE virtual_machines SET os_type = ?, cpu_count = COALESCE(?, cpu_count), ram_gb = COALESCE(?, ram_gb), storage_gb = COALESCE(?, storage_gb), ip_address = COALESCE(NULLIF(?, ""), ip_address), power_state = COALESCE(NULLIF(?, ""), power_state), guest_os = COALESCE(NULLIF(?, ""), guest_os), hypervisor_path = COALESCE(NULLIF(?, ""), hypervisor_path), notes = COALESCE(notes, ?), last_hypervisor_scan_at = NOW() WHERE id = ?');
     $updateStats = $pdo->prepare('UPDATE virtual_machines SET tools_status = ?, guest_hostname = NULLIF(?, ""), cpu_usage_percent = ?, memory_usage_percent = ?, disk_usage_percent = COALESCE(?, disk_usage_percent), uptime_seconds = ?, stats_json = ?, stats_at = NOW() WHERE id = ?');
@@ -825,7 +826,18 @@ function import_hypervisor_inventory(PDO $pdo, int $hypervisorId, array $payload
         $vmId = $select->fetchColumn();
         if (!$vmId && $ip !== '') {
             $selectByIp->execute([$hypervisorId, $ip]);
-            $vmId = $selectByIp->fetchColumn();
+            // Ten sam adres to za mało, gdy wpis jest inną maszyną z tej listy (np. kilka VM z adresem 5.5.5.5).
+            foreach ($selectByIp->fetchAll(PDO::FETCH_KEY_PAIR) as $candidateId => $candidateName) {
+                if (!isset($seenVmIds[$candidateId]) && !isset($inventoryNames[mb_strtolower(trim((string) $candidateName))])) {
+                    $vmId = $candidateId;
+                    break;
+                }
+            }
+        }
+
+        if (!$vmId) {
+            $vmId = import_renamed_vm($pdo, $hypervisorId, (string) ($vm['uuid'] ?? ''), $inventoryNames, $seenVmIds)
+                ?? import_adopt_discovered_vm($pdo, $hypervisorId, $name, $vm['nics'] ?? []);
         }
 
         if ($vmId) {
@@ -982,6 +994,39 @@ function import_vm_inventory_nics(PDO $pdo, int $vmId, int $hypervisorId, array 
             }
         }
     }
+}
+
+/** Maszyna, która w portalu nazywa się inaczej niż na wirtualizatorze (np. po łączeniu wpisów): rozpoznajemy ją po UUID. */
+function import_renamed_vm(PDO $pdo, int $hypervisorId, string $uuid, array $inventoryNames, array $seen): ?int
+{
+    if ($uuid === '') {
+        return null;
+    }
+    $stmt = $pdo->prepare('SELECT id, name FROM virtual_machines WHERE hypervisor_id = ? AND JSON_VALID(stats_json) AND JSON_UNQUOTE(JSON_EXTRACT(stats_json, "$.uuid")) = ? ORDER BY id LIMIT 5');
+    $stmt->execute([$hypervisorId, $uuid]);
+    foreach ($stmt->fetchAll() as $row) {
+        if (!isset($seen[(int) $row['id']]) && !isset($inventoryNames[mb_strtolower(trim((string) $row['name']))])) {
+            return (int) $row['id'];
+        }
+    }
+    return null;
+}
+
+/** Maszyna dodana wcześniej przez agenta (pod "agent-discovered"): po adresie MAC przechodzi pod swój wirtualizator, zamiast powstać drugi raz. */
+function import_adopt_discovered_vm(PDO $pdo, int $hypervisorId, string $name, array $nics): ?int
+{
+    $macs = array_values(array_unique(array_filter(array_map(static fn ($nic) => strtolower(trim((string) ($nic['mac'] ?? ''))), $nics))));
+    if (!$macs) {
+        return null;
+    }
+    $stmt = $pdo->prepare('SELECT DISTINCT v.id FROM virtual_machines v JOIN hypervisors h ON h.id = v.hypervisor_id AND h.name = "agent-discovered" JOIN virtual_machine_networks n ON n.virtual_machine_id = v.id WHERE v.hypervisor_id <> ? AND LOWER(n.mac_address) IN (' . implode(',', array_fill(0, count($macs), '?')) . ') LIMIT 2');
+    $stmt->execute([$hypervisorId, ...$macs]);
+    $ids = $stmt->fetchAll(PDO::FETCH_COLUMN);
+    if (count($ids) !== 1) {
+        return null;
+    }
+    $pdo->prepare('UPDATE virtual_machines SET hypervisor_id = ?, name = ? WHERE id = ?')->execute([$hypervisorId, $name, (int) $ids[0]]);
+    return (int) $ids[0];
 }
 
 function agent_default_hypervisor_id(PDO $pdo): int

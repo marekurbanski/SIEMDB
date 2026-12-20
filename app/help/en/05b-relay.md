@@ -4,6 +4,7 @@
 
 A relay agent is a Docker container that you set up in a network the portal cannot see. It keeps a **permanent SSH tunnel** to the portal and:
 
+- receives **logs** (syslog) from devices in its network and passes them to the portal,
 - **scans** its own network and devices, and sends the results to the portal over the API through this tunnel,
 - is a **hop**: an SSH/Telnet console from the portal goes through the tunnel to the agent, and from it to the device.
 
@@ -70,6 +71,17 @@ when they belong to different inventory items, they stay separate.
 
 The deep scan is run by the portal, so it does not work for hosts in an agent's network. The list of networks and VLANs is shared: the class `192.168.1.0/24` used
 in two places is a single entry there.
+
+## Device logs
+
+The agent receives syslog on port 514 (UDP and TCP) and passes it through the tunnel to the portal, which sends it to rsyslog. You choose the port when downloading the package; 0 turns receiving off. To change it later: `SYSMON_SYSLOG_PORT` in the agent’s `.env`, and in Docker Desktop also in `docker-compose.desktop.yml`.
+
+Ready commands are in the device’s **Security** tab. On Linux the agent reports its own address to the portal. In Docker Desktop it does not know the computer’s address, so enter it in `Settings → SIEM`.
+
+- Port 514 may be taken by that computer’s own rsyslog. The agent reports it in the table (**Logs** column) and retries every minute.
+- The port must be open in the firewall of the agent’s computer, but only for the device network. Whoever can send to it can plant false logs.
+- Without the tunnel, logs wait on the agent’s disk: up to 500,000 entries, then the oldest are dropped.
+- An agent from a package older than version 2.1 receives logs on Linux after the script update alone. In Docker Desktop you need to download a new package.
 
 ## When the tunnel breaks
 

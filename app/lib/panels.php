@@ -827,6 +827,11 @@ function entity_detail_tabs(string $type, int $id, string $formHtml, array $row 
         $tab($first, 'members', t('Uczestnicy'), 'fas fa-users', render_project_members($id, $members), count($members) ?: null);
         $tab($first, 'tasks', t('Zadania'), 'fas fa-tasks', render_tasks_for_project($id), $count('SELECT COUNT(*) FROM tasks WHERE project_id = ?', [$id]) ?: null);
         $relationKinds = ['contact', 'license'];
+    } elseif ($type === 'network_zones') {
+        $members = zone_members($id);
+        $tab($first, 'networks', t('Sieci'), 'fas fa-network-wired', render_zone_networks($id), $count('SELECT COUNT(*) FROM networks WHERE zone_id = ?', [$id]) ?: null);
+        $tab($first, 'members', t('Urządzenia i serwery'), 'fas fa-server', render_zone_members($members), count($members) ?: null);
+        $relationKinds = [];
     } elseif ($type === 'job_functions') {
         $tab($rest, 'usage', t('Użycie'), 'fas fa-link', render_job_function_usage($id));
         $relationKinds = [];
@@ -911,6 +916,9 @@ function entity_detail_tabs(string $type, int $id, string $formHtml, array $row 
     $access = render_resource_access_panel($type, $id);
     if (trim($access) !== '') {
         $tabs[] = ['key' => 'resource-access', 'label' => t('Konta i dostępy'), 'icon' => 'fas fa-key', 'html' => $access, 'count' => null];
+    }
+    if (($security = render_security_tab($type, $id)) !== '') {
+        $tabs[] = ['key' => 'security', 'label' => t('Bezpieczeństwo'), 'icon' => 'fas fa-shield-alt', 'html' => $security, 'count' => null];
     }
     if (isset(MONITOR_TYPES[$type])) {
         $active = count(array_filter(monitors_for($type, $id), fn ($m) => $m['state'] === 'alert'));

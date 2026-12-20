@@ -5,9 +5,12 @@
 
 `Mapy → Mapa warstwowa` rysuje całą ewidencję jako przełączane warstwy: lokalizacje, serwery, maszyny, urządzenia sieciowe, sieci, VLAN-y, kable, projekty, ścieżki oraz – w warstwie „Wykryte hosty” – hosty jeszcze nieopisane. Włączaj tylko warstwy potrzebne w danej chwili.
 
+Pole **Kolumny** dzieli mapę na serwerownie albo na strefy sieciowe, a pole **Strefa sieciowa** zostawia tylko jedną strefę. Urządzenia łączące strefy mają własną kolumnę.
+
 ## Schematy klasyczne
 
 `Mapy → Schematy klasyczne` pokazuje schematy lokalizacji, sieci i infrastruktury z liniami połączeń.
+Pole **Podział** rysuje ramki według serwerowni albo stref sieciowych.
 
 | Działanie | Skutek |
 |---|---|

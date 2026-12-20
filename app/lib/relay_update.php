@@ -116,6 +116,7 @@ function relay_note_version(string $agentId, ?array $info): void
     $failed = is_array($info['failed'] ?? null) ? $info['failed'] : [];
     $failedBuild = preg_match('/^[0-9a-f]{12}$/', (string) ($failed['build'] ?? '')) ? (string) $failed['build'] : null;
     $error = $failedBuild ? mb_substr(trim((string) ($failed['message'] ?? '')), 0, 500) : null;
+    relay_syslog_note($agentId, is_array($info['syslog'] ?? null) ? $info['syslog'] : null);
     $row = relay_agent_row($agentId);
     if ($row && ($row['queue_size'] === null || (int) $row['queue_size'] !== (int) ($info['queue'] ?? 0))) {
         db()->prepare('UPDATE relay_agents SET queue_size = ? WHERE agent_id = ?')->execute([max(0, (int) ($info['queue'] ?? 0)), $agentId]);

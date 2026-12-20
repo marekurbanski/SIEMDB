@@ -661,3 +661,15 @@ th.sysmon-sort-desc::after { content: "\25BC"; opacity: .9; }
 
 /* Kolumna akcji zostaje widoczna, gdy tabela jest szersza niż okno. */
 .sticky-actions > * > tr > :last-child:not([colspan]) { position: sticky; right: 0; z-index: 1; background: #fff; box-shadow: -6px 0 6px -6px rgba(0, 0, 0, .25); }
+
+/* Stopka: wersja i autor */
+.app-footer { padding: .35rem 1rem; text-align: center; }
+.app-footer .btn-link { color: #6c757d; font-size: .85rem; padding: .25rem .5rem; white-space: normal; }
+.app-footer .btn-link:hover, .app-footer .btn-link:focus { color: #343a40; }
+@media print { .app-footer { display: none; } }
+
+/* Telefon: górny pasek zawija się zamiast wystawać poza ekran (wystający rozpychał też okienka) */
+@media (max-width: 767px) {
+    .main-header.navbar { flex-wrap: wrap; }
+    .main-header .navbar-nav.ml-auto { flex-wrap: wrap; justify-content: flex-end; }
+}

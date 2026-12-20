@@ -1,0 +1,21 @@
+cluster.name: siemdb
+network.host: 0.0.0.0
+
+plugins.security.ssl.transport.pemcert_filepath: certs/node.crt
+plugins.security.ssl.transport.pemkey_filepath: certs/node.key
+plugins.security.ssl.transport.pemtrustedcas_filepath: certs/ca.crt
+plugins.security.ssl.transport.enforce_hostname_verification: false
+plugins.security.ssl.http.enabled: true
+plugins.security.ssl.http.pemcert_filepath: certs/node.crt
+plugins.security.ssl.http.pemkey_filepath: certs/node.key
+plugins.security.ssl.http.pemtrustedcas_filepath: certs/ca.crt
+plugins.security.nodes_dn:
+  - "CN=siemdb-node"
+# Pierwszy start wczytuje konta i role z plików. Potem obowiązuje to, co zapisane w OpenSearch.
+plugins.security.allow_default_init_securityindex: true
+plugins.security.audit.type: internal_opensearch
+plugins.security.restapi.roles_enabled: ["all_access", "security_rest_api_access"]
+plugins.security.system_indices.enabled: true
+
+# Gotowe reguły dla Linuksa mają razem więcej warunków niż domyślne 1024; bez tego detektor pada bez widocznego błędu.
+indices.query.bool.max_clause_count: 16384

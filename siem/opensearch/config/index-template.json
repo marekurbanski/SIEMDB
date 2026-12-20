@@ -1,0 +1,19 @@
+{
+  "index_patterns": ["siem-__KIND__-*"],
+  "priority": 200,
+  "template": {
+    "aliases": {"siem-__KIND__": {}},
+    "settings": {"number_of_shards": 1, "number_of_replicas": 0, "refresh_interval": "5s", "index.mapping.ignore_malformed": true},
+    "mappings": {
+      "dynamic_templates": [
+        {"strings": {"match_mapping_type": "string", "mapping": {"type": "keyword", "ignore_above": 8191}}}
+      ],
+      "properties": {
+        "@timestamp": {"type": "date"},
+        "message": {"type": "text"},
+        "host": {"properties": {"name": {"type": "keyword"}, "ip": {"type": "ip"}, "uid": {"type": "keyword"}}},
+        "source": {"properties": {"ip": {"type": "ip"}}}
+      }
+    }
+  }
+}

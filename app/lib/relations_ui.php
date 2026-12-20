@@ -486,11 +486,11 @@ function render_management_panel(string $type, int $id, array $row): string
                     <i class="fas fa-satellite-dish mr-1 text-muted"></i><?= te('Skan automatyczny:') ?> <strong><?= e($target['name']) ?></strong> ·
                     <?= e(strtoupper($target['connection_type'])) ?> <code><?= e($target['username'] . '@' . $target['host'] . ':' . $target['port']) ?></code> ·
                     <?= te('ostatnio') ?> <?= e((string) ($target['last_scan_at'] ?? t('nigdy'))) ?> <?= badge((string) $target['last_status'], $target['last_status'] === 'ok' ? 'success' : ($target['last_status'] === 'error' ? 'danger' : 'secondary')) ?>
-                    <a class="ml-2" href="index.php?page=agents&edit=<?= (int) $target['id'] ?>#scan-form"><?= te('zmień dane skanu') ?></a>
+                    <a class="ml-2" href="index.php?page=agents&edit=<?= (int) $target['id'] ?>"><?= te('zmień dane skanu') ?></a>
                 </div>
             <?php endforeach; ?>
             <?php if (!$targets): ?>
-                <div class="border-top mt-3 pt-2 small text-muted"><i class="fas fa-satellite-dish mr-1"></i><?= te('To urządzenie nie jest skanowane automatycznie.') ?> <a href="index.php?page=agents#scan-form"><?= te('Dodaj je w Agentach skanujących') ?></a>, <?= te('żeby dane aktualizowały się same.') ?></div>
+                <div class="border-top mt-3 pt-2 small text-muted"><i class="fas fa-satellite-dish mr-1"></i><?= te('To urządzenie nie jest skanowane automatycznie.') ?> <a href="index.php?page=agents&amp;add=1"><?= te('Dodaj je w Agentach skanujących') ?></a>, <?= te('żeby dane aktualizowały się same.') ?></div>
             <?php endif; ?>
         </div>
     </div>
@@ -887,9 +887,9 @@ function render_agent_hint(array $vm): string
         <h6><i class="fas fa-satellite-dish mr-1"></i><?= te('Na tej maszynie nie ma jeszcze danych z agenta') ?></h6>
         <p class="mb-2"><?= te('Widzisz tylko to, co raportuje wirtualizator. Brakuje:') ?> <?= e(implode(', ', $missing)) ?>.</p>
         <?php if ($isWindows): ?>
-            <p class="mb-1"><?= te('Windows: dodaj maszynę w') ?> <a href="index.php?page=agents#scan-form"><?= te('Agentach skanujących') ?></a> (<?= te('typ Windows, SSH - wymaga OpenSSH Server i konta administratora).') ?></p>
+            <p class="mb-1"><?= te('Windows: dodaj maszynę w') ?> <a href="index.php?page=agents&amp;add=1"><?= te('Agentach skanujących') ?></a> (<?= te('typ Windows, SSH - wymaga OpenSSH Server i konta administratora).') ?></p>
         <?php else: ?>
-            <p class="mb-1"><?= th('<strong>1. Skan zdalny:</strong> dodaj maszynę w') ?> <a href="index.php?page=agents#scan-form"><?= te('Agentach skanujących') ?></a> (<?= te('typ Linux, SSH') ?><?= !empty($vm['ip_address']) ? ', ' . te('adres') . ' ' . e($vm['ip_address']) : '' ?>) - <?= te('nic nie trzeba instalować.') ?></p>
+            <p class="mb-1"><?= th('<strong>1. Skan zdalny:</strong> dodaj maszynę w') ?> <a href="index.php?page=agents&amp;add=1"><?= te('Agentach skanujących') ?></a> (<?= te('typ Linux, SSH') ?><?= !empty($vm['ip_address']) ? ', ' . te('adres') . ' ' . e($vm['ip_address']) : '' ?>) - <?= te('nic nie trzeba instalować.') ?></p>
             <p class="mb-1"><?= th('<strong>2. Albo uruchom agenta na maszynie</strong> (sam wyśle wynik do portalu):') ?></p>
             <pre class="code-box mb-2">curl -k -o sysmon-agent.sh "<?= e($base) ?>/agent.php?download=1"
 SYS_MON_URL="<?= e($base) ?>/agent.php" sh sysmon-agent.sh</pre>

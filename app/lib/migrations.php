@@ -288,6 +288,10 @@ function run_migration_steps(PDO $pdo): void
     migrate_job_functions($pdo);
     migrate_sim_cards($pdo);
     migrate_tasks($pdo);
+    migrate_siem($pdo);
+    migrate_netsec($pdo);
+    migrate_syslog_routes($pdo);
+    migrate_zones($pdo);
     migrate_documents($pdo);
     migrate_device_geo($pdo);
     migrate_ipam($pdo);

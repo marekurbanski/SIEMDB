@@ -61,7 +61,12 @@ if ($menuKey !== null && !menu_allowed($menuKey) && !($isPost && in_array($page,
 }
 
 $routes = [
+    'feedback' => __DIR__ . '/../app/pages/feedback.php',
     'account' => __DIR__ . '/../app/pages/account.php',
+    'incidents' => __DIR__ . '/../app/pages/incidents.php',
+    'netsec' => __DIR__ . '/../app/pages/netsec.php',
+    'zones' => __DIR__ . '/../app/pages/zones.php',
+    'siem' => __DIR__ . '/../app/pages/siem.php',
     'alerts' => __DIR__ . '/../app/pages/alerts.php',
     'monitor' => __DIR__ . '/../app/pages/monitor.php',
     'notifications' => __DIR__ . '/../app/pages/notifications.php',
@@ -96,6 +101,7 @@ $routes = [
     'peek' => __DIR__ . '/../app/pages/peek.php',
     'search' => __DIR__ . '/../app/pages/search.php',
     'availability' => __DIR__ . '/../app/pages/availability.php',
+    'vm_merge' => __DIR__ . '/../app/pages/vm_merge.php',
     'bulk' => __DIR__ . '/../app/pages/bulk.php',
     'export' => __DIR__ . '/../app/pages/export.php',
     'prefs' => __DIR__ . '/../app/pages/prefs.php',

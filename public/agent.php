@@ -26,8 +26,9 @@ $raw = (string) file_get_contents('php://input');
 
 // Dane przyjmujemy tylko od nadawcy z ważnym tokenem API (zakres "wysyłanie skanów"): nagłówek Authorization: Bearer
 // albo - dla starszych agentów - token wpisany w raport (SYS_MON_TOKEN). Bez tego każdy, kto dosięgnie adresu, mógłby dopisać dane.
+$security = isset($_GET['security']);     // tryb --security: logi i stan narzędzi bezpieczeństwa; tu token jest wymagany zawsze
 $apiToken = null;
-if (api_agent_token_required()) {
+if ($security || api_agent_token_required()) {
     try {
         $apiToken = api_authenticate('ingest', api_token_from_body($raw));
     } catch (ApiError $e) {
@@ -37,6 +38,23 @@ if (api_agent_token_required()) {
         exit;
     }
     api_token_touch($apiToken);
+}
+
+if ($security) {
+    try {
+        echo json_encode(siem_tools_ingest($raw), JSON_UNESCAPED_UNICODE);
+    } catch (AgentBlockedException $e) {
+        http_response_code(403);
+        echo json_encode(['ok' => false, 'error' => 'agent_blocked', 'message' => $e->getMessage()], JSON_UNESCAPED_UNICODE);
+    } catch (Throwable $e) {
+        $known = in_array($e->getMessage(), ['unknown_host', 'too_large', 'syslog_unreachable'], true);
+        http_response_code($e->getMessage() === 'syslog_unreachable' ? 503 : 400);
+        if (!$known) {
+            log_event('system', 'siem_ingest', 'Dane bezpieczeństwa od agenta: ' . $e->getMessage(), 'error');
+        }
+        echo json_encode(['ok' => false, 'error' => $known ? $e->getMessage() : 'bad_request']);
+    }
+    exit;
 }
 
 try {

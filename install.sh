@@ -3,8 +3,9 @@
 #
 #   git clone https://github.com/marekurbanski/SIEMDB.git siemdb && cd siemdb && ./install.sh
 #
-#   ./install.sh [--port 8080] [--network host|bridge] [--admin-email ktos@firma.pl]
+#   ./install.sh [--port 8080] [--network host|bridge] [--admin-email ktos@firma.pl] [--db-host 192.168.1.11] [--db-port 3306]
 #
+# --db-host: baza na innym serwerze, postawiona przez ./install-sql.sh. Hasło podaj w zmiennej DB_PASSWORD albo na pytanie skryptu.
 # Jeśli na hoście nie ma Dockera, skrypt go instaluje (Linux: pakiety Dockera, macOS: Docker Desktop przez Homebrew).
 # --network host: portal i skany działają wprost w sieci hosta - najlepsze do skanowania (tylko Linux, tam domyślne).
 # Bez --port pierwsza instalacja pyta o port strony WWW (Enter = 8080). Zmiana portu później: ./install.sh --port 9090
@@ -19,16 +20,27 @@ cd "$(dirname "$0")"
 port="${INSTALL_PORT:-}"
 admin_email="${INSTALL_EMAIL:-}"
 network="${INSTALL_NETWORK:-}"
+db_host="${INSTALL_DB_HOST:-}"
+db_port="${INSTALL_DB_PORT:-}"
 while [ $# -gt 0 ]; do
     case "$1" in
         --port) port="${2:?podaj numer portu}"; shift 2 ;;
         --network) network="${2:?podaj host albo bridge}"; shift 2 ;;
         --admin-email) admin_email="${2:?podaj adres e-mail}"; shift 2 ;;
-        *) echo "Użycie: ./install.sh [--port 8080] [--network host|bridge] [--admin-email ktos@firma.pl]" >&2; exit 2 ;;
+        --db-host) db_host="${2:?podaj adres bazy}"; shift 2 ;;
+        --db-port) db_port="${2:?podaj port bazy}"; shift 2 ;;
+        *) echo "Użycie: ./install.sh [--port 8080] [--network host|bridge] [--admin-email ktos@firma.pl] [--db-host adres] [--db-port 3306]" >&2; exit 2 ;;
     esac
 done
 [ -z "$port" ] || valid_port "$port" || { echo "Port musi być liczbą od 1 do 65535." >&2; exit 2; }
 case "$network" in ''|host|bridge) ;; *) echo "Sieć: host albo bridge." >&2; exit 2 ;; esac
+[ -z "$db_port" ] || valid_port "$db_port" || { echo "Port bazy musi być liczbą od 1 do 65535." >&2; exit 2; }
+case "$db_host" in *[!A-Za-z0-9.:-]*) echo "Niepoprawny adres bazy." >&2; exit 2 ;; esac
+if [ "$(env_get SYSMON_DB_ONLY)" = 1 ]; then
+    echo "Na tym serwerze działa baza dla portalu z innego serwera (install-sql.sh). Portal zainstaluj na osobnym serwerze." >&2
+    exit 1
+fi
+export INSTALL_DB_HOST="$db_host" INSTALL_DB_PORT="$db_port"
 
 ensure_docker
 
@@ -67,6 +79,47 @@ fi
 chmod 600 .env 2>/dev/null || true
 [ -z "$(tail -c 1 .env)" ] || echo >> .env
 
+# ---------- Baza: w kontenerze obok (domyślnie) albo na innym serwerze ----------
+if [ "$new_install" = 1 ] && [ -z "$db_host" ] && [ -t 0 ]; then
+    printf "Adres serwera bazy z install-sql.sh (Enter = baza na tym hoście): "
+    read -r db_host || db_host=""
+    case "$db_host" in *[!A-Za-z0-9.:-]*) echo "Niepoprawny adres bazy." >&2; exit 2 ;; esac
+fi
+if [ -n "$db_host" ]; then
+    if [ "$new_install" = 0 ] && ! db_remote; then
+        echo "Ta instalacja ma już bazę na tym hoście. Żeby ją przenieść: ./run.sh export tutaj, nowa instalacja z --db-host i ./run.sh import." >&2
+        exit 1
+    fi
+    if [ -z "$db_port" ] && [ "$new_install" = 1 ] && [ -t 0 ]; then
+        printf "Port bazy [3306]: "
+        read -r db_port || db_port=""
+        valid_port "${db_port:-3306}" || { echo "Port bazy musi być liczbą od 1 do 65535." >&2; exit 2; }
+    fi
+    db_password=${DB_PASSWORD:-}
+    if [ -z "$db_password" ] && [ -z "$(env_get DB_PASS)" ] && [ -t 0 ]; then
+        printf "Hasło bazy: "
+        stty -echo 2>/dev/null || true
+        read -r db_password || db_password=""
+        stty echo 2>/dev/null || true
+        echo
+    fi
+    [ -n "$db_password" ] || db_password=$(env_get DB_PASS)
+    [ -n "$db_password" ] || { echo "Brak hasła bazy. Podaj je w zmiennej DB_PASSWORD." >&2; exit 1; }
+    case "$db_password" in *[\'\"\\\$\`\ ]*) echo "Niedozwolony znak w haśle bazy." >&2; exit 1 ;; esac
+    env_set SYSMON_DB_HOST "$db_host"
+    db_port=${db_port:-$(env_get SYSMON_DB_HOST_PORT)}
+    env_set SYSMON_DB_HOST_PORT "${db_port:-3306}"
+    env_set DB_PASS "$db_password"
+    env_default DB_NAME sysmon
+    env_default DB_USER sysmon
+    echo "Sprawdzam połączenie z bazą $db_host..."
+    if ! wait_for_db; then
+        # Przy pierwszej instalacji błędne dane nie mogą zostać w .env - następne uruchomienie pyta od nowa.
+        [ "$new_install" = 0 ] || rm -f .env
+        exit 1
+    fi
+fi
+
 legacy=0
 if [ -z "$(env_get DB_PASS)" ]; then
     if docker volume inspect sysmon_sysmon_mysql_data >/dev/null 2>&1 && [ "$(prefix)" = "sysmon" ]; then
@@ -91,7 +144,7 @@ fi
 env_default DB_NAME sysmon
 env_default DB_USER sysmon
 env_default SYSMON_PREFIX sysmon
-env_default SYSMON_DB_VOLUME "$(prefix)_mysql_data"
+db_remote || env_default SYSMON_DB_VOLUME "$(prefix)_mysql_data"
 env_default SYSMON_SESSIONS_VOLUME "$(prefix)_sessions"
 env_default SYSMON_HTTP_PORT 8080
 env_default SYSMON_DB_BIND 127.0.0.1
@@ -151,12 +204,12 @@ fi
 # ---------- Sieć i wolumeny (zewnętrzne, żeby żadne "down -v" ich nie skasowało) ----------
 docker network inspect "${P}_data" >/dev/null 2>&1 || docker network create "${P}_data" >/dev/null
 for v in "$(env_get SYSMON_DB_VOLUME)" "$(env_get SYSMON_SESSIONS_VOLUME)"; do
-    docker volume inspect "$v" >/dev/null 2>&1 || docker volume create "$v" >/dev/null
+    [ -z "$v" ] || docker volume inspect "$v" >/dev/null 2>&1 || docker volume create "$v" >/dev/null
 done
 
 echo "1/4 Baza danych..."
-compose_db up -d
-wait_for_db
+db_remote || compose_db up -d
+wait_for_db || exit 1
 echo "2/4 Budowanie obrazów (za pierwszym razem kilka minut)..."
 compose_app build
 # Portal działa jako www-data (uid 33): do zapisu tylko app/storage i skrzynka próśb o aktualizację.

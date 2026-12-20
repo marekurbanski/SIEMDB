@@ -1,5 +1,5 @@
 # Sieć: urządzenia, adresacja, VLAN-y, WiFi
-<!-- grupa: Dane i widoki | strony: network_devices, network_device_interfaces, networks, vlans, wifi_networks, network_links | opis: Urządzenia sieciowe i wszystko, co się z nimi wiąże – sieci IP, VLAN-y, sieci WiFi i połączenia. -->
+<!-- grupa: Dane i widoki | strony: network_devices, network_device_interfaces, networks, network_zones, vlans, wifi_networks, network_links | opis: Urządzenia sieciowe i wszystko, co się z nimi wiąże – sieci IP, VLAN-y, sieci WiFi i połączenia. -->
 
 Dane sieciowe powstają głównie ze skanów routerów, przełączników i zapór. Ręcznie dopisuje się to, czego skan nie widzi.
 
@@ -24,6 +24,18 @@ Karta urządzenia ma zakładki zależne od tego, co urządzenie zgłosiło:
 - Każdy adres IP w systemie jest linkiem do swojej sieci.
 - Karta sieci ma zakładkę **Adresy w sieci** – wszystkie urządzenia z tej klasy, także hosty znane tylko z ARP.
 - Sieć może być powiązana z VLAN-em, firmą i serwerownią.
+
+## Strefy sieciowe
+
+Strefa mówi, do czego służy sieć: LAN, DMZ, WAN, goście. Listę stref zmieniasz w `Ustawienia → Słowniki → Strefy sieciowe`. Sieć ma jedną strefę; wybierasz ją w danych sieci albo zaznaczasz wiele sieci naraz na karcie strefy.
+
+Strefy urządzeń, serwerów i maszyn **portal wylicza sam** i pokazuje w nagłówku karty oraz w kolumnie listy. Element może być w kilku strefach. Trafia do strefy, gdy:
+
+- ma adres w sieci z tej strefy,
+- widzi go inne urządzenie na interfejsie z tej strefy,
+- widzi go agent relay, którego sieć jest w tej strefie.
+
+Kliknij strefy w nagłówku, żeby zobaczyć powód. Gdy nie wiadomo, przez który interfejs widać hosta, strefa przechodzi tylko z urządzenia, które samo jest w jednej strefie - inaczej router wpisałby każdego hosta do wszystkich stref.
 
 ## VLANy
 

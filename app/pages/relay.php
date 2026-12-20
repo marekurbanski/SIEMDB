@@ -111,7 +111,7 @@ ob_start();
         <?php else: ?>
         <div class="table-responsive">
             <table class="table table-sm table-hover mb-0">
-                <thead><tr><th><?= te('Agent') ?></th><th><?= te('Wersja') ?></th><th><?= te('Tryb') ?></th><th><?= te('Adres agenta') ?></th><th title="<?= te('Ten sam adres IP w osobnych sieciach to dwa różne hosty') ?>"><?= te('Sieć') ?></th><th><?= te('Tunel') ?></th><th><?= te('Ostatni kontakt') ?></th><th title="<?= te('Wyniki czekające u agenta na wysłanie') ?>"><?= te('W kolejce') ?></th><th><?= te('Hosty') ?></th><th></th></tr></thead>
+                <thead><tr><th><?= te('Agent') ?></th><th><?= te('Wersja') ?></th><th><?= te('Tryb') ?></th><th><?= te('Adres agenta') ?></th><th title="<?= te('Ten sam adres IP w osobnych sieciach to dwa różne hosty') ?>"><?= te('Sieć') ?></th><th><?= te('Tunel') ?></th><th><?= te('Logi (syslog)') ?></th><th><?= te('Ostatni kontakt') ?></th><th title="<?= te('Wyniki czekające u agenta na wysłanie') ?>"><?= te('W kolejce') ?></th><th><?= te('Hosty') ?></th><th></th></tr></thead>
                 <tbody>
                 <?php foreach ($agents as $a): ?>
                     <tr<?= empty($a['active']) ? ' class="text-muted"' : '' ?>>
@@ -167,6 +167,7 @@ ob_start();
                             <?php else: ?><?= e($netOptions[$netNow]) ?><?php endif; ?>
                         </td>
                         <td><?= relay_tunnel_html($a) ?></td>
+                        <td class="small"><?= relay_syslog_html($a) ?></td>
                         <td class="small"><?= $a['last_seen_at'] ? e((string) $a['last_seen_at']) : '<span class="text-muted">' . te('jeszcze nie') . '</span>' ?></td>
                         <td><?= $a['queue_size'] === null ? '-' : (int) $a['queue_size'] ?></td>
                         <td><?= (int) $a['hosts'] ?></td>
@@ -229,6 +230,10 @@ ob_start();
                 <div class="form-group col-md-2 js-relay-uplink" hidden>
                     <label class="small mb-0"><?= te('Port tunelu portalu') ?></label>
                     <input class="form-control" type="number" name="portal_port" min="1" max="65535" value="<?= $tunnelPort ?>">
+                </div>
+                <div class="form-group col-md-3">
+                    <label class="small mb-0" for="relay-syslog"><?= te('Port na logi urządzeń (0 = nie odbiera)') ?></label>
+                    <input class="form-control" type="number" id="relay-syslog" name="syslog_port" min="0" max="65535" value="514">
                 </div>
                 <div class="form-group col-md-6">
                     <label class="small mb-0"><?= te('Sieci, do których można przez agenta otwierać konsolę (puste = wszystkie)') ?></label>

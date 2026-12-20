@@ -310,7 +310,7 @@ ob_start();
                     <div class="map-node network-node">
                         <strong><?= e($network['name']) ?></strong>
                         <span><?= e($network['cidr']) ?> · <?= e($network['gateway']) ?></span>
-                        <small><?= $network['vlan_tag'] ? 'VLAN ' . (int) $network['vlan_tag'] . ' · ' : '' ?><?= e($network['security_zone']) ?></small>
+                        <small><?= $network['vlan_tag'] ? 'VLAN ' . (int) $network['vlan_tag'] . ' · ' : '' ?><?= zone_badge((int) $network['zone_id']) ?></small>
                     </div>
                 <?php endforeach; ?>
                 <?php if (!$networks): ?><div class="text-muted"><?= te('Brak sieci powiązanych z VM tego projektu.') ?></div><?php endif; ?>

@@ -5,9 +5,12 @@
 
 `Maps → Layered map` draws the whole inventory as switchable layers: locations, servers, VMs, network devices, networks, VLANs, cables, projects, paths and – in the “Discovered hosts” layer – hosts not described yet. Turn on only the layers you need at the moment.
 
+The **Columns** field divides the map into data centers or network zones, and the **Network zone** field leaves only one zone. Devices connecting zones have their own column.
+
 ## Classic diagrams
 
 `Maps → Classic diagrams` shows diagrams of locations, networks and infrastructure with connection lines.
+The **Grouping** field draws frames by data center or by network zone.
 
 | Action | Effect |
 |---|---|

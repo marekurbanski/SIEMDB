@@ -144,6 +144,7 @@ function netdev_mikrotik_extra_commands(): array
         'ipsec_active' => ['/ip ipsec active-peers print terse without-paging', '/ip/ipsec/active-peers'],
         'ppp_active' => ['/ppp active print terse without-paging', '/ppp/active'],
         'service' => ['/ip service print terse without-paging', '/ip/service'],
+        'user' => ['/user print terse without-paging', '/user'],
         'dhcp_lease' => ['/ip dhcp-server lease print terse without-paging', '/ip/dhcp-server/lease'],
         'bridge_host' => ['/interface bridge host print terse without-paging', '/interface/bridge/host'],
         // Nazwy hostów: wpisy statyczne DNS (pamięci podręcznej DNS nie czytamy - to historia odwiedzanych domen)
@@ -379,8 +380,14 @@ function netdev_mikrotik_extras(array &$dev, array $d): void
     }
     $dev['host_names'] = array_slice($names, 0, 3000);
 
+    foreach ($d['user'] ?? [] as $row) {
+        if (!empty($row['name'])) {
+            $dev['admin_users'][] = ['name' => (string) $row['name'], 'disabled' => mikrotik_bool($row['disabled'] ?? false)];
+        }
+    }
     if (!empty($d['export']) && is_string($d['export'])) {
         $dev['config_dump'] = $d['export'];
+        $dev['config_complete'] = !empty($d['export_complete']);
     }
 }
 
@@ -838,7 +845,7 @@ function netdev_store_extras(PDO $pdo, int $deviceId, array $dev): array
             if (strlen($dump) > NETDEV_MAX_DUMP_BYTES) {
                 $dump = substr($dump, 0, NETDEV_MAX_DUMP_BYTES) . "\n# ... obcięto (limit " . (NETDEV_MAX_DUMP_BYTES / 1048576) . " MB)";
             }
-            $dump = mb_convert_encoding($dump, 'UTF-8', 'UTF-8');   // usuwa nieprawidłowe bajty
+            $dump = netsec_redact(mb_convert_encoding($dump, 'UTF-8', 'UTF-8'), netsec_vendor($dump));   // bez nieprawidłowych bajtów i bez haseł
             $pdo->prepare('UPDATE network_devices SET config_dump = ?, config_dump_at = NOW() WHERE id = ?')->execute([$dump, $deviceId]);
         }
 
@@ -997,6 +1004,7 @@ function netdev_detail_tabs(int $deviceId): array
     $add('nd-l2', t('Bonding / agregacje'), 'fas fa-grip-lines', netdev_render_bonds($device), count($inv['bonds'] ?? []) ?: null);
     $add('nd-neighbors', t('Urządzenia w sieci'), 'fas fa-search-location', netdev_render_neighbors($device, $neighbors), count($neighbors) ?: null);
     $add('nd-services', t('Usługi zarządzania'), 'fas fa-door-open', netdev_render_services($device), count(array_filter($inv['services'] ?? [], fn ($s) => !empty($s['enabled']))) ?: null);
+    $add('nd-security', t('Bezpieczeństwo'), 'fas fa-user-shield', netsec_render_tab($deviceId));
     $add('nd-components', t('Komponenty'), 'fas fa-microchip', device_components_render('network_device_id', $deviceId), device_components_count('network_device_id', $deviceId) ?: null);
     $add('nd-config', t('Konfiguracja'), 'fas fa-file-code', netdev_render_config($device));
     return $tabs;
@@ -1724,7 +1732,7 @@ function netdev_render_config(array $device): string
     ?>
     <div class="d-flex flex-wrap justify-content-between align-items-center mb-2">
         <div class="text-muted small"><i class="far fa-clock mr-1"></i><?= te('Zrzut konfiguracji z:') ?> <strong><?= e((string) $device['config_dump_at']) ?></strong> · <?= e(format_bytes_short(strlen($dump)) ?: strlen($dump) . ' B') ?> · <?= substr_count($dump, "\n") + 1 ?> <?= te('linii') ?></div>
-        <div class="text-muted small"><?= te('Wartości wrażliwe są ukrywane przez urządzenie (MikroTik) albo zapisane jako hash (Cisco/FortiGate).') ?></div>
+        <div class="text-muted small"><?= te('Hasła i klucze są zasłonięte, zanim portal zapisze konfigurację.') ?></div>
     </div>
     <pre class="code-box mb-0" style="max-height: 640px; overflow: auto; white-space: pre; font-size: .8rem"><?= e($dump) ?></pre>
     <?php

@@ -4,6 +4,7 @@
 
 Agent relay to kontener Dockera, który stawiasz w sieci niewidocznej z portalu. Zestawia z portalem **stały tunel SSH** i:
 
+- odbiera **logi** (syslog) od urządzeń ze swojej sieci i oddaje je portalowi,
 - **sam skanuje** swoją sieć i urządzenia, a wyniki wysyła do portalu po API przez ten tunel,
 - jest **przesiadką (hop)**: konsola SSH/Telnet z portalu idzie tunelem do agenta, a od niego do urządzenia.
 
@@ -70,6 +71,17 @@ gdy należą do różnych elementów ewidencji, zostają osobno.
 
 Skan głęboki wykonuje portal, więc nie działa dla hostów w sieci agenta. Lista sieci i VLAN-ów jest wspólna: klasa `192.168.1.0/24` używana
 w dwóch miejscach jest w niej jednym wpisem.
+
+## Logi urządzeń
+
+Agent odbiera syslog na porcie 514 (UDP i TCP) i przekazuje go tunelem do portalu, a ten do rsysloga. Port wybierasz przy pobieraniu paczki; 0 wyłącza odbiór. Zmiana później: `SYSMON_SYSLOG_PORT` w `.env` agenta, a w Docker Desktop także w `docker-compose.desktop.yml`.
+
+Gotowe polecenia są w zakładce **Bezpieczeństwo** urządzenia. Na Linuksie agent sam podaje portalowi swój adres. W Docker Desktop nie zna adresu komputera, więc wpisz go w `Ustawienia → SIEM`.
+
+- Port 514 bywa zajęty przez rsyslog tego komputera. Agent pisze to w tabeli (kolumna **Logi**) i próbuje co minutę.
+- Port musi być otwarty w zaporze komputera z agentem, ale tylko dla sieci urządzeń. Kto może na niego wysyłać, może podrzucić fałszywe logi.
+- Bez tunelu logi czekają na dysku agenta: do 500 000 wpisów, potem znikają najstarsze.
+- Agent z paczki sprzed wersji 2.1 odbiera logi na Linuksie po samej aktualizacji skryptów. W Docker Desktop trzeba pobrać nową paczkę.
 
 ## Gdy tunel się zerwie
 

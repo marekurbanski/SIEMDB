@@ -44,6 +44,10 @@ Une fois des lignes sélectionnées, le bouton **Modification groupée** ouvre u
 
 Chaque ligne est vérifiée séparément : la modification ne concerne que celles que vous avez le droit de modifier, et le message indique combien ont été modifiées, combien ont été ignorées et combien n'avaient pas besoin de l'être.
 
+## Fusionner – c’est le même hôte
+
+Une même machine virtuelle est parfois enregistrée deux fois : par l’agent et par la liste des machines de l’hyperviseur. Si les entrées partagent une adresse MAC, le portail le signale au-dessus de la liste et sur la page de la machine : cliquez sur **Fusionner les entrées**. Pour d’autres entrées, sélectionnez-les dans la liste puis choisissez **Modification groupée → Fusionner – c’est le même hôte**. Vous verrez une comparaison : choisissez l’entrée à conserver puis, pour chaque valeur (nom, système, notes…) et chaque groupe de données (projets, ports, comptes…), l’entrée dont elle provient. Il faut le droit de modifier et de supprimer les deux ; la fusion est irréversible.
+
 ## Export
 
 Le bouton **Export** enregistre la liste au format Excel (`.xlsx`), CSV (séparateur point-virgule, s'ouvre correctement dans Excel en version polonaise) ou PDF.

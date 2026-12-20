@@ -19,13 +19,13 @@ const PROFILE_ACTIONS = ['view', 'create', 'edit', 'delete', 'secrets', 'power']
 const PROFILE_FLAGS = ['manage_inventory' => 'can_manage_inventory', 'manage_users' => 'can_manage_users', 'translate' => 'can_translate'];
 
 /** Strony tylko dla administratora - profil nie może ich włączyć. */
-const PROFILE_ADMIN_MENUS = ['settings', 'messaging', 'profiles', 'backup', 'api'];
+const PROFILE_ADMIN_MENUS = ['settings', 'messaging', 'profiles', 'backup', 'api', 'siem'];
 
 /** Pozycje ukryte, dopóki profil ich wyraźnie nie włączy (dane innych osób, adresaci powiadomień). */
-const PROFILE_OPT_IN_MENUS = ['logs', 'notifications', 'schedules'];
+const PROFILE_OPT_IN_MENUS = ['logs', 'notifications', 'schedules', 'incidents'];
 
 /** Pozycje, które poza zaznaczeniem w menu wymagają uprawnienia globalnego. */
-const PROFILE_FLAG_MENUS = ['users' => 'manage_users', 'translations' => 'translate'];
+const PROFILE_FLAG_MENUS = ['agent_add' => 'manage_inventory', 'users' => 'manage_users', 'translations' => 'translate'];
 
 function migrate_profiles(PDO $pdo): void
 {
@@ -169,7 +169,7 @@ function menu_allowed(string $key): bool
     if (in_array($key, $profile['hidden'], true)) {
         return false;
     }
-    if (user_is_restricted() && in_array($key, ['topology', 'maps', 'paths', 'access_matrix', 'agent_hosts', 'discovery', 'hostmerge'], true)) {
+    if (user_is_restricted() && in_array($key, ['topology', 'maps', 'paths', 'access_matrix', 'agent_hosts', 'agent_add', 'discovery', 'hostmerge'], true)) {
         return false;
     }
     return !entity_definition($key) || user_type_visible($key);
@@ -181,13 +181,16 @@ function menu_key_for_page(string $page, array $get): ?string
     if ($page === 'entity') {
         return empty($get['id']) ? (string) ($get['type'] ?? '') : null;     // karta elementu zależy od praw do elementu, nie od menu
     }
+    if ($page === 'agents' && isset($get['add'])) {
+        return 'agent_add';
+    }
     return [
         'dashboard' => 'dashboard', 'noc' => 'noc', 'gantt' => 'gantt', 'paths' => 'paths', 'components' => 'server_components',
         'discovery' => 'discovery', 'hostmerge' => 'hostmerge', 'rce' => 'rce', 'rce_variables' => 'rce_variables', 'software' => 'software',
         'topology' => 'topology', 'maps' => 'maps', 'access' => 'access_matrix', 'alerts' => 'alerts', 'agents' => 'agent_hosts', 'relay' => 'agent_relay',
         'relay_hosts' => 'agent_relay', 'apidocs' => 'apidocs', 'power' => 'power', 'users' => 'users', 'translations' => 'translations', 'settings' => 'settings',
         'messaging' => 'messaging', 'profiles' => 'profiles', 'notifications' => 'notifications', 'schedules' => 'schedules', 'backup' => 'backup',
-        'logs' => 'logs', 'api' => 'api',
+        'logs' => 'logs', 'api' => 'api', 'incidents' => 'incidents', 'siem' => 'siem', 'netsec' => 'netsec',
     ][$page] ?? null;
 }
 

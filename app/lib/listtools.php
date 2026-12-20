@@ -233,6 +233,9 @@ function bulk_operations(string $type, array $def): array
     if (bulk_fields($def)) {
         $ops['field_set'] = t('Ustaw wartość pola');
     }
+    if ($type === 'virtual_machines') {
+        $ops['vm_merge'] = t('Połącz – to ten sam host');     // bulk.php kieruje na stronę porównania
+    }
     return $ops;
 }
 

@@ -185,7 +185,13 @@ function relay_api_route(string $method, array $segments, array $query, array &$
     $sender = relay_clean_id((string) ($_SERVER['HTTP_X_SYSMON_AGENT'] ?? ''));
     relay_verify($sender, api_request_token());
     ini_set('memory_limit', '512M');     // paczka ma do 4 MB JSON-a, a tablice w PHP zajmują kilkanaście razy tyle
-    $out = relay_store_packet($sender, api_json_body());
+    $body = api_json_body();
+    if (array_key_exists('syslog', $body)) {
+        $count = relay_syslog_forward($sender, is_array($body['syslog']) ? $body['syslog'] : [], (int) ($body['sent_at'] ?? 0));
+        $ctx['summary'] = 'logi od agenta „' . $sender . '”: ' . $count;
+        return [200, ['status' => 'ok', 'accepted' => $count]];
+    }
+    $out = relay_store_packet($sender, $body);
     $ctx['summary'] = 'relay od agenta „' . $sender . '”: przyjęto ' . $out['accepted'] . ' rekordów';
     return [200, $out];
 }

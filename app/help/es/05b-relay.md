@@ -4,6 +4,7 @@
 
 Un agente relay es un contenedor Docker que se instala en una red que el portal no ve. Mantiene un **túnel SSH permanente** con el portal y:
 
+- recibe **registros** (syslog) de los dispositivos de su red y los entrega al portal,
 - **escanea** su propia red y sus dispositivos, y envía los resultados al portal por la API a través de este túnel,
 - es un **salto**: la consola SSH/Telnet del portal va por el túnel hasta el agente y, desde él, al dispositivo.
 
@@ -70,6 +71,17 @@ si pertenecen a distintos elementos del inventario, se mantienen separadas.
 
 El escaneo profundo lo hace el portal, así que no funciona para los hosts de la red de un agente. La lista de redes y VLAN es común: la clase `192.168.1.0/24` usada
 en dos lugares es allí una sola entrada.
+
+## Registros de los dispositivos
+
+El agente recibe syslog en el puerto 514 (UDP y TCP) y lo pasa por el túnel al portal, que lo envía a rsyslog. El puerto se elige al descargar el paquete; 0 desactiva la recepción. Para cambiarlo después: `SYSMON_SYSLOG_PORT` en el `.env` del agente y, en Docker Desktop, también en `docker-compose.desktop.yml`.
+
+Los comandos listos están en la pestaña **Seguridad** del dispositivo. En Linux el agente comunica su dirección al portal. En Docker Desktop no conoce la dirección del ordenador; indíquela en `Ajustes → SIEM`.
+
+- El puerto 514 puede estar ocupado por el rsyslog de ese ordenador. El agente lo indica en la tabla (columna **Registros**) y lo reintenta cada minuto.
+- El puerto debe estar abierto en el cortafuegos del ordenador del agente, pero solo para la red de los dispositivos. Quien pueda enviar a él puede introducir registros falsos.
+- Sin túnel, los registros esperan en el disco del agente: hasta 500 000 entradas; después se borran las más antiguas.
+- Un agente de un paquete anterior a la versión 2.1 recibe registros en Linux tras la simple actualización de los scripts. En Docker Desktop hay que descargar un paquete nuevo.
 
 ## Si se corta el túnel
 

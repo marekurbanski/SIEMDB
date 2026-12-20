@@ -5,9 +5,12 @@
 
 `Mapas → Mapa por capas` dibuja todo el inventario en capas que se activan y desactivan: ubicaciones, servidores, VM, dispositivos de red, redes, VLAN, cables, proyectos, rutas y, en la capa «Hosts descubiertos», los hosts aún sin describir. Active solo las capas que necesite en cada momento.
 
+El campo **Columnas** divide el mapa en centros de datos o zonas de red, y el campo **Zona de red** deja una sola zona. Los dispositivos que conectan zonas tienen su propia columna.
+
 ## Diagramas clásicos
 
 `Mapas → Diagramas clásicos` muestra diagramas de ubicaciones, redes e infraestructura con líneas de conexión.
+El campo **Agrupación** dibuja los marcos por centro de datos o por zona de red.
 
 | Acción | Efecto |
 |---|---|

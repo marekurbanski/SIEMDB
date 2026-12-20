@@ -92,7 +92,38 @@ tunnel_ports() {
     chmod 700 tunnel tunnel/keys 2>/dev/null || true
 }
 
+# Baza na innym serwerze (./install-sql.sh)?
+db_remote() { [ -n "$(env_get SYSMON_DB_HOST)" ]; }
+
+# db_client PROGRAM [parametry] - mysql albo mysqldump z kontenera bazy; przy bazie na innym serwerze z jednorazowego kontenera.
+# Hasło idzie przez środowisko, nie przez argumenty widoczne na liście procesów.
+db_client() {
+    tool=$1; shift
+    if db_remote; then
+        MYSQL_PWD=$(env_get DB_PASS); export MYSQL_PWD
+        docker run --rm -i -e MYSQL_PWD mysql:8.0 "$tool" -h "$(env_get SYSMON_DB_HOST)" -P "$(env_get SYSMON_DB_HOST_PORT)" -u "$(env_get DB_USER)" "$@"
+    else
+        MYSQL_PWD=$(env_get DB_ROOT_PASS); export MYSQL_PWD
+        docker exec -i -e MYSQL_PWD "$(prefix)_db" "$tool" -uroot "$@"
+    fi
+    db_code=$?
+    unset MYSQL_PWD
+    return $db_code
+}
+
 wait_for_db() {
+    if db_remote; then
+        i=0
+        until db_error=$(echo 'SELECT 1' | db_client mysql 2>&1 >/dev/null); do
+            case "$db_error" in *"Access denied"*|*"is not allowed to connect"*)
+                echo "Baza odrzuciła logowanie: złe hasło albo install-sql.sh ma wpisany inny adres portalu." >&2; return 1 ;;
+            esac
+            i=$((i + 1))
+            [ "$i" -le 20 ] || { echo "Brak połączenia z bazą $(env_get SYSMON_DB_HOST):$(env_get SYSMON_DB_HOST_PORT): $db_error" >&2; return 1; }
+            sleep 3
+        done
+        return 0
+    fi
     i=0
     until [ "$(docker inspect -f '{{.State.Health.Status}}' "$(prefix)_db" 2>/dev/null)" = "healthy" ]; do
         i=$((i + 1))
@@ -101,25 +132,30 @@ wait_for_db() {
     done
 }
 
-# Zrzut bazy do pliku .sql.gz; sprawdza, czy jest kompletny. Hasło idzie przez środowisko, nie przez argumenty.
-db_dump() {
-    MYSQL_PWD=$(env_get DB_ROOT_PASS); export MYSQL_PWD
+# Zrzut bazy do pliku SQL; sprawdza, czy jest kompletny.
+db_dump_sql() {
     name=$(env_get DB_NAME)
-    umask_old=$(umask); umask 077
-    docker exec -e MYSQL_PWD "$(prefix)_db" mysqldump -uroot --single-transaction --routines --triggers --databases "${name:-sysmon}" > "$1.tmp" || { rm -f "$1.tmp"; umask "$umask_old"; unset MYSQL_PWD; return 1; }
-    unset MYSQL_PWD
-    if ! tail -n 1 "$1.tmp" | grep -q '^-- Dump completed'; then
-        rm -f "$1.tmp"; umask "$umask_old"
-        return 1
-    fi
-    gzip -c "$1.tmp" > "$1" && rm -f "$1.tmp"
-    umask "$umask_old"
+    db_client mysqldump --single-transaction --no-tablespaces --set-gtid-purged=OFF --routines --triggers --databases "${name:-sysmon}" > "$1" || return 1
+    tail -n 1 "$1" | grep -q '^-- Dump completed'
 }
 
-db_restore() {
-    MYSQL_PWD=$(env_get DB_ROOT_PASS); export MYSQL_PWD
-    gzip -dc "$1" | docker exec -i -e MYSQL_PWD "$(prefix)_db" mysql -uroot
-    code=$?
-    unset MYSQL_PWD
+# To samo do pliku .sql.gz.
+db_dump() {
+    umask_old=$(umask); umask 077
+    if db_dump_sql "$1.tmp" && gzip -c "$1.tmp" > "$1"; then code=0; else code=1; fi
+    rm -f "$1.tmp"; umask "$umask_old"
     return $code
+}
+
+db_restore() { gzip -dc "$1" | db_client mysql; }
+
+# Adres tego hosta w sieci lokalnej.
+host_address() {
+    a=""
+    if command -v ip >/dev/null 2>&1; then
+        a=$(ip -4 route get 192.0.2.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -n 1)
+    elif command -v route >/dev/null 2>&1 && command -v ipconfig >/dev/null 2>&1; then
+        a=$(ipconfig getifaddr "$(route -n get default 2>/dev/null | awk '/interface:/ {print $2}')" 2>/dev/null || true)
+    fi
+    echo "${a:-127.0.0.1}"
 }

@@ -595,6 +595,7 @@ ob_start();
                         t('Firma') => render_discovery_company_cell($selected, $selAssigned),
                         t('Projekty') => render_discovery_assign_cell($selAssigned),
                         t('Tagi') => render_discovery_tags_cell($selAssigned),
+                        t('Strefy sieciowe') => implode('<br>', array_map(fn ($zone, $why) => zone_badge((int) $zone) . e(implode('; ', array_map('zone_reason', $why))), array_keys($selZones = zones_of('discovered_hosts', (int) $selected['id'])), $selZones)) ?: '<span class="text-muted">' . te('brak') . '</span>',
                         t('Pierwszy raz') => e((string) $selected['first_seen_at']) . ($selected['first_source'] ? ' <span class="text-muted">' . te('przez') . ' ' . e(td($selected['first_source'])) . '</span>' : ''),
                         t('Ostatnio') => e((string) $selected['last_seen_at']),
                         t('Porty sprawdzone') => e((string) ($selected['ports_probed_at'] ?: t('jeszcze nie'))),
@@ -820,7 +821,7 @@ ob_start();
     </div>
     <div class="card-body table-responsive p-0">
         <table class="table table-sm table-hover mb-0 sysmon-data-table" data-page-size="50" data-view="discovery" data-title="<?= te('Wykryte hosty') ?>"<?= $canManage ? ' data-bulk="#bulk-modal"' : '' ?> <?= $canManage ? ' data-rce="discovered_hosts"' : '' ?>>
-            <thead><tr><th><?= te('Adres IP') ?></th><th><?= te('Nazwa hosta') ?></th><th data-col="company"><?= te('Firma') ?></th><th data-col="assign"><?= te('Projekty') ?></th><th data-col="tags"><?= te('Tagi') ?></th><th><?= te('Opis') ?></th><th><?= te('Rodzaj / system') ?></th><th><?= te('Producent') ?></th><th><?= te('Pewność') ?></th><th><?= te('Ping') ?></th><th><?= te('Otwarte porty') ?></th><th>MAC</th><th><?= te('Element') ?></th><th data-col="cve">CVE</th><th data-col="deep" title="<?= te('Skan głęboki: dokładne rozpoznanie usług i systemu, powtarzane dla hostów z „Tak”') ?>"><?= te('Skan głęboki') ?></th><th><?= te('Ostatnio') ?></th><th class="text-right"><?= te('Akcje') ?></th></tr></thead>
+            <thead><tr><th><?= te('Adres IP') ?></th><th><?= te('Nazwa hosta') ?></th><th data-col="company"><?= te('Firma') ?></th><th data-col="assign"><?= te('Projekty') ?></th><th data-col="tags"><?= te('Tagi') ?></th><th><?= te('Strefy sieciowe') ?></th><th><?= te('Opis') ?></th><th><?= te('Rodzaj / system') ?></th><th><?= te('Producent') ?></th><th><?= te('Pewność') ?></th><th><?= te('Ping') ?></th><th><?= te('Otwarte porty') ?></th><th>MAC</th><th><?= te('Element') ?></th><th data-col="cve">CVE</th><th data-col="deep" title="<?= te('Skan głęboki: dokładne rozpoznanie usług i systemu, powtarzane dla hostów z „Tak”') ?>"><?= te('Skan głęboki') ?></th><th><?= te('Ostatnio') ?></th><th class="text-right"><?= te('Akcje') ?></th></tr></thead>
             <tbody>
             <?php availability_preload('discovered_hosts', array_column($hosts, 'id')); ?>
             <?php foreach ($hosts as $host): ?>
@@ -837,6 +838,7 @@ ob_start();
                     <td class="text-wrap"><?= render_discovery_company_cell($host, $assigned) ?></td>
                     <td class="text-wrap"><?= render_discovery_assign_cell($assigned) ?></td>
                     <td class="text-wrap"><?= render_discovery_tags_cell($assigned) ?></td>
+                    <td class="text-wrap"><?= zones_badges('discovered_hosts', (int) $host['id']) ?></td>
                     <td class="text-wrap small"><?= e((string) $host['description']) ?></td>
                     <td<?= $guessAttr ?>><?= e(trim(($kinds[(string) $host['device_kind']] ?? '') . ($host['os_guess'] ? ' · ' . td($host['os_guess']) : ''), ' ·')) ?></td>
                     <td><?= trim((string) ($host['device_vendor'] ?? '')) !== '' ? e((string) $host['device_vendor']) : '<span class="text-muted">–</span>' ?><?= trim((string) ($host['device_model'] ?? '')) !== '' ? '<br><span class="small text-muted">' . e(td((string) $host['device_model'])) . '</span>' : '' ?></td>
@@ -898,7 +900,7 @@ ob_start();
                     </td>
                 </tr>
             <?php endforeach; ?>
-            <?php if (!$hosts): ?><tr><td colspan="16" class="text-muted"><?= te('Brak hostów w tym widoku. Lista wypełnia się po skanie urządzenia z włączonym skanowaniem otoczenia.') ?></td></tr><?php endif; ?>
+            <?php if (!$hosts): ?><tr><td colspan="17" class="text-muted"><?= te('Brak hostów w tym widoku. Lista wypełnia się po skanie urządzenia z włączonym skanowaniem otoczenia.') ?></td></tr><?php endif; ?>
             </tbody>
         </table>
     </div>

@@ -1,4 +1,4 @@
-# Baza danych SIEMDB - osobny zestaw kontenerów. Aktualizacja i przebudowa portalu go nie dotykają.
+# Baza danych SIEMDB - osobny zestaw kontenerów, razem z portalem (./install.sh) albo na innym serwerze (./install-sql.sh). Aktualizacja i przebudowa portalu go nie dotykają.
 # Wolumen jest zewnętrzny (tworzy go ./install.sh), więc nawet "docker compose down -v" nie skasuje danych.
 name: ${SYSMON_PREFIX:-sysmon}-db
 
@@ -9,7 +9,7 @@ services:
     restart: unless-stopped
     # Skany to tysiące drobnych zapisów. Dziennik trafia na dysk co sekundę, a nie po każdym zapisie: kilka razy szybciej,
     # a przy nagłym zaniku zasilania przepada najwyżej ostatnia sekunda. Dziennik binarny służy replikacji - tu jej nie ma.
-    command: ["--innodb-flush-log-at-trx-commit=2", "--skip-log-bin"]
+    command: ["--innodb-flush-log-at-trx-commit=2", "--skip-log-bin", "--innodb-buffer-pool-size=${SYSMON_DB_MEMORY:-128m}"]
     environment:
       MYSQL_DATABASE: "${DB_NAME:-sysmon}"
       MYSQL_USER: "${DB_USER:-sysmon}"

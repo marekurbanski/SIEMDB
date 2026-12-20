@@ -5,6 +5,8 @@
 
 ## Añadir un dispositivo
 
+El formulario se abre desde el menú `Ajustes → Agentes → Añadir dispositivo` o con el botón situado sobre la lista; guardar y **Cancelar** devuelven a la lista. Al final de la edición de un host Linux están también las herramientas de seguridad ([SIEM](help:siem)). Debajo de la lista de dispositivos está la tabla **Informes de los hosts**: resultados de escaneos y agentes, no ajustes.
+
 Formulario «Añadir dispositivo para escanear»:
 
 1. Elija el **dispositivo** y la **conexión**; el puerto se rellena solo.

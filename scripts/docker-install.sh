@@ -1,10 +1,12 @@
-# Instalacja i uruchomienie Dockera (dołączane przez install.sh, POSIX sh).
+# Instalacja i uruchomienie Dockera (dołączane przez install.sh, install-sql.sh i instalatory z siem/, POSIX sh).
+# SYSMON_INSTALLER: skrypt uruchamiany ponownie po dodaniu użytkownika do grupy docker.
+SYSMON_INSTALLER=${SYSMON_INSTALLER:-./install.sh}
 # Wynik ensure_docker: działające "docker" i "docker compose" dla bieżącego użytkownika albo czytelny błąd.
 
 as_root() {
     if [ "$(id -u)" = 0 ]; then "$@"
     elif command -v sudo >/dev/null 2>&1; then sudo "$@"
-    else echo "Potrzebne są uprawnienia administratora, a nie ma polecenia sudo. Uruchom ./install.sh jako root." >&2; return 1
+    else echo "Potrzebne są uprawnienia administratora, a nie ma polecenia sudo. Uruchom skrypt jako root." >&2; return 1
     fi
 }
 
@@ -12,7 +14,7 @@ os_field() { [ -r /etc/os-release ] && sed -n "s/^$1=//p" /etc/os-release | tr -
 
 docker_manual() {
     echo "Nie udało się zainstalować Dockera automatycznie." >&2
-    echo "Zainstaluj go według https://docs.docker.com/engine/install/ i uruchom ./install.sh jeszcze raz." >&2
+    echo "Zainstaluj go według https://docs.docker.com/engine/install/ i uruchom ten skrypt jeszcze raz." >&2
     exit 1
 }
 
@@ -104,17 +106,17 @@ ensure_docker_linux() {
         getent group docker >/dev/null 2>&1 || as_root groupadd docker
         as_root usermod -aG docker "$user" || exit 1
         # Nowa grupa działa w bieżącej sesji dopiero przez sg; parametry przechodzą przez środowisko.
-        export SYSMON_IN_GROUP=1 INSTALL_PORT="$port" INSTALL_EMAIL="$admin_email" INSTALL_NETWORK="$network"
-        exec sg docker -c ./install.sh
+        export SYSMON_IN_GROUP=1 INSTALL_PORT="${port:-}" INSTALL_EMAIL="${admin_email:-}" INSTALL_NETWORK="${network:-}"
+        exec sg docker -c "$SYSMON_INSTALLER"
     fi
-    echo "Użytkownik $user nie ma dostępu do Dockera. Uruchom: sudo ./install.sh" >&2
+    echo "Użytkownik $user nie ma dostępu do Dockera. Uruchom skrypt przez sudo." >&2
     exit 1
 }
 
 ensure_docker_mac() {
     if ! command -v docker >/dev/null 2>&1 && [ ! -d /Applications/Docker.app ]; then
         command -v brew >/dev/null 2>&1 || {
-            echo "Docker nie jest zainstalowany. Pobierz Docker Desktop: https://www.docker.com/products/docker-desktop/ i uruchom ./install.sh jeszcze raz." >&2
+            echo "Docker nie jest zainstalowany. Pobierz Docker Desktop: https://www.docker.com/products/docker-desktop/ i uruchom ten skrypt jeszcze raz." >&2
             exit 1
         }
         echo "Docker nie jest zainstalowany - instaluję Docker Desktop przez Homebrew..."
@@ -123,7 +125,7 @@ ensure_docker_mac() {
     if ! docker info >/dev/null 2>&1; then
         echo "Uruchamiam Docker Desktop. Za pierwszym razem zaakceptuj warunki w jego oknie - czekam do 5 minut..."
         open -a Docker || true
-        wait_docker 300 env || { echo "Docker Desktop jeszcze nie działa. Gdy wystartuje, uruchom ./install.sh ponownie." >&2; exit 1; }
+        wait_docker 300 env || { echo "Docker Desktop jeszcze nie działa. Gdy wystartuje, uruchom ten skrypt ponownie." >&2; exit 1; }
     fi
 }
 

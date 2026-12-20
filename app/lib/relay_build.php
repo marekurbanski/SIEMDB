@@ -49,11 +49,19 @@ function relay_prepare_agent(array $in, string $user): array
         $nets[] = $ip . '/' . (int) $bits;
     }
     $data = ['agent_id' => $agentId, 'mode' => $mode, 'allow_nets' => implode(',', $nets), 'secret' => bin2hex(random_bytes(32))];
+    $syslogPort = filter_var($in['syslog_port'] ?? 514, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0, 'max_range' => 65535]]);
+    if ($syslogPort === false) {
+        throw new InvalidArgumentException(t('Port logów: liczba 0-65535 (0 = agent nie odbiera logów).'));
+    }
+    $data['syslog_port'] = $syslogPort;
     $address = null;
     if ($mode === 'listen') {
         $port = filter_var($in['port'] ?? '', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 65535]]);
         if ($port === false) {
             throw new InvalidArgumentException('Port agenta: liczba 1-65535.');
+        }
+        if ($port === $syslogPort) {
+            throw new InvalidArgumentException(t('Port SSH agenta i port logów muszą być różne.'));
         }
         $data['port'] = $port;
         $host = trim((string) ($in['host'] ?? ''));
@@ -122,19 +130,24 @@ function relay_build_zip(array $agent): string
 
     $listen = $agent['mode'] === 'listen';
     $name = 'sysmon-relay-' . strtolower($agent['agent_id']);
+    $ports = $listen ? ["{$agent['port']}:{$agent['port']}"] : [];
+    if ($agent['syslog_port'] > 0) {
+        array_push($ports, "{$agent['syslog_port']}:{$agent['syslog_port']}/udp", "{$agent['syslog_port']}:{$agent['syslog_port']}/tcp");
+    }
     $compose = fn (string $network) => "name: " . preg_replace('/[^a-z0-9_-]/', '-', $name) . "\n\nservices:\n  relay:\n    build: .\n    image: sysmon-relay\n    container_name: {$name}\n    restart: unless-stopped\n"
         . $network . "    env_file: .env\n    volumes:\n      - ./config:/config:ro\n      - ./data:/data\n    logging:\n      options:\n        max-size: 10m\n        max-file: \"3\"\n";
-    $zip->addFromString('docker-compose.yml', "# Linux: agent w sieci hosta - widzi sieć lokalną razem z adresami MAC.\n" . $compose("    network_mode: host\n"));
+    $zip->addFromString('docker-compose.yml', "# Linux: agent w sieci hosta - widzi sieć lokalną razem z adresami MAC.\n" . $compose("    network_mode: host\n    environment:\n      SYSMON_NET: host\n"));
     $zip->addFromString('docker-compose.desktop.yml', "# Docker Desktop (Windows, macOS): bez sieci hosta, więc port trzeba wystawić.\n"
-        . $compose($listen ? "    ports:\n      - \"{$agent['port']}:{$agent['port']}\"\n" : ''));
+        . $compose("    environment:\n      SYSMON_NET: bridge\n" . ($ports ? "    ports:\n" . implode('', array_map(fn ($p) => "      - \"{$p}\"\n", $ports)) : '')));
 
     $env = ['SYSMON_AGENT_ID' => $agent['agent_id'], 'SYSMON_RELAY_SECRET' => $agent['secret'], 'SYSMON_MODE' => $agent['mode']];
     $env += $listen ? ['SYSMON_SSH_PORT' => $agent['port']] : ['SYSMON_PORTAL_HOST' => $agent['portal_host'], 'SYSMON_PORTAL_PORT' => $agent['portal_port'],
         'SYSMON_TUNNEL_PORT' => $agent['tunnel_port'], 'SYSMON_GATE_PORT' => $agent['gate_port']];
-    $env += ['SYSMON_ALLOW_NETS' => $agent['allow_nets'], 'SCAN_INTERVAL_SECONDS' => 900, 'SYSMON_SCAN_WORKERS' => 10, 'TZ' => date_default_timezone_get()];
+    $env += ['SYSMON_ALLOW_NETS' => $agent['allow_nets'], 'SCAN_INTERVAL_SECONDS' => 900, 'SYSMON_SCAN_WORKERS' => 10, 'SYSMON_SYSLOG_PORT' => $agent['syslog_port'], 'TZ' => date_default_timezone_get()];
     $text = "# Wygenerowane przez portal SIEMDB. Zawiera klucz agenta - nie udostępniaj tego pliku ani katalogu config.\n"
         . "# SYSMON_ALLOW_NETS: sieci, do których portal może przez tego agenta otwierać konsolę (puste = wszystkie, które agent widzi).\n"
-        . "# SYSMON_SCAN_WORKERS: ile urządzeń agent skanuje naraz.\n";
+        . "# SYSMON_SCAN_WORKERS: ile urządzeń agent skanuje naraz.\n"
+        . "# SYSMON_SYSLOG_PORT: port, na którym agent odbiera logi urządzeń (UDP i TCP); 0 = nie odbiera. W Docker Desktop zmień go też w docker-compose.desktop.yml.\n";
     foreach ($env as $key => $value) {
         $text .= $key . '=' . $value . "\n";
     }

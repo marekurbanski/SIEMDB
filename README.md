@@ -59,6 +59,32 @@ Bez pytań, np. w skrypcie:
 ./install.sh --port 9090 --network host --admin-email ktos@firma.pl
 ```
 
+### Baza na osobnym serwerze
+
+Domyślnie baza stoi w kontenerze obok portalu. Żeby miała własny serwer, najpierw postaw ją na nim:
+
+```bash
+git clone https://github.com/marekurbanski/SIEMDB.git siemdb
+cd siemdb
+./install-sql.sh
+```
+
+Skrypt pyta o adres, port, pamięć i adres serwera portalu (tylko z niego da się zalogować), a na końcu pokazuje hasło. Potem na serwerze portalu uruchom `./install.sh` i podaj adres, port i hasło bazy. Bez pytań: `DB_PASSWORD=… ./install.sh --db-host 192.168.1.11 --db-port 3306`.
+
+Kopie (`./run.sh export`, `import`) i aktualizacje działają wtedy tak samo, z serwera portalu. Połączenie z bazą nie jest szyfrowane, więc trzymaj oba serwery w sieci wewnętrznej.
+
+### SIEM: OpenSearch, Logstash i rsyslog
+
+Trzy osobne instalatory w katalogu `siem/`, na jednym serwerze albo na kilku. Każdy sam instaluje Dockera i pyta o adresy pozostałych. Kolejność:
+
+1. `siem/install-opensearch.sh` – magazyn logów i detekcja. Pokazuje hasła i odcisk certyfikatu.
+2. `siem/install-logstash.sh` – na innym serwerze potrzebuje pliku `ca.crt` skopiowanego z serwera OpenSearch i tego odcisku.
+3. `siem/install-rsyslog.sh` – przyjmuje logi z urządzeń, hostów i portalu.
+
+Potem w portalu: `Ustawienia → Ogólne` (adres rsysloga) i `Ustawienia → SIEM` (OpenSearch).
+
+Przykładowy podział: baza (2 procesory, 4 GB), portal (4, 4 GB), OpenSearch (4, 8–16 GB i duży dysk), Logstash z rsyslogiem (2, 4 GB).
+
 Bez `--admin-email` login to `admin@example.com`. Skrypt można uruchamiać ponownie – haseł, danych i kont nie zmienia.
 
 Portal działa po zwykłym HTTP i jest widoczny w sieci lokalnej. Do internetu wystawiaj go tylko za serwerem pośredniczącym (reverse proxy) z HTTPS.
@@ -96,7 +122,7 @@ Powstają dwa niezależne zestawy:
 
 | Zestaw | Plik | Kontenery |
 |---|---|---|
-| baza | `docker-compose.db.yml` | `sysmon_db` (port 3307 tylko na tym hoście; zmiana: `SYSMON_DB_PORT` w `.env`) |
+| baza | `docker-compose.db.yml` | `sysmon_db` (port 3307 tylko na tym hoście; zmiana: `SYSMON_DB_PORT` w `.env`); może stać na innym serwerze (`install-sql.sh`) |
 | portal | `docker-compose.yml` | `sysmon_app`, `sysmon_scheduler` (skany), `sysmon_term` (konsola), `sysmon_tunnel` (tunel SSH do agentów relay, port 2222; zmiana: `SYSMON_TUNNEL_PORT` w `.env`), `sysmon_updater` (aktualizacje) |
 
 Instalacja sprzed tego podziału: `./run.sh` sam robi kopię bazy i przenosi ją do osobnego zestawu; dane zostają w tym samym wolumenie.

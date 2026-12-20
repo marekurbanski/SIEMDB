@@ -1,0 +1,14 @@
+---
+_meta:
+  type: "rolesmapping"
+  config_version: 2
+
+all_access:
+  reserved: false
+  backend_roles: ["admin"]
+siemdb_writer:
+  reserved: false
+  users: ["siemdb_logstash"]
+siemdb_portal:
+  reserved: false
+  users: ["siemdb_portal"]

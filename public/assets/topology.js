@@ -27,10 +27,12 @@
         (adjacency[e.to] = adjacency[e.to] || []).push(e);
     });
 
-    var state = { layers: {}, company: '', dc: '', project: '', path: '', selected: null, hovered: null };
+    var state = { layers: {}, company: '', dc: '', project: '', zone: '', group: 'dc', path: '', selected: null, hovered: null };
     var bands = { cols: [], rows: [], left: 0, top: 0, width: 0, height: 0 };
     var visibleNodes = {};
     var visibleEdges = {};
+
+    var ZONE_COLORS = { secondary: '#6c757d', primary: '#007bff', info: '#17a2b8', success: '#28a745', warning: '#ffc107', danger: '#dc3545', dark: '#343a40' };
 
     var EDGE_STYLE = {
         contains: { color: '#c3c2b7', width: 1 },
@@ -52,15 +54,19 @@
 
     /* ---------- Widoczność: warstwy + filtry ---------- */
 
+    function columnOf(n) { return state.group === 'zone' ? n.zone : (n.dc || 0); }
+
     function passesDirect(n) {
         if (state.company && String(n.company) !== state.company) { return false; }
         if (state.dc && String(n.dc) !== state.dc) { return false; }
         if (state.project && n.projects.indexOf(parseInt(state.project, 10)) === -1) { return false; }
+        if (state.zone && n.zones.indexOf(parseInt(state.zone, 10)) === -1) { return false; }
         return true;
     }
 
     // Elementy wspólne (bez firmy / serwerowni, np. VLAN w kilku lokalizacjach) zostają, gdy łączą się z pasującym.
     function passesByNeighbour(n, base) {
+        if (state.zone && n.zones.length) { return false; }
         if (state.project) {
             // w filtrze projektu pokazujemy też bezpośrednie otoczenie elementów projektu
         } else {
@@ -76,7 +82,7 @@
     }
 
     function computeVisibility() {
-        var filtering = state.company || state.dc || state.project;
+        var filtering = state.company || state.dc || state.project || state.zone;
         var base = {};
         var allowed = {};
         data.nodes.forEach(function (n) {
@@ -112,20 +118,20 @@
         var colsUsed = {};
         data.nodes.forEach(function (n) {
             if (!visibleNodes[n.id]) { return; }
-            var col = n.dc || 0;
+            var col = columnOf(n);
             var key = col + '|' + n.row;
             (cells[key] = cells[key] || []).push(n);
             rowsUsed[n.row] = true;
             colsUsed[col] = true;
         });
         var rowList = Object.keys(rowsUsed).map(Number).sort(function (a, b) { return a - b; });
-        var colList = data.columns.filter(function (c) { return colsUsed[c.id]; });
+        var colList = (state.group === 'zone' ? data.zoneColumns : data.columns).filter(function (c) { return colsUsed[c.id]; });
 
         var perLine = {};
         colList.forEach(function (c) {
             var max = 1;
             rowList.forEach(function (r) { max = Math.max(max, (cells[c.id + '|' + r] || []).length); });
-            perLine[c.id] = Math.min(max, c.id === 0 ? 4 : 3);
+            perLine[c.id] = Math.min(max, c.id <= 0 ? 4 : 3);
         });
         var rowLines = {};
         rowList.forEach(function (r) {
@@ -142,7 +148,7 @@
         var x = 0;
         colList.forEach(function (c, index) {
             var width = perLine[c.id] * CELL_W + COL_PAD;
-            bands.cols.push({ x: x, w: width, label: c.label, sub: c.sub, alt: index % 2 === 1 });
+            bands.cols.push({ x: x, w: width, label: c.label, sub: c.sub, color: ZONE_COLORS[c.color], alt: index % 2 === 1 });
             var y = 0;
             rowList.forEach(function (r) {
                 var height = rowLines[r] * CELL_H + ROW_PAD;
@@ -175,6 +181,10 @@
         bands.cols.forEach(function (c) {
             ctx.fillStyle = c.alt ? '#f4f5f3' : '#fcfcfb';
             ctx.fillRect(c.x, -HEADER_H, c.w, bands.height + HEADER_H);
+            if (c.color) {
+                ctx.fillStyle = c.color;
+                ctx.fillRect(c.x + 6, -HEADER_H, c.w - 12, 5);
+            }
             ctx.fillStyle = INK;
             ctx.font = '600 15px "Source Sans Pro", Arial, sans-serif';
             ctx.textAlign = 'center';
@@ -415,8 +425,8 @@
         computeVisibility();
         if (!visibleNodes[id]) {
             // element poza bieżącym filtrem - czyścimy filtry, żeby go pokazać
-            state.company = state.dc = state.project = '';
-            ['topo-company', 'topo-dc', 'topo-project'].forEach(function (sid) { var s = document.getElementById(sid); if (s) { s.value = ''; } });
+            state.company = state.dc = state.project = state.zone = '';
+            ['topo-company', 'topo-dc', 'topo-project', 'topo-zone'].forEach(function (sid) { var s = document.getElementById(sid); if (s) { s.value = ''; } });
             relayout = true;
         }
         state.selected = id;
@@ -473,6 +483,16 @@
     bindSelect('topo-company', 'company');
     bindSelect('topo-dc', 'dc');
     bindSelect('topo-project', 'project');
+    bindSelect('topo-zone', 'zone');
+
+    // Firmy i szafy nie mają stref, więc w układzie według stref ta warstwa startuje wyłączona.
+    function setGroup(group) {
+        state.group = group;
+        setLayer('locations', group !== 'zone');
+    }
+    var groupSelect = document.getElementById('topo-group');
+    groupSelect.addEventListener('change', function () { setGroup(groupSelect.value); refresh(true, true); });
+    if (groupSelect.value === 'zone') { setGroup('zone'); }
 
     var pathSelect = document.getElementById('topo-path');
     if (pathSelect) {

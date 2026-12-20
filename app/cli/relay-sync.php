@@ -4,6 +4,9 @@ if (PHP_SAPI !== 'cli') {
     http_response_code(403);
     exit("CLI only\n");
 }
+// Wykrycia SIEM jadą na tym samym, minutowym budziku (osobny proces z własną blokadą; kończy się od razu, gdy SIEM nie jest ustawiony).
+exec('php ' . escapeshellarg(__DIR__ . '/siem-sync.php') . ' >> /proc/1/fd/1 2>&1 &');
+
 require __DIR__ . '/../bootstrap.php';
 
 // Wysyłka do wielu agentów może potrwać dłużej niż minutę - wtedy następny przebieg odpuszcza.

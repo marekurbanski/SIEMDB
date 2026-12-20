@@ -14,6 +14,9 @@ if (!sysmon_csrf_ok($_POST['csrf'] ?? null)) {
 }
 
 $ids = array_filter(array_map('intval', explode(',', (string) ($_POST['ids'] ?? ''))));
+if ($type === 'virtual_machines' && ($_POST['op'] ?? '') === 'vm_merge') {
+    redirect('index.php?page=vm_merge&ids=' . implode(',', array_slice($ids, 0, 11)));
+}
 $result = bulk_apply($type, $ids, (string) ($_POST['op'] ?? ''), $_POST);
 
 if ($result['error'] !== null) {
