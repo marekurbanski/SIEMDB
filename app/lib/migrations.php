@@ -277,6 +277,7 @@ function run_migration_steps(PDO $pdo): void
     migrate_profiles($pdo);
     migrate_passwords($pdo);
     migrate_messaging($pdo);
+    migrate_remember($pdo);
     migrate_notifications($pdo);
     migrate_monitors($pdo);
     migrate_device_components($pdo);

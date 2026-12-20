@@ -92,6 +92,17 @@ tunnel_ports() {
     chmod 700 tunnel tunnel/keys 2>/dev/null || true
 }
 
+# Port HTTPS: pierwszy wolny od 8443. Raz wybranego nie zmienia.
+https_port() {
+    [ -z "$(env_get SYSMON_HTTPS_PORT)" ] || return 0
+    # Po aktualizacji portal już słucha na porcie domyślnym - zostaje przy nim.
+    t=$(docker exec "$(prefix)_app" printenv SYSMON_HTTPS_PORT 2>/dev/null || true)
+    [ -z "$t" ] || { env_set SYSMON_HTTPS_PORT "$t"; return 0; }
+    t=8443
+    while port_taken "$t" || [ "$t" = "$(env_get SYSMON_HTTP_PORT)" ]; do t=$((t + 1)); done
+    env_set SYSMON_HTTPS_PORT "$t"
+}
+
 # Baza na innym serwerze (./install-sql.sh)?
 db_remote() { [ -n "$(env_get SYSMON_DB_HOST)" ]; }
 

@@ -1,5 +1,5 @@
 # Actions d'alimentation et journal
-<!-- grupa: Administration | opis: Redémarrer, arrêter et allumer depuis le portail – avec confirmation, journal et mode simulation. -->
+<!-- grupa: Administration | opis: Redémarrer, arrêter et allumer depuis le portail – avec confirmation et journal. -->
 
 ## Boutons dans l'en-tête de la fiche
 
@@ -8,13 +8,9 @@ Les fiches des serveurs, hyperviseurs, VM et équipements réseau comportent dan
 - Chaque action exige une **confirmation par la saisie du nom** de l'élément.
 - L'action passe par l'accès de scan ou l'accès d'administration enregistré (SSH / API) de cet élément.
 
-## Mode simulation
+## Exécution
 
-Par défaut, les actions fonctionnent en **mode simulation** : le portail montre ce qu'il exécuterait et ajoute une entrée au journal, mais **n'envoie rien aux équipements**. L'en-tête de la fiche le signale par le badge « simulation ».
-
-L'exécution réelle est activée par l'administrateur du serveur avec l'entrée `SYSMON_POWER_ENABLED=1` dans le fichier `.env` et la commande `./run.sh`.
-
-> Avant d'activer l'exécution réelle, vérifiez quelques simulations dans le journal – vous y verrez exactement quelle commande serait envoyée à l'équipement.
+L'action s'exécute dès la confirmation. L'ancien mode simulation a été supprimé : qui a le droit redémarre et arrête réellement. Les anciennes simulations restent dans le journal comme « simulation ».
 
 ## Journal des actions
 

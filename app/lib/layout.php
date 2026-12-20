@@ -71,6 +71,7 @@ function menu_items_all(): array
                 ['messaging', 'E-mail i SMS', 'fas fa-envelope', 'index.php?page=messaging'],
             ]],
             ['siem', 'SIEM', 'fas fa-shield-alt', 'index.php?page=siem'],
+            ['https', 'HTTPS i domena', 'fas fa-lock', 'index.php?page=https'],
             [null, 'Agenty', 'fas fa-satellite-dish', [
                 ['agent_hosts', 'Agenty skanujące', 'fas fa-satellite-dish', 'index.php?page=agents'],
                 ['agent_add', 'Dodaj urządzenie', 'fas fa-plus-circle', 'index.php?page=agents&add=1'],

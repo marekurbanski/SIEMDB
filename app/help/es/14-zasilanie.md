@@ -1,5 +1,5 @@
 # Acciones de energía y registro
-<!-- grupa: Administración | opis: Reiniciar, apagar y encender desde el panel, con confirmación, registro y modo de simulación. -->
+<!-- grupa: Administración | opis: Reiniciar, apagar y encender desde el panel, con confirmación y registro. -->
 
 ## Botones en el encabezado de la ficha
 
@@ -8,13 +8,9 @@ Las fichas de servidores, hipervisores, VM y dispositivos de red tienen en el en
 - Cada acción requiere **confirmación escribiendo el nombre** del elemento.
 - La acción se ejecuta mediante el acceso de escaneo guardado o el acceso de administración (SSH / API) de ese elemento.
 
-## Modo de simulación
+## Ejecución
 
-De forma predeterminada las acciones funcionan en **modo de simulación**: el panel muestra lo que ejecutaría y añade una entrada al registro, pero **no envía nada a los dispositivos**. El encabezado de la ficha lo indica con el distintivo «simulación».
-
-La ejecución real la activa el administrador del servidor con la línea `SYSMON_POWER_ENABLED=1` en el archivo `.env` y el comando `./run.sh`.
-
-> Antes de activar la ejecución real, revise algunas simulaciones en el registro: verá exactamente qué comando llegaría al dispositivo.
+La acción se ejecuta justo después de la confirmación. El antiguo modo de simulación se ha eliminado: quien tiene el permiso reinicia y apaga de verdad. Las simulaciones anteriores quedan en el registro como «simulación».
 
 ## Registro de acciones
 

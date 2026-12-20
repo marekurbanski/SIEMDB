@@ -10,6 +10,10 @@ After the password the portal asks for a 6-digit code. The method is set on the 
 
 SMS works once an administrator has configured [SMSAPI](help:alarmy).
 
+## Remember me for 48h
+
+When you tick this box on the login page, this browser does not ask for the password or the code for 48 hours after logging in, even after it is closed. The period does not extend itself. Logging out, changing the password or the login method, or disabling the account ends it earlier. Do not tick it on someone else's computer.
+
 ## My account
 
 Click your name in the top bar. There you can:

@@ -57,6 +57,18 @@ Por SNMP no se puede leer todo lo que está disponible por SSH: no hay volcado d
 
 > Un escaneo no cambia nada, pero la cuenta debe poder iniciar sesión y leer la configuración. En MikroTik puede no bastar una cuenta de solo lectura: el ping al entorno requiere el permiso `test`, y el volcado de configuración, permisos más amplios. En Linux sin root, parte de los datos (procesos de los puertos, firewall) estará incompleta. El escaneo omite lo que la cuenta no puede leer y lo anota en el registro.
 
+## Este portal como dispositivo de escaneo
+
+La tarjeta **Este portal** en la página de agentes de escaneo. Al marcar «Usar este portal como dispositivo de escaneo», el portal examina por sí mismo las redes indicadas, con el mismo ritmo que el escaneo de dispositivos:
+
+1. hace ping a cada dirección (en su propia red local pregunta por ARP, así que también ve los hosts que no responden al ping),
+2. lee los nombres del DNS,
+3. comprueba los puertos TCP habituales: como máximo 40 hosts por pasada y cada dirección no más de una vez cada 12 horas.
+
+No inicia sesión en los hosts ni necesita contraseñas. El resultado está en [Hosts descubiertos](help:otoczenie), filtrando por «portal SIEMDB». Un host que deja de responder permanece en la lista con esa indicación.
+
+Indique redes IPv4 privadas de /20 a /32, como máximo 16 redes y 4096 direcciones. El portal sugiere sus propias redes cuando funciona en la red del host. En la red de Docker (también en macOS y Windows) no se ven las direcciones MAC ni los hosts que no responden al ping.
+
 ## Escaneo a petición y programado
 
 - **Actualizar** junto a un dispositivo solicita un escaneo; se ejecuta en segundo plano en unos segundos, y la columna «Estado» muestra «en cola», «escaneando…» y el resultado. La página se actualiza sola.

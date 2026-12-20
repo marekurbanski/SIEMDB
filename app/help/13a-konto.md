@@ -10,6 +10,10 @@ Po haśle portal prosi o 6-cyfrowy kod. Sposób jest ustawiony na koncie:
 
 SMS działa, gdy administrator skonfigurował [SMSAPI](help:alarmy).
 
+## Zapamiętaj mnie na 48h
+
+Po zaznaczeniu tego pola na stronie logowania ta przeglądarka nie pyta o hasło ani kod przez 48 godzin od zalogowania, także po jej zamknięciu. Okres nie przedłuża się sam. Kończy go wcześniej wylogowanie, zmiana hasła lub sposobu logowania i wyłączenie konta. Nie zaznaczaj go na cudzym komputerze.
+
 ## Moje konto
 
 Klik w swoje nazwisko na górnym pasku. Można tam:

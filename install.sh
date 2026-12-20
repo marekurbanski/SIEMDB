@@ -3,12 +3,13 @@
 #
 #   git clone https://github.com/marekurbanski/SIEMDB.git siemdb && cd siemdb && ./install.sh
 #
-#   ./install.sh [--port 8080] [--network host|bridge] [--admin-email ktos@firma.pl] [--db-host 192.168.1.11] [--db-port 3306]
+#   ./install.sh [--port 8080] [--https-port 8443] [--network host|bridge] [--admin-email ktos@firma.pl] [--db-host 192.168.1.11] [--db-port 3306]
 #
 # --db-host: baza na innym serwerze, postawiona przez ./install-sql.sh. Hasło podaj w zmiennej DB_PASSWORD albo na pytanie skryptu.
 # Jeśli na hoście nie ma Dockera, skrypt go instaluje (Linux: pakiety Dockera, macOS: Docker Desktop przez Homebrew).
 # --network host: portal i skany działają wprost w sieci hosta - najlepsze do skanowania (tylko Linux, tam domyślne).
 # Bez --port pierwsza instalacja pyta o port strony WWW (Enter = 8080). Zmiana portu później: ./install.sh --port 9090
+# HTTPS działa obok HTTP: pierwszy wolny port od 8443, własny certyfikat. Pod domeną: ./install.sh --https-port 443 i Ustawienia → HTTPS i domena.
 #
 # Można uruchamiać wielokrotnie: istniejących haseł, bazy ani kont nie zmienia, tylko doprowadza instalację do porządku.
 # Powstają dwa zestawy kontenerów: baza (docker-compose.db.yml) i portal (docker-compose.yml).
@@ -18,6 +19,7 @@ cd "$(dirname "$0")"
 . scripts/docker-install.sh
 
 port="${INSTALL_PORT:-}"
+https_port="${INSTALL_HTTPS_PORT:-}"
 admin_email="${INSTALL_EMAIL:-}"
 network="${INSTALL_NETWORK:-}"
 db_host="${INSTALL_DB_HOST:-}"
@@ -25,14 +27,16 @@ db_port="${INSTALL_DB_PORT:-}"
 while [ $# -gt 0 ]; do
     case "$1" in
         --port) port="${2:?podaj numer portu}"; shift 2 ;;
+        --https-port) https_port="${2:?podaj numer portu}"; shift 2 ;;
         --network) network="${2:?podaj host albo bridge}"; shift 2 ;;
         --admin-email) admin_email="${2:?podaj adres e-mail}"; shift 2 ;;
         --db-host) db_host="${2:?podaj adres bazy}"; shift 2 ;;
         --db-port) db_port="${2:?podaj port bazy}"; shift 2 ;;
-        *) echo "Użycie: ./install.sh [--port 8080] [--network host|bridge] [--admin-email ktos@firma.pl] [--db-host adres] [--db-port 3306]" >&2; exit 2 ;;
+        *) echo "Użycie: ./install.sh [--port 8080] [--https-port 8443] [--network host|bridge] [--admin-email ktos@firma.pl] [--db-host adres] [--db-port 3306]" >&2; exit 2 ;;
     esac
 done
 [ -z "$port" ] || valid_port "$port" || { echo "Port musi być liczbą od 1 do 65535." >&2; exit 2; }
+[ -z "$https_port" ] || valid_port "$https_port" || { echo "Port HTTPS musi być liczbą od 1 do 65535." >&2; exit 2; }
 case "$network" in ''|host|bridge) ;; *) echo "Sieć: host albo bridge." >&2; exit 2 ;; esac
 [ -z "$db_port" ] || valid_port "$db_port" || { echo "Port bazy musi być liczbą od 1 do 65535." >&2; exit 2; }
 case "$db_host" in *[!A-Za-z0-9.:-]*) echo "Niepoprawny adres bazy." >&2; exit 2 ;; esac
@@ -69,6 +73,13 @@ new_install=0
 if [ -n "$port" ] && [ "$port" != "$current_port" ] && port_taken "$port"; then
     echo "Port $port jest już zajęty na tym komputerze. Podaj inny, np.: ./install.sh --port 9090" >&2
     exit 1
+fi
+
+if [ -n "$https_port" ] && [ "$https_port" != "$(env_get SYSMON_HTTPS_PORT)" ]; then
+    if [ "$https_port" = "${port:-$current_port}" ] || port_taken "$https_port"; then
+        echo "Port HTTPS $https_port jest już zajęty na tym komputerze." >&2
+        exit 1
+    fi
 fi
 
 # ---------- .env: hasła i ustawienia tej instalacji (nigdy nie trafia do repozytorium) ----------
@@ -178,6 +189,8 @@ if [ "$(env_get SYSMON_NETWORK)" = host ] && [ -z "$(env_get SYSMON_TERM_PORT)" 
 fi
 
 tunnel_ports
+[ -z "$https_port" ] || env_set SYSMON_HTTPS_PORT "$https_port"
+https_port
 
 P=$(prefix)
 mkdir -p app/storage update/in update/out backups
@@ -230,6 +243,7 @@ fi
 
 echo ""
 echo "Portal działa: http://$(host_address):$(env_get SYSMON_HTTP_PORT)  (na tym komputerze także http://localhost:$(env_get SYSMON_HTTP_PORT))"
+echo "HTTPS: https://$(host_address):$(env_get SYSMON_HTTPS_PORT) (własny certyfikat - przeglądarka ostrzeże; certyfikat domeny wgrasz w Ustawieniach)"
 if [ "$created" = 1 ]; then
     echo ""
     echo "  Login:  ${admin_email:-admin@example.com}"
@@ -238,7 +252,7 @@ if [ "$created" = 1 ]; then
     echo "Zapisz hasło - nie zostanie pokazane ponownie. Przy pierwszym logowaniu zeskanujesz kod QR (logowanie dwuetapowe)."
 fi
 if [ "$(env_get SYSMON_NETWORK)" = host ]; then
-    echo "Portal i skany działają w sieci tego hosta. Jeśli host ma zaporę (ufw, firewalld), otwórz w niej port $(env_get SYSMON_HTTP_PORT)."
+    echo "Portal i skany działają w sieci tego hosta. Jeśli host ma zaporę (ufw, firewalld), otwórz w niej porty $(env_get SYSMON_HTTP_PORT) i $(env_get SYSMON_HTTPS_PORT)."
 fi
 echo "Agenty relay w trybie klient łączą się z portem $(env_get SYSMON_TUNNEL_PORT) (SSH, tylko klucze). Nie używasz ich - nie otwieraj go w zaporze."
 if [ "${SYSMON_IN_GROUP:-}" = 1 ]; then

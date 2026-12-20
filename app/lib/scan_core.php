@@ -210,7 +210,8 @@ function scan_ssh_exec(array &$ctx, string $command, ?string $stdin = null, int 
             break;
         }
         foreach ($write as $w) {
-            $written = fwrite($w, $toWrite, 65536);
+            // Po odrzuconym logowaniu ssh kończy się przed wczytaniem skryptu - powód podaje kod wyjścia, nie ten zapis.
+            $written = @fwrite($w, $toWrite, 65536);
             if ($written === false) {
                 $toWrite = '';
             } else {

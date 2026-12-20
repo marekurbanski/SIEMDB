@@ -57,6 +57,18 @@ Tout ce qui est disponible par SSH ne peut pas être lu par SNMP : il n'y a ni 
 
 > Un scan ne modifie rien, mais le compte doit pouvoir se connecter et lire la configuration. Sur MikroTik, un compte en lecture seule peut ne pas suffire : le ping du voisinage exige le droit `test`, et l'export de configuration – des droits plus étendus. Sous Linux sans root, une partie des données (processus des ports, pare-feu) sera incomplète. Ce que le compte ne peut pas lire, le scan l'ignore et le note dans le journal.
 
+## Ce portail comme équipement de scan
+
+La carte **Ce portail** sur la page des agents de scan. Après avoir coché « Utiliser ce portail comme équipement de scan », le portail parcourt lui-même les réseaux indiqués, au même rythme que le scan des équipements :
+
+1. il envoie un ping à chaque adresse (dans son propre réseau local il interroge par ARP et voit donc aussi les hôtes qui ne répondent pas au ping),
+2. il lit les noms dans le DNS,
+3. il vérifie les ports TCP courants : 40 hôtes au maximum par passage, chaque adresse au plus une fois toutes les 12 heures.
+
+Il ne se connecte pas aux hôtes et n'a besoin d'aucun mot de passe. Le résultat est dans [Hôtes découverts](help:otoczenie), avec le filtre « portal SIEMDB ». Un hôte qui ne répond plus reste dans la liste avec cette indication.
+
+Indiquez des réseaux IPv4 privés de /20 à /32, 16 réseaux et 4096 adresses au maximum. Le portail propose ses propres réseaux lorsqu'il fonctionne dans le réseau de l'hôte. Dans le réseau Docker (aussi sous macOS et Windows), les adresses MAC et les hôtes qui ne répondent pas au ping ne sont pas visibles.
+
 ## Scan à la demande et planification
 
 - **Mettre à jour** à côté d'un équipement demande un scan ; il s'exécute en arrière-plan en quelques secondes, et la colonne « Statut » affiche « en file d'attente », « scan en cours… » puis le résultat. La page s'actualise d'elle-même.

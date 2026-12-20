@@ -57,6 +57,18 @@ Przez SNMP nie da się odczytać wszystkiego, co przez SSH: brak zrzutu konfigur
 
 > Skan niczego nie zmienia, ale konto musi móc się zalogować i odczytać konfigurację. Na MikroTiku konto wyłącznie do odczytu może nie wystarczyć: ping otoczenia wymaga prawa `test`, a zrzut konfiguracji – szerszych uprawnień. Na Linuksie bez roota część danych (procesy portów, firewall) będzie niepełna. To, czego konto nie może odczytać, skan pomija i odnotowuje w logu.
 
+## Ten portal jako urządzenie skanujące
+
+Karta **Ten portal** w `Agentach skanujących`. Po zaznaczeniu „Użyj tego portalu jako urządzenia skanującego” portal sam przegląda podane sieci, w tym samym rytmie co skan urządzeń:
+
+1. wysyła ping do każdego adresu (w swojej sieci lokalnej pyta przez ARP, więc widzi też hosty, które na ping nie odpowiadają),
+2. czyta nazwy z DNS,
+3. sprawdza typowe porty TCP – najwyżej 40 hostów na przebieg, każdy adres nie częściej niż raz na 12 godzin.
+
+Nie loguje się do hostów i nie potrzebuje haseł. Wynik jest w [Wykrytych hostach](help:otoczenie), filtr „Widziane przez: portal SIEMDB”. Host, który przestał odpowiadać, zostaje na liście z brakiem odpowiedzi.
+
+Podaj prywatne sieci IPv4 od /20 do /32, najwyżej 16 sieci i 4096 adresów. Sieci własne portal podpowiada sam, gdy działa w sieci hosta. W sieci Dockera (także na macOS i Windows) nie widać adresów MAC ani hostów, które nie odpowiadają na ping.
+
 ## Skan na żądanie i harmonogram
 
 - **Aktualizuj** przy urządzeniu zleca skan; wykonuje się w tle w ciągu kilku sekund, a kolumna „Status” pokazuje „w kolejce”, „skanuje…” i wynik. Strona odświeża się sama.

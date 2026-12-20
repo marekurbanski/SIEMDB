@@ -180,7 +180,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             $pdo->beginTransaction();
             try {
-                foreach (['user_grants', 'user_view_prefs', 'password_resets'] as $table) {
+                foreach (['user_grants', 'user_view_prefs', 'password_resets', 'login_remember'] as $table) {
                     $pdo->prepare("DELETE FROM {$table} WHERE user_id = ?")->execute([$id]);
                 }
                 $pdo->prepare("DELETE FROM task_assignees WHERE person_type = 'user' AND person_id = ?")->execute([$id]);

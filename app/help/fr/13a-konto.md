@@ -10,6 +10,10 @@ Après le mot de passe, le portail demande un code à 6 chiffres. Le mode est d�
 
 Les SMS fonctionnent dès qu'un administrateur a configuré [SMSAPI](help:alarmy).
 
+## Se souvenir de moi pendant 48 h
+
+Si vous cochez cette case sur la page de connexion, ce navigateur ne demande ni mot de passe ni code pendant 48 heures après la connexion, même après sa fermeture. La durée ne se prolonge pas seule. La déconnexion, un changement de mot de passe ou de méthode de connexion et la désactivation du compte y mettent fin plus tôt. Ne la cochez pas sur l'ordinateur d'une autre personne.
+
 ## Mon compte
 
 Cliquez sur votre nom dans la barre du haut. Vous pouvez y :

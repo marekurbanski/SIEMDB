@@ -24,6 +24,10 @@ function agents_flash(string $class, string $text): void
 if (isset($_GET['poll'])) {
     header('Content-Type: application/json; charset=utf-8');
     header('Cache-Control: no-store');
+    if ($_GET['poll'] === 'portal') {
+        echo json_encode(['status' => portal_scan_state()['status'] ?? '']);
+        return;
+    }
     echo json_encode(['targets' => scan_queue_state(), 'scheduler' => scan_scheduler_alive()]);
     return;
 }
@@ -60,6 +64,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 agents_flash('warning', t('Sonda usunięta, jej token odwołany.') . ($left ? ' ' . t('Urządzenia, które skanowała ({left}), zostały wyłączone – przypisz im inną sondę albo włącz skan z portalu.', ['left' => $left]) : ''));
             }
             redirect('index.php?page=agents#probes');
+        }
+
+        if ($action === 'portal_scan_save' || $action === 'portal_scan_now') {
+            $on = !empty($_POST['portal_scan']);
+            $nets = portal_scan_parse((string) ($_POST['networks'] ?? ''));
+            if ($on && !$nets) {
+                throw new RuntimeException(t('Podaj co najmniej jedną sieć do skanowania.'));
+            }
+            $start = $on && ($action === 'portal_scan_now' || !portal_scan_enabled() || $nets !== portal_scan_networks());
+            setting_set('portal_scan_enabled', $on ? '1' : '0');
+            setting_set('portal_scan_networks', implode("\n", $nets));
+            log_event('settings', 'portal_scan', 'Skan sieci z portalu: ' . ($on ? implode(', ', $nets) : 'wyłączony'));
+            if ($start) {
+                portal_scan_start();
+            }
+            agents_flash('success', $start ? t('Zapisano. Skan sieci działa w tle – wynik pojawi się sam.') : t('Zapisano.'));
+            redirect('index.php?page=agents#portal-scan');
         }
 
         if ($action === 'toggle_target') {
@@ -151,6 +172,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (in_array($action, ['probe_create', 'probe_rotate', 'probe_delete'], true)) {
             agents_flash('danger', td($e->getMessage()));
             redirect('index.php?page=agents#probes');
+        }
+        if (str_starts_with($action, 'portal_scan_')) {
+            agents_flash('danger', td($e->getMessage()));
+            redirect('index.php?page=agents#portal-scan');
         }
         if (in_array($action, ['save_target', 'scan_target', 'delete_target'], true)) {
             agents_flash('danger', td($e->getMessage()));
@@ -387,6 +412,7 @@ $schedulerFresh = $scheduler && !empty($scheduler['interval_seconds']) && (time(
         <pre class="code-box mb-0 api-new-token"><?= e($newProbeToken['token']) ?></pre>
     </div>
 <?php endif; ?>
+<?= render_portal_scan_card($csrf) ?>
 <div class="card" id="scan-targets">
     <div class="card-header">
         <h3 class="card-title"><i class="fas fa-satellite-dish mr-1"></i><?= te('Urządzenia skanowane zdalnie (SSH / API)') ?></h3>

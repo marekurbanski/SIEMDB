@@ -4,6 +4,11 @@ require_once __DIR__ . '/../app/bootstrap.php';
 
 $page = $_GET['page'] ?? 'dashboard';
 
+tls_redirect_if_needed();
+if ($page !== 'logout' && !current_user()) {
+    remember_restore();
+}
+
 if ($page === 'login') {
     require __DIR__ . '/../app/pages/login.php';
     exit;
@@ -38,7 +43,7 @@ require_login();
 // Dziennik: każde otwarcie strony i każda akcja formularza (tylko nazwy pól, bez wartości).
 $isPost = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST';
 $logCategory = match (true) {
-    in_array($page, ['settings', 'messaging', 'profiles', 'notifications', 'schedules', 'backup'], true) => 'settings',
+    in_array($page, ['settings', 'messaging', 'https', 'profiles', 'notifications', 'schedules', 'backup'], true) => 'settings',
     str_starts_with($page, 'relay') => 'relay',
     $page === 'rce' => 'rce',
     default => $isPost ? 'data' : 'ui',
@@ -61,6 +66,7 @@ if ($menuKey !== null && !menu_allowed($menuKey) && !($isPost && in_array($page,
 }
 
 $routes = [
+    'https' => __DIR__ . '/../app/pages/https.php',
     'feedback' => __DIR__ . '/../app/pages/feedback.php',
     'account' => __DIR__ . '/../app/pages/account.php',
     'incidents' => __DIR__ . '/../app/pages/incidents.php',

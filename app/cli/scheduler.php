@@ -43,6 +43,7 @@ $nextRce = time() + 10;
 // Agenty relay: stan tuneli i wysyłka nowych skryptów.
 $relaySync = escapeshellarg(__DIR__ . '/relay-sync.php');
 $nextRelaySync = time() + 10;
+$portalScan = escapeshellarg(__DIR__ . '/portal-scan.php');
 
 printf("[%s] harmonogram uruchomiony: pełny skan co %d s, kolejka zleceń sprawdzana co %d s\n", date('Y-m-d H:i:s'), $interval, $tick);
 while (true) {
@@ -52,6 +53,8 @@ while (true) {
         passthru('php ' . $scanAll . ' --queued');
     }
     if (time() >= $nextFull) {
+        // Portal jako urządzenie skanujące (gdy włączone): w tle, obok skanu urządzeń.
+        exec('php ' . $portalScan . ' >> /proc/1/fd/1 2>&1 &');
         passthru('php ' . $scanAll);
         $nextFull = time() - time() % $interval + $interval;
     }

@@ -1,5 +1,5 @@
 # Energieaktionen und Protokoll
-<!-- grupa: Administration | opis: Neustarten, Herunterfahren und Einschalten aus dem Portal – mit Bestätigung, Protokoll und Testlauf. -->
+<!-- grupa: Administration | opis: Neustarten, Herunterfahren und Einschalten aus dem Portal – mit Bestätigung und Protokoll. -->
 
 ## Schaltflächen im Seitenkopf
 
@@ -8,13 +8,9 @@ Die Seiten von Servern, Hypervisoren, VMs und Netzwerkgeräten haben im Kopfbere
 - Jede Aktion erfordert eine **Bestätigung durch Eingabe des Namens** des Elements.
 - Die Aktion wird über den gespeicherten Scan-Zugang oder Verwaltungszugang (SSH / API) des Elements ausgeführt.
 
-## Testlauf
+## Ausführung
 
-Standardmäßig laufen Aktionen als **Testlauf**: Das Portal zeigt, was es ausführen würde, und schreibt einen Eintrag ins Protokoll, **sendet aber nichts an die Geräte**. Im Seitenkopf weist die Markierung „Testlauf“ darauf hin.
-
-Die echte Ausführung aktiviert der Administrator des Servers mit dem Eintrag `SYSMON_POWER_ENABLED=1` in der Datei `.env` und dem Befehl `./run.sh`.
-
-> Prüfen Sie vor dem Aktivieren der echten Ausführung einige Testläufe im Protokoll – Sie sehen genau, welcher Befehl an das Gerät gehen würde.
+Die Aktion wird direkt nach der Bestätigung ausgeführt. Der frühere Testlauf wurde entfernt – wer die Berechtigung hat, startet und fährt wirklich herunter. Ältere Testläufe bleiben im Protokoll als „Testlauf“.
 
 ## Aktionsprotokoll
 

@@ -15,6 +15,11 @@ if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) {
     exit;
 }
 try {
+    tls_renew_if_due();
+} catch (Throwable $e) {
+    echo '[' . date('Y-m-d H:i:s') . '] certyfikat HTTPS: ' . $e->getMessage() . "\n";
+}
+try {
     foreach (relay_tunnel_cron() as $line) {
         echo '[' . date('Y-m-d H:i:s') . '] ' . $line . "\n";
     }

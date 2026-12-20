@@ -170,7 +170,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect($back);
     }
 
-    $listBack = $back . ((int) ($_POST['return_source'] ?? 0) > 0 ? '&source=' . (int) $_POST['return_source'] : '');
+    $listBack = $back . ((int) ($_POST['return_source'] ?? 0) !== 0 ? '&source=' . (int) $_POST['return_source'] : '');
     if ($action === 'bulk') {
         $result = discovery_assign_bulk($pdo, explode(',', (string) ($_POST['ids'] ?? '')), (string) ($_POST['op'] ?? ''), $_POST);
         if ($result['error'] !== null) {
@@ -485,7 +485,10 @@ if ($status !== 'all') {
     $where[] = 'h.status = ?';
     $params[] = $status;
 }
-if ($sourceId > 0) {
+if ($sourceId === -1) {
+    $where[] = 'EXISTS (SELECT 1 FROM discovered_host_observations o WHERE o.discovered_host_id = h.id AND o.source_label = ?)';
+    $params[] = DISCOVERY_PORTAL_LABEL;
+} elseif ($sourceId > 0) {
     $where[] = 'EXISTS (SELECT 1 FROM discovered_host_observations o WHERE o.discovered_host_id = h.id AND o.scan_target_id = ?)';
     $params[] = $sourceId;
 }
@@ -807,6 +810,7 @@ ob_start();
                 <label class="small mr-1" for="disc-source"><?= te('Widziane przez') ?></label>
                 <select class="form-control form-control-sm" id="disc-source" name="source" onchange="this.form.submit()">
                     <option value="0"><?= te('wszystkie urządzenia') ?></option>
+                    <?php if ($sourceId === -1 || portal_scan_state()): ?><option value="-1" <?= $sourceId === -1 ? 'selected' : '' ?>><?= e(DISCOVERY_PORTAL_LABEL) ?></option><?php endif; ?>
                     <?php foreach ($sources as $src): ?><option value="<?= (int) $src['id'] ?>" <?= $sourceId === (int) $src['id'] ? 'selected' : '' ?>><?= e($src['name']) ?></option><?php endforeach; ?>
                 </select>
             </form>

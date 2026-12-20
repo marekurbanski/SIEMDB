@@ -14,7 +14,7 @@ const WIPE_KEEP_ALWAYS = ['sysmon_schema_state', 'sysmon_seed_state', 'sysmon_ve
 
 /** Zostają przy czyszczeniu samych danych: konta, ustawienia i połączenia agentów. */
 const WIPE_KEEP_CONFIG = ['users', 'permission_profiles', 'user_view_prefs', 'app_settings', 'notifications', 'notify_schedules', 'translations', 'api_tokens',
-    'relay_agents', 'scan_probes', 'agent_blocked', 'password_resets', 'auth_throttle'];
+    'relay_agents', 'scan_probes', 'agent_blocked', 'password_resets', 'auth_throttle', 'login_remember'];
 
 /** Fraza do przepisania przed czyszczeniem - ta sama we wszystkich językach, żeby nie dało się jej pomylić. */
 const WIPE_PHRASE = 'SIEMDB-WIPE';

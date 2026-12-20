@@ -12,15 +12,9 @@ services:
       DB_PORT: "${SYSMON_DB_HOST_PORT:-${SYSMON_DB_PORT:-3307}}"
       SYSMON_TERM_URL: "http://127.0.0.1:${SYSMON_TERM_PORT:-7681}"
       SYSMON_TUNNEL_URL: "http://127.0.0.1:${SYSMON_TUNNEL_API_PORT:-7691}"
+      # Bez publikacji portów Apache sam słucha na wybranych portach.
       SYSMON_LISTEN: "${SYSMON_HTTP_PORT:-8080}"
-    # Bez publikacji portów Apache sam musi słuchać na wybranym porcie.
-    command:
-      - sh
-      - -c
-      - >-
-        sed -i "s/^Listen 80$$/Listen $$SYSMON_LISTEN/" /etc/apache2/ports.conf &&
-        sed -i "s/<VirtualHost \*:80>/<VirtualHost *:$$SYSMON_LISTEN>/" /etc/apache2/sites-available/000-default.conf &&
-        exec apache2-foreground
+      SYSMON_LISTEN_TLS: "${SYSMON_HTTPS_PORT:-8443}"
 
   scheduler:
     network_mode: host

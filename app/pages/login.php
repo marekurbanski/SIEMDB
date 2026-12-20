@@ -7,7 +7,7 @@ if (current_user()) {
 $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    if (login(trim((string) $_POST['email']), (string) $_POST['password'])) {
+    if (login(trim((string) $_POST['email']), (string) $_POST['password'], !empty($_POST['remember']))) {
         redirect(empty($_SESSION['pending_2fa']) ? 'index.php' : 'index.php?page=login_2fa');
     }
     $error = t('Nieprawidłowy login lub hasło.');
@@ -43,6 +43,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <div class="input-group mb-3">
                     <input type="password" name="password" class="form-control" placeholder="<?= te('Hasło') ?>" required>
                     <div class="input-group-append"><div class="input-group-text"><span class="fas fa-lock"></span></div></div>
+                </div>
+                <div class="custom-control custom-checkbox mb-3">
+                    <input type="checkbox" class="custom-control-input" id="login-remember" name="remember" value="1"<?= !empty($_POST['remember']) ? ' checked' : '' ?>>
+                    <label class="custom-control-label font-weight-normal" for="login-remember"><?= te('Zapamiętaj mnie na 48h') ?></label>
                 </div>
                 <button type="submit" class="btn btn-primary btn-block"><?= te('Zaloguj') ?></button>
             </form>

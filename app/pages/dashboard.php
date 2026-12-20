@@ -15,8 +15,11 @@ $projects = array_values(array_filter($projects, fn ($project) => user_can('view
 $projects = scope_filter_rows('projects', $projects);
 $restrictedUser = user_is_restricted() || scope_filter_active();      // liczniki tylko z zakresu użytkownika / filtra globalnego
 
+$tlsInfo = user_is_admin_role() && request_is_https() && setting_get('https_source') === 'upload' ? tls_current() : null;
+
 ob_start();
 ?>
+<?php if ($tlsInfo && $tlsInfo['days'] <= TLS_RENEW_DAYS): ?><div class="alert alert-warning"><?= te('Certyfikat HTTPS portalu jest ważny do {date}.', ['date' => date('Y-m-d', $tlsInfo['to'])]) ?> <a href="index.php?page=https"><?= te('Wgraj nowy') ?></a></div><?php endif; ?>
 <?= render_home_geo_map() ?>
 <div class="row">
     <?php foreach ($metrics as [$label, $table, $icon, $color]): ?>

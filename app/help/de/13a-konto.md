@@ -10,6 +10,10 @@ Nach dem Passwort fragt das Portal einen 6-stelligen Code ab. Die Methode ist im
 
 SMS funktioniert, sobald ein Administrator [SMSAPI](help:alarmy) konfiguriert hat.
 
+## 48 Std. angemeldet bleiben
+
+Wenn Sie dieses Feld auf der Anmeldeseite ankreuzen, fragt dieser Browser 48 Stunden nach der Anmeldung weder nach Passwort noch Code, auch nachdem er geschlossen wurde. Der Zeitraum verlängert sich nicht von selbst. Abmelden, eine Änderung des Passworts oder der Anmeldemethode und das Deaktivieren des Kontos beenden ihn früher. Kreuzen Sie es nicht auf fremden Computern an.
+
 ## Mein Konto
 
 Klicken Sie in der oberen Leiste auf Ihren Namen. Dort können Sie:

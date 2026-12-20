@@ -10,6 +10,10 @@ Después de la contraseña, el portal pide un código de 6 dígitos. El método 
 
 Los SMS funcionan cuando un administrador ha configurado [SMSAPI](help:alarmy).
 
+## Recordarme durante 48 h
+
+Si marca esta casilla en la página de inicio de sesión, este navegador no pide la contraseña ni el código durante 48 horas desde el inicio de sesión, aunque lo cierre. El plazo no se prolonga solo. Cerrar la sesión, cambiar la contraseña o el método de acceso y desactivar la cuenta lo terminan antes. No la marque en un ordenador ajeno.
+
 ## Mi cuenta
 
 Haga clic en su nombre en la barra superior. Allí puede:

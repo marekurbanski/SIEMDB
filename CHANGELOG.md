@@ -1,5 +1,14 @@
 # Zmiany
 
+## 2.2.0
+
+- **HTTPS**: portal działa też na porcie 8443 (albo pierwszym wolnym). `Ustawienia → HTTPS i domena`: własny certyfikat, prośba o certyfikat (CSR), wgranie certyfikatu domeny i przekierowanie z HTTP. Port 443: `./install.sh --https-port 443`.
+- **Zapamiętaj mnie na 48h** na stronie logowania. Ciasteczka sesji są niedostępne dla skryptów strony, a po HTTPS wysyłane tylko szyfrowanym połączeniem.
+- **Portal jako urządzenie skanujące** (`Agenty skanujące → Ten portal`): przegląda podane sieci bez routera i bez haseł.
+- Serwer WWW nie pokazuje już listy plików w katalogach.
+- Usunięto tryb próbny akcji zasilania i zmienną `SYSMON_POWER_ENABLED`: kto ma uprawnienie do zasilania, ten po potwierdzeniu naprawdę restartuje, wyłącza i włącza.
+- Odrzucone logowanie SSH przy dodawaniu hosta pokazuje „Błędny login lub hasło” zamiast ostrzeżeń PHP. Błędy PHP trafiają do logu, nie na stronę.
+
 ## 2.1.1
 
 - Kopia (`./run.sh export`) na Linuksie pomijała klucz szyfrujący i załączniki, gdy uruchamiał ją zwykły użytkownik. **Kopie zrobione wcześniej na Linuksie wykonaj jeszcze raz.** Przywracanie też działa już z takiego konta.

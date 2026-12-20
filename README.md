@@ -59,6 +59,10 @@ Bez pytań, np. w skrypcie:
 ./install.sh --port 9090 --network host --admin-email ktos@firma.pl
 ```
 
+### HTTPS i domena
+
+Portal działa też po HTTPS, na porcie 8443 albo pierwszym wolnym, od razu z własnym certyfikatem (przeglądarka ostrzeże). Certyfikat domeny wgrasz w `Ustawienia → HTTPS i domena`. Adres bez numeru portu: `./install.sh --https-port 443`.
+
 ### Baza na osobnym serwerze
 
 Domyślnie baza stoi w kontenerze obok portalu. Żeby miała własny serwer, najpierw postaw ją na nim:
@@ -95,7 +99,7 @@ Portal działa po zwykłym HTTP i jest widoczny w sieci lokalnej. Do internetu w
 |---|---|---|
 | Gdzie działa | tylko zwykły Docker na Linuksie | wszędzie, także Docker Desktop (macOS, Windows) |
 | Skanowanie | jak z samego hosta: adresy MAC, trasy i VPN-y hosta, brak kolizji z adresami Dockera | przez translację adresów: bez adresów MAC sąsiadów, mniej dokładne rozpoznawanie systemu |
-| Zapora hosta | trzeba otworzyć port strony, np. `sudo ufw allow 8080/tcp`; port tunelu (2222) tylko dla agentów relay w trybie klient | port otwiera Docker |
+| Zapora hosta | trzeba otworzyć port strony, np. `sudo ufw allow 8080,8443/tcp`; port tunelu (2222) tylko dla agentów relay w trybie klient | port otwiera Docker |
 
 Na nowej instalacji na Linuksie domyślna jest sieć hosta. Działającą instalację przełącza `./install.sh --network host` (i z powrotem `bridge`); dane zostają. Baza ma zawsze osobną sieć, a konsola SSH w sieci hosta słucha tylko lokalnie.
 
@@ -325,7 +329,7 @@ Strefa czasowa dat i wykresów: zmienna `APP_TZ` (domyślnie `Europe/Warsaw`).
 - **Klonowanie uprawnień**: na stronie użytkowników wybierasz osobę źródłową i zaznaczasz, na kogo skopiować.
 - **Hasła**: w HTML są zawsze gwiazdki; przycisk `Pokaż` pobiera hasło osobnym żądaniem i wymaga prawa do haseł danego elementu. Hasła kont dostępowych i dostępów do zarządzania są szyfrowane w bazie.
 - **Dostępy do zarządzania**: każdy serwer, wirtualizator, urządzenie sieciowe i VM może mieć wiele dostępów (np. API, SSH, iDRAC); dostępy wpisane w `Agenty skanujące` należą tylko do skanera i na tej liście się nie pojawiają.
-- **Akcje zasilania** (restart, wyłączenie, włączenie VM): przyciski w nagłówku elementu, z potwierdzeniem przez wpisanie nazwy i dziennikiem (`Dziennik akcji`). Domyślnie działają w **trybie próbnym** - nic nie jest wysyłane do urządzeń. Prawdziwe wykonanie włącza zmienna `SYSMON_POWER_ENABLED: "1"` w usłudze `app` w `docker-compose.yml`.
+- **Akcje zasilania** (restart, wyłączenie, włączenie VM): przyciski w nagłówku elementu, z potwierdzeniem przez wpisanie nazwy i dziennikiem (`Dziennik akcji`). Wykonuje je tylko użytkownik z uprawnieniem „Akcje zasilania”.
 - Widoki przekrojowe (mapy, ścieżki, dostępy zasobów, agenty) są niedostępne dla użytkowników ograniczonych.
 
 ### MikroTik przez SSH: jedno logowanie na cały skan

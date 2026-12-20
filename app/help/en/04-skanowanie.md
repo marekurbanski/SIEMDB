@@ -57,6 +57,18 @@ Not everything available over SSH can be read over SNMP: there is no configurati
 
 > A scan changes nothing, but the account must be able to log in and read the configuration. On MikroTik a read-only account may not be enough: pinging the neighborhood requires the `test` right, and the configuration dump – wider permissions. On Linux without root some data (port processes, firewall) will be incomplete. Whatever the account cannot read, the scan skips and notes in the log.
 
+## This portal as a scanning device
+
+The **This portal** card on the scanning agents page. After ticking “Use this portal as a scanning device”, the portal scans the given networks itself, at the same rhythm as the device scan:
+
+1. it pings every address (in its own local network it asks over ARP, so it also sees hosts that do not answer ping),
+2. it reads names from DNS,
+3. it checks common TCP ports – at most 40 hosts per run, each address no more than once every 12 hours.
+
+It does not log in to hosts and needs no passwords. The result is in [Discovered hosts](help:otoczenie), filter “portal SIEMDB”. A host that stopped answering stays on the list marked as not answering.
+
+Enter private IPv4 networks from /20 to /32, at most 16 networks and 4096 addresses. The portal suggests its own networks when it runs in the host network. In the Docker network (also on macOS and Windows) MAC addresses and hosts that do not answer ping are not visible.
+
 ## Scan on request and schedule
 
 - **Update** next to a device requests a scan; it runs in the background within a few seconds, and the “Status” column shows “queued”, “scanning…” and the result. The page refreshes by itself.

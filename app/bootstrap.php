@@ -2,12 +2,14 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/lib/errors.php';
 ini_set('default_charset', 'UTF-8');
 if (!headers_sent()) {
     header('Content-Type: text/html; charset=UTF-8');
 }
 
-session_start();
+require_once __DIR__ . '/lib/session.php';
+session_begin();
 
 require_once __DIR__ . '/lib/updates.php';
 update_maintenance_guard();
@@ -101,6 +103,8 @@ require_once __DIR__ . '/lib/siem_tools.php';
 require_once __DIR__ . '/lib/netsec.php';
 require_once __DIR__ . '/lib/syslog_routes.php';
 require_once __DIR__ . '/lib/zones.php';
+require_once __DIR__ . '/lib/portal_scan.php';
+require_once __DIR__ . '/lib/tls.php';
 require_once __DIR__ . '/lib/layout.php';
 
 run_migrations();

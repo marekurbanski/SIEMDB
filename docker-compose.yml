@@ -12,6 +12,7 @@ services:
     restart: unless-stopped
     ports:
       - "${SYSMON_HTTP_PORT:-8080}:80"
+      - "${SYSMON_HTTPS_PORT:-8443}:443"
     environment: &portal-env
       APP_NAME: "${APP_NAME:-SIEMDB}"
       APP_TZ: "${APP_TZ:-Europe/Warsaw}"
@@ -30,8 +31,10 @@ services:
       SYSMON_TUNNEL_URL: "http://tunnel:7681"
       SYSMON_TUNNEL_PORT: "${SYSMON_TUNNEL_PORT:-2222}"
       # 1 = akcje zasilania naprawdę wykonują polecenia (bez tego tylko tryb próbny)
-      SYSMON_POWER_ENABLED: "${SYSMON_POWER_ENABLED:-}"
       SCAN_INTERVAL_SECONDS: "${SCAN_INTERVAL_SECONDS:-900}"
+      # Port HTTPS widziany z zewnątrz (adresy i przekierowanie w portalu) oraz rodzaj sieci kontenera.
+      SYSMON_HTTPS_PORT: "${SYSMON_HTTPS_PORT:-8443}"
+      SYSMON_NETWORK: "${SYSMON_NETWORK:-bridge}"
     volumes: &portal-volumes
       - ./app:/var/www/app
       - ./public:/var/www/html

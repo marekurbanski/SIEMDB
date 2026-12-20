@@ -1,5 +1,5 @@
 # Power actions and the log
-<!-- grupa: Administration | opis: Restarting, shutting down and turning on from the panel – with confirmation, a log and a dry run mode. -->
+<!-- grupa: Administration | opis: Restarting, shutting down and turning on from the panel – with confirmation and a log. -->
 
 ## Buttons in the card header
 
@@ -8,13 +8,9 @@ The cards of servers, hypervisors, VMs and network devices have action buttons i
 - Every action requires **confirmation by typing the name** of the item.
 - The action runs through the saved scanning access or management access (SSH / API) of that item.
 
-## Dry run mode
+## Execution
 
-By default actions work in **dry run mode**: the panel shows what it would run and adds an entry to the log, but **sends nothing to devices**. The card header marks this with the badge “dry run”.
-
-Real execution is turned on by the server administrator with the entry `SYSMON_POWER_ENABLED=1` in the `.env` file and the command `./run.sh`.
-
-> Before you turn on real execution, check a few dry runs in the log – you will see exactly which command would go to the device.
+The action runs right after confirmation. The former dry run mode has been removed – whoever has the permission really restarts and shuts down. Older dry run entries stay in the log as “dry run”.
 
 ## Action log
 

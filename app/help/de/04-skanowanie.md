@@ -57,6 +57,18 @@ Nicht alles, was über SSH verfügbar ist, lässt sich über SNMP lesen: Es fehl
 
 > Ein Scan ändert nichts, aber das Konto muss sich anmelden und die Konfiguration lesen können. Bei MikroTik reicht ein reines Lesekonto eventuell nicht aus: Das Anpingen der Umgebung erfordert das Recht `test`, der Konfigurations-Dump noch weitergehende Berechtigungen. Unter Linux ohne root ist ein Teil der Daten (Prozesse zu Ports, Firewall) unvollständig. Was das Konto nicht lesen darf, überspringt der Scan und vermerkt es im Log.
 
+## Dieses Portal als scannendes Gerät
+
+Die Karte **Dieses Portal** auf der Seite der Scan-Agenten. Nach dem Ankreuzen von „Dieses Portal als scannendes Gerät verwenden“ durchsucht das Portal die angegebenen Netze selbst, im gleichen Rhythmus wie der Gerätescan:
+
+1. es pingt jede Adresse an (im eigenen lokalen Netz fragt es per ARP und sieht so auch Hosts, die nicht auf Ping antworten),
+2. es liest Namen aus dem DNS,
+3. es prüft übliche TCP-Ports – höchstens 40 Hosts pro Durchlauf, jede Adresse höchstens einmal in 12 Stunden.
+
+Es meldet sich nicht an Hosts an und braucht keine Passwörter. Das Ergebnis steht unter [Entdeckte Hosts](help:otoczenie), gefiltert nach „portal SIEMDB“. Ein Host, der nicht mehr antwortet, bleibt mit diesem Vermerk in der Liste.
+
+Geben Sie private IPv4-Netze von /20 bis /32 an, höchstens 16 Netze und 4096 Adressen. Eigene Netze schlägt das Portal vor, wenn es im Host-Netz läuft. Im Docker-Netz (auch unter macOS und Windows) sind MAC-Adressen und Hosts, die nicht auf Ping antworten, nicht sichtbar.
+
 ## Scan auf Anforderung und Zeitplan
 
 - **Aktualisieren** bei einem Gerät fordert einen Scan an; er startet innerhalb weniger Sekunden im Hintergrund, und die Spalte „Status“ zeigt „in der Warteschlange“, „wird gescannt…“ und das Ergebnis. Die Seite aktualisiert sich selbst.

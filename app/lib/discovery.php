@@ -784,13 +784,15 @@ function discovery_run_for_target(array &$ctx, ?array $remote = null): ?array
 {
     // $remote = ['pings' => [ip => [...]] | null, 'ports' => [ip => [...]], 'label' => nazwa sondy]: ping i porty wykonała sonda
     // (portal nie widzi tamtej sieci) - tu tylko zapis. Bez $remote wszystko wykonuje portal, jak dotąd.
+    // $remote['portal']: hosty i pingi zebrał sam portal (portal_scan.php); cel skanu nie istnieje, więc jego id jest puste.
+    $byPortal = !empty($remote['portal']);
     $pdo = db();
     $target = $ctx['target'];   // linked_type/linked_id uzupełnione przez scan_run_target po skanie
     $started = microtime(true);
     $now = vlan_db_now($pdo);
     $label = (string) $target['name'];
 
-    $candidates = discovery_candidates($target);
+    $candidates = $byPortal ? $remote['candidates'] : discovery_candidates($target);
     // Świeża tablica ARP po pingu rozgłoszeniowym: hosty, których ostatni skan urządzenia jeszcze nie widział.
     $fresh = 0;
     if ($remote === null && function_exists('discovery_refresh_neighbors')) {
@@ -842,7 +844,7 @@ function discovery_run_for_target(array &$ctx, ?array $remote = null): ?array
     $macUses = array_count_values(array_filter(array_column($candidates, 'mac')));
     foreach ($candidates as $ip => $c) {
         $idMac = ($macUses[$c['mac']] ?? 0) <= 3 ? (string) $c['mac'] : '';
-        $at = host_net_resolve($pdo, (string) $ip, $idMac, $baseNet, $label, (int) $target['id']);
+        $at = host_net_resolve($pdo, (string) $ip, $idMac, $baseNet, $label, $byPortal ? null : (int) $target['id']);
         $row = $at['row'];
         $element = discovery_match_element((string) $ip, $c['mac'], $at['net']);
         if ($at['alias']) {
@@ -860,7 +862,7 @@ function discovery_run_for_target(array &$ctx, ?array $remote = null): ?array
             }
         }
         $ping = $pings[$ip] ?? null;
-        $observe->execute([(int) $row['id'], (int) $target['id'], $label, $ping === null ? null : ($ping['ok'] ? 1 : 0), $ping['ttl'] ?? null, $ping['rtt'] ?? null, $c['via'] ?: null, $now]);
+        $observe->execute([(int) $row['id'], $byPortal ? null : (int) $target['id'], $label, $ping === null ? null : ($ping['ok'] ? 1 : 0), $ping['ttl'] ?? null, $ping['rtt'] ?? null, $c['via'] ?: null, $now]);
         host_net_seen($pdo, (int) $row['id'], (string) $ip, $label, $idMac, $now);
         $rows[$ip] = ['row' => $row, 'candidate' => $c, 'element' => $element, 'ping' => $ping];
     }
@@ -871,7 +873,7 @@ function discovery_run_for_target(array &$ctx, ?array $remote = null): ?array
     foreach ($rows as $ip => $info) {
         $probedAt = $info['row']['ports_probed_at'] ? strtotime((string) $info['row']['ports_probed_at']) : 0;
         // Segment rozdzielony po adresach MAC: nie wiadomo, do którego z hostów trafi połączenie, więc portów nie przypisujemy.
-        if ($info['row']['status'] !== 'ignored' && $probedAt < $cutoff && !str_starts_with((string) $info['row']['net'], 'target:')) {
+        if ($info['row']['status'] !== 'ignored' && empty($info['candidate']['silent']) && $probedAt < $cutoff && !str_starts_with((string) $info['row']['net'], 'target:')) {
             $due[$ip] = ($info['ping']['ok'] ?? false) ? 0 : 1;
         }
     }
@@ -880,7 +882,7 @@ function discovery_run_for_target(array &$ctx, ?array $remote = null): ?array
     $due = array_slice($dueAll, 0, DISCOVERY_PORT_HOSTS_PER_RUN);
     $probeStarted = microtime(true);
     $portsFrom = DISCOVERY_PORTAL_LABEL;
-    if ($remote !== null) {
+    if ($remote !== null && !$byPortal) {
         // Sonda sprawdza porty tylko na hostach wskazanych przez portal jako "do sprawdzenia" - inne wyniki pomijamy.
         $probed = array_slice(array_intersect_key((array) ($remote['ports'] ?? []), array_flip($dueAll)), 0, DISCOVERY_PORT_HOSTS_PER_RUN, true);
         $due = array_keys($probed);
@@ -909,7 +911,7 @@ function discovery_run_for_target(array &$ctx, ?array $remote = null): ?array
         $entityId = $row['entity_id'] ?: ($element['id'] ?? null);
         $status = $row['status'] === 'ignored' ? 'ignored' : ($entityType ? 'known' : $row['status']);
         [$vendor] = discovery_mac_vendor($c['mac']);
-        $updateHost->execute([$c['mac'] ?: null, $vendor ?: null, $ping['ttl'] ?? null, $ping === null ? null : ($ping['ok'] ? 1 : 0), $ping === null ? null : 1, $now, $wasProbed ? 1 : 0, $now, $entityType, $entityId, $status, $now, (int) $row['id']]);
+        $updateHost->execute([$c['mac'] ?: null, $vendor ?: null, $ping['ttl'] ?? null, $ping === null ? null : ($ping['ok'] ? 1 : 0), $ping === null ? null : 1, $now, $wasProbed ? 1 : 0, $now, $entityType, $entityId, $status, empty($c['silent']) ? $now : $row['last_seen_at'], (int) $row['id']]);
 
         if ($ping !== null) {
             $availabilityPings[(int) $row['id']] = ['ok' => !empty($ping['ok']), 'entity_type' => $entityType, 'entity_id' => $entityId];
@@ -970,7 +972,9 @@ function discovery_run_for_target(array &$ctx, ?array $remote = null): ?array
     $alive = $pings === null ? null : count(array_filter($pings, fn ($p) => $p['ok']));
     $summary = ['hosts' => count($candidates), 'alive' => $alive, 'new' => $new, 'ports_hosts' => count($due), 'open_ports' => $openTotal, 'seconds' => round(microtime(true) - $started, 1)];
     $text = 'Otoczenie: ' . count($candidates) . ' hostów' . ($alive !== null ? ', ping odpowiada ' . $alive : '') . ($new ? ', nowych ' . $new : '') . ($due ? ', porty sprawdzone na ' . count($due) . ' (otwartych ' . $openTotal . ')' : '') . '.';
-    $pdo->prepare('UPDATE scan_targets SET discover_last_at = ?, discover_summary = ? WHERE id = ?')->execute([$now, mb_substr($text, 0, 255), (int) $target['id']]);
+    if (!$byPortal) {
+        $pdo->prepare('UPDATE scan_targets SET discover_last_at = ?, discover_summary = ? WHERE id = ?')->execute([$now, mb_substr($text, 0, 255), (int) $target['id']]);
+    }
     scan_log($ctx, 'Skan otoczenia zakończony w ' . $summary['seconds'] . ' s: ' . $text);
     return ['message' => $text, 'summary' => $summary];
 }
@@ -1032,7 +1036,7 @@ function discovery_scanners_html(PDO $pdo, array $host): string
     $obs->execute([(int) $host['id']]);
     foreach ($obs->fetchAll(PDO::FETCH_ASSOC) as $o) {
         $label = (string) $o['source_label'];
-        $who = str_starts_with($label, 'agent ') ? 'agent ' . substr($label, 6) : t('portal SIEMDB (wykrycie z') . ' ' . $label . ')';
+        $who = str_starts_with($label, 'agent ') ? 'agent ' . substr($label, 6) : ($label === DISCOVERY_PORTAL_LABEL ? $label : t('portal SIEMDB (wykrycie z') . ' ' . $label . ')');
         $lines[] = '<strong>' . e($who) . '</strong> <span class="text-muted">· ' . te('wykrycie') . ': ' . e((string) $o['seen_via'])
              . ' · ' . ($o['ping_ok'] === null ? te('bez pingu') : ((int) $o['ping_ok'] === 1 ? te('odpowiada') : te('brak odpowiedzi na ping'))) . ' · ' . e((string) $o['checked_at']) . '</span>';
     }

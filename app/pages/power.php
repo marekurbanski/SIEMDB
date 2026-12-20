@@ -41,12 +41,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect($back);
     }
 
-    $result = power_execute($type, $id, $action, $_POST['confirm_name'] ?? null, !empty($_POST['dry_run']));
-    $class = ['ok' => 'success', 'dry_run' => 'info', 'denied' => 'warning', 'error' => 'danger'][$result['status']] ?? 'danger';
-    $prefix = ['ok' => t('Wykonano'), 'dry_run' => t('Tryb próbny'), 'denied' => t('Odmowa'), 'error' => t('Błąd')][$result['status']] ?? t('Błąd');
+    $result = power_execute($type, $id, $action, $_POST['confirm_name'] ?? null);
+    $class = ['ok' => 'success', 'denied' => 'warning', 'error' => 'danger'][$result['status']] ?? 'danger';
+    $prefix = ['ok' => t('Wykonano'), 'denied' => t('Odmowa'), 'error' => t('Błąd')][$result['status']] ?? t('Błąd');
     power_flash($class, $prefix . ' - ' . power_action_label($action) . ': ' . td($result['message']));
 
-    // Po prawdziwej albo próbnej akcji pokazujemy wpis w dzienniku; po błędzie formularza wracamy do elementu.
+    // Po akcji pokazujemy wpis w dzienniku; po błędzie formularza wracamy do elementu.
     redirect($result['log_id'] ? 'index.php?page=power&entry=' . (int) $result['log_id'] . ($return !== '' ? '&return=' . rawurlencode($return) : '') : $back);
 }
 
@@ -108,13 +108,6 @@ ob_start();
 <?= $message ?>
 <?php if ($return !== ''): ?>
     <p><a class="btn btn-sm btn-default" href="<?= e($return) ?>"><i class="fas fa-chevron-left mr-1"></i><?= te('Wróć do elementu') ?></a></p>
-<?php endif; ?>
-
-<?php if (!power_enabled()): ?>
-    <div class="callout callout-warning">
-        <h6><i class="fas fa-flask mr-1"></i><?= te('Akcje zasilania działają w trybie próbnym') ?></h6>
-        <p class="mb-0"><?= th('Przyciski pokazują i zapisują w dzienniku polecenie, które zostałoby wysłane, ale <strong>niczego nie wykonują</strong> na urządzeniach. Żeby włączyć prawdziwe wykonanie, dopisz w pliku <code>.env</code> na serwerze <code>SYSMON_POWER_ENABLED=1</code> i uruchom <code>./run.sh</code>.') ?></p>
-    </div>
 <?php endif; ?>
 
 <div class="card">

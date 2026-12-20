@@ -9,9 +9,8 @@
  *  - render_power_buttons(string $type, int $id): string - przyciski dostępnych akcji (pusty tekst, gdy brak akcji/uprawnień)
  *  - strona: app/pages/power.php (index.php?page=power) - wykonanie akcji (POST) i dziennik akcji (GET)
  *
- * BEZPIECZEŃSTWO: prawdziwe wykonanie jest domyślnie WYŁĄCZONE. Dopóki kontener aplikacji nie ma zmiennej
- * SYSMON_POWER_ENABLED=1, każda akcja działa w trybie próbnym: nic nie jest wysyłane do urządzenia,
- * a wynik i dziennik pokazują dokładnie polecenie / wywołanie API, które zostałoby wykonane.
+ * Akcję wykonuje tylko użytkownik z uprawnieniem do zasilania danego elementu, po potwierdzeniu (wpisanie nazwy).
+ * Status 'dry_run' został tylko dla starych wpisów dziennika z dawnego trybu próbnego.
  */
 
 const POWER_RATE_LIMIT_SECONDS = 60;
@@ -35,12 +34,6 @@ function migrate_power(PDO $pdo): void
         INDEX idx_action_log_entity (entity_type, entity_id, created_at),
         INDEX idx_action_log_time (created_at)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
-}
-
-/** Prawdziwe wykonanie akcji włącza dopiero SYSMON_POWER_ENABLED=1 w środowisku kontenera aplikacji. */
-function power_enabled(): bool
-{
-    return in_array(strtolower((string) getenv('SYSMON_POWER_ENABLED')), ['1', 'true', 'yes', 'on'], true);
 }
 
 function power_entity_types(): array
@@ -570,10 +563,10 @@ function power_recent_action(string $type, int $id): ?array
 }
 
 /**
- * Wykonuje akcję (albo tylko ją symuluje). Zwraca ['status' => ok|error|dry_run|denied, 'message', 'log_id', 'summary'].
+ * Wykonuje akcję. Zwraca ['status' => ok|error|denied, 'message', 'log_id', 'summary'].
  * $confirmName - nazwa wpisana przez użytkownika w oknie potwierdzenia (wymagana dla akcji niszczących).
  */
-function power_execute(string $type, int $id, string $action, ?string $confirmName = null, bool $dryRun = false): array
+function power_execute(string $type, int $id, string $action, ?string $confirmName = null): array
 {
     $info = power_actions_for($type, $id);
     $el = $info['element'];
@@ -602,11 +595,6 @@ function power_execute(string $type, int $id, string $action, ?string $confirmNa
     }
 
     $plan = $def['plan'];
-    if ($dryRun || !power_enabled()) {
-        $why = power_enabled() ? 'zaznaczono „tylko sprawdź”' : 'prawdziwe wykonanie jest wyłączone (brak SYSMON_POWER_ENABLED=1)';
-        return $result('dry_run', 'Tryb próbny (' . $why . ') - nic nie zostało wysłane. Wykonałbym: ' . $plan['summary'], $plan);
-    }
-
     try {
         [$ok, $message] = power_run_plan($plan);
     } catch (Throwable $e) {
@@ -639,7 +627,6 @@ function render_power_buttons(string $type, int $id): string
     layout_add_script('assets/power.js?v=20261219-lang3');
 
     $modalId = 'power-modal-' . preg_replace('/[^a-z_]/', '', $type) . '-' . $id;
-    $enabled = power_enabled();
     $hint = implode(' ', $info['hints']);
 
     ob_start();
@@ -666,9 +653,6 @@ function render_power_buttons(string $type, int $id): string
             <span class="d-inline-block" tabindex="0" data-toggle="tooltip" title="<?= e($hint) ?>">
                 <button type="button" class="btn btn-sm btn-outline-secondary" disabled style="pointer-events: none"><i class="fas fa-power-off mr-1"></i><?= te('Zasilanie niedostępne') ?></button>
             </span>
-        <?php endif; ?>
-        <?php if (!$enabled && $info['actions']): ?>
-            <span class="badge badge-warning ml-1" data-toggle="tooltip" title="<?= te('Akcje nie są naprawdę wykonywane: zobaczysz tylko polecenie, które zostałoby wysłane. Prawdziwe wykonanie włącza zmienna SYSMON_POWER_ENABLED=1 w pliku .env.') ?>"><i class="fas fa-flask mr-1"></i><?= te('tryb próbny') ?></span>
         <?php endif; ?>
         <a class="power-log-link small ml-1" href="index.php?page=power&amp;entity_type=<?= e($type) ?>&amp;entity_id=<?= (int) $id ?>" data-toggle="tooltip" title="<?= te('Dziennik akcji tego elementu') ?>"><i class="fas fa-history"></i></a>
     </div>
@@ -699,14 +683,6 @@ function render_power_buttons(string $type, int $id): string
                         <label><?= te('Żeby potwierdzić, wpisz nazwę:') ?> <code><?= e($el['name']) ?></code></label>
                         <input class="form-control js-power-name" name="confirm_name" autocomplete="off" spellcheck="false">
                     </div>
-                    <?php if ($enabled): ?>
-                        <div class="custom-control custom-checkbox">
-                            <input type="checkbox" class="custom-control-input" id="<?= e($modalId) ?>-dry" name="dry_run" value="1">
-                            <label class="custom-control-label" for="<?= e($modalId) ?>-dry"><?= te('Tylko sprawdź (tryb próbny - nic nie wysyłaj)') ?></label>
-                        </div>
-                    <?php else: ?>
-                        <div class="small text-muted"><i class="fas fa-flask mr-1"></i><?= th('Tryb próbny: polecenie nie zostanie wysłane, zobaczysz tylko, co by się wykonało. Prawdziwe wykonanie włącza <code>SYSMON_POWER_ENABLED=1</code> w <code>docker-compose.yml</code>.') ?></div>
-                    <?php endif; ?>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-default" data-dismiss="modal"><?= te('Anuluj') ?></button>

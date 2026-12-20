@@ -1,5 +1,5 @@
 # Akcje zasilania i dziennik
-<!-- grupa: Administracja | strony: power | opis: Restart, wyłączenie i włączenie z poziomu panelu – z potwierdzeniem, dziennikiem i trybem próbnym. -->
+<!-- grupa: Administracja | strony: power | opis: Restart, wyłączenie i włączenie z poziomu panelu – z potwierdzeniem i dziennikiem. -->
 
 ## Przyciski w nagłówku karty
 
@@ -8,13 +8,9 @@ Karty serwerów, wirtualizatorów, maszyn VM i urządzeń sieciowych mają w nag
 - Każda akcja wymaga **potwierdzenia przez wpisanie nazwy** elementu.
 - Akcja wykonuje się przez zapisany dostęp skanujący albo dostęp do zarządzania (SSH / API) tego elementu.
 
-## Tryb próbny
+## Wykonanie
 
-Domyślnie akcje działają w **trybie próbnym**: panel pokazuje, co by wykonał, zapisuje wpis w dzienniku, ale **nic nie wysyła do urządzeń**. Nagłówek karty oznacza to znaczkiem „tryb próbny”.
-
-Prawdziwe wykonywanie włącza administrator serwera wpisem `SYSMON_POWER_ENABLED=1` w pliku `.env` i poleceniem `./run.sh`.
-
-> Zanim włączysz prawdziwe wykonywanie, sprawdź w dzienniku kilka akcji próbnych – zobaczysz dokładnie, jakie polecenie trafiłoby do urządzenia.
+Akcja wykonuje się od razu po potwierdzeniu. Dawny tryb próbny został usunięty – kto ma uprawnienie, ten naprawdę restartuje i wyłącza. Starsze wpisy próbne zostają w dzienniku jako „tryb próbny”.
 
 ## Dziennik akcji
 
