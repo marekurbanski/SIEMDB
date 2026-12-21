@@ -55,6 +55,10 @@ und Konsole funktionieren, aber die Erkennung von Nachbarn sieht nur das interne
 **Haben Sie einen Agenten aus der Zeit vor Version 2.0?** In der Tabelle steht bei ihm der Hinweis „alter Agent – neues Paket herunterladen“. Stoppen Sie ihn (`./stop.sh` in seinem alten
 Verzeichnis), laden Sie ein Paket für denselben Namen herunter und starten Sie es in einem neuen Verzeichnis. Zugangsdaten und entdeckte Hosts bleiben im Portal erhalten.
 
+**Eigener Name.** Die Agenten-ID (z. B. `relay-9a1c`) vergibt das Portal, sie lässt sich nicht ändern. Damit klar ist, welcher Agent welcher ist, geben Sie ihm einen eigenen Namen – beim Herunterladen (Feld „Eigener Name (optional)“) oder später auf der Seite **Relay** in der Spalte „Agent“. Der Name erscheint überall, wo Sie den Agenten auswählen oder sehen: „Gescannt von“, „Erkannt durch“, Konsolenroute, Netz des Agenten.
+
+**Netze des Agenten.** Die Schaltfläche „Netzwerke“ beim Agenten öffnet die Liste seiner Adressbereiche. Für jeden können Sie die **Netzwerkzone** (am Netz im Inventar gespeichert – alles in diesem Bereich erhält sie), **Firma**, **Projekt** und **Beschreibung** festlegen. Firma, Projekt und Beschreibung gehen an die Hosts, die der Agent in diesem Netz erkennt (und deren Inventarelemente), sowie an Geräte, die der Agent scannt – direkt nach dem Speichern und bei jedem weiteren Ergebnis des Agenten. Sie werden einmal zugewiesen: Was Sie später von Hand ändern, kommt nicht zurück. Leere Felder ändern nichts.
+
 ## Aktualisierungen
 
 Das Portal merkt sich, welche Skripte jeder Agent hat, und **sendet neue von selbst**, wenn sie sich ändern. Gelingt das nicht (z. B. weil der Tunnel nicht steht), versucht es das Portal jede Minute erneut.

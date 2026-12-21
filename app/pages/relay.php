@@ -29,6 +29,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             ? t('Agent „{agent_id}” włączony - przyjmuje dane i zlecenia.', ['agent_id' => $agentId])
             : t('Agent „{agent_id}” odcięty - tunel zerwany, portal nie przyjmuje od niego danych i nie wysyła zleceń.', ['agent_id' => $agentId])];
         $_SESSION['relay_flash']['text'] .= relay_tunnel_push_soft();
+    } elseif ($action === 'set_name') {
+        $name = relay_clean_display_name($_POST['display_name'] ?? '');
+        db()->prepare('UPDATE relay_agents SET display_name = ? WHERE agent_id = ?')->execute([$name, $agentId]);
+        $_SESSION['relay_flash'] = ['class' => 'success', 'text' => $name === null
+            ? t('Agent „{id}”', ['id' => $agentId]) . ': ' . t('nazwa własna usunięta.')
+            : t('Agent „{id}”', ['id' => $agentId]) . ': ' . t('nazwa własna „{name}”.', ['name' => $name])];
     } elseif ($action === 'set_address') {
         $address = trim((string) ($_POST['address'] ?? ''));
         if ($address !== '') {
@@ -58,6 +64,15 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     } elseif ($action === 'update_agent') {
         db()->prepare('UPDATE relay_agents SET update_requested = 1, update_sent_at = NULL WHERE agent_id = ?')->execute([$agentId]);
         $_SESSION['relay_flash'] = ['class' => 'success', 'text' => t('Agent „{agent_id}” dostanie nowe skrypty w ciągu minuty (gdy tunel stoi).', ['agent_id' => $agentId])];
+    } elseif ($action === 'set_net_rule') {
+        $cidr = (string) ($_POST['cidr'] ?? '');
+        $back = 'index.php?page=relay&nets=' . rawurlencode($agentId) . '#relay-nets';
+        try {
+            $done = relay_net_save($agentId, $cidr, $_POST, (string) (current_user()['name'] ?? ''));
+            $_SESSION['relay_flash'] = ['class' => 'success', 'text' => t('Zapisano ustawienia sieci {cidr}.', ['cidr' => $cidr]) . ($done !== '' ? ' ' . $done : '')];
+        } catch (Throwable $e) {
+            $_SESSION['relay_flash'] = ['class' => 'danger', 'text' => td($e->getMessage())];
+        }
     } elseif ($action === 'delete_agent') {
         db()->prepare('DELETE FROM relay_credentials WHERE agent_id = ?')->execute([$agentId]);
         db()->prepare('DELETE FROM device_routes WHERE agent_id = ?')->execute([$agentId]);
@@ -84,6 +99,14 @@ try {
     $agents = array_map(fn ($a) => ['build' => null] + $a, $agents);
     $latestVersion = t('niedostępna');
     $flash ??= ['class' => 'warning', 'text' => td($e->getMessage())];
+}
+
+// Ustawienia sieci jednego agenta (index.php?page=relay&nets=ID).
+$netsAgent = null;
+foreach ($agents as $a) {
+    if ((string) $a['agent_id'] === (string) ($_GET['nets'] ?? '')) {
+        $netsAgent = $a;
+    }
 }
 
 $portalHost = preg_replace('/:\d+$/', '', (string) ($_SERVER['HTTP_HOST'] ?? 'localhost'));
@@ -115,7 +138,18 @@ ob_start();
                 <tbody>
                 <?php foreach ($agents as $a): ?>
                     <tr<?= empty($a['active']) ? ' class="text-muted"' : '' ?>>
-                        <td><strong><?= e($a['agent_id']) ?></strong></td>
+                        <td>
+                            <?php if ($canManage): ?>
+                            <form method="post" action="index.php?page=relay" class="form-inline flex-nowrap">
+                                <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
+                                <input type="hidden" name="action" value="set_name">
+                                <input type="hidden" name="agent_id" value="<?= e($a['agent_id']) ?>">
+                                <input class="form-control form-control-sm mr-1" name="display_name" maxlength="120" style="width:150px" placeholder="<?= te('nazwa własna') ?>" aria-label="<?= te('Nazwa własna agenta') ?>" title="<?= te('Nazwa widoczna przy wyborze agenta, np. „Biuro Warszawa – serwer 2”') ?>" value="<?= e((string) ($a['display_name'] ?? '')) ?>">
+                                <button class="btn btn-xs btn-default" type="submit"><?= te('Zapisz') ?></button>
+                            </form>
+                            <?php elseif (!empty($a['display_name'])): ?><strong><?= e((string) $a['display_name']) ?></strong><br><?php endif; ?>
+                            <span class="small text-muted"><?= e($a['agent_id']) ?></span>
+                        </td>
                         <td>
                             <?= relay_version_html($a) ?>
                             <?php if ($canManage && !empty($a['build'])): ?><br>
@@ -173,6 +207,7 @@ ob_start();
                         <td><?= $a['queue_size'] === null ? '-' : (int) $a['queue_size'] ?></td>
                         <td><?= (int) $a['hosts'] ?></td>
                         <td class="text-nowrap">
+                            <a class="btn btn-xs btn-outline-primary" href="index.php?page=relay&amp;nets=<?= e(rawurlencode((string) $a['agent_id'])) ?>#relay-nets" title="<?= te('Strefa, firma, projekt i opis dla urządzeń z sieci tego agenta') ?>"><i class="fas fa-sitemap mr-1"></i><?= te('Sieci') ?></a>
                             <?php if ($canManage): ?>
                             <form method="post" action="index.php?page=relay" class="d-inline">
                                 <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
@@ -198,6 +233,82 @@ ob_start();
     </div>
 </div>
 
+<?php if ($netsAgent): ?>
+<?php
+    $netsId = (string) $netsAgent['agent_id'];
+    $netsRules = relay_net_rules($netsId);
+    $netsZones = zones_all();
+    $netsCompanies = discovery_assign_options('companies');
+    $netsProjects = discovery_assign_options('projects');
+    $netsCidrs = relay_net_cidrs($netsId);
+?>
+<div class="card" id="relay-nets">
+    <div class="card-header font-weight-bold"><i class="fas fa-sitemap mr-1"></i><?= te('Sieci agenta') ?> <?= e(relay_agent_label($netsId)) ?>
+        <a class="float-right small font-weight-normal" href="index.php?page=relay"><?= te('Zamknij') ?></a></div>
+    <div class="card-body pb-0">
+        <p class="small text-muted mb-2"><?= te('Strefa jest ustawiana na sieci w ewidencji – dostaje ją wszystko z tej adresacji. Firma, projekt i opis trafiają na hosty wykryte przez tego agenta w tej sieci (i ich elementy w ewidencji) oraz na urządzenia, które agent skanuje. Nadawane raz: to, co potem zmienisz ręcznie, nie wraca. Puste pola niczego nie zmieniają.') ?></p>
+    </div>
+    <div class="card-body p-0">
+        <?php if (!$netsCidrs): ?>
+            <div class="p-3 text-muted"><?= te('Agent jeszcze nie zgłosił swoich sieci – pojawią się po jego pierwszym wykrywaniu.') ?></div>
+        <?php else: ?>
+        <div class="table-responsive">
+        <table class="table table-sm mb-0">
+            <thead><tr><th><?= te('Sieć') ?></th><th><?= te('Hosty') ?></th><th><?= te('Strefa sieciowa') ?></th><th><?= te('Firma') ?></th><th><?= te('Projekt') ?></th><th><?= te('Opis') ?></th><th></th></tr></thead>
+            <tbody>
+            <?php foreach ($netsCidrs as $i => $cidr): ?>
+                <?php $rule = $netsRules[$cidr] ?? []; $network = relay_net_network($cidr); $formId = 'relay-net-' . $i; ?>
+                <tr>
+                    <td class="text-nowrap"><code><?= e($cidr) ?></code>
+                        <?php if ($network): ?><br><a class="small" href="index.php?page=entity&amp;type=networks&amp;action=edit&amp;id=<?= (int) $network['id'] ?>"><?= e((string) $network['name']) ?></a><?php endif; ?>
+                        <form method="post" action="index.php?page=relay" id="<?= e($formId) ?>">
+                            <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
+                            <input type="hidden" name="action" value="set_net_rule">
+                            <input type="hidden" name="agent_id" value="<?= e($netsId) ?>">
+                            <input type="hidden" name="cidr" value="<?= e($cidr) ?>">
+                        </form>
+                    </td>
+                    <td><?= count(relay_net_hosts($netsId, $cidr)) ?></td>
+                    <td>
+                        <select class="custom-select custom-select-sm" style="min-width:140px" name="zone_id" form="<?= e($formId) ?>" aria-label="<?= te('Strefa sieciowa') ?>"<?= $canManage ? '' : ' disabled' ?>>
+                            <option value=""><?= $network && $network['zone_id'] ? te('bez zmian') : '–' ?></option>
+                            <?php if ($network && $network['zone_id']): ?><option value="none"><?= te('bez strefy') ?></option><?php endif; ?>
+                            <?php foreach ($netsZones as $zid => $zone): ?>
+                                <option value="<?= (int) $zid ?>"<?= $network && (int) $network['zone_id'] === (int) $zid ? ' selected' : '' ?>><?= e((string) $zone['name']) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </td>
+                    <td>
+                        <select class="custom-select custom-select-sm" style="min-width:140px" name="company_id" form="<?= e($formId) ?>" aria-label="<?= te('Firma') ?>"<?= $canManage ? '' : ' disabled' ?>>
+                            <option value="">–</option>
+                            <?php foreach ($netsCompanies as $cid => $label): ?>
+                                <option value="<?= (int) $cid ?>"<?= (int) ($rule['company_id'] ?? 0) === (int) $cid ? ' selected' : '' ?>><?= e((string) $label) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </td>
+                    <td>
+                        <select class="custom-select custom-select-sm" style="min-width:140px" name="project_id" form="<?= e($formId) ?>" aria-label="<?= te('Projekt') ?>"<?= $canManage ? '' : ' disabled' ?>>
+                            <option value="">–</option>
+                            <?php foreach ($netsProjects as $pid => $label): ?>
+                                <option value="<?= (int) $pid ?>"<?= (int) ($rule['project_id'] ?? 0) === (int) $pid ? ' selected' : '' ?>><?= e((string) $label) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </td>
+                    <td><input class="form-control form-control-sm" name="description" form="<?= e($formId) ?>" maxlength="500" style="min-width:200px" aria-label="<?= te('Opis') ?>" value="<?= e((string) ($rule['description'] ?? '')) ?>"<?= $canManage ? '' : ' disabled' ?>></td>
+                    <td class="text-nowrap">
+                        <?php if ($canManage): ?><button class="btn btn-xs btn-primary" type="submit" form="<?= e($formId) ?>"><?= te('Zapisz') ?></button><?php endif; ?>
+                        <?php if (!empty($rule['updated_by'])): ?><div class="small text-muted"><?= e((string) $rule['updated_by']) ?>, <?= e(substr((string) $rule['updated_at'], 0, 16)) ?></div><?php endif; ?>
+                    </td>
+                </tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table>
+        </div>
+        <?php endif; ?>
+    </div>
+</div>
+<?php endif; ?>
+
 <?php if ($canManage): ?>
 <div class="card" id="download">
     <div class="card-header font-weight-bold"><i class="fas fa-download mr-1"></i><?= te('Pobierz agenta') ?></div>
@@ -205,6 +316,10 @@ ob_start();
         <form id="relay-download" method="post" action="relay_download.php">
             <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
             <div class="form-row">
+                <div class="form-group col-md-3">
+                    <label class="small mb-0" for="relay-display-name"><?= te('Nazwa własna (opcjonalnie)') ?></label>
+                    <input class="form-control" id="relay-display-name" name="display_name" maxlength="120" placeholder="<?= te('np. Biuro Warszawa – serwer 2') ?>">
+                </div>
                 <div class="form-group col-md-3">
                     <label class="small mb-0"><?= te('Nazwa agenta') ?></label>
                     <input class="form-control" name="agent_id" required maxlength="63" pattern="[A-Za-z0-9][A-Za-z0-9._-]{1,62}" value="<?= e($suggestedId) ?>">

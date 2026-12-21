@@ -1,5 +1,11 @@
 # Zmiany
 
+## 2.2.8
+
+- Agent relay: **Sieci agenta** (przycisk „Sieci” na stronie „Relay”) – dla każdej adresacji agenta strefa sieciowa, firma, projekt i opis. Strefa trafia na sieć w ewidencji; firma, projekt i opis na hosty wykryte przez agenta w tej sieci (i ich elementy) oraz na urządzenia, które agent skanuje – raz, bez nadpisywania późniejszych zmian ręcznych. Puste pola nic nie zmieniają.
+- **Poprawka – agent relay i sonda (skrypty relaya 2.1.2):** skan Linuksa, ESXi, Proxmoxa, Cisco i MikroTika przez agenta relay albo sondę kończył się błędem „Call to undefined function hw_components_from_raw()” (brakował parser komponentów sprzętu w paczce agenta). Agenty z automatyczną aktualizacją dostaną poprawkę same.
+- Agent relay: **nazwa własna** (np. „Biuro Warszawa – serwer 2”) – przy pobieraniu agenta albo później na stronie „Relay” w kolumnie „Agent”. Widać ją w „Kto skanuje”, przy celach skanu, w „Wykryte przez”, w trasie konsoli, w sieci agenta i w SIEM (z identyfikatorem w nawiasie).
+
 ## 2.2.7
 
 - Agent relay (skrypty 2.1.1): wykrywanie hostów przeszukuje każdą prywatną sieć, w której komputer agenta ma adres (najwyżej 8 sieci, każdą do /24), a nie tylko sieć z bramą domyślną. Interfejsy Dockera i wirtualne są pomijane. Agenty z automatyczną aktualizacją dostaną to same.

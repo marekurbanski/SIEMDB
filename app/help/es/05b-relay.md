@@ -55,6 +55,10 @@ y la consola funcionan, pero el descubrimiento de vecinos solo ve la red interna
 **¿Tiene un agente anterior a la versión 2.0?** En la tabla lleva la nota «agente antiguo: descargue un paquete nuevo». Deténgalo (`./stop.sh` en su directorio
 antiguo), descargue un paquete con el mismo nombre e inícielo en un directorio nuevo. Las credenciales y los hosts descubiertos se conservan en el portal.
 
+**Nombre propio.** El identificador del agente (p. ej. `relay-9a1c`) lo asigna el portal y no se puede cambiar. Para saber qué agente es cuál, dele un nombre propio: al descargarlo (campo «Nombre propio (opcional)») o después en la página **Relay**, en la columna «Agente». El nombre aparece en todos los lugares donde elige o ve el agente: «Escaneado por», «Detectado por», la ruta de la consola, la red del agente.
+
+**Redes del agente.** El botón «Redes» junto al agente abre la lista de sus rangos de direcciones. Para cada uno puede establecer la **zona de red** (guardada en la red del inventario: la recibe todo lo de ese rango), la **empresa**, el **proyecto** y la **descripción**. La empresa, el proyecto y la descripción se asignan a los hosts que el agente detecta en esa red (y a sus elementos del inventario) y a los dispositivos que escanea el agente, justo después de guardar y con cada resultado posterior del agente. Se asignan una vez: lo que cambie después a mano no vuelve. Los campos vacíos no cambian nada.
+
 ## Actualizaciones
 
 El portal recuerda qué scripts tiene cada agente y **envía los nuevos por sí solo** cuando cambian. Si no lo consigue (p. ej. el túnel está caído), lo reintenta cada minuto.

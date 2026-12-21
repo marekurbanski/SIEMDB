@@ -211,12 +211,12 @@ function term_console_html(string $ip, string $csrf, string $handler = 'sysmonTe
     foreach ($options as $opt) {
         $proto = $opt['proto'];
         $agent = (string) $opt['agent'];
-        $label = strtoupper($proto) . ' ' . $opt['port'] . ($agent !== '' && $onlyAgent === null ? ' · ' . $agent : '');
+        $label = strtoupper($proto) . ' ' . $opt['port'] . ($agent !== '' && $onlyAgent === null ? ' · ' . (relay_agent_names()[$agent] ?? $agent) : '');
         if ($opt['reachable']) {
             $buttons[] = '<button type="button" class="btn btn-sm ' . ($saved && $saved['agent'] === $opt['agent'] ? 'btn-dark' : 'btn-outline-dark') . ' mr-1 mb-1" onclick="' . e($handler) . '(this)"'
                  . ' data-term-proto="' . e($proto) . '" data-term-ip="' . e($ip) . '" data-term-port="' . (int) $opt['port'] . '"'
                  . ' data-term-agent="' . e($agent) . '" data-term-element="' . e((string) $element) . '"'
-                 . ' data-term-csrf="' . e($csrf) . '" title="' . te('Otwórz konsolę w przeglądarce') . ($agent !== '' ? ' - ' . te('połączy się agent') . ' ' . e($agent) : ' - ' . te('połączy się portal')) . '">'
+                 . ' data-term-csrf="' . e($csrf) . '" title="' . te('Otwórz konsolę w przeglądarce') . ($agent !== '' ? ' - ' . te('połączy się agent') . ' ' . e(relay_agent_label($agent)) : ' - ' . te('połączy się portal')) . '">'
                  . '<i class="fas fa-terminal mr-1"></i>' . e($label) . '</button>';
         } else {
             $buttons[] = '<button type="button" class="btn btn-sm btn-outline-secondary mr-1 mb-1" disabled'

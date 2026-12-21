@@ -203,7 +203,7 @@ if (!empty($_SESSION['agents_flash'])) {
 }
 
 $probes = probe_all();
-$relayAgents = db()->query('SELECT agent_id FROM relay_agents ORDER BY agent_id')->fetchAll(PDO::FETCH_COLUMN);
+$relayAgents = db()->query("SELECT agent_id FROM relay_agents ORDER BY COALESCE(NULLIF(display_name, ''), agent_id)")->fetchAll(PDO::FETCH_COLUMN);
 $relayByProbe = array_column(array_filter($probes, fn ($p) => !empty($p['relay_agent_id'])), 'relay_agent_id', 'id');
 $plainProbes = array_filter($probes, fn ($p) => empty($p['relay_agent_id']));
 $probeNames = array_column($probes, 'name', 'id');
@@ -361,7 +361,7 @@ if ($formPage) {
                             <option value="<?= (int) $probe['id'] ?>" <?= $who === (string) (int) $probe['id'] ? 'selected' : '' ?>><?= te('Sonda:') ?> <?= e($probe['name']) ?></option>
                         <?php endforeach; ?>
                         <?php foreach ($relayAgents as $relayId): ?>
-                            <option value="relay:<?= e($relayId) ?>" <?= $who === 'relay:' . $relayId ? 'selected' : '' ?>><?= te('Agent relay:') ?> <?= e($relayId) ?></option>
+                            <option value="relay:<?= e($relayId) ?>" <?= $who === 'relay:' . $relayId ? 'selected' : '' ?>><?= te('Agent relay:') ?> <?= e(relay_agent_label($relayId)) ?></option>
                         <?php endforeach; ?>
                     </select>
                     <?php if ($relayAgents): ?><div class="form-help"><?= te('Agent relay skanuje urządzenie ze swojej sieci (adres IP; ESXi, Proxmox, Linux, Windows, Cisco, MikroTik, FortiGate przez SSH albo API). Dane logowania trafiają do agenta przy jego najbliższym kontakcie z portalem, a skan wykonuje on w swoim cyklu.') ?></div><?php endif; ?>
@@ -471,7 +471,7 @@ $schedulerFresh = $scheduler && !empty($scheduler['interval_seconds']) && (time(
                 }
                 ?>
                 <tr>
-                    <td><strong><?= e($t['name']) ?></strong><?php if (!empty($t['probe_id']) && isset($relayByProbe[$t['probe_id']])): ?> <span class="badge badge-light border font-weight-normal" title="<?= te('Skanuje agent relay – portal nie łączy się z tym urządzeniem') ?>"><i class="fas fa-project-diagram mr-1"></i><?= te('agent relay:') ?> <?= e($relayByProbe[$t['probe_id']]) ?></span><?php elseif (!empty($t['probe_id'])): ?> <span class="badge badge-light border font-weight-normal" title="<?= te('Skanuje sonda – portal nie łączy się z tym urządzeniem') ?><?= !empty($t['secret_on_probe']) ? '; ' . te('hasło trzymane tylko na sondzie') : '' ?>"><i class="fas fa-broadcast-tower mr-1"></i><?= te('sonda:') ?> <?= e($probeNames[$t['probe_id']] ?? t('usunięta')) ?></span><?php endif; ?><?= render_scan_assign_summary($t) ?></td>
+                    <td><strong><?= e($t['name']) ?></strong><?php if (!empty($t['probe_id']) && isset($relayByProbe[$t['probe_id']])): ?> <span class="badge badge-light border font-weight-normal" title="<?= te('Skanuje agent relay – portal nie łączy się z tym urządzeniem') ?>"><i class="fas fa-project-diagram mr-1"></i><?= te('agent relay:') ?> <?= e(relay_agent_label($relayByProbe[$t['probe_id']])) ?></span><?php elseif (!empty($t['probe_id'])): ?> <span class="badge badge-light border font-weight-normal" title="<?= te('Skanuje sonda – portal nie łączy się z tym urządzeniem') ?><?= !empty($t['secret_on_probe']) ? '; ' . te('hasło trzymane tylko na sondzie') : '' ?>"><i class="fas fa-broadcast-tower mr-1"></i><?= te('sonda:') ?> <?= e($probeNames[$t['probe_id']] ?? t('usunięta')) ?></span><?php endif; ?><?= render_scan_assign_summary($t) ?></td>
                     <td><i class="<?= e($type['icon']) ?> mr-1 text-muted"></i><?= e($type['label']) ?></td>
                     <td><code><?= e($t['host']) ?>:<?= (int) $t['port'] ?></code></td>
                     <td>

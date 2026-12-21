@@ -70,6 +70,7 @@ require_once __DIR__ . '/lib/api.php';
 require_once __DIR__ . '/lib/probe.php';
 require_once __DIR__ . '/lib/relay_crypto.php';
 require_once __DIR__ . '/lib/relay.php';
+require_once __DIR__ . '/lib/relay_nets.php';
 require_once __DIR__ . '/lib/relay_update.php';
 require_once __DIR__ . '/lib/relay_build.php';
 require_once __DIR__ . '/lib/term.php';

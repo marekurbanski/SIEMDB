@@ -55,6 +55,10 @@ et la console fonctionnent, mais la découverte du voisinage ne voit que le rés
 **Vous avez un agent antérieur à la version 2.0 ?** Dans le tableau, il porte la mention « ancien agent – téléchargez un nouveau paquet ». Arrêtez-le (`./stop.sh` dans son ancien
 répertoire), téléchargez un paquet pour le même nom et démarrez-le dans un nouveau répertoire. Les identifiants d'accès et les hôtes découverts restent dans le portail.
 
+**Nom personnalisé.** L'identifiant de l'agent (p. ex. `relay-9a1c`) est attribué par le portail et ne peut pas être modifié. Pour savoir quel agent est lequel, donnez-lui un nom personnalisé – au téléchargement (champ « Nom personnalisé (facultatif) ») ou plus tard sur la page **Relay**, dans la colonne « Agent ». Le nom apparaît partout où vous choisissez ou voyez l'agent : « Scanné par », « Détecté par », la route de la console, le réseau de l'agent.
+
+**Réseaux de l'agent.** Le bouton « Réseaux » à côté d'un agent ouvre la liste de ses plages d'adresses. Pour chacune, vous pouvez définir la **zone réseau** (enregistrée sur le réseau de l'inventaire – tout ce qui est dans cette plage la reçoit), la **société**, le **projet** et la **description**. La société, le projet et la description sont attribués aux hôtes que l'agent détecte dans ce réseau (et à leurs éléments d'inventaire) ainsi qu'aux équipements que l'agent scanne – juste après l'enregistrement et à chaque résultat suivant de l'agent. Ils sont attribués une seule fois : ce que vous modifiez ensuite à la main ne revient pas. Les champs vides ne changent rien.
+
 ## Mises à jour
 
 Le portail sait de quels scripts dispose chaque agent et **envoie de lui-même les nouveaux** lorsqu'ils changent. En cas d'échec (p. ex. tunnel coupé), il réessaie toutes les minutes.

@@ -27,6 +27,7 @@ function migrate_relay(PDO $pdo): void
         'pending_ack' => 'ADD COLUMN pending_ack TEXT NULL',
         'last_pull_at' => 'ADD COLUMN last_pull_at DATETIME NULL',
         'last_pull_error' => 'ADD COLUMN last_pull_error VARCHAR(500) NULL',
+        'display_name' => 'ADD COLUMN display_name VARCHAR(120) NULL',
     ];
     $hasTable = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'relay_agents'")->fetchColumn();
     if ($hasTable) {
@@ -261,6 +262,7 @@ function relay_store_record_data(string $origin, array $path, array $record): vo
 {
     if (($record['kind'] ?? '') === 'discovery') {
         relay_store_discovery($origin, $record, $path);
+        relay_net_apply_soft($origin);
         return;
     }
     if (($record['kind'] ?? '') === 'rce_result') {
@@ -286,6 +288,17 @@ function relay_store_record_data(string $origin, array $path, array $record): vo
         'collected' => $status === 'error' ? [] : ($record['collected'] ?? []),
         'duration_ms' => (int) ($record['duration_ms'] ?? 0),
     ]);
+    relay_net_apply_soft($origin);
+}
+
+/** Ustawienia sieci agenta (relay_nets.php) po wyniku od agenta - błąd nie może zatrzymać przyjęcia danych. */
+function relay_net_apply_soft(string $agentId): void
+{
+    try {
+        relay_net_apply($agentId);
+    } catch (Throwable $e) {
+        error_log('relay_net_apply ' . $agentId . ': ' . $e->getMessage());
+    }
 }
 
 /** Agent jako „sonda” portalu: jeden wpis na agenta, tworzony przy pierwszej paczce. */
@@ -526,4 +539,33 @@ function relay_save_credential(array $in): void
     $pdo->prepare('INSERT INTO relay_credentials (agent_id, ip, port, device_type, connection_type, username, password_enc, verify_tls, updated_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW())')
         ->execute([$agent, $ip, $port, $type, $connection, $username, $enc, $verify]);
+}
+
+
+/** Nazwy własne agentów relay: [agent_id => nazwa] (tylko nadane). */
+function relay_agent_names(bool $reload = false): array
+{
+    static $names = null;
+    if ($names === null || $reload) {
+        try {
+            $names = db()->query("SELECT agent_id, display_name FROM relay_agents WHERE display_name IS NOT NULL AND display_name <> ''")->fetchAll(PDO::FETCH_KEY_PAIR);
+        } catch (Throwable) {
+            $names = [];
+        }
+    }
+    return $names;
+}
+
+/** Agent relay do wyświetlenia: „nazwa własna (identyfikator)” albo sam identyfikator. */
+function relay_agent_label(string $agentId): string
+{
+    $name = relay_agent_names()[$agentId] ?? '';
+    return $name !== '' ? $name . ' (' . $agentId . ')' : $agentId;
+}
+
+/** Nazwa własna z formularza: bez znaków sterujących, najwyżej 120 znaków. */
+function relay_clean_display_name(mixed $value): ?string
+{
+    $name = trim(preg_replace('/[\x00-\x1F\x7F]+/u', ' ', (string) $value) ?? '');
+    return $name === '' ? null : mb_substr($name, 0, 120);
 }

@@ -150,7 +150,7 @@ ob_start();
                 <tbody>
                 <?php foreach (syslog_endpoints() as $ep): $isPortal = $ep['agent'] === null; ?>
                     <tr>
-                        <td class="text-nowrap"><strong><?= $isPortal ? te('Portal') : te('Agent') . ' ' . e($ep['agent']) ?></strong></td>
+                        <td class="text-nowrap"><strong><?= $isPortal ? te('Portal') : te('Agent') . ' ' . e(relay_agent_label((string) $ep['agent'])) ?></strong></td>
                         <td style="min-width: 170px"><input class="form-control form-control-sm" name="<?= $isPortal ? 'device_syslog' : 'agent_host[' . e($ep['agent']) . ']' ?>" value="<?= e($isPortal ? (string) setting_get('siem_device_syslog', '') : $ep['manual']) ?>" placeholder="<?= e($ep['host'] !== '' ? $ep['host'] : t('wpisz adres IP')) ?>" aria-label="<?= te('Adres w sieci urządzeń') ?>"></td>
                         <td style="width: 100px"><?php if ($isPortal): ?><input class="form-control form-control-sm" type="number" min="1" max="65535" name="device_syslog_port" value="<?= $ep['port'] ?>" aria-label="<?= te('Port') ?>"><?php else: ?><?= $ep['port'] ?><?php endif; ?></td>
                         <td class="text-nowrap">UDP / TCP</td>

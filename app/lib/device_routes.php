@@ -88,7 +88,7 @@ function device_route_pick(array $options, string $ip, ?string $element = null):
 
 function device_route_label(?string $agent): string
 {
-    return $agent === null ? t('wprost z portalu') : t('przez agenta') . ' ' . $agent;
+    return $agent === null ? t('wprost z portalu') : t('przez agenta') . ' ' . relay_agent_label($agent);
 }
 
 /** Wybór stałej trasy pod przyciskami konsoli. Pokazuje się, gdy jest z czego wybierać albo trasa jest już ustawiona. */

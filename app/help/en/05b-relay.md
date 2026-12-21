@@ -55,6 +55,10 @@ and the console work, but neighbor discovery sees only Docker's internal network
 **Do you have an agent from before version 2.0?** In the table it has the note “old agent – download a new package”. Stop it (`./stop.sh` in its old
 directory), download a package for the same name and start it in a new directory. Credentials and discovered hosts stay in the portal.
 
+**Custom name.** The agent ID (e.g. `relay-9a1c`) is set by the portal and cannot be changed. To know which agent is which, give it a custom name – when downloading (the “Custom name (optional)” field) or later on the **Relay** page in the “Agent” column. The name appears wherever you choose or see the agent: “Scanned by”, “Discovered by”, the console route, the agent's network.
+
+**Agent networks.** The “Networks” button next to an agent opens the list of its address ranges. For each you can set the **network zone** (stored on the network in the inventory – everything in that range gets it), **company**, **project** and **description**. Company, project and description go to hosts the agent discovers in that network (and their inventory items) and to devices the agent scans – right after saving and with every later result from the agent. They are assigned once: what you change by hand later does not come back. Empty fields change nothing.
+
 ## Updates
 
 The portal remembers which scripts each agent has and **sends new ones by itself** when they change. If that fails (e.g. the tunnel is down), it tries again every minute.

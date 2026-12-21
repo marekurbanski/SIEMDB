@@ -208,7 +208,7 @@ function found_by_badges(string $table, int $id): string
     $html = '';
     foreach ($sources as $source) {
         [$icon, $kind, $text] = match ($source['kind']) {
-            'relay' => ['fas fa-project-diagram', t('Agent relay'), t('Relay') . ' ' . $source['name']],
+            'relay' => ['fas fa-project-diagram', t('Agent relay'), t('Relay') . ' ' . relay_agent_label($source['name'])],
             'probe' => ['fas fa-satellite-dish', t('Sonda'), t('Sonda') . ' ' . $source['name']],
             'agent' => ['fas fa-microchip', t('Agent na hoście'), t('Agent') . ' ' . $source['name']],
             default => ['fas fa-server', t('Skan z portalu'), t('Portal')],

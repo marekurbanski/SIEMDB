@@ -55,6 +55,10 @@ i konsola działają, ale wykrywanie sąsiadów widzi tylko wewnętrzną sieć D
 **Masz agenta sprzed wersji 2.0?** W tabeli jest przy nim „stary agent - pobierz nową paczkę”. Zatrzymaj go (`./stop.sh` w jego starym
 katalogu), pobierz paczkę dla tej samej nazwy i uruchom ją w nowym katalogu. Dane dostępowe i wykryte hosty zostają w portalu.
 
+**Nazwa własna.** Identyfikator agenta (np. `relay-9a1c`) nadaje portal i nie da się go zmienić. Żeby było wiadomo, który to agent, wpisz mu nazwę własną – przy pobieraniu (pole „Nazwa własna (opcjonalnie)”) albo później na stronie **Relay** w kolumnie „Agent”. Nazwa pojawia się wszędzie, gdzie wybierasz albo widzisz agenta: „Kto skanuje”, „Wykryte przez”, trasa konsoli, sieć agenta.
+
+**Sieci agenta.** Przycisk „Sieci” przy agencie otwiera listę jego adresacji. Dla każdej możesz ustawić **strefę sieciową** (zapisywaną na sieci w ewidencji – dostaje ją wszystko z tej adresacji), **firmę**, **projekt** i **opis**. Firma, projekt i opis trafiają na hosty wykryte przez agenta w tej sieci (i ich elementy w ewidencji) oraz na urządzenia, które agent skanuje – od razu po zapisie i przy każdym kolejnym wyniku od agenta. Nadawane są raz: to, co potem zmienisz ręcznie, nie wraca. Puste pola niczego nie zmieniają.
+
 ## Aktualizacje
 
 Portal pamięta, jakie skrypty ma każdy agent, i **sam wysyła nowe**, gdy się zmienią. Gdy się nie uda (np. tunel nie stoi), ponawia co minutę.

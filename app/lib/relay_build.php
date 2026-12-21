@@ -48,7 +48,7 @@ function relay_prepare_agent(array $in, string $user): array
         }
         $nets[] = $ip . '/' . (int) $bits;
     }
-    $data = ['agent_id' => $agentId, 'mode' => $mode, 'allow_nets' => implode(',', $nets), 'secret' => bin2hex(random_bytes(32))];
+    $data = ['agent_id' => $agentId, 'mode' => $mode, 'allow_nets' => implode(',', $nets), 'secret' => bin2hex(random_bytes(32)), 'display_name' => relay_clean_display_name($in['display_name'] ?? '')];
     $syslogPort = filter_var($in['syslog_port'] ?? 514, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0, 'max_range' => 65535]]);
     if ($syslogPort === false) {
         throw new InvalidArgumentException(t('Port logów: liczba 0-65535 (0 = agent nie odbiera logów).'));
@@ -101,6 +101,9 @@ function relay_prepare_agent(array $in, string $user): array
             address = IF(VALUES(mode) = \'uplink\', NULL, IFNULL(VALUES(address), IF(address LIKE \'http%\', NULL, address))), mode = VALUES(mode), active = 1,
             build = NULL, version = NULL, image = NULL, failed_build = NULL, update_error = NULL, update_sent_at = NULL, update_build = NULL, update_requested = 0')
         ->execute([$agentId, $mode, scan_encrypt($data['secret']), $hostPublic, $clientPublic, $data['tunnel_port'], $address]);
+    if ($data['display_name'] !== null) {
+        $pdo->prepare('UPDATE relay_agents SET display_name = ? WHERE agent_id = ?')->execute([$data['display_name'], $agentId]);
+    }
     relay_tunnel_push_soft();
     $_SESSION['relay_last_download'] = $agentId . ' (' . ($mode === 'listen' ? t('serwer, port') . ' ' . $data['port'] : 'klient → ' . $data['portal_host'] . ':' . $data['portal_port']) . ') ' . t('przez') . ' ' . $user;
     return $data;

@@ -99,7 +99,7 @@ function host_net_label(string $net): string
     }
     [$kind, $id] = array_pad(explode(':', $net, 2), 2, '');
     if ($kind === 'agent') {
-        return t('sieć agenta') . ' ' . $id;
+        return t('sieć agenta') . ' ' . relay_agent_label($id);
     }
     if (!isset($names[$net])) {
         $stmt = db()->prepare($kind === 'probe' ? 'SELECT name FROM scan_probes WHERE id = ?' : 'SELECT name FROM scan_targets WHERE id = ?');
@@ -427,7 +427,7 @@ function host_net_shared_options(string $agentId): array
     $stmt = db()->prepare('SELECT agent_id FROM relay_agents WHERE agent_id <> ? AND net_shared IS NULL ORDER BY agent_id');
     $stmt->execute([$agentId]);
     foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $other) {
-        $options['agent:' . $other] = t('ta sama co agenta') . ' ' . $other;
+        $options['agent:' . $other] = t('ta sama co agenta') . ' ' . relay_agent_label($other);
     }
     return $options;
 }
