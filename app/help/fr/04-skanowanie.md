@@ -68,7 +68,7 @@ La carte **Ce portail** sur la page des agents de scan. Après avoir coché « U
 
 Il ne se connecte pas aux hôtes et n'a besoin d'aucun mot de passe. Le résultat est dans [Hôtes découverts](help:otoczenie), avec le filtre « portal SIEMDB ». Un hôte qui ne répond plus reste dans la liste avec cette indication.
 
-Indiquez des réseaux IPv4 privés de /20 à /32, 16 réseaux et 4096 adresses au maximum. Le portail propose ses propres réseaux lorsqu'il fonctionne dans le réseau de l'hôte. Dans le réseau Docker (aussi sous macOS et Windows), les adresses MAC et les hôtes qui ne répondent pas au ping ne sont pas visibles.
+Indiquez des réseaux IPv4 (y compris des adresses publiques utilisées en interne) de /20 à /32, 16 réseaux et 4096 adresses au maximum. Le portail propose ses propres réseaux lorsqu'il fonctionne dans le réseau de l'hôte. Dans le réseau Docker (aussi sous macOS et Windows), les adresses MAC et les hôtes qui ne répondent pas au ping ne sont pas visibles.
 
 ## Scan à la demande et planification
 

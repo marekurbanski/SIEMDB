@@ -68,7 +68,7 @@ La tarjeta **Este portal** en la página de agentes de escaneo. Al marcar «Usar
 
 No inicia sesión en los hosts ni necesita contraseñas. El resultado está en [Hosts descubiertos](help:otoczenie), filtrando por «portal SIEMDB». Un host que deja de responder permanece en la lista con esa indicación.
 
-Indique redes IPv4 privadas de /20 a /32, como máximo 16 redes y 4096 direcciones. El portal sugiere sus propias redes cuando funciona en la red del host. En la red de Docker (también en macOS y Windows) no se ven las direcciones MAC ni los hosts que no responden al ping.
+Indique redes IPv4 (también direcciones públicas usadas dentro de la red) de /20 a /32, como máximo 16 redes y 4096 direcciones. El portal sugiere sus propias redes cuando funciona en la red del host. En la red de Docker (también en macOS y Windows) no se ven las direcciones MAC ni los hosts que no responden al ping.
 
 ## Escaneo a petición y programado
 

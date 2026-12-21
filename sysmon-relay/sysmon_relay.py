@@ -184,15 +184,22 @@ EXTRA_MAX_ADDRESSES = 262144
 ICMP_RATE = max(50, int(os.environ.get("SYSMON_ICMP_RATE") or 1000))   # zapytań ping na sekundę
 
 
+def usable_network(net):
+    """Sieć IPv4 do przeszukania: każda zwykła, także publiczna (sieci wewnętrzne bywają adresowane publicznymi
+    pulami). Odpada 0.0.0.0/8, loopback, link-local i multicast / zarezerwowane (od 224.0.0.0)."""
+    return (net.version == 4 and not net.is_loopback and not net.is_link_local and not net.is_multicast
+            and not net.is_reserved and not net.overlaps(ipaddress.ip_network("0.0.0.0/8")))
+
+
 def extra_networks_from(value):
-    """Lista sieci od portalu -> [IPv4Network], tylko prywatne, najwyżej /16, razem do EXTRA_MAX_ADDRESSES adresów."""
+    """Lista sieci od portalu -> [IPv4Network], zwykłe IPv4 (także publiczne), najwyżej /16, razem do EXTRA_MAX_ADDRESSES adresów."""
     nets, total = [], 0
     for item in value if isinstance(value, list) else []:
         try:
             net = ipaddress.ip_network(str(item), strict=False)
         except ValueError:
             continue
-        if net.version != 4 or not net.is_private or net.prefixlen < EXTRA_MIN_PREFIX or net in nets:
+        if not usable_network(net) or net.prefixlen < EXTRA_MIN_PREFIX or net in nets:
             continue
         if total + net.num_addresses > EXTRA_MAX_ADDRESSES:
             break
@@ -357,7 +364,7 @@ MAX_SWEEP_NETWORKS = 8      # najwyżej tyle sieci komputera agenta przeszukujem
 
 
 def local_networks():
-    """Sieci do przeszukania: każda prywatna sieć IPv4, w której komputer agenta ma adres (bez interfejsów Dockera
+    """Sieci do przeszukania: każda sieć IPv4 (także publiczna), w której komputer agenta ma adres (bez interfejsów Dockera
     i wirtualnych). Pierwsza jest sieć interfejsu z bramą domyślną. W sieci Dockera (Docker Desktop) agent widzi
     tylko sieć kontenera - wtedy tylko ona. Zwraca [(sieć, adres źródłowy, interfejs)]."""
     gw, dev, src = gateway_to_internet()
@@ -370,7 +377,7 @@ def local_networks():
             if iface.startswith(IGNORED_IFACE_PREFIXES):
                 continue
             net = sweep_network(addr, int(prefix))
-            if net.is_private and not any(net.overlaps(n) for n, _, _ in found):
+            if usable_network(net) and not any(net.overlaps(n) for n, _, _ in found):
                 found.append((net, addr, iface))
     return gw, found[:MAX_SWEEP_NETWORKS]
 

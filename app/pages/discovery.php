@@ -195,7 +195,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             $row = deepscan_host_for_entity($pdo, $type, $entityId, $ip);
             if (!$row) {
-                throw new RuntimeException(t('Skan głęboki działa tylko dla prywatnych adresów IPv4.'));
+                throw new RuntimeException(t('Skan głęboki działa tylko dla zwykłych adresów IPv4 hostów.'));
             }
             $mode = (string) ($_POST['mode'] ?? 'now');
             if ($mode === 'on' || $mode === 'off') {
@@ -227,7 +227,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($action === 'deep_now' || $action === 'deep_on' || $action === 'deep_off') {
             if (!deepscan_possible($host)) {
-                throw new RuntimeException(t('Skan głęboki wykonuje portal, więc działa tylko dla prywatnych adresów IPv4 w jego sieci.'));
+                throw new RuntimeException(t('Skan głęboki wykonuje portal, więc działa tylko dla adresów IPv4 hostów widzianych przez portal.'));
             }
             if ($action === 'deep_now') {
                 deepscan_request($pdo, [$hostId]);

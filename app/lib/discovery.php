@@ -149,6 +149,11 @@ function migrate_discovery(PDO $pdo): void
 
 /* ====================== Pomocnicze ====================== */
 
+/**
+ * Adres IPv4, który wolno skanować w sieci wewnętrznej: każdy zwykły adres hosta, także publiczny
+ * (sieci wewnętrzne bywają adresowane publicznymi pulami). Odpada tylko 0.0.0.0/8, loopback 127/8,
+ * link-local 169.254/16 i multicast / zarezerwowane 224.0.0.0 i wyżej.
+ */
 function discovery_private_ipv4(string $ip): bool
 {
     if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
@@ -156,10 +161,10 @@ function discovery_private_ipv4(string $ip): bool
     }
     $long = ip2long($ip);
     $in = fn (string $net, int $bits) => ($long & (~((1 << (32 - $bits)) - 1) & 0xFFFFFFFF)) === (ip2long($net) & 0xFFFFFFFF);
-    return $in('10.0.0.0', 8) || $in('172.16.0.0', 12) || $in('192.168.0.0', 16);
+    return !($in('0.0.0.0', 8) || $in('127.0.0.0', 8) || $in('169.254.0.0', 16) || $in('224.0.0.0', 3));
 }
 
-/** Adres nadaje się do sprawdzania: prywatny IPv4, nie rozgłoszeniowy / sieciowy. */
+/** Adres nadaje się do sprawdzania: zwykły adres IPv4 hosta, nie rozgłoszeniowy / sieciowy. */
 function discovery_scannable_ip(string $ip): bool
 {
     if (!discovery_private_ipv4($ip)) {
@@ -697,7 +702,7 @@ function discovery_ping_from_target(array &$ctx, array $ips): ?array
 
 /**
  * Sprawdza listę portów TCP na kilku hostach naraz (połączenia nieblokujące). Zwraca [ip => [port => baner|'']].
- * Tylko adresy prywatne; krótki limit czasu; z wybranych portów czyta baner powitalny (bez wysyłania czegokolwiek).
+ * Tylko zwykłe adresy IPv4 hostów; krótki limit czasu; z wybranych portów czyta baner powitalny (bez wysyłania czegokolwiek).
  */
 function discovery_probe_ports(array $ips, float $timeout = 0.8): array
 {
@@ -1027,7 +1032,7 @@ function discovery_run_for_target(array &$ctx, ?array $remote = null): ?array
 
 /**
  * Plan skanu otoczenia dla sondy: które hosty pingować z urządzenia i na których wolno sprawdzić porty
- * (te same reguły co na portalu: tylko hosty widziane przez urządzenie, prywatne IPv4, porty najwyżej raz na 12 h).
+ * (te same reguły co na portalu: tylko hosty widziane przez urządzenie, zwykłe IPv4, porty najwyżej raz na 12 h).
  * Zwraca null, gdy nie ma czego sprawdzać.
  */
 function discovery_plan(array $target): ?array
@@ -1070,7 +1075,7 @@ const DISCOVERY_SWEEP_TYPES = ['linux', 'proxmox'];
 
 /**
  * Lista sieci z pola tekstowego: jedna w wierszu (przecinki i spacje też dzielą), tekst po # to komentarz.
- * Adres bez maski = jeden host (/32), adres hosta z maską zamieniany na adres sieci. Tylko prywatne IPv4.
+ * Adres bez maski = jeden host (/32), adres hosta z maską zamieniany na adres sieci. Każde zwykłe IPv4, także publiczne.
  * @return string[]
  */
 function discovery_sweep_parse(string $text, int $minPrefix = DISCOVERY_SWEEP_MIN_PREFIX, int $maxNetworks = DISCOVERY_SWEEP_MAX_NETWORKS, int $maxAddresses = DISCOVERY_SWEEP_MAX_ADDRESSES): array
@@ -1084,7 +1089,7 @@ function discovery_sweep_parse(string $text, int $minPrefix = DISCOVERY_SWEEP_MI
                 throw new RuntimeException(t('„{net}” to nie jest sieć IPv4 (np. 10.20.0.0/16).', ['net' => $item]));
             }
             if (!discovery_private_ipv4($m[1])) {
-                throw new RuntimeException(t('Sieć {net} nie jest prywatna (10.x, 172.16-31.x, 192.168.x).', ['net' => $item]));
+                throw new RuntimeException(t('Sieci {net} nie da się skanować (0.x, loopback 127.x, link-local 169.254.x, multicast i zarezerwowane od 224.x).', ['net' => $item]));
             }
             $prefix = isset($m[2]) && $m[2] !== '' ? (int) $m[2] : 32;
             if ($prefix < $minPrefix || $prefix > 32) {

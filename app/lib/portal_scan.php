@@ -60,14 +60,14 @@ function portal_scan_suggest(): array
     return array_values(array_unique($nets));
 }
 
-/** Sieci z formularza: prywatne IPv4, od /20 do /32, razem najwyżej 4096 adresów. */
+/** Sieci z formularza: IPv4 (także publiczne), od /20 do /32, razem najwyżej 4096 adresów. */
 function portal_scan_parse(string $text): array
 {
     $nets = [];
     $total = 0;
     foreach (preg_split('/[\s,;]+/', $text, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $item) {
         if (!preg_match('~^(\d{1,3}(?:\.\d{1,3}){3})(?:/(\d{1,2}))?$~', $item, $m) || !discovery_private_ipv4($m[1])) {
-            throw new RuntimeException(t('Niepoprawna sieć: {net}. Podaj prywatną sieć IPv4, np. 192.168.1.0/24.', ['net' => $item]));
+            throw new RuntimeException(t('Niepoprawna sieć: {net}. Podaj sieć IPv4, np. 192.168.1.0/24.', ['net' => $item]));
         }
         $prefix = isset($m[2]) ? (int) $m[2] : 32;
         if ($prefix < PORTAL_SCAN_MIN_PREFIX || $prefix > 32) {
@@ -234,7 +234,7 @@ function render_portal_scan_card(string $csrf): string
             <div class="form-group mb-0">
                 <label for="portal-scan-nets"><?= te('Sieci do skanowania') ?></label>
                 <textarea class="form-control" id="portal-scan-nets" name="networks" rows="<?= max(2, min(6, count($networks))) ?>" placeholder="192.168.1.0/24"<?= $can ? '' : ' disabled' ?>><?= e(implode("\n", $networks)) ?></textarea>
-                <small class="form-text text-muted"><?= te('Jedna w wierszu, tylko prywatne IPv4, od /{a} do /32, razem do {n} adresów.', ['a' => PORTAL_SCAN_MIN_PREFIX, 'n' => PORTAL_SCAN_MAX_ADDRESSES]) ?><?php if (getenv('SYSMON_NETWORK') !== 'host'): ?> <?= te('Portal działa w sieci Dockera, więc nie zobaczy adresów MAC ani hostów, które nie odpowiadają na ping.') ?><?php endif; ?></small>
+                <small class="form-text text-muted"><?= te('Jedna w wierszu, IPv4 (także publiczne adresy używane wewnątrz sieci), od /{a} do /32, razem do {n} adresów.', ['a' => PORTAL_SCAN_MIN_PREFIX, 'n' => PORTAL_SCAN_MAX_ADDRESSES]) ?><?php if (getenv('SYSMON_NETWORK') !== 'host'): ?> <?= te('Portal działa w sieci Dockera, więc nie zobaczy adresów MAC ani hostów, które nie odpowiadają na ping.') ?><?php endif; ?></small>
             </div>
             <?php if ($state): ?>
                 <p class="mt-3 mb-0 small">

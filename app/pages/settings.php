@@ -295,7 +295,7 @@ $deepDue = deepscan_due_count(db(), $deepConfig);
         <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
         <input type="hidden" name="action" value="save_deepscan">
         <div class="card-body">
-            <p class="mb-2"><?= te('Skan głęboki dokładnie rozpoznaje host z sieci: szeroka lista portów, wersje usług, strony WWW i certyfikaty, wersja VMware, SNMP. Jest wyłączony dla każdego hosta, dopóki nie włączysz go w') ?> <a href="index.php?page=discovery"><?= te('Wykrytych hostach') ?></a> (<?= te('pojedynczo albo hurtem) lub nie użyjesz przycisku „Skanuj głęboko teraz”. Działa w osobnych procesach, niezależnie od zwykłych skanów, i tylko pod prywatne adresy.') ?></p>
+            <p class="mb-2"><?= te('Skan głęboki dokładnie rozpoznaje host z sieci: szeroka lista portów, wersje usług, strony WWW i certyfikaty, wersja VMware, SNMP. Jest wyłączony dla każdego hosta, dopóki nie włączysz go w') ?> <a href="index.php?page=discovery"><?= te('Wykrytych hostach') ?></a> (<?= te('pojedynczo albo hurtem) lub nie użyjesz przycisku „Skanuj głęboko teraz”. Działa w osobnych procesach, niezależnie od zwykłych skanów.') ?></p>
             <p class="mb-3">
                 <span class="badge badge-light border"><?= te('hosty z włączonym skanem:') ?> <?= (int) ($deepStats['enabled'] ?? 0) ?></span>
                 <span class="badge badge-light border"><?= te('czeka w kolejce:') ?> <?= (int) $deepDue ?></span>

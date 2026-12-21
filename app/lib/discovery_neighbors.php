@@ -8,7 +8,7 @@
  * Cisco: ping + show ip arp, FortiGate: execute ping + get system arp). Wyłącznie odczyt i ping - nic nie jest zmieniane.
  *
  * Ograniczenia z natury rzeczy: na ping rozgłoszeniowy odpowiada tylko część urządzeń (routery, drukarki, kamery, IoT,
- * starsze systemy); Linux i Windows domyślnie go ignorują. Dotyczy podsieci prywatnych od /16 do /30, najwyżej 8 na skan.
+ * starsze systemy); Linux i Windows domyślnie go ignorują. Dotyczy podsieci IPv4 od /16 do /30, najwyżej 8 na skan.
  */
 
 const DISCOVERY_BROADCAST_MAX = 8;
@@ -18,7 +18,7 @@ function discovery_broadcast_enabled(): bool
     return setting_get('discovery_broadcast_ping', '1') === '1';
 }
 
-/** Adres rozgłoszeniowy podsieci zapisanej jako "192.0.2.86/24" (tylko prywatne IPv4, maska /16../30) albo null. */
+/** Adres rozgłoszeniowy podsieci zapisanej jako "192.0.2.86/24" (tylko zwykłe IPv4, maska /16../30) albo null. */
 function discovery_broadcast_of(string $cidr): ?string
 {
     if (!preg_match('/^(\d+\.\d+\.\d+\.\d+)\/(\d+)$/', trim($cidr), $m) || !discovery_private_ipv4($m[1])) {

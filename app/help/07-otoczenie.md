@@ -7,12 +7,12 @@ Każde skanowane urządzenie zna swoje otoczenie: tablicę ARP, dzierżawy DHCP,
 
 Urządzenie z zaznaczonym „Użyj tego urządzenia do skanowania otoczenia” (domyślnie włączone) po każdym skanie:
 
-- **wysyła ping na adres rozgłoszeniowy** swoich sieci i ponownie czyta tablicę ARP – tak wychodzą na jaw hosty, z którymi urządzenie dawno nie rozmawiało (Linux, Proxmox, ESXi, MikroTik, Cisco, FortiGate – każde swoim poleceniem; Windows tylko odczyt `arp -a`). Dotyczy sieci prywatnych o wielkości od /30 do /16, najwyżej 8 sieci na urządzenie; można to wyłączyć w [Ustawieniach](help:ustawienia),
+- **wysyła ping na adres rozgłoszeniowy** swoich sieci i ponownie czyta tablicę ARP – tak wychodzą na jaw hosty, z którymi urządzenie dawno nie rozmawiało (Linux, Proxmox, ESXi, MikroTik, Cisco, FortiGate – każde swoim poleceniem; Windows tylko odczyt `arp -a`). Dotyczy sieci IPv4 o wielkości od /30 do /16, najwyżej 8 sieci na urządzenie; można to wyłączyć w [Ustawieniach](help:ustawienia),
 - **pinguje ze swojej strony** hosty, które samo widzi (MikroTik, Linux, Proxmox, ESXi, FortiGate po SSH albo Telnecie),
 - portal – albo sonda – **sprawdza typowe porty TCP** (36 portów, najwyżej 40 hostów na przebieg, każdy adres nie częściej niż raz na 12 godzin),
 - system **zgaduje rodzaj i system** hosta z TTL, otwartych portów, banerów, nazwy i producenta karty sieciowej.
 
-> Zwykły skan jest celowo łagodny: nie przegląda całych podsieci, dotyka tylko adresów prywatnych, nie używa UDP i nie loguje się nigdzie. Dokładniejsze rozpoznanie daje skan głęboki – włączany osobno dla wybranych hostów.
+> Zwykły skan jest celowo łagodny: nie przegląda całych podsieci, nie używa UDP i nie loguje się nigdzie. Dokładniejsze rozpoznanie daje skan głęboki – włączany osobno dla wybranych hostów.
 
 Otwarty port **902 (vmware-auth)** oznacza wirtualizator VMware ESXi, nawet gdy reszta przesłanek (SSH, TTL 64) wskazuje na Linuksa. Wyjątek: host z portami Windows – tam 902 to VMware Workstation.
 
@@ -37,7 +37,7 @@ Urządzenie skanowane przez SSH (Linux, Proxmox) może samo przeszukać sieci, d
 2. W polu **Sieci dodatkowe do przeszukania z tego urządzenia** wpisz sieci, jedną w wierszu, np. `192.168.10.0/24`.
 3. Zapisz. Przy każdym skanie tego urządzenia (z portalu, z sondy albo przez agenta relay) urządzenie samo pinguje każdy adres, a potem sprawdza typowe porty TCP hostów, które odpowiedziały.
 
-Hosty trafiają do **Wykrytych hostów**, a porty mają źródło „urządzenie NAZWA”. Dozwolone są tylko prywatne IPv4, od /16 do /32, razem do 65 536 adresów na urządzenie. Gdy na urządzeniu jest `fping`, sieć /16 zajmuje około minuty, bez niego kilka minut. Ping ma limit 7 minut; czego nie zdąży, zgłosi w uwagach skanu. Porty sprawdza `bash` (`/dev/tcp`) albo `nc`, najwyżej 128 hostów w jednym skanie. Adresów MAC nie będzie (nie przechodzą przez router), a hostów, które nie odpowiadają na ping, urządzenie nie znajdzie. Na otwartych portach urządzenie czyta też baner usługi (np. wersję SSH), certyfikat TLS (`openssl`) i stronę WWW (`curl`, a bez niego `openssl`, `bash` albo `nc`), więc nazwa z certyfikatu, producent i rodzaj urządzenia są rozpoznawane tak jak przy skanie z portalu.
+Hosty trafiają do **Wykrytych hostów**, a porty mają źródło „urządzenie NAZWA”. Dozwolone są sieci IPv4 (także publiczne adresy używane wewnątrz sieci), od /16 do /32, razem do 65 536 adresów na urządzenie. Gdy na urządzeniu jest `fping`, sieć /16 zajmuje około minuty, bez niego kilka minut. Ping ma limit 7 minut; czego nie zdąży, zgłosi w uwagach skanu. Porty sprawdza `bash` (`/dev/tcp`) albo `nc`, najwyżej 128 hostów w jednym skanie. Adresów MAC nie będzie (nie przechodzą przez router), a hostów, które nie odpowiadają na ping, urządzenie nie znajdzie. Na otwartych portach urządzenie czyta też baner usługi (np. wersję SSH), certyfikat TLS (`openssl`) i stronę WWW (`curl`, a bez niego `openssl`, `bash` albo `nc`), więc nazwa z certyfikatu, producent i rodzaj urządzenia są rozpoznawane tak jak przy skanie z portalu.
 
 ### Połączenie przez urządzenie (hop)
 
@@ -80,7 +80,7 @@ Rozpoznany system zastępuje zwykłe przypuszczenie, chyba że sam je potwierdzi
 
 Skan głęboki działa w osobnych procesach, równolegle do zwykłych skanów. Liczbę procesów, odstęp powtarzania i limit czasu na host ustawia się w [Ustawieniach](help:ustawienia). Hosty z „Tak” są skanowane ponownie co ustawioną liczbę dni; ignorowane – wcale.
 
-> Skan głęboki jest wyraźnie widoczny w sieci i w logach skanowanych urządzeń (setki połączeń w krótkim czasie). Włączaj go dla urządzeń, którymi zarządzasz. Działa wyłącznie pod prywatne adresy IPv4 i niczego nie zmienia ani nie próbuje się logować.
+> Skan głęboki jest wyraźnie widoczny w sieci i w logach skanowanych urządzeń (setki połączeń w krótkim czasie). Włączaj go dla urządzeń, którymi zarządzasz. Działa tylko pod zwykłe adresy IPv4 hostów i niczego nie zmienia ani nie próbuje się logować.
 
 ## Lista wykrytych hostów
 

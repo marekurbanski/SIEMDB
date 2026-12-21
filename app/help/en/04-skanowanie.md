@@ -68,7 +68,7 @@ The **This portal** card on the scanning agents page. After ticking “Use this 
 
 It does not log in to hosts and needs no passwords. The result is in [Discovered hosts](help:otoczenie), filter “portal SIEMDB”. A host that stopped answering stays on the list marked as not answering.
 
-Enter private IPv4 networks from /20 to /32, at most 16 networks and 4096 addresses. The portal suggests its own networks when it runs in the host network. In the Docker network (also on macOS and Windows) MAC addresses and hosts that do not answer ping are not visible.
+Enter IPv4 networks (public addresses used inside the network too) from /20 to /32, at most 16 networks and 4096 addresses. The portal suggests its own networks when it runs in the host network. In the Docker network (also on macOS and Windows) MAC addresses and hosts that do not answer ping are not visible.
 
 ## Scan on request and schedule
 

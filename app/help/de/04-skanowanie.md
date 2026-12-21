@@ -68,7 +68,7 @@ Die Karte **Dieses Portal** auf der Seite der Scan-Agenten. Nach dem Ankreuzen v
 
 Es meldet sich nicht an Hosts an und braucht keine Passwörter. Das Ergebnis steht unter [Entdeckte Hosts](help:otoczenie), gefiltert nach „portal SIEMDB“. Ein Host, der nicht mehr antwortet, bleibt mit diesem Vermerk in der Liste.
 
-Geben Sie private IPv4-Netze von /20 bis /32 an, höchstens 16 Netze und 4096 Adressen. Eigene Netze schlägt das Portal vor, wenn es im Host-Netz läuft. Im Docker-Netz (auch unter macOS und Windows) sind MAC-Adressen und Hosts, die nicht auf Ping antworten, nicht sichtbar.
+Geben Sie IPv4-Netze (auch intern genutzte öffentliche Adressen) von /20 bis /32 an, höchstens 16 Netze und 4096 Adressen. Eigene Netze schlägt das Portal vor, wenn es im Host-Netz läuft. Im Docker-Netz (auch unter macOS und Windows) sind MAC-Adressen und Hosts, die nicht auf Ping antworten, nicht sichtbar.
 
 ## Scan auf Anforderung und Zeitplan
 

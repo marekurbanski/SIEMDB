@@ -7,12 +7,12 @@ Cada dispositivo escaneado conoce su entorno: la tabla ARP, las concesiones DHCP
 
 Un dispositivo con la opción «Usar este dispositivo para escanear el entorno» marcada (activada de forma predeterminada) hace lo siguiente después de cada escaneo:
 
-- **hace ping a la dirección de broadcast** de sus redes y vuelve a leer la tabla ARP; así se descubren hosts con los que el dispositivo no se comunicaba desde hace tiempo (Linux, Proxmox, ESXi, MikroTik, Cisco, FortiGate, cada uno con su propio comando; Windows solo lee `arp -a`). Afecta a redes privadas de tamaño /30 a /16, como máximo 8 redes por dispositivo; se puede desactivar en [Configuración](help:ustawienia),
+- **hace ping a la dirección de broadcast** de sus redes y vuelve a leer la tabla ARP; así se descubren hosts con los que el dispositivo no se comunicaba desde hace tiempo (Linux, Proxmox, ESXi, MikroTik, Cisco, FortiGate, cada uno con su propio comando; Windows solo lee `arp -a`). Afecta a redes IPv4 de tamaño /30 a /16, como máximo 8 redes por dispositivo; se puede desactivar en [Configuración](help:ustawienia),
 - **hace ping desde su lado** a los hosts que ve (MikroTik, Linux, Proxmox, ESXi, FortiGate por SSH o Telnet),
 - el portal, o una sonda, **comprueba los puertos TCP habituales** (36 puertos, como máximo 40 hosts por pasada, cada dirección no más de una vez cada 12 horas),
 - el sistema **supone el tipo y el sistema** del host a partir del TTL, los puertos abiertos, los banners, el nombre y el fabricante de la tarjeta de red.
 
-> El escaneo normal es deliberadamente suave: no recorre subredes enteras, solo toca direcciones privadas, no usa UDP y no inicia sesión en ningún sitio. Un reconocimiento más preciso lo ofrece el escaneo profundo, que se activa aparte para los hosts elegidos.
+> El escaneo normal es deliberadamente suave: no recorre subredes enteras, no usa UDP y no inicia sesión en ningún sitio. Un reconocimiento más preciso lo ofrece el escaneo profundo, que se activa aparte para los hosts elegidos.
 
 Un puerto **902 (vmware-auth)** abierto indica un hipervisor VMware ESXi, aunque los demás indicios (SSH, TTL 64) apunten a Linux. Excepción: un host con puertos de Windows; ahí el 902 es VMware Workstation.
 
@@ -37,7 +37,7 @@ Un dispositivo escaneado por SSH (Linux, Proxmox) puede explorar por sí mismo r
 2. En el campo **Redes adicionales que explorar desde este dispositivo** escribe las redes, una por línea, p. ej. `192.168.10.0/24`.
 3. Guarda. En cada escaneo de este dispositivo (desde el portal, una sonda o a través de un agente relay) el propio dispositivo hace ping a cada dirección y después comprueba los puertos TCP habituales de los hosts que respondieron.
 
-Los hosts aparecen en **Hosts descubiertos** y sus puertos tienen el origen «dispositivo NOMBRE». Solo se admiten IPv4 privadas, de /16 a /32, hasta 65 536 direcciones por dispositivo. Con `fping` en el dispositivo, una red /16 tarda alrededor de un minuto; sin él, unos minutos. El ping tiene un límite de 7 minutos; lo que no termine se indica en las observaciones del escaneo. Los puertos los comprueba `bash` (`/dev/tcp`) o `nc`, como máximo 128 hosts por escaneo. No habrá direcciones MAC (no atraviesan un router) y el dispositivo no encontrará los hosts que no responden al ping. En los puertos abiertos el dispositivo lee también el banner del servicio (p. ej. la versión de SSH), el certificado TLS (`openssl`) y la página web (`curl`, o sin él `openssl`, `bash` o `nc`), de modo que el nombre del certificado, el fabricante y el tipo de dispositivo se reconocen igual que en un escaneo desde el portal.
+Los hosts aparecen en **Hosts descubiertos** y sus puertos tienen el origen «dispositivo NOMBRE». Se admiten redes IPv4 (también direcciones públicas usadas dentro de la red), de /16 a /32, hasta 65 536 direcciones por dispositivo. Con `fping` en el dispositivo, una red /16 tarda alrededor de un minuto; sin él, unos minutos. El ping tiene un límite de 7 minutos; lo que no termine se indica en las observaciones del escaneo. Los puertos los comprueba `bash` (`/dev/tcp`) o `nc`, como máximo 128 hosts por escaneo. No habrá direcciones MAC (no atraviesan un router) y el dispositivo no encontrará los hosts que no responden al ping. En los puertos abiertos el dispositivo lee también el banner del servicio (p. ej. la versión de SSH), el certificado TLS (`openssl`) y la página web (`curl`, o sin él `openssl`, `bash` o `nc`), de modo que el nombre del certificado, el fabricante y el tipo de dispositivo se reconocen igual que en un escaneo desde el portal.
 
 ### Conexión a través de un dispositivo (salto)
 
@@ -80,7 +80,7 @@ El sistema reconocido sustituye a la suposición normal, salvo que lo haya confi
 
 El escaneo profundo se ejecuta en procesos aparte, en paralelo con los escaneos normales. El número de procesos, el intervalo de repetición y el límite de tiempo por host se establecen en [Configuración](help:ustawienia). Los hosts con «Sí» se vuelven a escanear cada cierto número de días; los ignorados, nunca.
 
-> El escaneo profundo es claramente visible en la red y en los registros de los dispositivos escaneados (cientos de conexiones en poco tiempo). Actívelo para los dispositivos que administra. Solo funciona con direcciones IPv4 privadas, no cambia nada y no intenta iniciar sesión.
+> El escaneo profundo es claramente visible en la red y en los registros de los dispositivos escaneados (cientos de conexiones en poco tiempo). Actívelo para los dispositivos que administra. Solo funciona con direcciones IPv4 normales de hosts, no cambia nada y no intenta iniciar sesión.
 
 ## Lista de hosts descubiertos
 

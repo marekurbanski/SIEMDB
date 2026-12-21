@@ -271,7 +271,7 @@ ob_start();
                 <textarea class="form-control form-control-sm text-monospace mr-2" id="relay-extra-networks" name="extra_networks" rows="<?= max(3, min(12, substr_count($extraText, "\n") + 2)) ?>" style="max-width:320px" placeholder="10.20.0.0/16&#10;192.168.10.0/24"<?= $canManage ? '' : ' readonly' ?>><?= e($extraText) ?></textarea>
                 <?php if ($canManage): ?><button class="btn btn-sm btn-primary" type="submit"><?= te('Zapisz') ?></button><?php endif; ?>
             </div>
-            <small class="form-text text-muted"><?= te('Sieci, w których agent nie ma adresu, ale ma do nich trasę przez router. Jedna w wierszu, tylko prywatne IPv4, od /{a} do /32, razem do {n} adresów. Agent pinguje każdy adres i sprawdza porty hostów, które odpowiedziały. Adresów MAC nie będzie – nie przechodzą przez router – a hosty, które nie odpowiadają na ping, zostaną pominięte.', ['a' => RELAY_EXTRA_MIN_PREFIX, 'n' => RELAY_EXTRA_MAX_ADDRESSES]) ?></small>
+            <small class="form-text text-muted"><?= te('Sieci, w których agent nie ma adresu, ale ma do nich trasę przez router. Jedna w wierszu, IPv4 (także publiczne adresy używane wewnątrz sieci), od /{a} do /32, razem do {n} adresów. Agent pinguje każdy adres i sprawdza porty hostów, które odpowiedziały. Adresów MAC nie będzie – nie przechodzą przez router – a hosty, które nie odpowiadają na ping, zostaną pominięte.', ['a' => RELAY_EXTRA_MIN_PREFIX, 'n' => RELAY_EXTRA_MAX_ADDRESSES]) ?></small>
         </form>
     </div>
     <div class="card-body p-0">

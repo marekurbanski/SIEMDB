@@ -1,5 +1,10 @@
 # Zmiany
 
+## 2.4.1
+
+- **Publiczne adresy w sieci wewnętrznej**: skany, sieci dodatkowe (urządzenia i agenta relay), skan z portalu i skan głęboki przyjmują każdy zwykły adres IPv4, także publiczny – dla sieci wewnętrznych adresowanych publicznymi pulami. Odrzucane są tylko 0.x, loopback 127.x, link-local 169.254.x oraz multicast i zarezerwowane od 224.x. Agent relay przeszukuje też własne sieci z adresami publicznymi.
+- Agent relay: skrypty 2.1.6.
+
 ## 2.4.0
 
 - **Połączenie przez urządzenie (hop)**: w edycji urządzenia w „Agentach skanujących” pole „Połączenie przez urządzenie (hop)” – urządzenie w sieci, do której prowadzi tylko inny Linux / Proxmox (np. sieć za routerem z NAT), jest skanowane przez ten Linux: SSH tunelem SSH, Telnet przez przekierowanie portu, SNMP przez krótki skrypt w Pythonie uruchamiany na urządzeniu pośredniczącym na czas skanu. Skanuje ten sam skaner co urządzenie pośredniczące (portal, sonda albo agent relay). Hasło urządzenia pośredniczącego nie trafia na dysk ani do argumentów procesów.

@@ -389,7 +389,7 @@ function relay_store_discovery(string $origin, array $record, array $path): void
         }
         $ip = trim((string) ($host['ip'] ?? ''));
         if (!discovery_scannable_ip($ip)) {
-            continue;   // tylko prywatne adresy IPv4, jak na portalu
+            continue;   // tylko zwykłe adresy IPv4 hostów, jak na portalu
         }
         $mac = netdev_mac((string) ($host['mac'] ?? ''));
         $ping = is_array($host['ping'] ?? null) ? $host['ping'] : null;

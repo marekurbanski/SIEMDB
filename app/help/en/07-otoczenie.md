@@ -7,12 +7,12 @@ Every scanned device knows its neighborhood: the ARP table, DHCP leases, the MAC
 
 A device with “Use this device for neighborhood scanning” ticked (on by default) does the following after every scan:
 
-- it **pings the broadcast address** of its networks and reads the ARP table again – this reveals hosts the device has not talked to for a long time (Linux, Proxmox, ESXi, MikroTik, Cisco, FortiGate – each with its own command; Windows only reads `arp -a`). This covers private networks from /30 to /16 in size, at most 8 networks per device; you can turn it off in [Settings](help:ustawienia),
+- it **pings the broadcast address** of its networks and reads the ARP table again – this reveals hosts the device has not talked to for a long time (Linux, Proxmox, ESXi, MikroTik, Cisco, FortiGate – each with its own command; Windows only reads `arp -a`). This covers IPv4 networks from /30 to /16 in size, at most 8 networks per device; you can turn it off in [Settings](help:ustawienia),
 - it **pings from its own side** the hosts it sees itself (MikroTik, Linux, Proxmox, ESXi, FortiGate over SSH or Telnet),
 - the portal – or a probe – **checks typical TCP ports** (36 ports, at most 40 hosts per run, each address no more often than once every 12 hours),
 - the system **guesses the kind and system** of the host from the TTL, open ports, banners, name and network card vendor.
 
-> The regular scan is deliberately gentle: it does not go through whole subnets, touches only private addresses, does not use UDP and does not log in anywhere. A more accurate recognition comes from the deep scan – turned on separately for chosen hosts.
+> The regular scan is deliberately gentle: it does not go through whole subnets, does not use UDP and does not log in anywhere. A more accurate recognition comes from the deep scan – turned on separately for chosen hosts.
 
 An open port **902 (vmware-auth)** means a VMware ESXi hypervisor, even when the other evidence (SSH, TTL 64) points to Linux. The exception: a host with Windows ports – there 902 is VMware Workstation.
 
@@ -37,7 +37,7 @@ A device scanned over SSH (Linux, Proxmox) can itself sweep networks it has a ro
 2. In the **Additional networks to sweep from this device** field, enter the networks, one per line, e.g. `192.168.10.0/24`.
 3. Save. At every scan of this device (from the portal, a probe or through a relay agent) the device itself pings every address and then checks common TCP ports on the hosts that replied.
 
-The hosts land in **Discovered hosts**, and their ports have the source “device NAME”. Only private IPv4 is allowed, from /16 to /32, up to 65,536 addresses per device. With `fping` on the device a /16 network takes about a minute, without it a few minutes. Ping has a 7-minute limit; whatever it does not finish is reported in the scan notes. Ports are checked with `bash` (`/dev/tcp`) or `nc`, at most 128 hosts per scan. There will be no MAC addresses (they do not pass through a router), and the device will not find hosts that do not answer ping. On open ports the device also reads the service banner (e.g. the SSH version), the TLS certificate (`openssl`) and the web page (`curl`, or without it `openssl`, `bash` or `nc`), so the name from the certificate, the vendor and the device type are recognized just as in a scan from the portal.
+The hosts land in **Discovered hosts**, and their ports have the source “device NAME”. IPv4 networks are allowed (public addresses used inside the network too), from /16 to /32, up to 65,536 addresses per device. With `fping` on the device a /16 network takes about a minute, without it a few minutes. Ping has a 7-minute limit; whatever it does not finish is reported in the scan notes. Ports are checked with `bash` (`/dev/tcp`) or `nc`, at most 128 hosts per scan. There will be no MAC addresses (they do not pass through a router), and the device will not find hosts that do not answer ping. On open ports the device also reads the service banner (e.g. the SSH version), the TLS certificate (`openssl`) and the web page (`curl`, or without it `openssl`, `bash` or `nc`), so the name from the certificate, the vendor and the device type are recognized just as in a scan from the portal.
 
 ### Connecting through a device (hop)
 
@@ -80,7 +80,7 @@ The recognized system replaces the ordinary guess, unless you confirmed it yours
 
 The deep scan runs in separate processes, in parallel with regular scans. The number of processes, the repeat interval and the time limit per host are set in [Settings](help:ustawienia). Hosts with “Yes” are scanned again every set number of days; ignored ones – never.
 
-> The deep scan is clearly visible in the network and in the logs of the scanned devices (hundreds of connections in a short time). Turn it on for devices you manage. It works only for private IPv4 addresses, changes nothing and does not try to log in.
+> The deep scan is clearly visible in the network and in the logs of the scanned devices (hundreds of connections in a short time). Turn it on for devices you manage. It works only for regular IPv4 host addresses, changes nothing and does not try to log in.
 
 ## List of discovered hosts
 

@@ -7,12 +7,12 @@ Jedes gescannte Gerät kennt seine Umgebung: ARP-Tabelle, DHCP-Leases, MAC-Tabel
 
 Ein Gerät mit aktivierter Option „Dieses Gerät für den Umgebungsscan verwenden“ (standardmäßig aktiviert) führt nach jedem Scan Folgendes aus:
 
-- es **sendet einen Ping an die Broadcast-Adresse** seiner Netzwerke und liest die ARP-Tabelle erneut – so werden Hosts sichtbar, mit denen das Gerät lange nicht kommuniziert hat (Linux, Proxmox, ESXi, MikroTik, Cisco, FortiGate – jedes mit seinem eigenen Befehl; Windows liest nur `arp -a`). Das betrifft private Netzwerke der Größe /30 bis /16, höchstens 8 Netzwerke pro Gerät; deaktivieren können Sie es in den [Einstellungen](help:ustawienia),
+- es **sendet einen Ping an die Broadcast-Adresse** seiner Netzwerke und liest die ARP-Tabelle erneut – so werden Hosts sichtbar, mit denen das Gerät lange nicht kommuniziert hat (Linux, Proxmox, ESXi, MikroTik, Cisco, FortiGate – jedes mit seinem eigenen Befehl; Windows liest nur `arp -a`). Das betrifft IPv4-Netzwerke der Größe /30 bis /16, höchstens 8 Netzwerke pro Gerät; deaktivieren können Sie es in den [Einstellungen](help:ustawienia),
 - es **pingt von sich aus** die Hosts an, die es selbst sieht (MikroTik, Linux, Proxmox, ESXi, FortiGate über SSH oder Telnet),
 - das Portal – oder eine Sonde – **prüft typische TCP-Ports** (36 Ports, höchstens 40 Hosts pro Durchlauf, jede Adresse höchstens alle 12 Stunden),
 - das System **vermutet Art und System** des Hosts anhand von TTL, offenen Ports, Bannern, Name und Hersteller der Netzwerkkarte.
 
-> Der normale Scan ist bewusst schonend: Er durchsucht keine ganzen Subnetze, betrifft nur private Adressen, verwendet kein UDP und meldet sich nirgends an. Eine genauere Erkennung liefert der Tiefenscan – er wird für ausgewählte Hosts gesondert aktiviert.
+> Der normale Scan ist bewusst schonend: Er durchsucht keine ganzen Subnetze, verwendet kein UDP und meldet sich nirgends an. Eine genauere Erkennung liefert der Tiefenscan – er wird für ausgewählte Hosts gesondert aktiviert.
 
 Ein offener Port **902 (vmware-auth)** bedeutet einen VMware-ESXi-Hypervisor, auch wenn die übrigen Anzeichen (SSH, TTL 64) auf Linux hindeuten. Ausnahme: ein Host mit Windows-Ports – dort ist 902 VMware Workstation.
 
@@ -37,7 +37,7 @@ Ein per SSH gescanntes Gerät (Linux, Proxmox) kann selbst Netzwerke durchsuchen
 2. Im Feld **Zusätzliche Netzwerke, die von diesem Gerät aus durchsucht werden** die Netzwerke eintragen, eines pro Zeile, z. B. `192.168.10.0/24`.
 3. Speichern. Bei jedem Scan dieses Geräts (vom Portal, von einer Sonde oder über einen Relay-Agenten) pingt das Gerät selbst jede Adresse an und prüft dann gängige TCP-Ports der Hosts, die geantwortet haben.
 
-Die Hosts landen unter **Entdeckte Hosts**, ihre Ports haben die Quelle „Gerät NAME“. Erlaubt sind nur private IPv4-Netze von /16 bis /32, insgesamt bis zu 65.536 Adressen pro Gerät. Mit `fping` auf dem Gerät dauert ein /16-Netz etwa eine Minute, ohne einige Minuten. Der Ping hat ein Limit von 7 Minuten; was nicht fertig wird, steht in den Hinweisen des Scans. Ports prüft `bash` (`/dev/tcp`) oder `nc`, höchstens 128 Hosts pro Scan. MAC-Adressen gibt es nicht (sie gelangen nicht durch einen Router), und Hosts, die nicht auf Ping antworten, findet das Gerät nicht. Auf offenen Ports liest das Gerät außerdem das Banner des Dienstes (z. B. die SSH-Version), das TLS-Zertifikat (`openssl`) und die Webseite (`curl`, ohne curl `openssl`, `bash` oder `nc`). So werden der Name aus dem Zertifikat, der Hersteller und die Geräteart genauso erkannt wie beim Scan vom Portal.
+Die Hosts landen unter **Entdeckte Hosts**, ihre Ports haben die Quelle „Gerät NAME“. Erlaubt sind IPv4-Netze (auch intern genutzte öffentliche Adressen) von /16 bis /32, insgesamt bis zu 65.536 Adressen pro Gerät. Mit `fping` auf dem Gerät dauert ein /16-Netz etwa eine Minute, ohne einige Minuten. Der Ping hat ein Limit von 7 Minuten; was nicht fertig wird, steht in den Hinweisen des Scans. Ports prüft `bash` (`/dev/tcp`) oder `nc`, höchstens 128 Hosts pro Scan. MAC-Adressen gibt es nicht (sie gelangen nicht durch einen Router), und Hosts, die nicht auf Ping antworten, findet das Gerät nicht. Auf offenen Ports liest das Gerät außerdem das Banner des Dienstes (z. B. die SSH-Version), das TLS-Zertifikat (`openssl`) und die Webseite (`curl`, ohne curl `openssl`, `bash` oder `nc`). So werden der Name aus dem Zertifikat, der Hersteller und die Geräteart genauso erkannt wie beim Scan vom Portal.
 
 ### Verbindung über ein Gerät (Hop)
 
@@ -80,7 +80,7 @@ Das erkannte System ersetzt die gewöhnliche Vermutung, außer Sie haben sie sel
 
 Der Tiefenscan läuft in eigenen Prozessen, parallel zu den normalen Scans. Die Anzahl der Prozesse, das Wiederholungsintervall und das Zeitlimit pro Host legen Sie in den [Einstellungen](help:ustawienia) fest. Hosts mit „Ja“ werden im eingestellten Abstand von Tagen erneut gescannt, ignorierte nie.
 
-> Der Tiefenscan ist im Netzwerk und in den Logs der gescannten Geräte deutlich sichtbar (Hunderte Verbindungen in kurzer Zeit). Aktivieren Sie ihn für Geräte, die Sie verwalten. Er funktioniert nur für private IPv4-Adressen, ändert nichts und versucht nicht, sich anzumelden.
+> Der Tiefenscan ist im Netzwerk und in den Logs der gescannten Geräte deutlich sichtbar (Hunderte Verbindungen in kurzer Zeit). Aktivieren Sie ihn für Geräte, die Sie verwalten. Er funktioniert nur für normale IPv4-Hostadressen, ändert nichts und versucht nicht, sich anzumelden.
 
 ## Liste der entdeckten Hosts
 

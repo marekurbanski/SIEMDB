@@ -7,12 +7,12 @@ Chaque équipement scanné connaît son voisinage : table ARP, baux DHCP, table
 
 Un équipement dont l'option « Utiliser cet équipement pour le scan du voisinage » est cochée (par défaut) effectue après chaque scan les opérations suivantes :
 
-- il **pingue l'adresse de diffusion** de ses réseaux et relit la table ARP – cela révèle des hôtes avec lesquels l'équipement n'a pas communiqué depuis longtemps (Linux, Proxmox, ESXi, MikroTik, Cisco, FortiGate – chacun avec sa propre commande ; Windows lit seulement `arp -a`). Cela concerne les réseaux privés de /30 à /16, au plus 8 réseaux par équipement ; vous pouvez le désactiver dans les [Paramètres](help:ustawienia),
+- il **pingue l'adresse de diffusion** de ses réseaux et relit la table ARP – cela révèle des hôtes avec lesquels l'équipement n'a pas communiqué depuis longtemps (Linux, Proxmox, ESXi, MikroTik, Cisco, FortiGate – chacun avec sa propre commande ; Windows lit seulement `arp -a`). Cela concerne les réseaux IPv4 de /30 à /16, au plus 8 réseaux par équipement ; vous pouvez le désactiver dans les [Paramètres](help:ustawienia),
 - il **pingue de son côté** les hôtes qu'il voit lui-même (MikroTik, Linux, Proxmox, ESXi, FortiGate par SSH ou Telnet),
 - le portail – ou une sonde – **vérifie les ports TCP courants** (36 ports, au plus 40 hôtes par passage, chaque adresse au plus une fois toutes les 12 heures),
 - le système **devine le type et le système** de l'hôte d'après le TTL, les ports ouverts, les bannières, le nom et le fabricant de la carte réseau.
 
-> Le scan ordinaire est volontairement discret : il ne parcourt pas des sous-réseaux entiers, ne touche qu'aux adresses privées, n'utilise pas UDP et ne se connecte nulle part. Le scan approfondi fournit une reconnaissance plus précise – il s'active séparément pour les hôtes choisis.
+> Le scan ordinaire est volontairement discret : il ne parcourt pas des sous-réseaux entiers, n'utilise pas UDP et ne se connecte nulle part. Le scan approfondi fournit une reconnaissance plus précise – il s'active séparément pour les hôtes choisis.
 
 Un port **902 (vmware-auth)** ouvert désigne un hyperviseur VMware ESXi, même si les autres indices (SSH, TTL 64) pointent vers Linux. Exception : un hôte avec des ports Windows – le 902 y correspond à VMware Workstation.
 
@@ -37,7 +37,7 @@ Un appareil analysé via SSH (Linux, Proxmox) peut parcourir lui-même les rése
 2. Dans le champ **Réseaux supplémentaires à parcourir depuis cet appareil**, saisissez les réseaux, un par ligne, p. ex. `192.168.10.0/24`.
 3. Enregistrez. À chaque analyse de cet appareil (depuis le portail, une sonde ou via un agent relais), l'appareil envoie lui-même un ping à chaque adresse, puis vérifie les ports TCP courants des hôtes qui ont répondu.
 
-Les hôtes arrivent dans **Hôtes découverts** et leurs ports ont pour source « appareil NOM ». Seules les IPv4 privées sont admises, de /16 à /32, jusqu'à 65 536 adresses par appareil. Avec `fping` sur l'appareil, un réseau /16 prend environ une minute, sans lui quelques minutes. Le ping est limité à 7 minutes ; ce qui n'est pas terminé est signalé dans les remarques de l'analyse. Les ports sont vérifiés par `bash` (`/dev/tcp`) ou `nc`, au maximum 128 hôtes par analyse. Il n'y aura pas d'adresses MAC (elles ne traversent pas un routeur), et l'appareil ne trouvera pas les hôtes qui ne répondent pas au ping. Sur les ports ouverts, l'appareil lit aussi la bannière du service (p. ex. la version SSH), le certificat TLS (`openssl`) et la page web (`curl`, ou à défaut `openssl`, `bash` ou `nc`) : le nom issu du certificat, le fabricant et le type d'appareil sont donc reconnus comme lors d'une analyse depuis le portail.
+Les hôtes arrivent dans **Hôtes découverts** et leurs ports ont pour source « appareil NOM ». Les réseaux IPv4 sont admis (y compris des adresses publiques utilisées en interne), de /16 à /32, jusqu'à 65 536 adresses par appareil. Avec `fping` sur l'appareil, un réseau /16 prend environ une minute, sans lui quelques minutes. Le ping est limité à 7 minutes ; ce qui n'est pas terminé est signalé dans les remarques de l'analyse. Les ports sont vérifiés par `bash` (`/dev/tcp`) ou `nc`, au maximum 128 hôtes par analyse. Il n'y aura pas d'adresses MAC (elles ne traversent pas un routeur), et l'appareil ne trouvera pas les hôtes qui ne répondent pas au ping. Sur les ports ouverts, l'appareil lit aussi la bannière du service (p. ex. la version SSH), le certificat TLS (`openssl`) et la page web (`curl`, ou à défaut `openssl`, `bash` ou `nc`) : le nom issu du certificat, le fabricant et le type d'appareil sont donc reconnus comme lors d'une analyse depuis le portail.
 
 ### Connexion via un équipement (rebond)
 
@@ -80,7 +80,7 @@ Le système identifié remplace la supposition ordinaire, sauf si vous l'avez co
 
 Le scan approfondi s'exécute dans des processus distincts, en parallèle des scans ordinaires. Le nombre de processus, l'intervalle de répétition et la limite de temps par hôte se définissent dans les [Paramètres](help:ustawienia). Les hôtes réglés sur « Oui » sont scannés à nouveau au bout du nombre de jours défini ; les hôtes ignorés – jamais.
 
-> Le scan approfondi est nettement visible dans le réseau et dans les journaux des équipements scannés (des centaines de connexions en peu de temps). Activez-le pour les équipements que vous gérez. Il ne fonctionne que pour les adresses IPv4 privées, ne modifie rien et n'essaie pas de s'authentifier.
+> Le scan approfondi est nettement visible dans le réseau et dans les journaux des équipements scannés (des centaines de connexions en peu de temps). Activez-le pour les équipements que vous gérez. Il ne fonctionne que pour les adresses IPv4 ordinaires d'hôtes, ne modifie rien et n'essaie pas de s'authentifier.
 
 ## Liste des hôtes découverts
 

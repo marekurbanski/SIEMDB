@@ -9,7 +9,7 @@
  *    certyfikat TLS, pytanie o wersję do interfejsu VMware, SNMP),
  *  - jeśli w obrazie jest program nmap, dochodzi rozpoznanie wersji usług (-sV) i - gdy ma uprawnienia - systemu (-O).
  *
- * Wszystko wyłącznie do odczytu i tylko pod prywatne adresy IPv4.
+ * Wszystko wyłącznie do odczytu i tylko pod zwykłe adresy IPv4 hostów.
  */
 
 const DEEPSCAN_SEEN_FROM = 'skan głęboki (portal SIEMDB)';
@@ -809,7 +809,7 @@ function deepscan_collect(array $host, array $config, ?callable $log = null): ar
     $deadline = $started + $config['host_timeout'];
     $facts = ['ports' => [], 'http' => [], 'vmware' => null, 'snmp' => null, 'nmap' => null, 'banners' => [], 'tools' => ['sondy wbudowane'], 'notes' => []];
     if (!discovery_scannable_ip($ip)) {
-        throw new RuntimeException('Skan głęboki działa tylko dla prywatnych adresów IPv4.');
+        throw new RuntimeException('Skan głęboki działa tylko dla zwykłych adresów IPv4 hostów.');
     }
 
     // 1. Porty TCP z banerami (wbudowane).

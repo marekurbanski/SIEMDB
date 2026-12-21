@@ -68,7 +68,7 @@ Karta **Ten portal** w `Agentach skanujących`. Po zaznaczeniu „Użyj tego por
 
 Nie loguje się do hostów i nie potrzebuje haseł. Wynik jest w [Wykrytych hostach](help:otoczenie), filtr „Widziane przez: portal SIEMDB”. Host, który przestał odpowiadać, zostaje na liście z brakiem odpowiedzi.
 
-Podaj prywatne sieci IPv4 od /20 do /32, najwyżej 16 sieci i 4096 adresów. Sieci własne portal podpowiada sam, gdy działa w sieci hosta. W sieci Dockera (także na macOS i Windows) nie widać adresów MAC ani hostów, które nie odpowiadają na ping.
+Podaj sieci IPv4 (także publiczne adresy używane wewnątrz sieci) od /20 do /32, najwyżej 16 sieci i 4096 adresów. Sieci własne portal podpowiada sam, gdy działa w sieci hosta. W sieci Dockera (także na macOS i Windows) nie widać adresów MAC ani hostów, które nie odpowiadają na ping.
 
 ## Skan na żądanie i harmonogram
 
