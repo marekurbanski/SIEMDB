@@ -265,6 +265,27 @@ function relay_syslog_html(array $agent): string
         . ($endpoint['dropped'] ? '<div class="text-danger">' . te('utracone') . ': ' . $endpoint['dropped'] . '</div>' : '');
 }
 
+/** Adresy IPv4 komputera agenta (wszystkie interfejsy poza Dockerem), tak jak agent je zgłasza. Pierwszy to interfejs z bramą domyślną. */
+function relay_addresses_html(array $agent): string
+{
+    $info = json_decode((string) ($agent['syslog_info'] ?? ''), true);
+    if (!is_array($info)) {
+        return '<span class="text-muted">' . te('jeszcze nie zgłosił') . '</span>';
+    }
+    if (($info['net'] ?? '') === 'bridge') {
+        return '<span class="text-muted" title="' . te('Agent działa w sieci Dockera i nie widzi adresów swojego komputera') . '">' . te('niewidoczne (sieć Dockera)') . '</span>';
+    }
+    $addrs = array_values(array_filter(array_map('strval', (array) ($info['addrs'] ?? []))));
+    if (!$addrs) {
+        return '<span class="text-muted">' . te('brak') . '</span>';
+    }
+    $out = [];
+    foreach ($addrs as $i => $addr) {
+        $out[] = '<span class="text-nowrap">' . e($addr) . ($i === 0 && count($addrs) > 1 ? ' <i class="fas fa-route text-muted" title="' . te('interfejs z bramą domyślną') . '"></i>' : '') . '</span>';
+    }
+    return implode('<br>', $out);
+}
+
 /** Wszystkie miejsca odbioru logów: portal i agenty. */
 function syslog_endpoints(): array
 {

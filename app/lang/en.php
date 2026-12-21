@@ -5,6 +5,12 @@ return [
     'name' => 'English',
     'flag' => '<rect width="16" height="11" fill="#012169"/><path d="M0 0l16 11M16 0L0 11" stroke="#fff" stroke-width="2.2"/><path d="M0 0l16 11M16 0L0 11" stroke="#c8102e" stroke-width=".9"/><path d="M8 0v11M0 5.5h16" stroke="#fff" stroke-width="3.6"/><path d="M8 0v11M0 5.5h16" stroke="#c8102e" stroke-width="2.1"/>',
     'phrases' => [
+        'jeszcze nie zgłosił' => 'not reported yet',
+        'klient (agent → portal)' => 'client (agent → portal)',
+        'interfejs z bramą domyślną' => 'interface with the default gateway',
+        'niewidoczne (sieć Dockera)' => 'not visible (Docker network)',
+        'Agent działa w sieci Dockera i nie widzi adresów swojego komputera' => 'The agent runs in a Docker network and cannot see its computer\'s addresses',
+        'Adresy IPv4 komputera agenta zgłoszone przez agenta' => 'IPv4 addresses of the agent\'s computer, as reported by the agent',
         '(HTTP, wiadomości szyfrowane kluczem sesji NTLM)' => '(HTTP, messages encrypted with the NTLM session key)',
         '(bez nazwy)' => '(no name)',
         '(brak adresu)' => '(no address)',

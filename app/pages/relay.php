@@ -111,7 +111,7 @@ ob_start();
         <?php else: ?>
         <div class="table-responsive">
             <table class="table table-sm table-hover mb-0">
-                <thead><tr><th><?= te('Agent') ?></th><th><?= te('Wersja') ?></th><th><?= te('Tryb') ?></th><th><?= te('Adres agenta') ?></th><th title="<?= te('Ten sam adres IP w osobnych sieciach to dwa różne hosty') ?>"><?= te('Sieć') ?></th><th><?= te('Tunel') ?></th><th><?= te('Logi (syslog)') ?></th><th><?= te('Ostatni kontakt') ?></th><th title="<?= te('Wyniki czekające u agenta na wysłanie') ?>"><?= te('W kolejce') ?></th><th><?= te('Hosty') ?></th><th></th></tr></thead>
+                <thead><tr><th><?= te('Agent') ?></th><th><?= te('Wersja') ?></th><th><?= te('Tryb') ?></th><th><?= te('Adres agenta') ?></th><th title="<?= te('Adresy IPv4 komputera agenta zgłoszone przez agenta') ?>"><?= te('Adresy IP') ?></th><th title="<?= te('Ten sam adres IP w osobnych sieciach to dwa różne hosty') ?>"><?= te('Sieć') ?></th><th><?= te('Tunel') ?></th><th><?= te('Logi (syslog)') ?></th><th><?= te('Ostatni kontakt') ?></th><th title="<?= te('Wyniki czekające u agenta na wysłanie') ?>"><?= te('W kolejce') ?></th><th><?= te('Hosty') ?></th><th></th></tr></thead>
                 <tbody>
                 <?php foreach ($agents as $a): ?>
                     <tr<?= empty($a['active']) ? ' class="text-muted"' : '' ?>>
@@ -136,7 +136,7 @@ ob_start();
                             </form>
                             <?php endif; ?>
                         </td>
-                        <td><?= $a['mode'] === 'listen' ? te('serwer (portal → agent)') : 'klient (agent → portal)' ?></td>
+                        <td><?= $a['mode'] === 'listen' ? te('serwer (portal → agent)') : te('klient (agent → portal)') ?></td>
                         <td>
                             <?php if ($a['mode'] === 'listen'): ?>
                                 <?php if ($canManage): ?>
@@ -150,6 +150,7 @@ ob_start();
                                 <?php else: ?><?= e((string) ($a['address'] ?? '-')) ?><?php endif; ?>
                             <?php else: ?><span class="text-muted"><?= te('łączy się sam') ?></span><?php endif; ?>
                         </td>
+                        <td class="small"><?= relay_addresses_html($a) ?></td>
                         <td>
                             <?php $netNow = $a['net_shared'] === null ? 'own' : ($a['net_shared'] === '' ? 'portal' : (string) $a['net_shared']); ?>
                             <?php $netOptions = host_net_shared_options((string) $a['agent_id']) + [$netNow => host_net_label((string) $a['net_shared'])]; ?>

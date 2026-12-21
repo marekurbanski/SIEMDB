@@ -1,5 +1,10 @@
 # Zmiany
 
+## 2.2.6
+
+- Agent relay: na stronie „Relay” nowa kolumna „Adresy IP” – wszystkie adresy IPv4 komputera agenta, tak jak je zgłasza (z oznaczeniem interfejsu z bramą domyślną). Widać od razu, czy agent ma dostęp do sieci, którą ma skanować.
+- Strona „Relay”: tryb „klient (agent → portal)” jest tłumaczony.
+
 ## 2.2.5
 
 - **Cel skanu za agentem relay**: w formularzu „Dodaj urządzenie” pole „Kto skanuje” ma agenty relay. Dane logowania trafiają do agenta, wynik do tego samego wpisu, a usunięcie wpisu usuwa je z agenta. Wynik od agenta nie tworzy już drugiego wpisu, gdy cel ma własną nazwę.
