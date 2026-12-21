@@ -18,6 +18,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             $apply = (string) ($_POST['apply'] ?? '');
             $count = siem_tools_save((int) $host['id'], array_map('strval', (array) ($_POST['tools'] ?? [])), isset(SIEM_TOOLS[$apply]) ? $apply : null);
+            if ($count && siem_tools_request_scan($host)) {
+                return [t('Zapisano. Zleciłem skan SSH tego hosta - przy nim agent wprowadzi zmiany (instalacja idzie w tle, wynik pokaże następny skan).'), entity_url($type, $id, 'tab-security')];
+            }
             return [$count ? t('Zapisano. Agent wprowadzi zmiany przy najbliższym połączeniu (do 5 minut).') : t('Nic się nie zmieniło.'), entity_url($type, $id, 'tab-security')];
         }
         if ($action === 'save') {

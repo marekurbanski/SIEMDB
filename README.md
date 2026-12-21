@@ -28,7 +28,8 @@ Nazwy, adresy i osoby na zrzutach są zamazane.
 - **Powiadomienia:** e-mail, SMS (SMSAPI) i HTTP POST/GET, z harmonogramem i przypomnieniami.
 - **Logowanie:** drugi etap z aplikacji albo SMS-em, reset hasła e-mailem, wymagania dla haseł.
 - **Profile uprawnień:** osobne prawa dla każdego rodzaju elementu i wybór widocznych menu.
-- **Agenty relay przez tunel SSH:** agent skanuje zdalną sieć i wysyła wyniki tunelem; tą samą drogą działa konsola do urządzeń za nim.
+- **Agenty relay przez tunel SSH:** agent skanuje zdalną sieć i wysyła wyniki tunelem; tą samą drogą działa konsola do urządzeń za nim. Instalacja jednym poleceniem z jednorazowego linku (pobiera paczkę i w razie potrzeby Dockera).
+- **Skan SSH z sudo:** konto root, sudo bez hasła albo sudo z hasłem konta skanu; skan SSH instaluje też zaznaczone narzędzia bezpieczeństwa.
 - **Te same adresy IP w różnych sieciach** to teraz osobne hosty.
 - **Eksport i czyszczenie danych** z panelu, z automatyczną kopią przed czyszczeniem.
 

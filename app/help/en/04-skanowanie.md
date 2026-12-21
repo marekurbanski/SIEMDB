@@ -56,7 +56,7 @@ An **SNMP** connection reads the standard tables of a device (port 161/UDP), so 
 
 Not everything available over SSH can be read over SNMP: there is no configuration dump, tunnels, DHCP leases or WiFi networks. If a device has SSH or an API, choose that – leave SNMP for the rest.
 
-> A scan changes nothing, but the account must be able to log in and read the configuration. On MikroTik a read-only account may not be enough: pinging the neighborhood requires the `test` right, and the configuration dump – wider permissions. On Linux without root some data (port processes, firewall) will be incomplete. Whatever the account cannot read, the scan skips and notes in the log.
+> A scan changes nothing, but the account must be able to log in and read the configuration. On MikroTik a read-only account may not be enough: pinging the neighborhood requires the `test` right, and the configuration dump – wider permissions. On Linux the scan tries in turn: the root account, sudo without a password, sudo with the scan account password (the scan log says which worked). Without any of them some data (port processes, firewall) will be incomplete. Whatever the account cannot read, the scan skips and notes in the log.
 
 ## This portal as a scanning device
 

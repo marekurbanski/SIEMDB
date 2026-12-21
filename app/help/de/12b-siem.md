@@ -15,7 +15,7 @@ Der Reiter **Sicherheit** eines Servers oder einer virtuellen Maschine zeigt, wa
 - Ein deaktiviertes SELinux wird nur auf Protokollierung (permissive) gestellt. Den Host muss man danach selbst neu starten.
 - Falco und osquery gibt es nur in den Repositories der Hersteller. Wazuh wird nur gelesen.
 
-Die Erfassung muss einmal auf dem Host eingeschaltet werden, mit dem im Reiter gezeigten Befehl (als root). Sie funktioniert unter Linux, nicht unter ESXi, Windows oder auf nur per SSH gescannten Hosts.
+Auf einem Host mit dem Cron-Agenten muss die Erfassung einmal mit dem im Reiter gezeigten Befehl (als root) eingeschaltet werden. Ein per SSH gescannter Host (vom Portal, einer Sonde oder einem Relay-Agenten) braucht nichts: Bei jedem Scan prüft der Agent die Berechtigungen in der Reihenfolge **root-Konto → sudo ohne Passwort → sudo mit dem Passwort des Scan-Kontos**, meldet die Werkzeuge und installiert die ausgewählten im Hintergrund (das Ergebnis zeigt der nächste Scan). Das Speichern von Änderungen fordert sofort einen SSH-Scan an. Ohne root und ohne funktionierendes sudo werden keine Werkzeuge installiert, und der Scan meldet eine Warnung. Das Passwort geht nur an die Eingabe von sudo – es steht nicht im Befehl, nicht im Scan-Log und nicht auf der Festplatte des Hosts; ein fehlgeschlagener Versuch wird in diesem Scan nicht wiederholt (Schutz vor Kontosperre). Funktioniert unter Linux (auch Proxmox), nicht unter ESXi oder Windows.
 
 ## Router, Switches und Firewalls
 

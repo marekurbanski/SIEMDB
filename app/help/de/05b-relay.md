@@ -34,6 +34,19 @@ Der Tunnelport des Portals ist unabhängig vom Port der Website. Sobald der Tunn
 
 Unter Windows: `start.bat` und `stop.bat`. Logs: `docker logs -f sysmon-relay-NAME`.
 
+**Ohne ZIP zu kopieren:** Statt „ZIP herunterladen“ klicke auf **Installationslink**. Das Portal zeigt einen Befehl (Variante mit `curl` und mit `wget`) zum Einfügen auf dem Agenten-Host:
+
+```bash
+curl -fsSk 'http://PORTAL:8080/relay_get.php?t=…&f=tgz' | tar xz && sh sysmon-relay-NAME/install.sh
+```
+
+Der Befehl lädt das Paket ins aktuelle Verzeichnis und startet `install.sh`. Das Skript wechselt selbst zu `sudo`, prüft Docker und Docker Compose und installiert sie, falls sie fehlen (Herstellerskript `get.docker.com`, sonst die Systempakete; Alpine: `apk`), startet den Docker-Dienst und den Agenten. `install.sh` liegt auch im ZIP.
+
+- Der Host muss das Portal erreichen. Steht im Adressfeld `localhost`, gib die IP-Adresse oder den Namen des Portals ein – der Befehl passt sich an.
+- Der Link funktioniert **einmal** und gilt **eine Stunde**; danach verschwindet das Paket aus dem Portal. Es enthält die Schlüssel des Agenten – füge den Befehl nicht dort ein, wo andere ihn sehen.
+- Das Erzeugen eines Links tauscht (wie der ZIP-Download) die Schlüssel des Agenten mit diesem Namen aus.
+- Die Docker-Installation braucht Internet auf dem Host. Sie funktioniert unter Linux; unter Windows und macOS installiere Docker Desktop und nimm das ZIP.
+
 Unter Linux arbeitet der Agent im Netzwerk des Hosts und sieht MAC-Adressen. Docker Desktop (Windows, macOS) stellt kein solches Netzwerk bereit: Gerätescans
 und Konsole funktionieren, aber die Erkennung von Nachbarn sieht nur das interne Netzwerk von Docker.
 

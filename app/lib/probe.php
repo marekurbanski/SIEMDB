@@ -155,13 +155,24 @@ function probe_jobs(array $probe): array
         $onProbe = !empty($target['secret_on_probe']);
         $jobs[] = [
             'reason' => $target['scan_requested_at'] !== null ? 'queued' : 'scheduled',
-            'target' => array_diff_key($target, ['secret_enc' => 1, 'notes' => 1, 'last_message' => 1, 'discover_summary' => 1]),
+            'target' => array_diff_key($target, ['secret_enc' => 1, 'notes' => 1, 'last_message' => 1, 'discover_summary' => 1]) + probe_security_fields($target),
             'secret_on_probe' => $onProbe,
             // Hasło jedzie do sondy tylko wtedy, gdy jest trzymane w portalu; przy "hasło na sondzie" portal go nie zna.
             'secret' => $onProbe ? null : scan_decrypt($target['secret_enc']),
         ];
     }
     return ['probe' => ['id' => (int) $probe['id'], 'name' => $probe['name']], 'poll_seconds' => 30, 'interval_seconds' => $interval, 'jobs' => $jobs];
+}
+
+/** Zlecenia narzędzi bezpieczeństwa dla celu skanu (sonda i agent relay wykonają je przy skanie SSH). */
+function probe_security_fields(array $target): array
+{
+    $host = siem_agent_host_for_target($target);
+    $want = $host ? scan_security_want((int) $host['id']) : '';
+    if ($want === '' && (!$host || $host['security_at'] === null)) {
+        return [];
+    }
+    return ['sec_want' => $want, 'sec_collect' => logs_syslog_config() !== null ? 1 : 0];
 }
 
 function probe_target(array $probe, mixed $targetId): array
@@ -220,6 +231,15 @@ function probe_store_result(array $probe, array $body): array
                 $out = scan_import_host_payload($ctx, $payload);
             } elseif ($kind === 'network_device' && is_array($item['dev'] ?? null)) {
                 $out = import_network_device_scan($ctx, $item['dev']);
+            } elseif ($kind === 'security' && is_string($item['body'] ?? null)) {
+                // Raport narzędzi bezpieczeństwa z hosta (po danych hosta, więc portal zna już jego agenta).
+                try {
+                    siem_tools_ingest($item['body']);
+                    scan_log($ctx, 'Portal: zapisano raport narzędzi bezpieczeństwa.');
+                } catch (Throwable $e) {
+                    $ctx['warnings'][] = 'Narzędzia bezpieczeństwa: ' . $e->getMessage();
+                }
+                continue;
             } else {
                 throw new RuntimeException('Nieznany rodzaj danych z sondy.');
             }

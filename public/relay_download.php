@@ -1,6 +1,6 @@
 <?php
 /**
- * Pobranie paczki agenta relay (POST, ZIP). Każde pobranie tworzy agentowi nowy, własny klucz.
+ * Pobranie paczki agenta relay (POST, ZIP) albo jednorazowy link do niej (link=1). Każde pobranie tworzy agentowi nowy, własny klucz.
  */
 require_once __DIR__ . '/../app/bootstrap.php';
 
@@ -28,6 +28,14 @@ if (!user_has('manage_inventory')) {
 
 try {
     $agent = relay_prepare_agent($_POST, (string) (current_user()['name'] ?? ''));
+    if (!empty($_POST['link'])) {
+        // Jednorazowy link: paczka czeka w portalu, host pobiera ją sam poleceniem z ekranu.
+        $link = relay_link_create($agent, (string) (current_user()['name'] ?? ''));
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store');
+        echo json_encode(['ok' => true, 'path' => 'relay_get.php?t=' . $link['token'], 'dir' => $link['dir'], 'expires' => date('H:i', $link['expires'])]);
+        exit;
+    }
     $zipPath = relay_build_zip($agent);
 } catch (InvalidArgumentException $e) {
     relay_download_fail(400, td($e->getMessage()));

@@ -106,39 +106,35 @@ function relay_prepare_agent(array $in, string $user): array
     return $data;
 }
 
-/** Buduje ZIP z plików projektu (agent zawsze pasuje do tej wersji portalu). Zwraca ścieżkę pliku tymczasowego. */
-function relay_build_zip(array $agent): string
+/**
+ * Pliki paczki agenta: [nazwa => [treść albo null, ścieżka pliku albo null, prawa]]. Te same dla ZIP i tar.gz.
+ * Agent zawsze pasuje do tej wersji portalu, bo pliki biorą się z projektu.
+ */
+function relay_kit_entries(array $agent): array
 {
-    if (!class_exists('ZipArchive')) {
-        throw new RuntimeException('Brak rozszerzenia PHP zip w obrazie portalu - przebuduj kontener app.');
-    }
     $root = dirname(__DIR__, 2);
-    $tmp = tempnam(sys_get_temp_dir(), 'relay');
-    $zip = new ZipArchive();
-    if ($zip->open($tmp, ZipArchive::OVERWRITE) !== true) {
-        throw new RuntimeException('Nie udało się utworzyć paczki zip.');
-    }
+    $entries = [];
     $files = ['Dockerfile' => $root . '/sysmon-relay/Dockerfile', 'launcher.py' => $root . '/sysmon-relay/launcher.py', 'gate.py' => $root . '/sysmon-relay/gate.py',
         'README.md' => $root . '/app/help/05b-relay.md'] + relay_package_files();
     foreach ($files as $name => $path) {
         if (!is_file($path)) {
             throw new RuntimeException('Brak pliku do paczki: ' . $name);
         }
-        $zip->addFile($path, $name);
+        $entries[$name] = [null, $path, 0644];
     }
-    $zip->addFromString('package.json', json_encode(relay_package_info()));
+    $entries['package.json'] = [json_encode(relay_package_info()), null, 0644];
 
     $listen = $agent['mode'] === 'listen';
-    $name = 'sysmon-relay-' . strtolower($agent['agent_id']);
+    $name = relay_kit_name($agent);
     $ports = $listen ? ["{$agent['port']}:{$agent['port']}"] : [];
     if ($agent['syslog_port'] > 0) {
         array_push($ports, "{$agent['syslog_port']}:{$agent['syslog_port']}/udp", "{$agent['syslog_port']}:{$agent['syslog_port']}/tcp");
     }
     $compose = fn (string $network) => "name: " . preg_replace('/[^a-z0-9_-]/', '-', $name) . "\n\nservices:\n  relay:\n    build: .\n    image: sysmon-relay\n    container_name: {$name}\n    restart: unless-stopped\n"
         . $network . "    env_file: .env\n    volumes:\n      - ./config:/config:ro\n      - ./data:/data\n    logging:\n      options:\n        max-size: 10m\n        max-file: \"3\"\n";
-    $zip->addFromString('docker-compose.yml', "# Linux: agent w sieci hosta - widzi sieć lokalną razem z adresami MAC.\n" . $compose("    network_mode: host\n    environment:\n      SYSMON_NET: host\n"));
-    $zip->addFromString('docker-compose.desktop.yml', "# Docker Desktop (Windows, macOS): bez sieci hosta, więc port trzeba wystawić.\n"
-        . $compose("    environment:\n      SYSMON_NET: bridge\n" . ($ports ? "    ports:\n" . implode('', array_map(fn ($p) => "      - \"{$p}\"\n", $ports)) : '')));
+    $entries['docker-compose.yml'] = ["# Linux: agent w sieci hosta - widzi sieć lokalną razem z adresami MAC.\n" . $compose("    network_mode: host\n    environment:\n      SYSMON_NET: host\n"), null, 0644];
+    $entries['docker-compose.desktop.yml'] = ["# Docker Desktop (Windows, macOS): bez sieci hosta, więc port trzeba wystawić.\n"
+        . $compose("    environment:\n      SYSMON_NET: bridge\n" . ($ports ? "    ports:\n" . implode('', array_map(fn ($p) => "      - \"{$p}\"\n", $ports)) : '')), null, 0644];
 
     $env = ['SYSMON_AGENT_ID' => $agent['agent_id'], 'SYSMON_RELAY_SECRET' => $agent['secret'], 'SYSMON_MODE' => $agent['mode']];
     $env += $listen ? ['SYSMON_SSH_PORT' => $agent['port']] : ['SYSMON_PORTAL_HOST' => $agent['portal_host'], 'SYSMON_PORTAL_PORT' => $agent['portal_port'],
@@ -156,23 +152,233 @@ function relay_build_zip(array $agent): string
         $secrets += ['config/ssh/client_key' => $agent['client_private'], 'config/ssh/portal_host.pub' => $agent['server_pub'] . "\n"];
     }
     foreach ($secrets as $file => $content) {
-        $zip->addFromString($file, $content);
-        $zip->setExternalAttributesName($file, ZipArchive::OPSYS_UNIX, 0100600 << 16);
+        $entries[$file] = [$content, null, 0600];
+    }
+
+    // Docker Compose v2 ("docker compose") albo starszy "docker-compose".
+    $head = "#!/bin/sh\nset -e\ncd \"$(dirname \"$0\")\"\nfile=docker-compose.yml\n# Docker Desktop nie ma prawdziwej sieci hosta.\n"
+        . "case \"$(docker info --format '{{.OperatingSystem}}')\" in *\"Docker Desktop\"*) file=docker-compose.desktop.yml ;; esac\n"
+        . "if docker compose version >/dev/null 2>&1; then dc=\"docker compose\"; else dc=docker-compose; fi\n";
+    $entries['start.sh'] = [$head . "mkdir -p data\n\$dc -f \$file up -d --build\necho \"Agent uruchomiony. Logi: docker logs -f {$name}\"\n", null, 0755];
+    $entries['stop.sh'] = [$head . "\$dc -f \$file down\n", null, 0755];
+    $entries['install.sh'] = [relay_install_script(), null, 0755];
+    $entries['start.bat'] = ["@echo off\r\ncd /d \"%~dp0\"\r\nif not exist data mkdir data\r\ndocker compose -f docker-compose.desktop.yml up -d --build\r\necho Logi: docker logs -f {$name}\r\npause\r\n", null, 0644];
+    $entries['stop.bat'] = ["@echo off\r\ncd /d \"%~dp0\"\r\ndocker compose -f docker-compose.desktop.yml down\r\npause\r\n", null, 0644];
+    return $entries;
+}
+
+function relay_kit_name(array $agent): string
+{
+    return 'sysmon-relay-' . strtolower($agent['agent_id']);
+}
+
+/**
+ * install.sh w paczce: sprawdza Dockera i Docker Compose, w razie braku instaluje je (Linux, jako root - sam przechodzi na sudo),
+ * uruchamia usługę Dockera i startuje agenta. Docker ze skryptu producenta (get.docker.com), a gdy się nie da - z pakietów systemu.
+ */
+function relay_install_script(): string
+{
+    return <<<'SH'
+#!/bin/sh
+# Instalacja agenta relay SIEMDB: Docker (jeśli go nie ma), potem start agenta.
+# Bez "set -e": każdy krok ma własne sprawdzenie i zapasową drogę (dash przerywał skrypt mimo "||").
+cd "$(dirname "$0")" || exit 1
+have() { command -v "$1" >/dev/null 2>&1; }
+
+if [ "$(id -u)" != "0" ]; then
+  if have sudo; then echo "Potrzebne uprawnienia root - uruchamiam przez sudo."; exec sudo sh "$0" "$@"; fi
+  echo "Uruchom jako root albo zainstaluj sudo." >&2; exit 1
+fi
+if [ "$(uname -s)" != "Linux" ]; then
+  echo "Ten skrypt jest dla Linuksa. W Windows i macOS zainstaluj Docker Desktop i uruchom start.bat / start.sh." >&2; exit 1
+fi
+
+compose_ok() { docker compose version >/dev/null 2>&1 || have docker-compose; }
+
+wait_docker() {
+  i=0; while [ $i -lt 30 ] && ! docker info >/dev/null 2>&1; do sleep 1; i=$((i + 1)); done
+  docker info >/dev/null 2>&1
+}
+
+start_docker() {
+  if have systemctl && [ -d /run/systemd/system ]; then systemctl enable --now docker >/dev/null 2>&1 || systemctl start docker || true
+  elif have rc-service; then rc-update add docker default >/dev/null 2>&1 || true; rc-service docker start || true
+  elif have service; then service docker start || true
+  fi
+  wait_docker && return 0
+  # System bez działającej usługi (np. WSL bez systemd, kontener): dockerd w tle. Po restarcie hosta trzeba go uruchomić ponownie.
+  if have dockerd; then
+    echo "Usługa Dockera nie wstała - uruchamiam dockerd w tle (log: /var/log/siemdb-dockerd.log)."
+    echo "Uwaga: tak uruchomiony Docker nie wstanie sam po restarcie hosta."
+    nohup dockerd >/var/log/siemdb-dockerd.log 2>&1 &
+    wait_docker
+  fi
+}
+
+install_from_packages() {
+  if have apt-get; then
+    apt-get update -q
+    DEBIAN_FRONTEND=noninteractive apt-get install -y -q docker.io
+    DEBIAN_FRONTEND=noninteractive apt-get install -y -q docker-compose-v2 || DEBIAN_FRONTEND=noninteractive apt-get install -y -q docker-compose-plugin || DEBIAN_FRONTEND=noninteractive apt-get install -y -q docker-compose
+  elif have dnf; then dnf install -y docker docker-compose || dnf install -y moby-engine docker-compose
+  elif have yum; then yum install -y docker docker-compose
+  elif have zypper; then zypper --non-interactive install docker docker-compose
+  elif have pacman; then pacman -Sy --noconfirm docker docker-compose
+  else return 1
+  fi
+}
+
+install_docker() {
+  if [ -r /etc/alpine-release ]; then apk add --no-cache docker docker-cli-compose; return; fi
+  # Najpierw oficjalny skrypt Dockera (Debian, Ubuntu, RHEL, CentOS, Fedora, Raspbian) - daje aktualny Docker i Compose v2.
+  get=/tmp/siemdb-get-docker.sh
+  if { have curl && curl -fsSL https://get.docker.com -o "$get"; } || { have wget && wget -qO "$get" https://get.docker.com; }; then
+    if sh "$get"; then rm -f "$get"; return 0; fi
+    echo "Skrypt get.docker.com nie zadziałał - próbuję pakietów systemu."
+  fi
+  rm -f "$get"
+  install_from_packages
+}
+
+if ! have docker; then
+  echo "Brak Dockera - instaluję."
+  install_docker
+  have docker || { echo "Nie udało się zainstalować Dockera. Zainstaluj go ręcznie i uruchom ponownie: sh install.sh" >&2; exit 1; }
+fi
+docker info >/dev/null 2>&1 || start_docker
+docker info >/dev/null 2>&1 || { echo "Docker jest zainstalowany, ale nie działa (docker info). Uruchom usługę docker i spróbuj ponownie." >&2; exit 1; }
+if ! compose_ok; then
+  echo "Brak Docker Compose - instaluję."
+  if [ -r /etc/alpine-release ]; then apk add --no-cache docker-cli-compose; else install_from_packages || true; fi
+  compose_ok || { echo "Nie udało się zainstalować Docker Compose. Zainstaluj go ręcznie i uruchom: sh start.sh" >&2; exit 1; }
+fi
+echo "Docker: $(docker --version)"
+exec sh ./start.sh
+SH;
+}
+
+/** Buduje ZIP z plików paczki. Zwraca ścieżkę pliku tymczasowego. */
+function relay_build_zip(array $agent): string
+{
+    if (!class_exists('ZipArchive')) {
+        throw new RuntimeException('Brak rozszerzenia PHP zip w obrazie portalu - przebuduj kontener app.');
+    }
+    $tmp = tempnam(sys_get_temp_dir(), 'relay');
+    $zip = new ZipArchive();
+    if ($zip->open($tmp, ZipArchive::OVERWRITE) !== true) {
+        throw new RuntimeException('Nie udało się utworzyć paczki zip.');
+    }
+    foreach (relay_kit_entries($agent) as $name => [$content, $path, $mode]) {
+        $content === null ? $zip->addFile($path, $name) : $zip->addFromString($name, $content);
+        if ($mode !== 0644) {
+            $zip->setExternalAttributesName($name, ZipArchive::OPSYS_UNIX, (0100000 | $mode) << 16);
+        }
     }
     $zip->addEmptyDir('data');
-
-    $head = "#!/bin/sh\nset -e\ncd \"$(dirname \"$0\")\"\nfile=docker-compose.yml\n# Docker Desktop nie ma prawdziwej sieci hosta.\n"
-        . "case \"$(docker info --format '{{.OperatingSystem}}')\" in *\"Docker Desktop\"*) file=docker-compose.desktop.yml ;; esac\n";
-    $scripts = [
-        'start.sh' => $head . "mkdir -p data\ndocker compose -f \$file up -d --build\necho \"Agent uruchomiony. Logi: docker logs -f {$name}\"\n",
-        'stop.sh' => $head . "docker compose -f \$file down\n",
-    ];
-    foreach ($scripts as $file => $content) {
-        $zip->addFromString($file, $content);
-        $zip->setExternalAttributesName($file, ZipArchive::OPSYS_UNIX, 0100755 << 16);
-    }
-    $zip->addFromString('start.bat', "@echo off\r\ncd /d \"%~dp0\"\r\nif not exist data mkdir data\r\ndocker compose -f docker-compose.desktop.yml up -d --build\r\necho Logi: docker logs -f {$name}\r\npause\r\n");
-    $zip->addFromString('stop.bat', "@echo off\r\ncd /d \"%~dp0\"\r\ndocker compose -f docker-compose.desktop.yml down\r\npause\r\n");
     $zip->close();
     return $tmp;
+}
+
+/**
+ * Ta sama paczka jako tar.gz z katalogiem sysmon-relay-NAZWA (do „curl … | tar xz” - tar jest na każdym Linuksie, unzip nie).
+ * Zwraca ścieżkę pliku tymczasowego.
+ */
+function relay_build_tgz(array $agent): string
+{
+    $stage = sys_get_temp_dir() . '/relaytgz' . bin2hex(random_bytes(8));
+    $top = relay_kit_name($agent);
+    $tmp = tempnam(sys_get_temp_dir(), 'relaytgz');
+    try {
+        if (!mkdir($stage . '/' . $top . '/data', 0755, true)) {
+            throw new RuntimeException('Nie udało się utworzyć katalogu paczki.');
+        }
+        foreach (relay_kit_entries($agent) as $name => [$content, $path, $mode]) {
+            $file = $stage . '/' . $top . '/' . $name;
+            if (!is_dir(dirname($file))) {
+                mkdir(dirname($file), 0755, true);
+            }
+            file_put_contents($file, $content ?? (string) file_get_contents($path));
+            chmod($file, $mode);
+        }
+        chmod($stage . '/' . $top . '/data', 0755);
+        exec('tar -czf ' . escapeshellarg($tmp) . ' --owner=0 --group=0 -C ' . escapeshellarg($stage) . ' ' . escapeshellarg($top) . ' 2>&1', $out, $code);
+        if ($code !== 0) {
+            throw new RuntimeException('Nie udało się utworzyć paczki tar.gz: ' . implode(' ', $out));
+        }
+        return $tmp;
+    } finally {
+        exec('rm -rf ' . escapeshellarg($stage));
+    }
+}
+
+/* ---------- Jednorazowy link do instalacji z sieci ---------- */
+
+const RELAY_LINK_TTL = 3600;
+
+function relay_link_dir(): string
+{
+    $dir = scan_storage_dir() . '/relay-links';
+    if (!is_dir($dir)) {
+        @mkdir($dir, 0700, true);
+    }
+    return $dir;
+}
+
+/** Usuwa przeterminowane linki (pliki paczek z kluczami nie mogą leżeć dłużej, niż trzeba). */
+function relay_link_cleanup(): void
+{
+    foreach (glob(relay_link_dir() . '/*.json') ?: [] as $meta) {
+        $info = json_decode((string) @file_get_contents($meta), true);
+        if (!is_array($info) || (int) ($info['expires'] ?? 0) < time()) {
+            relay_link_remove(basename($meta, '.json'));
+        }
+    }
+}
+
+function relay_link_remove(string $id): void
+{
+    foreach (['json', 'zip', 'tgz'] as $ext) {
+        @unlink(relay_link_dir() . '/' . $id . '.' . $ext);
+    }
+}
+
+/**
+ * Zapisuje paczkę pod jednorazowym, losowym tokenem (ważnym godzinę). Na dysku jest tylko skrót tokenu, więc z listy
+ * plików nie da się odtworzyć linku. Zwraca token.
+ */
+function relay_link_create(array $agent, string $user): array
+{
+    relay_link_cleanup();
+    $token = bin2hex(random_bytes(24));
+    $id = hash('sha256', $token);
+    $dir = relay_link_dir();
+    $zip = relay_build_zip($agent);
+    $tgz = relay_build_tgz($agent);
+    rename($zip, $dir . '/' . $id . '.zip');
+    rename($tgz, $dir . '/' . $id . '.tgz');
+    chmod($dir . '/' . $id . '.zip', 0600);
+    chmod($dir . '/' . $id . '.tgz', 0600);
+    $expires = time() + RELAY_LINK_TTL;
+    file_put_contents($dir . '/' . $id . '.json', json_encode(['agent_id' => $agent['agent_id'], 'name' => relay_kit_name($agent), 'expires' => $expires, 'by' => $user]));
+    log_event('relay', 'link', 'Link do instalacji agenta ' . $agent['agent_id'] . ' (jednorazowy, ważny do ' . date('H:i', $expires) . ')');
+    return ['token' => $token, 'expires' => $expires, 'dir' => relay_kit_name($agent)];
+}
+
+/** Zwraca [ścieżka pliku, metadane] i od razu unieważnia link (jedno pobranie). Null, gdy link nie istnieje albo wygasł. */
+function relay_link_take(string $token, string $format): ?array
+{
+    if (!preg_match('/^[0-9a-f]{48}$/', $token) || !in_array($format, ['zip', 'tgz'], true)) {
+        return null;
+    }
+    relay_link_cleanup();
+    $id = hash('sha256', $token);
+    $dir = relay_link_dir();
+    $info = json_decode((string) @file_get_contents($dir . '/' . $id . '.json'), true);
+    if (!is_array($info) || !is_file($dir . '/' . $id . '.' . $format)) {
+        return null;
+    }
+    $tmp = tempnam(sys_get_temp_dir(), 'relayget');
+    rename($dir . '/' . $id . '.' . $format, $tmp);   // kto pierwszy, ten ma plik - drugie pobranie już go nie znajdzie
+    relay_link_remove($id);
+    return [$tmp, $info];
 }

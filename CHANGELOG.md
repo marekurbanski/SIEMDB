@@ -1,5 +1,13 @@
 # Zmiany
 
+## 2.2.2
+
+- **Agent relay z linku**: przycisk „Link do instalacji z sieci” daje polecenie (`curl` albo `wget`) do wklejenia na hoście – pobiera paczkę, w razie potrzeby instaluje Dockera i Docker Compose i uruchamia agenta. Link jest jednorazowy i ważny godzinę. Nowy `install.sh` jest też w ZIP-ie; `start.sh` działa także ze starszym `docker-compose`.
+- **Sudo przy skanie SSH**: skan Linuksa i Proxmoxa próbuje kolejno konto root, sudo bez hasła i sudo z hasłem konta skanu. Log skanu podaje, co zadziałało. Hasło idzie tylko na wejście sudo, a nieudana próba nie jest powtarzana w tym samym skanie.
+- **Narzędzia bezpieczeństwa przez SSH**: host skanowany przez SSH (portal, sonda, agent relay) nie potrzebuje już crona agenta – skan oddaje stan narzędzi i instaluje zaznaczone w tle. Zapisanie narzędzi zleca od razu skan.
+- **Konsola** w kartach maszyn wirtualnych, serwerów fizycznych i wirtualizatorów: przycisk SSH/Telnet dla każdego adresu z otwartym portem.
+- Agent: pusta blokada trybu `--security` była na Alpine/busybox brana za zajętą.
+
 ## 2.2.1
 
 - FortiManager i FortiAnalyzer (typ „FortiGate”, SSH): skan zbierał tylko interfejsy, bo te urządzenia odpowiadają w innym formacie niż FortiGate. Teraz zapisuje model, numer seryjny, wersję, trasy, CPU, RAM, dysk, tryb HA, licencję i listę urządzeń zarządzanych przez FortiManagera (z linkami do znanych FortiGate'ów). Pomija polecenia, których te urządzenia nie mają, więc skan trwa krócej.

@@ -94,6 +94,7 @@ function i18n_stored_templates(): array
         tm('sąsiedzi'),
         tm('Agent nie zwrócił XML (kod {code})'),
         tm('Skan bez roota/sudo - część danych (procesy portów, firewall) może być niepełna.'),
+        tm('Narzędzia bezpieczeństwa: konto skanu nie jest rootem, a sudo nie zadziałało ani bez hasła, ani z hasłem konta - nic nie zainstalowano.'),
         tm('Nie odczytano inventory ESXi (vim-cmd/esxcli) - sprawdź, czy login to root.'),
         tm('pvesh nie zwrócił danych węzła - inventory VM pominięte (wymagany root).'),
         tm('Proxmox odrzucił logowanie dla {user} (HTTP {status}).'),

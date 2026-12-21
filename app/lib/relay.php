@@ -473,9 +473,21 @@ function relay_credentials_for_agents(string $agentId): array
             'username' => $row['username'],
             'verify_tls' => (int) $row['verify_tls'],
             'password_enc' => $plain === '' ? '' : relay_pack_secret($plain, $secret),
-        ];
+        ] + relay_security_fields($agentId, $row);
     }
     return $out;
+}
+
+/** Zlecenia narzędzi bezpieczeństwa dla hosta skanowanego przez agenta (jego lustrzany cel skanu). */
+function relay_security_fields(string $agentId, array $cred): array
+{
+    if ($cred['connection_type'] !== 'ssh' || !in_array($cred['device_type'], ['linux', 'proxmox'], true)) {
+        return [];
+    }
+    $stmt = db()->prepare('SELECT t.* FROM scan_targets t JOIN scan_probes p ON p.id = t.probe_id WHERE p.relay_agent_id = ? AND t.host = ? ORDER BY t.port = ? DESC, t.id LIMIT 1');
+    $stmt->execute([$agentId, $cred['ip'], (int) $cred['port']]);
+    $target = $stmt->fetch();
+    return $target ? probe_security_fields($target) : [];
 }
 
 /**

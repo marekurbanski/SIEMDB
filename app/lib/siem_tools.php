@@ -432,6 +432,23 @@ function siem_agent_host(string $type, int $id): ?array
     return $stmt->fetch() ?: null;
 }
 
+/** Cel skanu SSH (Linux, Proxmox), przez który portal albo agent relay obsłuży narzędzia na hoście. */
+function siem_ssh_target(array $host): ?array
+{
+    if (empty($host['scan_target_id'])) {
+        return null;
+    }
+    $target = scan_target_load((int) $host['scan_target_id']);
+    return $target && $target['connection_type'] === 'ssh' && in_array($target['device_type'], ['linux', 'proxmox'], true) ? $target : null;
+}
+
+/** Po zmianie narzędzi: skan SSH hosta od razu w kolejce (portal albo sonda / agent relay przy najbliższym połączeniu). */
+function siem_tools_request_scan(array $host): bool
+{
+    $target = siem_ssh_target($host);
+    return $target && !empty($target['enabled']) && scan_queue_request((int) $target['id']);
+}
+
 /** Stan agenta bezpieczeństwa na hoście albo polecenie, które trzeba na nim raz uruchomić. */
 function render_security_status(array $host): string
 {
@@ -442,6 +459,9 @@ function render_security_status(array $host): string
         <pre class="code-box"><?php $base = portal_url() ?: 'http://portal:8080'; ?>curl -fsSk "<?= e($base) ?>/agent.php?download" -o /tmp/sysmon-agent.sh
 SYS_MON_URL="<?= e($base) ?>/agent.php" SYS_MON_TOKEN="TOKEN" sh /tmp/sysmon-agent.sh --security-install</pre>
         <p class="text-muted"><?= te('Możesz już teraz zaznaczyć narzędzia – agent zajmie się nimi po pierwszym połączeniu.') ?></p>
+        <?php if (siem_ssh_target($host)): ?>
+            <p class="text-muted"><?= te('Ten host jest skanowany przez SSH, więc nie trzeba nic na nim uruchamiać: przy skanie agent sprawdzi uprawnienia (konto root, potem sudo bez hasła, potem sudo z hasłem konta skanu) i zainstaluje zaznaczone narzędzia.') ?></p>
+        <?php endif; ?>
     <?php else: ?>
         <p class="text-muted"><?= te('Ostatni kontakt agenta') ?>: <?= e($host['security_at']) ?><?= logs_syslog_config() === null ? ' · ' . te('Zdarzenia nie są wysyłane: podaj serwer syslog w Ustawieniach.') : '' ?></p>
     <?php endif; ?>

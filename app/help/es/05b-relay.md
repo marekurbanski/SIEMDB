@@ -34,6 +34,19 @@ Por el puerto elegido va el protocolo SSH, aunque sea el 443: un firewall que in
 
 En Windows: `start.bat` y `stop.bat`. Registros: `docker logs -f sysmon-relay-NAME`.
 
+**Sin copiar el ZIP:** en lugar de «Descargar ZIP» pulsa **Enlace de instalación**. El portal muestra una orden (versión con `curl` y con `wget`) para pegar en el host del agente:
+
+```bash
+curl -fsSk 'http://PORTAL:8080/relay_get.php?t=…&f=tgz' | tar xz && sh sysmon-relay-NAME/install.sh
+```
+
+La orden descarga el paquete en el directorio actual y ejecuta `install.sh`. El script pasa solo a `sudo`, comprueba Docker y Docker Compose y, si faltan, los instala (script del fabricante `get.docker.com` y, si falla, los paquetes del sistema; Alpine: `apk`), inicia el servicio Docker y el agente. `install.sh` también está en el ZIP.
+
+- El host debe alcanzar el portal. Si en el campo de dirección aparece `localhost`, escribe la dirección IP o el nombre del portal: la orden se actualiza sola.
+- El enlace funciona **una vez** y vale **una hora**; después el paquete desaparece del portal. Contiene las claves del agente: no pegues la orden donde otros puedan verla.
+- Generar un enlace (igual que descargar el ZIP) cambia las claves del agente con ese nombre.
+- Instalar Docker requiere internet en el host. Funciona en Linux; en Windows y macOS instala Docker Desktop y usa el ZIP.
+
 En Linux el agente funciona en la red del host y ve las direcciones MAC. Docker Desktop (Windows, macOS) no ofrece esa red: los escaneos de dispositivos
 y la consola funcionan, pero el descubrimiento de vecinos solo ve la red interna de Docker.
 

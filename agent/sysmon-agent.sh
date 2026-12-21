@@ -410,7 +410,8 @@ sec_worker() {
 sec_lock() {
   sec_pid="$(sh -c 'echo $PPID')"
   if ! ( set -C; echo "$sec_pid" > "$SEC_DIR/$1.lock" ) 2>/dev/null; then
-    kill -0 "$(cat "$SEC_DIR/$1.lock" 2>/dev/null)" 2>/dev/null && return 1
+    sec_old="$(cat "$SEC_DIR/$1.lock" 2>/dev/null)"
+    [ -n "$sec_old" ] && kill -0 "$sec_old" 2>/dev/null && return 1     # pusty plik = wolne (busybox: kill -0 "" się udaje)
     echo "$sec_pid" > "$SEC_DIR/$1.lock"
   fi
 }
@@ -512,10 +513,7 @@ sec_send() {
   fi
 }
 
-sec_main() {
-  umask 077
-  mkdir -p /var/lib/siemdb-agent/pos /var/lib/siemdb-agent/out
-  sec_lock main || exit 0
+sec_body() {   # raport dla portalu: stan narzędzi, nowe linie logów i wyniki sprawdzeń
   for sec_pos in /var/lib/siemdb-agent/pos/*.new; do [ -f "$sec_pos" ] && : > "$sec_pos"; done     # resztki po nieudanej wysyłce
   : > "$SEC_DIR/sent"
   {
@@ -526,6 +524,27 @@ sec_main() {
       if [ -s "$SEC_DIR/out/$sec_name" ]; then cat "$SEC_DIR/out/$sec_name"; echo "$sec_name" >> "$SEC_DIR/sent"; fi
     done
   } > "$SEC_DIR/body"
+}
+
+sec_commit() {   # portal ma już te linie: przesuwamy znaczniki i czyścimy wysłane wyniki
+  for sec_pos in /var/lib/siemdb-agent/pos/*.new; do [ -s "$sec_pos" ] && mv "$sec_pos" "${sec_pos%.new}"; done
+  if [ -s "$SEC_DIR/usb.now" ]; then mv "$SEC_DIR/usb.now" "$SEC_DIR/usb"; fi
+  while read -r sec_name; do : > "$SEC_DIR/out/$sec_name"; done < "$SEC_DIR/sent"
+}
+
+sec_wants() {   # sec_wants "auditd=on:3 lynis=off:1 ..." - zapamiętuje zlecenia z portalu (tylko nazwy z SEC_TOOLS)
+  sec_list="$(printf '%s' "$1" | tr ' ' '\n')"
+  for sec_tool in $SEC_TOOLS; do
+    sec_want="$(printf '%s\n' "$sec_list" | sed -n "s/^$sec_tool=\(o[nf]*:[0-9]*\)\$/\1/p" | head -1)"
+    if [ -n "$sec_want" ]; then printf '%s' "$sec_want" > "$SEC_DIR/$sec_tool.want"; fi
+  done
+}
+
+sec_main() {
+  umask 077
+  mkdir -p /var/lib/siemdb-agent/pos /var/lib/siemdb-agent/out
+  sec_lock main || exit 0
+  sec_body
   sec_reply="$(sec_send "$SEC_DIR/body" 2>&1)"
   : > "$SEC_DIR/body"
   case "$sec_reply" in
@@ -534,19 +553,31 @@ sec_main() {
     *) sec_unlock main; printf '%s\n' "$sec_reply" | cut -c1-300 >&2; exit 1 ;;
   esac
   # Dopiero teraz portal na pewno ma te linie.
-  for sec_pos in /var/lib/siemdb-agent/pos/*.new; do [ -s "$sec_pos" ] && mv "$sec_pos" "${sec_pos%.new}"; done
-  if [ -s "$SEC_DIR/usb.now" ]; then mv "$SEC_DIR/usb.now" "$SEC_DIR/usb"; fi
-  while read -r sec_name; do : > "$SEC_DIR/out/$sec_name"; done < "$SEC_DIR/sent"
+  sec_commit
   printf '%s' "$sec_reply" | sed -n 's/.*"collect":\([01]\).*/\1/p' > "$SEC_DIR/collect"
-  sec_list="$(printf '%s' "$sec_reply" | sed -n 's/.*"tools":"\([a-z0-9=: ]*\)".*/\1/p' | tr ' ' '\n')"
-  for sec_tool in $SEC_TOOLS; do
-    sec_want="$(printf '%s\n' "$sec_list" | sed -n "s/^$sec_tool=\(o[nf]*:[0-9]*\)\$/\1/p" | head -1)"
-    if [ -n "$sec_want" ]; then printf '%s' "$sec_want" > "$SEC_DIR/$sec_tool.want"; fi
-  done
+  sec_wants "$(printf '%s' "$sec_reply" | sed -n 's/.*"tools":"\([a-z0-9=: ]*\)".*/\1/p')"
   sec_unlock main
   # Instalacja i skany trwają, więc idą w tle; ich wynik pojedzie przy następnym połączeniu.
   ( sec_worker ) </dev/null >/dev/null 2>&1 &
   printf 'SIEMDB: wysłano.\n'
+}
+
+# Skan przez SSH (portal albo agent relay): zlecenia przychodzą w SYS_MON_SEC_WANT, raport idzie na wyjście między
+# znacznikami i zabiera go skaner. Instalacja zostaje w tle po zamknięciu połączenia; jej wynik pojedzie przy następnym skanie.
+sec_ssh() {
+  umask 077
+  mkdir -p /var/lib/siemdb-agent/pos /var/lib/siemdb-agent/out
+  sec_lock main || { echo "SIEMDB: inny proces agenta bezpieczeństwa właśnie działa." >&2; exit 4; }
+  sec_wants "${SYS_MON_SEC_WANT:-}"
+  case "${SYS_MON_SEC_COLLECT:-}" in 0|1) printf '%s' "$SYS_MON_SEC_COLLECT" > "$SEC_DIR/collect" ;; esac
+  sec_body
+  printf '%s\n' '----SIEMDB-SECURITY----'
+  cat "$SEC_DIR/body"
+  printf '%s\n' '----SIEMDB-SECURITY-END----'
+  : > "$SEC_DIR/body"
+  sec_commit
+  sec_unlock main
+  ( trap '' HUP; sec_worker ) </dev/null >/dev/null 2>&1 &
 }
 
 agent_path() { case "$0" in /*) printf '%s' "$0" ;; *) printf '%s/%s' "$(pwd)" "$0" ;; esac; }
@@ -567,10 +598,11 @@ sec_install_cron() {
 }
 
 case "${1:-}" in
-  --security|--security-install)
+  --security|--security-install|--security-ssh)
     set +e
     if have esxcli || [ "$(uname -s)" != "Linux" ]; then echo "Tryb --security działa tylko na Linuksie." >&2; exit 1; fi
-    if [ "$(id -u)" != "0" ]; then echo "Tryb --security wymaga uprawnień root." >&2; exit 1; fi
+    if [ "$(id -u)" != "0" ]; then echo "Tryb --security wymaga uprawnień root." >&2; exit 3; fi
+    if [ "$1" = "--security-ssh" ]; then sec_ssh; exit 0; fi
     if [ "$1" = "--security-install" ]; then sec_install_cron; fi
     sec_main
     exit 0

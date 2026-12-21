@@ -56,7 +56,7 @@ La conexión **SNMP** lee las tablas estándar del dispositivo (puerto 161/UDP),
 
 Por SNMP no se puede leer todo lo que está disponible por SSH: no hay volcado de configuración, túneles, concesiones DHCP ni redes WiFi. Si el dispositivo tiene SSH o una API, elija esa opción y deje SNMP para el resto.
 
-> Un escaneo no cambia nada, pero la cuenta debe poder iniciar sesión y leer la configuración. En MikroTik puede no bastar una cuenta de solo lectura: el ping al entorno requiere el permiso `test`, y el volcado de configuración, permisos más amplios. En Linux sin root, parte de los datos (procesos de los puertos, firewall) estará incompleta. El escaneo omite lo que la cuenta no puede leer y lo anota en el registro.
+> Un escaneo no cambia nada, pero la cuenta debe poder iniciar sesión y leer la configuración. En MikroTik puede no bastar una cuenta de solo lectura: el ping al entorno requiere el permiso `test`, y el volcado de configuración, permisos más amplios. En Linux el escaneo prueba por orden: la cuenta root, sudo sin contraseña y sudo con la contraseña de la cuenta de escaneo (el registro del escaneo indica qué funcionó). Sin ninguno de ellos, parte de los datos (procesos de los puertos, firewall) estará incompleta. El escaneo omite lo que la cuenta no puede leer y lo anota en el registro.
 
 ## Este portal como dispositivo de escaneo
 

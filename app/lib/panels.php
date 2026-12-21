@@ -761,6 +761,7 @@ function entity_detail_tabs(string $type, int $id, string $formHtml, array $row 
         $tab($rest, 'vlans', t('VLANy'), 'fas fa-route', render_device_vlans_panel($type, $id) . render_l2_seen_by($type, $id), $vlanCount);
         $tab($rest, 'hv-sensors', t('Czujniki'), 'fas fa-thermometer-half', render_hypervisor_sensors($id), count($inv['sensors'] ?? []) ?: null);
         $tab($rest, 'ports', t('Porty'), 'fas fa-door-open', render_discovered_ports_panel($type, $id), $count('SELECT COUNT(*) FROM discovered_ports WHERE hypervisor_id = ?', [$id]) ?: null);
+        $tab($rest, 'console', t('Konsola'), 'fas fa-terminal', render_device_console($type, $id));
         $tab($rest, 'rce', 'RCE', 'fas fa-code', render_rce_device_panel($type, $id));
         $tab($rest, 'geo', t('Położenie'), 'fas fa-map-marker-alt', render_device_geo_panel($type, $id));
     } elseif ($type === 'virtual_machines') {
@@ -769,12 +770,14 @@ function entity_detail_tabs(string $type, int $id, string $formHtml, array $row 
         $tab($rest, 'vm-network', t('Sieć'), 'fas fa-network-wired', render_vm_hypervisor_nics($id) . render_virtual_machine_interfaces_panel($type, $id) . render_device_vlans_panel($type, $id) . render_l2_seen_by($type, $id), $vlanCount ?: null);
         $tab($rest, 'vm-ports', t('Porty i usługi'), 'fas fa-door-open', render_discovered_ports_panel($type, $id) . '<details class="mt-3"><summary class="text-muted">' . te('Powiązania portów z aplikacjami i ręczne dodawanie') . '</summary><div class="mt-2">' . render_virtual_machine_ports_panel($type, $id) . '</div></details>', $count('SELECT COUNT(*) FROM discovered_ports WHERE virtual_machine_id = ?', [$id]));
         $tab($rest, 'vm-disks', t('Dyski'), 'fas fa-hdd', render_machine_partitions_panel($type, $id), $count('SELECT COUNT(*) FROM virtual_machine_partitions WHERE virtual_machine_id = ?', [$id]));
+        $tab($rest, 'console', t('Konsola'), 'fas fa-terminal', render_device_console($type, $id));
         $tab($rest, 'rce', 'RCE', 'fas fa-code', render_rce_device_panel($type, $id));
         $tab($rest, 'geo', t('Położenie'), 'fas fa-map-marker-alt', render_device_geo_panel($type, $id));
     } elseif ($type === 'physical_servers') {
         $tab($first, 'overview', t('Przegląd'), 'fas fa-tachometer-alt', render_availability_summary($type, $id) . render_physical_server_overview($id));
         $tab($rest, 'ps-virt', t('Wirtualizacja i VM'), 'fas fa-layer-group', render_physical_server_virtualization($id), $count('SELECT COUNT(*) FROM virtual_machines vm JOIN hypervisors h ON h.id = vm.hypervisor_id WHERE h.physical_server_id = ?', [$id]) ?: null);
         $tab($rest, 'vm-disks', t('Dyski'), 'fas fa-hdd', render_machine_partitions_panel($type, $id), $count('SELECT COUNT(*) FROM physical_server_partitions WHERE physical_server_id = ?', [$id]));
+        $tab($rest, 'console', t('Konsola'), 'fas fa-terminal', render_device_console($type, $id));
         $tab($rest, 'rce', 'RCE', 'fas fa-code', render_rce_device_panel($type, $id));
         $tab($rest, 'geo', t('Położenie'), 'fas fa-map-marker-alt', render_device_geo_panel($type, $id));
         $tab($rest, 'ports', t('Porty'), 'fas fa-door-open', render_discovered_ports_panel($type, $id), $count('SELECT COUNT(*) FROM discovered_ports WHERE physical_server_id = ?', [$id]) ?: null);
@@ -796,7 +799,7 @@ function entity_detail_tabs(string $type, int $id, string $formHtml, array $row 
         $tab($rest, 'nd-links', t('Połączenia wykryte'), 'fas fa-link', render_l2_device_links($id), $count('SELECT COUNT(*) FROM l2_links WHERE network_device_id = ?', [$id]) ?: null);
         $tab($rest, 'vlans', t('VLANy'), 'fas fa-route', render_device_vlans_panel($type, $id) . render_l2_seen_by($type, $id), $vlanCount);
         $tab($rest, 'ports', t('Porty'), 'fas fa-door-open', render_discovered_ports_panel($type, $id), $count('SELECT COUNT(*) FROM discovered_ports WHERE network_device_id = ?', [$id]) ?: null);
-        $tab($rest, 'nd-console', t('Konsola'), 'fas fa-terminal', render_network_device_console($id));
+        $tab($rest, 'nd-console', t('Konsola'), 'fas fa-terminal', render_device_console($type, $id));
         $tab($rest, 'rce', 'RCE', 'fas fa-code', render_rce_device_panel($type, $id));
         $tab($rest, 'geo', t('Położenie'), 'fas fa-map-marker-alt', render_device_geo_panel($type, $id));
     } elseif ($type === 'wifi_networks') {

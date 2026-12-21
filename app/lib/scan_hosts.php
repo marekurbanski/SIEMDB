@@ -15,7 +15,51 @@ function scan_agent_script_path(): string
     throw new RuntimeException('Nie znaleziono agent/sysmon-agent.sh w kontenerze aplikacji.');
 }
 
-/** Wysyła agenta przez SSH (stdin), uruchamia go (z sudo -n jeśli trzeba) i zwraca payload. */
+/**
+ * Polecenie powłoki, które uruchamia skrypt agenta z najwyższymi dostępnymi uprawnieniami. Kolejność:
+ * konto root, sudo bez hasła (sudo -n), sudo z hasłem konta skanu (sudo -S, tylko SSH z hasłem). Hasło przychodzi
+ * pierwszym wierszem standardowego wejścia (nie w argumentach polecenia, więc nie widać go w liście procesów),
+ * a skrypt po nim. Na stderr idzie znacznik SIEMDB_SUDO=root|u|n|p| (u: brak polecenia id, np. ESXi) - po nim skaner wie, jak się udało.
+ */
+function scan_agent_remote_command(array $vars, string $args = ''): string
+{
+    $env = implode(' ', array_map(fn ($k, $v) => $k . '=' . escapeshellarg((string) $v), array_keys($vars), $vars));
+    $run = 'env ' . $env . ' sh "$T"' . ($args !== '' ? ' ' . $args : '');
+    return 'IFS= read -r P || P=""; T=/tmp/sysmon-agent-$$.sh; cat > "$T" || exit 97; S=""; '
+        . 'if ! type id >/dev/null 2>&1; then S=u; elif [ "$(id -u 2>/dev/null)" = "0" ]; then S=root; elif type sudo >/dev/null 2>&1; then '
+        . 'if sudo -n true 2>/dev/null; then S=n; elif [ -n "$P" ] && printf \'%s\\n\' "$P" | sudo -S -p "" true >/dev/null 2>&1; then S=p; fi; fi; '
+        . 'echo "SIEMDB_SUDO=$S" >&2; '
+        . 'case "$S" in n) sudo -n ' . $run . ' ;; p) printf \'%s\\n\' "$P" | sudo -S -p "" ' . $run . ' ;; *) ' . $run . ' ;; esac; '
+        . 'rc=$?; P=""; rm -f "$T" 2>/dev/null; exit $rc';
+}
+
+/** Hasło do sudo: tylko przy SSH z hasłem (Telnet i WinRM mają inne wejście), jeden wiersz bez znaków końca linii. */
+function scan_sudo_password(array $ctx): string
+{
+    // Hasło nie zadziałało już w tym skanie: kolejna próba to tylko kolejny wpis o błędzie (i ryzyko blokady konta, np. faillock).
+    if (($ctx['target']['connection_type'] ?? 'ssh') !== 'ssh' || ($ctx['sudo_mode'] ?? null) === '') {
+        return '';
+    }
+    $secret = (string) ($ctx['secret'] ?? '');
+    return preg_match('/[\r\n]/', $secret) ? '' : $secret;
+}
+
+/** Odczytuje znacznik uprawnień ze stderr agenta i usuwa go z tekstu. */
+function scan_take_sudo_marker(string &$stderr): ?string
+{
+    if (!preg_match('/^SIEMDB_SUDO=(root|u|n|p|)\r?$/m', $stderr, $m)) {
+        return null;
+    }
+    $stderr = (string) preg_replace('/^SIEMDB_SUDO=\S*\r?\n?/m', '', $stderr);
+    return $m[1];
+}
+
+function scan_sudo_label(string $mode): string
+{
+    return ['root' => 'konto root', 'u' => 'nieznane (brak polecenia id)', 'n' => 'sudo bez hasła', 'p' => 'sudo z hasłem konta skanu', '' => 'bez roota i bez sudo'][$mode] ?? $mode;
+}
+
+/** Wysyła agenta przez SSH (stdin), uruchamia go z najwyższymi dostępnymi uprawnieniami i zwraca payload. */
 function scan_run_agent_over_ssh(array &$ctx, string $role, string $hypervisorType = ''): array
 {
     $script = (string) file_get_contents(scan_agent_script_path());
@@ -31,14 +75,11 @@ function scan_run_agent_over_ssh(array &$ctx, string $role, string $hypervisorTy
     if ($hypervisorType !== '') {
         $vars['SYS_MON_HYPERVISOR_TYPE'] = $hypervisorType;
     }
-    $envString = implode(' ', array_map(fn ($k, $v) => $k . '=' . escapeshellarg($v), array_keys($vars), $vars));
-
-    $remote = 'T=/tmp/sysmon-agent-$$.sh; cat > "$T" || exit 97; '
-        . 'if [ "$(id -u 2>/dev/null)" != "0" ] && type sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then '
-        . 'sudo -n env ' . $envString . ' sh "$T"; else env ' . $envString . ' sh "$T"; fi; rc=$?; rm -f "$T"; exit $rc';
-
-    $res = scan_ssh_exec($ctx, $remote, $script, 600);
-    scan_log($ctx, 'Agent przez SSH → kod ' . $res['code'] . ', ' . strlen($res['stdout']) . ' B XML');
+    $sudoPassword = scan_sudo_password($ctx);
+    $res = scan_ssh_exec($ctx, scan_agent_remote_command($vars), $sudoPassword . "\n" . $script, 600);
+    $mode = scan_take_sudo_marker($res['stderr']);
+    $ctx['sudo_mode'] = $mode;
+    scan_log($ctx, 'Agent przez SSH → kod ' . $res['code'] . ', ' . strlen($res['stdout']) . ' B XML' . ($mode !== null ? ', uprawnienia: ' . scan_sudo_label($mode) : ''));
     if (in_array($res['code'], [5, 6, 255], true)) {
         throw new RuntimeException(scan_ssh_error($res));
     }
@@ -60,11 +101,86 @@ function scan_run_agent_over_ssh(array &$ctx, string $role, string $hypervisorTy
         $payload['primary_ip'] = $ctx['target']['host'];
     }
 
-    $whoami = trim((string) scan_ssh_exec($ctx, 'id -u 2>/dev/null', null, 20)['stdout']);
-    if ($whoami !== '' && $whoami !== '0') {
+    if ($mode === '') {
         $ctx['warnings'][] = 'Skan bez roota/sudo - część danych (procesy portów, firewall) może być niepełna.';
     }
     return $payload;
+}
+
+/**
+ * Narzędzia bezpieczeństwa przez SSH: agent w trybie --security-ssh dostaje zlecenia z portalu ($want, jak w odpowiedzi
+ * dla agenta z crona), oddaje raport i instaluje brakujące narzędzia w tle. Wymaga roota (konto root albo sudo).
+ * Zwraca treść raportu albo null, gdy nie dało się go uruchomić.
+ */
+function scan_security_over_ssh(array &$ctx, string $want, bool $collect): ?string
+{
+    if (($ctx['sudo_mode'] ?? null) === '') {
+        $ctx['warnings'][] = 'Narzędzia bezpieczeństwa: konto skanu nie jest rootem, a sudo nie zadziałało ani bez hasła, ani z hasłem konta - nic nie zainstalowano.';
+        return null;
+    }
+    $vars = ['SYS_MON_NONINTERACTIVE' => '1', 'SYS_MON_OUT_DIR' => '/tmp/sysmon-agent', 'SYS_MON_SEC_WANT' => $want, 'SYS_MON_SEC_COLLECT' => $collect ? '1' : '0'];
+    $script = (string) file_get_contents(scan_agent_script_path());
+    $res = scan_ssh_exec($ctx, scan_agent_remote_command($vars, '--security-ssh'), scan_sudo_password($ctx) . "\n" . $script, 300);
+    $mode = scan_take_sudo_marker($res['stderr']);
+    $out = $res['stdout'];
+    $start = strpos($out, "----SIEMDB-SECURITY----\n");
+    $end = strpos($out, "----SIEMDB-SECURITY-END----");
+    if ($start === false || $end === false || $end < $start) {
+        $why = $res['code'] === 3 || $mode === '' ? 'brak uprawnień root' : 'kod ' . $res['code'] . (trim($res['stderr']) !== '' ? ': ' . mb_substr(trim($res['stderr']), 0, 300) : '');
+        $ctx['warnings'][] = 'Narzędzia bezpieczeństwa: agent nie oddał raportu (' . $why . ').';
+        return null;
+    }
+    $body = substr($out, $start + strlen("----SIEMDB-SECURITY----\n"), $end - $start - strlen("----SIEMDB-SECURITY----\n"));
+    scan_log($ctx, 'Narzędzia bezpieczeństwa (' . scan_sudo_label((string) $mode) . '): raport ' . strlen($body) . ' B' . ($want !== '' ? ', zlecenia: ' . $want : ''));
+    return $body;
+}
+
+/** Zlecenia narzędzi dla hosta w formacie odpowiedzi agenta („auditd=on:3 lynis=off:1”); pusty, gdy nic nie wybrano. */
+function scan_security_want(int $agentHostId): string
+{
+    $list = [];
+    foreach (siem_tools_for($agentHostId) as $tool => $row) {
+        if ($row['wanted'] !== null) {
+            $list[] = $tool . '=' . ($row['wanted'] ? 'on' : 'off') . ':' . (int) $row['revision'];
+        }
+    }
+    return implode(' ', $list);
+}
+
+/** Po skanie Linuksa/Proxmoxa: krok bezpieczeństwa, gdy host ma zaznaczone narzędzia albo już przysyła raporty. */
+function scan_security_step(array &$ctx, array $payload): void
+{
+    if (($ctx['target']['connection_type'] ?? 'ssh') !== 'ssh' || !empty($payload['hypervisor_type']) && $payload['hypervisor_type'] === 'esxi') {
+        return;
+    }
+    try {
+        if (!empty($ctx['collect_only'])) {
+            // Sonda / agent relay: zlecenia przyszły od portalu razem z celem, raport wraca z danymi skanu.
+            $want = (string) ($ctx['target']['sec_want'] ?? '');
+            if ($want === '' || !preg_match('/^[a-z0-9=: ]*$/', $want)) {
+                return;
+            }
+            $body = scan_security_over_ssh($ctx, $want, !empty($ctx['target']['sec_collect']));
+            if ($body !== null) {
+                $ctx['collected'][] = ['kind' => 'security', 'body' => $body];
+            }
+            return;
+        }
+        $host = siem_agent_host_for_target($ctx['target']);
+        if (!$host) {
+            return;
+        }
+        $want = scan_security_want((int) $host['id']);
+        if ($want === '' && $host['security_at'] === null) {
+            return;      // nikt niczego nie zaznaczył i host nie ma agenta bezpieczeństwa - nic nie zostawiamy na hoście
+        }
+        $body = scan_security_over_ssh($ctx, $want, logs_syslog_config() !== null);
+        if ($body !== null) {
+            siem_tools_ingest($body);
+        }
+    } catch (Throwable $e) {
+        $ctx['warnings'][] = 'Narzędzia bezpieczeństwa: ' . $e->getMessage();
+    }
 }
 
 function scan_import_host_payload(array &$ctx, array $payload): array
@@ -118,7 +234,9 @@ function scan_host_linux_ssh(array &$ctx): array
         scan_log($ctx, 'Wpis ma typ Linux, ale host to ' . $found . ' - skanuję go jako wirtualizator.');
         return $found === 'esxi' ? scan_host_esxi_ssh($ctx) : scan_host_proxmox_ssh($ctx);
     }
-    return scan_import_host_payload($ctx, $payload);
+    $out = scan_import_host_payload($ctx, $payload);
+    scan_security_step($ctx, $payload);
+    return $out;
 }
 
 function scan_host_esxi_ssh(array &$ctx): array
@@ -144,7 +262,6 @@ function scan_host_proxmox_ssh(array &$ctx): array
     $collector = <<<'SH'
 N="$(hostname)"
 P="pvesh"
-if [ "$(id -u)" != "0" ] && type sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then P="sudo -n pvesh"; fi
 sec() { printf '\n@@SYSMON %s\n' "$1"; shift; $P get "$@" --output-format json 2>/dev/null || printf 'null'; }
 sec node "/nodes/$N/status"
 sec version "/version"
@@ -162,7 +279,9 @@ for id in $($P get "/nodes/$N/lxc" --output-format json 2>/dev/null | grep -o '"
 done
 printf '\n@@SYSMON node_name\n"%s"\n' "$N"
 SH;
-    $res = scan_ssh_exec($ctx, 'sh -s', $collector, 300);
+    // Ten sam łańcuch uprawnień co agent: root, sudo bez hasła, sudo z hasłem konta skanu.
+    $res = scan_ssh_exec($ctx, scan_agent_remote_command([]), scan_sudo_password($ctx) . "\n" . $collector, 300);
+    scan_take_sudo_marker($res['stderr']);
     scan_log($ctx, 'pvesh inventory → kod ' . $res['code'] . ', ' . strlen($res['stdout']) . ' B');
 
     $sections = [];
@@ -177,7 +296,9 @@ SH;
 
     if (!is_array($sections['node'] ?? null)) {
         $ctx['warnings'][] = 'pvesh nie zwrócił danych węzła - inventory VM pominięte (wymagany root).';
-        return scan_import_host_payload($ctx, $payload);
+        $out = scan_import_host_payload($ctx, $payload);
+        scan_security_step($ctx, $payload);
+        return $out;
     }
 
     $node = [
@@ -206,7 +327,9 @@ SH;
     if (!empty($node['version']['version'])) {
         $payload['os']['version'] = 'pve ' . $node['version']['version'];
     }
-    return scan_import_host_payload($ctx, $payload);
+    $out = scan_import_host_payload($ctx, $payload);
+    scan_security_step($ctx, $payload);
+    return $out;
 }
 
 function scan_host_proxmox_api(array &$ctx): array

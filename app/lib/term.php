@@ -227,24 +227,79 @@ function term_console_html(string $ip, string $csrf, string $handler = 'sysmonTe
     return implode('', $buttons) . $select;
 }
 
-/** Zakładka „Konsola” urządzenia sieciowego: przycisk połączenia z adresu zarządzającego. */
+/** Zakładka „Konsola” urządzenia sieciowego (zgodność wsteczna). */
 function render_network_device_console(int $id): string
+{
+    return render_device_console('network_devices', $id);
+}
+
+/**
+ * Adresy, pod którymi można szukać konsoli urządzenia: adres zarządzający / adres VM, adresy interfejsów VM,
+ * adresy z portami 22/23 przypisanymi do urządzenia i hosty ze skanu powiązane z urządzeniem. Pierwszy jest główny.
+ */
+function device_console_ips(string $type, int $id): array
+{
+    $pdo = db();
+    $raw = [];
+    $own = ['network_devices' => 'management_ip', 'physical_servers' => 'management_ip', 'hypervisors' => 'management_ip', 'virtual_machines' => 'ip_address'][$type] ?? null;
+    if ($own === null) {
+        return [];
+    }
+    $stmt = $pdo->prepare("SELECT {$own} FROM {$type} WHERE id = ?");
+    $stmt->execute([$id]);
+    $raw[] = (string) $stmt->fetchColumn();
+    if ($type === 'virtual_machines') {
+        $stmt = $pdo->prepare('SELECT ip_address FROM virtual_machine_networks WHERE virtual_machine_id = ? AND ip_address IS NOT NULL');
+        $stmt->execute([$id]);
+        $raw = array_merge($raw, $stmt->fetchAll(PDO::FETCH_COLUMN));
+    }
+    $fk = ['network_devices' => 'network_device_id', 'physical_servers' => 'physical_server_id', 'hypervisors' => 'hypervisor_id', 'virtual_machines' => 'virtual_machine_id'][$type];
+    $stmt = $pdo->prepare("SELECT DISTINCT ip_address FROM discovered_ports WHERE {$fk} = ? AND state = 'open' AND port IN (22, 23)");
+    $stmt->execute([$id]);
+    $raw = array_merge($raw, $stmt->fetchAll(PDO::FETCH_COLUMN));
+    $stmt = $pdo->prepare('SELECT DISTINCT ip FROM discovered_hosts WHERE entity_type = ? AND entity_id = ?');
+    $stmt->execute([$type, $id]);
+    $raw = array_merge($raw, $stmt->fetchAll(PDO::FETCH_COLUMN));
+    $ips = [];
+    foreach ($raw as $value) {
+        foreach (preg_split('/[\s,;]+/', (string) $value) as $ip) {
+            $ip = preg_replace('~/\d+$~', '', trim($ip));
+            if ($ip !== '' && filter_var($ip, FILTER_VALIDATE_IP) && !str_starts_with($ip, '127.') && $ip !== '::1') {
+                $ips[$ip] = true;
+            }
+        }
+    }
+    return array_keys($ips);
+}
+
+/** Zakładka „Konsola” urządzenia, serwera, hypervisora albo maszyny wirtualnej: przyciski połączeń dla każdego adresu z SSH/Telnetem. */
+function render_device_console(string $type, int $id): string
 {
     if (!user_has('manage_inventory')) {
         return '';
     }
-    $stmt = db()->prepare('SELECT management_ip FROM network_devices WHERE id = ?');
-    $stmt->execute([$id]);
-    $ip = trim((string) $stmt->fetchColumn());
-    if (!filter_var($ip, FILTER_VALIDATE_IP)) {
-        return '<div class="p-3 text-muted">' . te('Brak adresu zarządzającego (management_ip) - konsola nie wie, dokąd się połączyć.') . '</div>';
+    $ips = device_console_ips($type, $id);
+    $head = '<div class="card"><div class="card-header font-weight-bold"><i class="fas fa-terminal mr-1"></i>' . te('Konsola urządzenia') . '</div><div class="card-body sysmon-term-inline">';
+    if (!$ips) {
+        $text = $type === 'virtual_machines' ? te('Maszyna nie ma znanego adresu IP - konsola nie wie, dokąd się połączyć.') : te('Brak adresu zarządzającego (management_ip) - konsola nie wie, dokąd się połączyć.');
+        return '<div class="p-3 text-muted">' . $text . '</div>';
     }
     layout_add_style('assets/vendor/xterm/xterm.css');
     layout_add_script('assets/vendor/xterm/xterm.js');
     layout_add_script('assets/term.js?v=20261219-lang3');
-    $buttons = term_console_html($ip, sysmon_csrf(), 'sysmonTermInline', null, 'network_devices:' . $id);
+    $element = $type . ':' . $id;
+    $csrf = sysmon_csrf();
+    $rows = [];
+    foreach ($ips as $ip) {
+        if (term_console_options($ip, $element)) {
+            $rows[] = '<div class="mb-1"><code class="mr-2">' . e($ip) . '</code>' . term_console_html($ip, $csrf, 'sysmonTermInline', null, $element) . '</div>';
+        }
+    }
+    if (!$rows) {
+        // Żaden adres nie ma SSH ani Telnetu: pokazujemy główny adres z wyjaśnieniem.
+        $rows[] = '<div class="mb-1"><code class="mr-2">' . e($ips[0]) . '</code>' . term_console_html($ips[0], $csrf, 'sysmonTermInline', null, $element) . '</div>';
+    }
     // Terminal rysuje się w tym samym miejscu (pod przyciskami); sesja żyje, dopóki strona jest otwarta.
-    return '<div class="card"><div class="card-header font-weight-bold"><i class="fas fa-terminal mr-1"></i>' . te('Konsola urządzenia') . '</div>'
-         . '<div class="card-body sysmon-term-inline"><p class="small text-muted mb-2">' . tf(th('Adres zarządzający: <code>{ip}</code>. Połączy się portal albo agent relay, który widzi to urządzenie - zależnie od przycisku. Hasło wpisujesz w terminalu.'), ['ip' => e($ip)]) . '</p>'
-         . $buttons . '</div></div>';
+    return $head . '<p class="small text-muted mb-2">' . te('Połączy się portal albo agent relay, który widzi to urządzenie - zależnie od przycisku. Hasło wpisujesz w terminalu.') . '</p>'
+         . implode('', $rows) . '</div></div>';
 }

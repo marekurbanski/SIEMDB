@@ -56,7 +56,7 @@ Eine **SNMP**-Verbindung liest die Standardtabellen des Geräts (Port 161/UDP) u
 
 Nicht alles, was über SSH verfügbar ist, lässt sich über SNMP lesen: Es fehlen Konfigurations-Dump, Tunnel, DHCP-Leases und WLAN-Netzwerke. Wenn ein Gerät SSH oder eine API hat, wählen Sie diese – SNMP ist für den Rest.
 
-> Ein Scan ändert nichts, aber das Konto muss sich anmelden und die Konfiguration lesen können. Bei MikroTik reicht ein reines Lesekonto eventuell nicht aus: Das Anpingen der Umgebung erfordert das Recht `test`, der Konfigurations-Dump noch weitergehende Berechtigungen. Unter Linux ohne root ist ein Teil der Daten (Prozesse zu Ports, Firewall) unvollständig. Was das Konto nicht lesen darf, überspringt der Scan und vermerkt es im Log.
+> Ein Scan ändert nichts, aber das Konto muss sich anmelden und die Konfiguration lesen können. Bei MikroTik reicht ein reines Lesekonto eventuell nicht aus: Das Anpingen der Umgebung erfordert das Recht `test`, der Konfigurations-Dump noch weitergehende Berechtigungen. Unter Linux versucht der Scan nacheinander: root-Konto, sudo ohne Passwort, sudo mit dem Passwort des Scan-Kontos (das Scan-Log nennt, was funktioniert hat). Ohne all das ist ein Teil der Daten (Prozesse zu Ports, Firewall) unvollständig. Was das Konto nicht lesen darf, überspringt der Scan und vermerkt es im Log.
 
 ## Dieses Portal als scannendes Gerät
 

@@ -15,7 +15,7 @@ Zakładka **Bezpieczeństwo** serwera lub maszyny wirtualnej pokazuje, co jest n
 - Wyłączony SELinux przechodzi wyłącznie w tryb logowania (permissive). Host trzeba potem zrestartować samemu.
 - Falco i osquery są tylko w repozytoriach producentów. Wazuh jest tylko odczytywany.
 
-Zbieranie trzeba raz włączyć na hoście, poleceniem pokazanym w tej zakładce (jako root). Działa na Linuksie; nie działa na ESXi, w Windows i na hostach skanowanych tylko przez SSH.
+Na hoście z agentem z crona zbieranie trzeba raz włączyć poleceniem pokazanym w tej zakładce (jako root). Host skanowany przez SSH (z portalu, sondy albo agenta relay) nie potrzebuje niczego: przy każdym skanie agent sprawdza uprawnienia w kolejności **konto root → sudo bez hasła → sudo z hasłem konta skanu**, oddaje stan narzędzi i instaluje zaznaczone w tle (wynik pokaże następny skan). Zapisanie zmian zleca od razu skan SSH. Bez roota i bez działającego sudo narzędzia nie są instalowane, a skan zgłasza ostrzeżenie. Hasło trafia tylko na wejście sudo – nie ma go w poleceniu, w logu skanu ani na dysku hosta; nieudana próba nie jest w tym skanie powtarzana (ochrona przed blokadą konta). Działa na Linuksie (także Proxmox); nie działa na ESXi ani w Windows.
 
 ## Routery, przełączniki i zapory
 

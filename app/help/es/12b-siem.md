@@ -15,7 +15,7 @@ La pestaña **Seguridad** de un servidor o máquina virtual muestra lo que hay e
 - Un SELinux desactivado pasa únicamente al modo de registro (permissive). Después hay que reiniciar el host a mano.
 - Falco y osquery solo están en los repositorios de sus fabricantes. Wazuh solo se lee.
 
-La recogida se activa una vez en el host, con la orden que muestra esa pestaña (como root). Funciona en Linux; no en ESXi, Windows ni en hosts analizados solo por SSH.
+En un host con el agente de cron, la recogida se activa una vez con la orden que muestra esa pestaña (como root). Un host escaneado por SSH (desde el portal, una sonda o un agente relay) no necesita nada: en cada escaneo el agente comprueba los permisos en el orden **cuenta root → sudo sin contraseña → sudo con la contraseña de la cuenta de escaneo**, informa del estado de las herramientas e instala las marcadas en segundo plano (el siguiente escaneo muestra el resultado). Guardar los cambios solicita al momento un escaneo SSH. Sin root y sin un sudo que funcione no se instala nada y el escaneo muestra un aviso. La contraseña solo va a la entrada de sudo: no está en la orden, ni en el registro del escaneo ni en el disco del host; un intento fallido no se repite en ese escaneo (protección contra el bloqueo de la cuenta). Funciona en Linux (también Proxmox); no en ESXi ni en Windows.
 
 ## Routers, switches y cortafuegos
 

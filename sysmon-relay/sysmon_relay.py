@@ -617,7 +617,9 @@ class Agent:
                   "username": str(cred.get("username", "")), "verify_tls": bool(cred.get("verify_tls", 0))}
         started, now = time.time(), utc_now()
         try:
-            proc = self.php("relay_scan.php", {"targets": [dict(target, password_enc=str(cred.get("password_enc", "")))]}, SCAN_TIMEOUT)
+            # Zlecenia narzędzi bezpieczeństwa idą tylko do skanera; w wyniku (target) ich nie ma.
+            sec = {"sec_want": str(cred.get("sec_want", "")), "sec_collect": int(cred.get("sec_collect") or 0)}
+            proc = self.php("relay_scan.php", {"targets": [dict(target, password_enc=str(cred.get("password_enc", "")), **sec)]}, SCAN_TIMEOUT)
             results = json.loads(proc.stdout).get("results") or []
             if not results:
                 raise ValueError("pusty wynik")

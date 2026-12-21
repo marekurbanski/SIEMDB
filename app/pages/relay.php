@@ -93,7 +93,7 @@ $guideTopic = help_topics()['relay'] ?? null;
 [$guideHtml] = help_render((string) ($guideTopic['markdown'] ?? ''), $guideTopic['ids'] ?? []);
 
 layout_add_style('assets/help.css?v=20261201-1');
-layout_add_script('assets/relay.js?v=20261219-lang3');
+layout_add_script('assets/relay.js?v=20261221-link');
 ob_start();
 ?>
 <?php if ($flash): ?>
@@ -245,8 +245,31 @@ ob_start();
                 <span class="spinner-border spinner-border-sm mr-1 d-none js-relay-spin" role="status" aria-hidden="true"></span>
                 <i class="fas fa-file-archive mr-1 js-relay-icon"></i><span class="js-relay-label"><?= te('Pobierz ZIP') ?></span>
             </button>
+            <button class="btn btn-outline-primary js-relay-link" type="button" title="<?= te('Paczka czeka w portalu godzinę i da się ją pobrać tylko raz') ?>">
+                <span class="spinner-border spinner-border-sm mr-1 d-none js-relay-link-spin" role="status" aria-hidden="true"></span>
+                <i class="fas fa-link mr-1"></i><?= te('Link do instalacji z sieci') ?>
+            </button>
             <span class="small text-danger ml-2 js-relay-error"></span>
         </form>
+        <div class="border rounded p-3 mt-3 bg-light js-relay-linkbox" hidden data-base="<?= e(portal_url()) ?>">
+            <p class="mb-2"><i class="fas fa-terminal mr-1"></i><?= te('Uruchom na hoście, na którym ma działać agent (Linux, host musi widzieć portal). Polecenie pobierze paczkę, w razie potrzeby zainstaluje Dockera i uruchomi agenta.') ?></p>
+            <div class="form-group mb-2">
+                <label class="small mb-0"><?= te('Adres portalu widziany z tego hosta') ?></label>
+                <input class="form-control form-control-sm js-relay-linkbase" maxlength="300">
+                <small class="text-warning d-none js-relay-linklocal"><?= te('To adres lokalny - zdalny host go nie zobaczy. Wpisz adres IP albo nazwę portalu.') ?></small>
+            </div>
+            <label class="small mb-0">curl</label>
+            <div class="input-group input-group-sm mb-2">
+                <input class="form-control text-monospace js-relay-cmd-curl" readonly>
+                <div class="input-group-append"><button class="btn btn-outline-secondary js-relay-copy" type="button" title="<?= te('Kopiuj') ?>"><i class="fas fa-copy"></i></button></div>
+            </div>
+            <label class="small mb-0">wget</label>
+            <div class="input-group input-group-sm mb-2">
+                <input class="form-control text-monospace js-relay-cmd-wget" readonly>
+                <div class="input-group-append"><button class="btn btn-outline-secondary js-relay-copy" type="button" title="<?= te('Kopiuj') ?>"><i class="fas fa-copy"></i></button></div>
+            </div>
+            <p class="small text-muted mb-0"><?= te('Link jest jednorazowy i ważny do') ?> <strong class="js-relay-linkexp"></strong>. <?= te('Paczka zawiera klucze agenta - nie wklejaj polecenia tam, gdzie zobaczą je inni. Nowy link (albo ZIP) dla tego samego agenta wymienia klucze.') ?></p>
+        </div>
     </div>
 </div>
 <?php endif; ?>

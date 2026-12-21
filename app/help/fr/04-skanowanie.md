@@ -56,7 +56,7 @@ Une connexion **SNMP** lit les tables standard d'un équipement (port 161/UDP), 
 
 Tout ce qui est disponible par SSH ne peut pas être lu par SNMP : il n'y a ni export de configuration, ni tunnels, ni baux DHCP, ni réseaux WiFi. Si un équipement dispose de SSH ou d'une API, choisissez-les – réservez SNMP aux autres.
 
-> Un scan ne modifie rien, mais le compte doit pouvoir se connecter et lire la configuration. Sur MikroTik, un compte en lecture seule peut ne pas suffire : le ping du voisinage exige le droit `test`, et l'export de configuration – des droits plus étendus. Sous Linux sans root, une partie des données (processus des ports, pare-feu) sera incomplète. Ce que le compte ne peut pas lire, le scan l'ignore et le note dans le journal.
+> Un scan ne modifie rien, mais le compte doit pouvoir se connecter et lire la configuration. Sur MikroTik, un compte en lecture seule peut ne pas suffire : le ping du voisinage exige le droit `test`, et l'export de configuration – des droits plus étendus. Sous Linux, le scan essaie dans l’ordre : le compte root, sudo sans mot de passe, sudo avec le mot de passe du compte de scan (le journal du scan indique ce qui a fonctionné). Sans aucun des trois, une partie des données (processus des ports, pare-feu) sera incomplète. Ce que le compte ne peut pas lire, le scan l'ignore et le note dans le journal.
 
 ## Ce portail comme équipement de scan
 

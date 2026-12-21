@@ -15,7 +15,7 @@ L’onglet **Sécurité** d’un serveur ou d’une machine virtuelle montre ce 
 - Un SELinux désactivé passe uniquement en mode journalisation (permissive). Il faut ensuite redémarrer l’hôte soi-même.
 - Falco et osquery ne sont que dans les dépôts de leurs éditeurs. Wazuh est seulement lu.
 
-La collecte s’active une fois sur l’hôte, avec la commande affichée dans cet onglet (en root). Elle fonctionne sous Linux, mais pas sous ESXi, Windows ni sur les hôtes analysés uniquement par SSH.
+Sur un hôte avec l’agent cron, la collecte s’active une fois avec la commande affichée dans cet onglet (en root). Un hôte scanné par SSH (depuis le portail, une sonde ou un agent relay) n’a besoin de rien : à chaque scan, l’agent vérifie ses droits dans l’ordre **compte root → sudo sans mot de passe → sudo avec le mot de passe du compte de scan**, rapporte l’état des outils et installe ceux qui sont cochés en arrière-plan (le scan suivant affiche le résultat). L’enregistrement des modifications demande aussitôt un scan SSH. Sans root et sans sudo fonctionnel, rien n’est installé et le scan signale un avertissement. Le mot de passe ne va qu’à l’entrée de sudo : il n’est ni dans la commande, ni dans le journal du scan, ni sur le disque de l’hôte ; une tentative échouée n’est pas répétée pendant ce scan (protection contre le blocage du compte). Fonctionne sous Linux (Proxmox aussi), pas sous ESXi ni Windows.
 
 ## Routeurs, commutateurs et pare-feu
 

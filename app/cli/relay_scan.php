@@ -30,6 +30,9 @@ function relay_scan_target(array $cfg): array
         'connection_type' => (string) ($cfg['connection_type'] ?? 'ssh'),
         'username' => (string) ($cfg['username'] ?? ''),
         'verify_tls' => !empty($cfg['verify_tls']) ? 1 : 0,
+        // Zlecenia narzędzi bezpieczeństwa z portalu (tylko nazwy i numery zmian, np. "auditd=on:3").
+        'sec_want' => preg_match('/^[a-z0-9=: ]{0,400}$/', (string) ($cfg['sec_want'] ?? '')) ? (string) ($cfg['sec_want'] ?? '') : '',
+        'sec_collect' => !empty($cfg['sec_collect']) ? 1 : 0,
     ];
     // Hasło przychodzi z portalu zaszyfrowane kluczem agenta (password_enc) - odszyfrowujemy kluczem z SYSMON_RELAY_SECRET.
     $secretPlain = (string) ($cfg['password'] ?? '');

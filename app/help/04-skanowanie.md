@@ -56,7 +56,7 @@ Połączenie **SNMP** czyta standardowe tablice urządzenia (port 161/UDP), wię
 
 Przez SNMP nie da się odczytać wszystkiego, co przez SSH: brak zrzutu konfiguracji, tuneli, dzierżaw DHCP i sieci WiFi. Jeśli urządzenie ma SSH albo API, wybierz je – SNMP zostaw dla pozostałych.
 
-> Skan niczego nie zmienia, ale konto musi móc się zalogować i odczytać konfigurację. Na MikroTiku konto wyłącznie do odczytu może nie wystarczyć: ping otoczenia wymaga prawa `test`, a zrzut konfiguracji – szerszych uprawnień. Na Linuksie bez roota część danych (procesy portów, firewall) będzie niepełna. To, czego konto nie może odczytać, skan pomija i odnotowuje w logu.
+> Skan niczego nie zmienia, ale konto musi móc się zalogować i odczytać konfigurację. Na MikroTiku konto wyłącznie do odczytu może nie wystarczyć: ping otoczenia wymaga prawa `test`, a zrzut konfiguracji – szerszych uprawnień. Na Linuksie skan próbuje kolejno: konto root, sudo bez hasła, sudo z hasłem konta skanu (log skanu podaje, co zadziałało). Bez żadnego z nich część danych (procesy portów, firewall) będzie niepełna. To, czego konto nie może odczytać, skan pomija i odnotowuje w logu.
 
 ## Ten portal jako urządzenie skanujące
 
