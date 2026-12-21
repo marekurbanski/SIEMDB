@@ -128,6 +128,18 @@ function probe_run_job(array $job): void
         if (!$ctx['collected']) {
             throw new RuntimeException('Skan nie zwrócił danych.');
         }
+        // Sieci dodatkowe: urządzenie samo przeszukuje sieci, do których ma trasę - wynik jedzie do portalu jako „netsweep”.
+        if (function_exists('discovery_sweep_collect') && discovery_sweep_networks($target)) {
+            try {
+                $sweep = discovery_sweep_collect($ctx);
+                if ($sweep) {
+                    $ctx['collected'][] = $sweep;
+                }
+            } catch (Throwable $e) {
+                scan_log($ctx, 'Sieci dodatkowe przerwane: ' . $e->getMessage());
+                $ctx['warnings'][] = 'Sieci dodatkowe nie powiodły się: ' . mb_substr($e->getMessage(), 0, 200);
+            }
+        }
         $status = $ctx['warnings'] ? 'warning' : 'ok';
     } catch (Throwable $e) {
         $status = 'error';

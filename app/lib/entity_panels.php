@@ -768,7 +768,7 @@ function render_virtual_machine_ports_panel(string $type, int $resourceId): stri
                         <td><code><?= e($row['ip_address']) ?></code></td>
                         <td><?= badge($row['protocol'], $row['protocol'] === 'tcp' ? 'primary' : 'secondary') ?></td>
                         <td><strong><?= (int) $row['port'] ?></strong></td>
-                        <td><code class="service-code"><?= e($row['service_name']) ?></code></td>
+                        <td><code class="service-code"><?= e($row['service_name']) ?></code><?= function_exists('discovery_port_process_html') ? discovery_port_process_html($row, (string) $row['service_name']) : '' ?></td>
                         <td>
                             <?php if ($row['application_name']): ?>
                                 <?= e($row['application_name']) ?><br><small class="text-muted"><?= e(trim(($row['application_type'] ?? '') . ' ' . ($row['application_version'] ?? ''))) ?></small>

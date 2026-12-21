@@ -42,6 +42,16 @@ El sistema y el número de versión completo, kernel, CPU, RAM, discos, interfac
 
 Con la lista de paquetes se crea la [lista de software con versiones](help:wersje). En Debian y Ubuntu el agente indica también el paquete fuente de cada paquete y el nombre en clave de la versión, y en RHEL, CentOS, AlmaLinux y Rocky Linux, la época de la versión, el paquete fuente y el módulo (AppStream). A partir de esto se calculan las [correcciones de seguridad pendientes](help:podatnosci). Un agente descargado antes del 2 de diciembre de 2026 no envía estos datos: descárguelo de nuevo.
 
+## Puertos y procesos
+
+Para cada puerto en escucha el agente indica el **proceso**: nombre, usuario, unidad systemd, ruta del programa y comando. Un agente ejecutado como root (o un escaneo SSH con sudo) lo ve todo. Sin root el sistema no muestra los procesos de otros usuarios; entonces el agente toma la unidad systemd del socket (p. ej. `mongod.service`), su proceso y el programa de la definición del servicio, y convierte el propietario del socket de un número (`uid:104`) en un nombre de cuenta. Se ve en la pestaña «Puertos y servicios» del elemento. El agente Windows indica el proceso, la ruta del programa y el servicio de Windows.
+
+## Lista de paquetes y cambios
+
+El agente calcula una **suma de control** (SHA-256) de la lista de paquetes. Envía la lista completa solo cuando la suma ha cambiado o una vez al día; los demás informes llevan solo la suma marcada como «sin cambios». Si el portal no conoce esa suma (p. ej. tras restaurar la base de datos), responde de forma que el siguiente informe envíe la lista entera. Un escaneo SSH siempre envía la lista completa.
+
+El portal compara la lista con la anterior. Los paquetes añadidos, eliminados y con versiones cambiadas se muestran en la pestaña «Versiones y software» (tarjeta «Paquetes instalados – cambios»), y cada cambio puede generar un [incidente](help:siem), por defecto con el nivel «bajo». La primera lista es el estado inicial y no notifica nada.
+
 ## Agente Windows
 
 El script de PowerShell se descarga en `Configuración → Agentes → Agentes de escaneo → Agente Windows` o de `…/agent.php?download=windows`. Funciona en Windows PowerShell 5.1 y posteriores.

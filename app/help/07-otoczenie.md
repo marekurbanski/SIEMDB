@@ -16,6 +16,29 @@ Urządzenie z zaznaczonym „Użyj tego urządzenia do skanowania otoczenia” (
 
 Otwarty port **902 (vmware-auth)** oznacza wirtualizator VMware ESXi, nawet gdy reszta przesłanek (SSH, TTL 64) wskazuje na Linuksa. Wyjątek: host z portami Windows – tam 902 to VMware Workstation.
 
+## Rozpoznanie po certyfikacie i adresie MAC
+
+Gdy host ma otwarty port WWW, portal – albo sonda lub agent relay, który sprawdzał porty – czyta to, co urządzenie samo podaje:
+
+- **443 i 8443** – certyfikat TLS (nazwa CN, organizacja O, jednostka OU, wystawca); gdy certyfikat nic nie mówi, także nagłówek `Server` i tytuł strony po HTTPS,
+- **80 i 8080** – nagłówek `Server`, nazwa z okna logowania i tytuł strony.
+
+Wynik widać w kolumnie z banerem portu. Organizacja „Fortinet” oznacza urządzenie Fortinet, a nazwa CN zaczynająca się od `FGT` – FortiGate (`FAZ` – FortiAnalyzer, `FMG` – FortiManager, `FAP` – FortiAP). Rozpoznawani są m.in. Fortinet, MikroTik, Cisco, Aruba, Huawei, Digi, Palo Alto, TP-Link, VMware, Proxmox, Juniper, Ubiquiti, Sophos, SonicWall, Synology, QNAP, Dell iDRAC i HPE iLO. Certyfikat to odpowiedź samego urządzenia, więc ustala **producenta, system i rodzaj** mocniej niż TTL, porty czy producent karty.
+
+Host bez nazwy dostaje nazwę z CN certyfikatu (np. numer seryjny FortiGate'a), chyba że to adres IP, nazwa z gwiazdką albo nazwa domyślna (`localhost`, certyfikat samopodpisany Cisco, domeny logowania routerów domowych).
+
+Gdy portu WWW nie ma albo nic nie mówi, zostaje **adres MAC**: portal zna prefiksy kart z publicznego rejestru IEEE dla kilkudziesięciu producentów sprzętu sieciowego, serwerów, wirtualizacji, drukarek, kamer i IoT. Producent karty podpowiada rodzaj (np. Fortinet i Palo Alto – zapora, MikroTik, Juniper i Digi – router), ale to najsłabsza przesłanka.
+
+## Sieci za routerem (sieci dodatkowe)
+
+Urządzenie skanowane przez SSH (Linux, Proxmox) może samo przeszukać sieci, do których ma trasę, choć portal i agent relay jej nie mają. Przykład: portal → agent relay → komputer `10.0.0.4` → router z NAT → sieć `192.168.10.0/24`. Do tej sieci dociera tylko komputer `10.0.0.4`.
+
+1. **Agenty skanujące** → edytuj urządzenie (tu `10.0.0.4`).
+2. W polu **Sieci dodatkowe do przeszukania z tego urządzenia** wpisz sieci, jedną w wierszu, np. `192.168.10.0/24`.
+3. Zapisz. Przy każdym skanie tego urządzenia (z portalu, z sondy albo przez agenta relay) urządzenie samo pinguje każdy adres, a potem sprawdza typowe porty TCP hostów, które odpowiedziały.
+
+Hosty trafiają do **Wykrytych hostów**, a porty mają źródło „urządzenie NAZWA”. Dozwolone są tylko prywatne IPv4, od /16 do /32, razem do 65 536 adresów na urządzenie. Gdy na urządzeniu jest `fping`, sieć /16 zajmuje około minuty, bez niego kilka minut. Ping ma limit 7 minut; czego nie zdąży, zgłosi w uwagach skanu. Porty sprawdza `bash` (`/dev/tcp`) albo `nc`, najwyżej 128 hostów w jednym skanie. Adresów MAC nie będzie (nie przechodzą przez router), a hostów, które nie odpowiadają na ping, urządzenie nie znajdzie. SSH i SNMP do znalezionych hostów dodajesz jak zwykle jako nowe urządzenia do skanowania.
+
 ## Skan głęboki
 
 Skan głęboki dokładnie bada jeden host z sieci. Każdy host ma znacznik **Skanuj głęboko** – domyślnie „Nie”.

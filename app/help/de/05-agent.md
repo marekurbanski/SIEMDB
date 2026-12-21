@@ -42,6 +42,16 @@ System und vollständige Versionsnummer, Kernel, CPU, RAM, Festplatten, Schnitts
 
 Aus der Paketliste entsteht die [Softwareliste mit Versionen](help:wersje). Unter Debian und Ubuntu meldet der Agent außerdem das Quellpaket jedes Pakets und den Codenamen der Version, unter RHEL, CentOS, AlmaLinux und Rocky Linux die Epoche der Version, das Quellpaket und das Modul (AppStream). Daraus werden die [fehlenden Sicherheitsupdates](help:podatnosci) berechnet. Ein vor dem 2. Dezember 2026 heruntergeladener Agent sendet diese Daten nicht – laden Sie ihn erneut herunter.
 
+## Ports und Prozesse
+
+Zu jedem lauschenden Port meldet der Agent den **Prozess**: Name, Benutzer, systemd-Unit, Programmpfad und Befehl. Ein als root laufender Agent (oder ein SSH-Scan mit sudo) sieht alles. Ohne root zeigt das System keine Prozesse anderer Benutzer – dann nimmt der Agent die systemd-Unit des Sockets (z. B. `mongod.service`), ihren Prozess und das Programm aus der Dienstdefinition und wandelt den Socket-Besitzer von einer Nummer (`uid:104`) in einen Kontonamen um. Das ist im Tab „Ports und Dienste“ des Elements zu sehen. Der Windows-Agent meldet den Prozess, den Programmpfad und den Windows-Dienst.
+
+## Paketliste und Änderungen
+
+Der Agent berechnet eine **Prüfsumme** (SHA-256) der Paketliste. Die vollständige Liste sendet er nur, wenn sich die Prüfsumme geändert hat, oder einmal pro Tag; andere Berichte enthalten nur die Prüfsumme mit dem Vermerk „unverändert“. Kennt das Portal diese Prüfsumme nicht (z. B. nach dem Wiederherstellen der Datenbank), antwortet es so, dass der nächste Bericht die ganze Liste sendet. Ein SSH-Scan sendet immer die vollständige Liste.
+
+Das Portal vergleicht die Liste mit der vorherigen. Hinzugefügte, entfernte und geänderte Paketversionen stehen im Tab „Versionen und Software“ (Karte „Installierte Pakete – Änderungen“), und jede Änderung kann einen [Vorfall](help:siem) melden – standardmäßig mit der Stufe „niedrig“. Die erste Liste ist der Ausgangszustand und meldet nichts.
+
 ## Windows-Agent
 
 Das PowerShell-Skript laden Sie unter `Einstellungen → Agenten → Scan-Agenten → Windows-Agent` oder unter `…/agent.php?download=windows` herunter. Es läuft in Windows PowerShell 5.1 und neuer.

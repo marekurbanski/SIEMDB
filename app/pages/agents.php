@@ -392,6 +392,11 @@ if ($formPage) {
                 <label class="custom-control-label" for="scan-discover"><?= te('Użyj tego urządzenia do skanowania otoczenia') ?></label>
                 <div class="form-help"><?= te('Po każdym skanie urządzenie pinguje hosty, które samo widzi (ARP, DHCP), a portal sprawdza na nich typowe porty TCP (najwyżej raz na 12 h). Wyniki:') ?> <a href="index.php?page=discovery"><?= te('Wykryte hosty') ?></a>. <?= te('Nie przegląda całych podsieci ani adresów publicznych.') ?></div>
             </div>
+            <div class="form-group mb-2" id="scan-extra-networks-wrap">
+                <label class="mb-1" for="scan-extra-networks"><?= te('Sieci dodatkowe do przeszukania z tego urządzenia') ?></label>
+                <textarea class="form-control form-control-sm text-monospace" id="scan-extra-networks" name="extra_networks" rows="<?= max(2, min(10, substr_count((string) ($form['extra_networks'] ?? ''), "\n") + 2)) ?>" style="max-width:320px" placeholder="192.168.10.0/24&#10;10.20.0.0/16"><?= e((string) ($form['extra_networks'] ?? '')) ?></textarea>
+                <div class="form-help"><?= te('Sieci, do których to urządzenie ma trasę, a portal i agent relay jej nie mają – np. sieć za routerem z NAT. Jedna w wierszu, tylko prywatne IPv4, od /{a} do /32, razem do {n} adresów. Przy każdym skanie urządzenie samo pinguje każdy adres i sprawdza typowe porty TCP hostów, które odpowiedziały. Tylko Linux i Proxmox przez SSH. Z fping na urządzeniu sieć /16 zajmuje około minuty, bez niego kilka minut. Adresów MAC nie będzie, a hosty, które nie odpowiadają na ping, zostaną pominięte.', ['a' => DISCOVERY_SWEEP_MIN_PREFIX, 'n' => DISCOVERY_SWEEP_MAX_ADDRESSES]) ?></div>
+            </div>
             <div class="custom-control custom-checkbox" id="scan-verify-tls-wrap">
                 <input class="custom-control-input" type="checkbox" id="scan-verify-tls" name="verify_tls" value="1" <?= !empty($form['verify_tls']) ? 'checked' : '' ?>>
                 <label class="custom-control-label" for="scan-verify-tls"><?= te('Weryfikuj certyfikat TLS (API)') ?></label>

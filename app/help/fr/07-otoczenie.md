@@ -16,6 +16,29 @@ Un équipement dont l'option « Utiliser cet équipement pour le scan du voisin
 
 Un port **902 (vmware-auth)** ouvert désigne un hyperviseur VMware ESXi, même si les autres indices (SSH, TTL 64) pointent vers Linux. Exception : un hôte avec des ports Windows – le 902 y correspond à VMware Workstation.
 
+## Reconnaissance par certificat et adresse MAC
+
+Lorsqu'un hôte a un port web ouvert, le portail – ou la sonde ou l'agent relay qui a vérifié les ports – lit ce que l'équipement indique lui-même :
+
+- **443 et 8443** – le certificat TLS (nom CN, organisation O, unité OU, émetteur) ; si le certificat ne dit rien, aussi l'en-tête `Server` et le titre de la page en HTTPS,
+- **80 et 8080** – l'en-tête `Server`, le nom de la fenêtre de connexion et le titre de la page.
+
+Le résultat apparaît dans la colonne de la bannière du port. L'organisation « Fortinet » indique un équipement Fortinet, et un CN commençant par `FGT` un FortiGate (`FAZ` – FortiAnalyzer, `FMG` – FortiManager, `FAP` – FortiAP). Sont reconnus notamment Fortinet, MikroTik, Cisco, Aruba, Huawei, Digi, Palo Alto, TP-Link, VMware, Proxmox, Juniper, Ubiquiti, Sophos, SonicWall, Synology, QNAP, Dell iDRAC et HPE iLO. Le certificat est la réponse de l'équipement lui-même : il détermine le **fabricant, le système et le type** plus fortement que le TTL, les ports ou le fabricant de la carte.
+
+Un hôte sans nom reçoit le nom du CN du certificat (p. ex. le numéro de série du FortiGate), sauf s'il s'agit d'une adresse IP, d'un nom avec astérisque ou d'un nom par défaut (`localhost`, certificat auto-signé Cisco, domaines de connexion des routeurs domestiques).
+
+S'il n'y a pas de port web ou qu'il ne dit rien, reste l'**adresse MAC** : le portail connaît les préfixes de cartes du registre public IEEE pour plusieurs dizaines de fabricants d'équipements réseau, de serveurs, de virtualisation, d'imprimantes, de caméras et d'IoT. Le fabricant de la carte suggère le type (p. ex. Fortinet et Palo Alto – pare-feu, MikroTik, Juniper et Digi – routeur), mais c'est l'indice le plus faible.
+
+## Réseaux derrière un routeur (réseaux supplémentaires)
+
+Un appareil analysé via SSH (Linux, Proxmox) peut parcourir lui-même les réseaux vers lesquels il a une route, même si le portail et l'agent relais n'en ont pas. Exemple : portail → agent relais → ordinateur `10.0.0.4` → routeur NAT → réseau `192.168.10.0/24`. Seul l'ordinateur `10.0.0.4` atteint ce réseau.
+
+1. **Agents de scan** → modifiez l'appareil (ici `10.0.0.4`).
+2. Dans le champ **Réseaux supplémentaires à parcourir depuis cet appareil**, saisissez les réseaux, un par ligne, p. ex. `192.168.10.0/24`.
+3. Enregistrez. À chaque analyse de cet appareil (depuis le portail, une sonde ou via un agent relais), l'appareil envoie lui-même un ping à chaque adresse, puis vérifie les ports TCP courants des hôtes qui ont répondu.
+
+Les hôtes arrivent dans **Hôtes découverts** et leurs ports ont pour source « appareil NOM ». Seules les IPv4 privées sont admises, de /16 à /32, jusqu'à 65 536 adresses par appareil. Avec `fping` sur l'appareil, un réseau /16 prend environ une minute, sans lui quelques minutes. Le ping est limité à 7 minutes ; ce qui n'est pas terminé est signalé dans les remarques de l'analyse. Les ports sont vérifiés par `bash` (`/dev/tcp`) ou `nc`, au maximum 128 hôtes par analyse. Il n'y aura pas d'adresses MAC (elles ne traversent pas un routeur), et l'appareil ne trouvera pas les hôtes qui ne répondent pas au ping. Le SSH et le SNMP des hôtes trouvés s'ajoutent comme d'habitude, en tant que nouveaux appareils à analyser.
+
 ## Scan approfondi
 
 Le scan approfondi examine un hôte en détail depuis le réseau. Chaque hôte a un réglage **Scan approfondi** – « Non » par défaut.

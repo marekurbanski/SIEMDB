@@ -18,6 +18,20 @@ if (PHP_SAPI !== 'cli') {
 require __DIR__ . '/../probe_bootstrap.php';
 require_once __DIR__ . '/../lib/relay_crypto.php';
 
+/** Plan skanu otoczenia od portalu, sprawdzony: tylko adresy IP, porty na części z nich, limit hostów. */
+function relay_scan_plan(mixed $plan): ?array
+{
+    if (!is_array($plan) || !is_array($plan['ips'] ?? null)) {
+        return null;
+    }
+    $ips = array_values(array_slice(array_filter(array_map('strval', $plan['ips']), fn ($ip) => (bool) filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)), 0, DISCOVERY_MAX_HOSTS));
+    if (!$ips) {
+        return null;
+    }
+    $portIps = array_values(array_intersect(array_map('strval', is_array($plan['port_ips'] ?? null) ? $plan['port_ips'] : []), $ips));
+    return ['ips' => $ips, 'port_ips' => $portIps, 'port_limit' => max(0, min(DISCOVERY_PORT_HOSTS_PER_RUN, (int) ($plan['port_limit'] ?? DISCOVERY_PORT_HOSTS_PER_RUN)))];
+}
+
 /** Skan jednego celu w trybie zbierania (bez bazy). Zwraca rekord wyniku w tym samym kształcie, co sonda. */
 function relay_scan_target(array $cfg): array
 {
@@ -33,6 +47,10 @@ function relay_scan_target(array $cfg): array
         // Zlecenia narzędzi bezpieczeństwa z portalu (tylko nazwy i numery zmian, np. "auditd=on:3").
         'sec_want' => preg_match('/^[a-z0-9=: ]{0,400}$/', (string) ($cfg['sec_want'] ?? '')) ? (string) ($cfg['sec_want'] ?? '') : '',
         'sec_collect' => !empty($cfg['sec_collect']) ? 1 : 0,
+        // Sieci dodatkowe do przeszukania z tego urządzenia (sprawdza discovery_sweep_networks).
+        'extra_networks' => mb_substr((string) ($cfg['extra_networks'] ?? ''), 0, 4000),
+        // Plan skanu otoczenia z portalu (kogo pingować z urządzenia, gdzie sprawdzić porty).
+        'discovery_plan' => relay_scan_plan($cfg['discovery_plan'] ?? null),
     ];
     // Hasło przychodzi z portalu zaszyfrowane kluczem agenta (password_enc) - odszyfrowujemy kluczem z SYSMON_RELAY_SECRET.
     $secretPlain = (string) ($cfg['password'] ?? '');
@@ -55,6 +73,36 @@ function relay_scan_target(array $cfg): array
         $handler($ctx);
         if (!$ctx['collected']) {
             throw new RuntimeException('Skan nie zwrócił danych.');
+        }
+        // Sieci dodatkowe: urządzenie samo przeszukuje sieci, do których ma trasę - wynik jedzie do portalu jako „netsweep”.
+        if (function_exists('discovery_sweep_collect') && discovery_sweep_networks($target)) {
+            try {
+                $sweep = discovery_sweep_collect($ctx);
+                if ($sweep) {
+                    $ctx['collected'][] = $sweep;
+                }
+            } catch (Throwable $e) {
+                scan_log($ctx, 'Sieci dodatkowe przerwane: ' . $e->getMessage());
+                $ctx['warnings'][] = 'Sieci dodatkowe nie powiodły się: ' . mb_substr($e->getMessage(), 0, 200);
+            }
+        }
+
+        // Skan otoczenia według planu portalu z poprzedniego skanu: ping z urządzenia, porty (z certyfikatem TLS) z agenta.
+        $plan = $target['discovery_plan'];
+        if ($plan) {
+            $pings = null;
+            try {
+                $pings = discovery_ping_from_target($ctx, $plan['ips']);
+            } catch (Throwable $e) {
+                scan_log($ctx, 'Skan otoczenia: ping z urządzenia nie powiódł się - ' . $e->getMessage());
+            }
+            $portIps = $plan['port_ips'];
+            usort($portIps, fn ($a, $b) => (int) empty($pings[$a]['ok']) <=> (int) empty($pings[$b]['ok']));
+            $portIps = array_slice($portIps, 0, $plan['port_limit']);
+            $ports = $portIps ? discovery_probe_ports($portIps) : [];
+            scan_log($ctx, 'Skan otoczenia: ' . ($pings === null ? 'ping z tego typu urządzenia nie jest obsługiwany' : 'ping z urządzenia - sprawdzono ' . count($pings) . ', odpowiada ' . count(array_filter($pings, fn ($p) => $p['ok'])))
+                . ', porty z agenta na ' . count($ports) . ' hostach.');
+            $ctx['collected'][] = ['kind' => 'neighbors', 'pings' => $pings, 'ports' => (object) $ports];
         }
         $status = $ctx['warnings'] ? 'warning' : 'ok';
     } catch (Throwable $e) {

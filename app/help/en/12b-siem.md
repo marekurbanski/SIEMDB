@@ -41,3 +41,7 @@ The assessment needs the full configuration: MikroTik and FortiGate over SSH, Ci
 The same finding on the same host raises the counter of the open incident. After closing, the next finding creates a new one. The task has the device assigned, but no person.
 
 An incident is visible to those who can see the device and have **Incidents** enabled in their profile (by default only the administrator). Passwords in commands are masked, but logs may contain other sensitive data.
+
+### Change of installed packages
+
+The portal also raises an incident when the agent sends a package list different from the previous one (added, removed, changed versions). The level – or “do not report” – is chosen in the **Incident response** section; the default is “low”. One open incident per host collects further changes, and the full history is in the host's “Versions and software” tab. This incident does not need OpenSearch.

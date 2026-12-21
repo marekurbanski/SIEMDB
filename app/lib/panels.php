@@ -859,7 +859,7 @@ function entity_detail_tabs(string $type, int $id, string $formHtml, array $row 
 
     // Wersje: system, firmware, sprzęt, wykryte oprogramowanie i historia zmian wersji.
     if (isset(versions_types()[$type])) {
-        $tab($rest, 'versions', t('Wersje i oprogramowanie'), 'fas fa-code-branch', render_versions_panel($type, $id), versions_software_count($type, $id) ?: null);
+        $tab($rest, 'versions', t('Wersje i oprogramowanie'), 'fas fa-code-branch', render_versions_panel($type, $id) . render_package_changes($type, $id), versions_software_count($type, $id) ?: null);
     }
 
     // --- Dane obiektu: własna nazwa, dostęp do zarządzania, formularz, położenie

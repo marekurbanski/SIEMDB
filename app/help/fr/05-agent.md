@@ -42,6 +42,16 @@ Le système et son numéro de version complet, le noyau, le CPU, la RAM, les dis
 
 La liste des paquets est transformée en [liste des logiciels avec leurs versions](help:wersje). Sous Debian et Ubuntu, l'agent indique aussi le paquet source de chaque paquet et le nom de code de la version, et sous RHEL, CentOS, AlmaLinux et Rocky Linux – l'epoch de la version, le paquet source et le module (AppStream). Les [correctifs de sécurité manquants](help:podatnosci) sont calculés à partir de ces données. Un agent téléchargé avant le 2 décembre 2026 n'envoie pas ces données – téléchargez-le à nouveau.
 
+## Ports et processus
+
+Pour chaque port en écoute, l'agent indique le **processus** : nom, utilisateur, unité systemd, chemin du programme et commande. Un agent exécuté en root (ou un scan SSH avec sudo) voit tout. Sans root, le système ne montre pas les processus des autres utilisateurs – l'agent prend alors l'unité systemd du socket (p. ex. `mongod.service`), son processus et le programme de la définition du service, et convertit le propriétaire du socket d'un numéro (`uid:104`) en nom de compte. C'est visible dans l'onglet « Ports et services » de l'élément. L'agent Windows indique le processus, le chemin du programme et le service Windows.
+
+## Liste des paquets et changements
+
+L'agent calcule une **somme de contrôle** (SHA-256) de la liste des paquets. Il n'envoie la liste complète que lorsque la somme a changé ou une fois par jour ; les autres rapports ne contiennent que la somme marquée « inchangé ». Si le portail ne connaît pas cette somme (p. ex. après une restauration de la base), il répond de sorte que le rapport suivant envoie toute la liste. Un scan SSH envoie toujours la liste complète.
+
+Le portail compare la liste avec la précédente. Les paquets ajoutés, supprimés et les versions modifiées figurent dans l'onglet « Versions et logiciels » (carte « Paquets installés – changements »), et chaque changement peut signaler un [incident](help:siem) – par défaut avec le niveau « faible ». La première liste est l'état initial et ne signale rien.
+
 ## Agent Windows
 
 Vous pouvez télécharger le script PowerShell depuis `Paramètres → Agents → Agents de scan → Agent Windows` ou depuis `…/agent.php?download=windows`. Il fonctionne avec Windows PowerShell 5.1 et versions ultérieures.

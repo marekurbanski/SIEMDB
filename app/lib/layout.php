@@ -293,7 +293,7 @@ function render_layout(string $title, string $content, ?string $active = null): 
             return window.T(source, params).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; });
         };
     </script>
-    <script src="assets/app.js?v=20261221-clip"></script>
+    <script src="assets/app.js?v=20261221-port"></script>
     <script src="assets/records.js?v=20261220-foot2"></script>
     <script src="assets/tables.js?v=20261220-foot2"></script>
     <?php foreach ($GLOBALS['sysmon_extra_scripts'] ?? [] as $src): ?><script src="<?= e($src) ?>"></script>

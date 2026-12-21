@@ -31,7 +31,7 @@ function migrate_relay_nets(PDO $pdo): void
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 }
 
-/** Sieci, które agent zgłasza (przeszukuje), razem z tymi, dla których są już reguły. */
+/** Sieci, które agent zgłasza (przeszukuje), jego sieci dodatkowe i te, dla których są już reguły. */
 function relay_net_cidrs(string $agentId): array
 {
     $stmt = db()->prepare('SELECT networks FROM relay_agents WHERE agent_id = ?');
@@ -39,7 +39,7 @@ function relay_net_cidrs(string $agentId): array
     $list = preg_split('/[\s,;]+/', (string) $stmt->fetchColumn(), -1, PREG_SPLIT_NO_EMPTY);
     $stmt = db()->prepare('SELECT cidr FROM relay_net_rules WHERE agent_id = ?');
     $stmt->execute([$agentId]);
-    $list = array_values(array_unique(array_merge($list, $stmt->fetchAll(PDO::FETCH_COLUMN))));
+    $list = array_values(array_unique(array_merge($list, relay_extra_networks($agentId), $stmt->fetchAll(PDO::FETCH_COLUMN))));
     return array_values(array_filter($list, fn ($c) => (bool) preg_match('~^\d{1,3}(\.\d{1,3}){3}/\d{1,2}$~', $c)));
 }
 
@@ -208,4 +208,44 @@ function relay_net_apply(string $agentId): int
         discovery_assign_sync($pdo);
     }
     return $count;
+}
+
+/*
+ * Sieci dodatkowe agenta: adresacje, do których agent nie ma interfejsu, ale ma trasę (routing). Agent pinguje każdy
+ * adres i sprawdza porty hostów, które odpowiedziały. Adresów MAC tam nie ma - ARP nie przechodzi przez router.
+ */
+const RELAY_EXTRA_MIN_PREFIX = 16;
+const RELAY_EXTRA_MAX_NETWORKS = 64;
+const RELAY_EXTRA_MAX_ADDRESSES = 262144;   // razem cztery sieci /16
+
+/**
+ * Lista sieci z pola tekstowego: jedna w wierszu (przecinki i spacje też dzielą), tekst po # to komentarz.
+ * Adres bez maski = jeden host (/32). Adres hosta z maską jest zamieniany na adres sieci. Wyjątek z opisem przy błędzie.
+ * @return string[]
+ */
+function relay_extra_networks_parse(string $text): array
+{
+    return discovery_sweep_parse($text, RELAY_EXTRA_MIN_PREFIX, RELAY_EXTRA_MAX_NETWORKS, RELAY_EXTRA_MAX_ADDRESSES);
+}
+
+/** Zapisane sieci dodatkowe agenta (już sprawdzone). @return string[] */
+function relay_extra_networks(string $agentId): array
+{
+    $stmt = db()->prepare('SELECT extra_networks FROM relay_agents WHERE agent_id = ?');
+    $stmt->execute([$agentId]);
+    try {
+        return relay_extra_networks_parse((string) $stmt->fetchColumn());
+    } catch (RuntimeException $e) {
+        return [];
+    }
+}
+
+/** Zapisuje sieci dodatkowe agenta. Zwraca zapisaną listę. @return string[] */
+function relay_extra_networks_save(string $agentId, string $text): array
+{
+    $list = relay_extra_networks_parse($text);
+    db()->prepare('UPDATE relay_agents SET extra_networks = ? WHERE agent_id = ?')
+        ->execute([$list ? implode("\n", $list) : null, $agentId]);
+    log_event('relay', 'extra_networks', 'Sieci dodatkowe agenta „' . $agentId . '”: ' . ($list ? implode(', ', $list) : 'brak'));
+    return $list;
 }

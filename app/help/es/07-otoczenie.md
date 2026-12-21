@@ -16,6 +16,29 @@ Un dispositivo con la opción «Usar este dispositivo para escanear el entorno»
 
 Un puerto **902 (vmware-auth)** abierto indica un hipervisor VMware ESXi, aunque los demás indicios (SSH, TTL 64) apunten a Linux. Excepción: un host con puertos de Windows; ahí el 902 es VMware Workstation.
 
+## Reconocimiento por certificado y dirección MAC
+
+Cuando un host tiene un puerto web abierto, el portal – o la sonda o el agente relay que comprobó los puertos – lee lo que el propio dispositivo informa:
+
+- **443 y 8443** – el certificado TLS (nombre CN, organización O, unidad OU, emisor); si el certificado no dice nada, también la cabecera `Server` y el título de la página por HTTPS,
+- **80 y 8080** – la cabecera `Server`, el nombre de la ventana de inicio de sesión y el título de la página.
+
+El resultado aparece en la columna del banner del puerto. La organización «Fortinet» indica un dispositivo Fortinet, y un CN que empieza por `FGT`, un FortiGate (`FAZ` – FortiAnalyzer, `FMG` – FortiManager, `FAP` – FortiAP). Se reconocen, entre otros, Fortinet, MikroTik, Cisco, Aruba, Huawei, Digi, Palo Alto, TP-Link, VMware, Proxmox, Juniper, Ubiquiti, Sophos, SonicWall, Synology, QNAP, Dell iDRAC y HPE iLO. El certificado es la respuesta del propio dispositivo, por lo que determina el **fabricante, sistema y tipo** con más peso que el TTL, los puertos o el fabricante de la tarjeta.
+
+Un host sin nombre recibe el nombre del CN del certificado (p. ej. el número de serie del FortiGate), salvo que sea una dirección IP, un nombre con asterisco o un nombre predeterminado (`localhost`, certificado autofirmado de Cisco, dominios de acceso de routers domésticos).
+
+Si no hay puerto web o no dice nada, queda la **dirección MAC**: el portal conoce los prefijos de tarjetas del registro público IEEE para varias decenas de fabricantes de equipos de red, servidores, virtualización, impresoras, cámaras e IoT. El fabricante de la tarjeta sugiere el tipo (p. ej. Fortinet y Palo Alto – cortafuegos, MikroTik, Juniper y Digi – router), pero es el indicio más débil.
+
+## Redes detrás de un router (redes adicionales)
+
+Un dispositivo escaneado por SSH (Linux, Proxmox) puede explorar por sí mismo redes a las que tiene ruta, aunque el portal y el agente relay no la tengan. Ejemplo: portal → agente relay → equipo `10.0.0.4` → router con NAT → red `192.168.10.0/24`. Solo el equipo `10.0.0.4` llega a esa red.
+
+1. **Agentes de escaneo** → edita el dispositivo (aquí `10.0.0.4`).
+2. En el campo **Redes adicionales que explorar desde este dispositivo** escribe las redes, una por línea, p. ej. `192.168.10.0/24`.
+3. Guarda. En cada escaneo de este dispositivo (desde el portal, una sonda o a través de un agente relay) el propio dispositivo hace ping a cada dirección y después comprueba los puertos TCP habituales de los hosts que respondieron.
+
+Los hosts aparecen en **Hosts descubiertos** y sus puertos tienen el origen «dispositivo NOMBRE». Solo se admiten IPv4 privadas, de /16 a /32, hasta 65 536 direcciones por dispositivo. Con `fping` en el dispositivo, una red /16 tarda alrededor de un minuto; sin él, unos minutos. El ping tiene un límite de 7 minutos; lo que no termine se indica en las observaciones del escaneo. Los puertos los comprueba `bash` (`/dev/tcp`) o `nc`, como máximo 128 hosts por escaneo. No habrá direcciones MAC (no atraviesan un router) y el dispositivo no encontrará los hosts que no responden al ping. SSH y SNMP para los hosts encontrados se añaden como de costumbre, como nuevos dispositivos que escanear.
+
 ## Escaneo profundo
 
 El escaneo profundo examina a fondo un host desde la red. Cada host tiene el ajuste **Escaneo profundo**, que de forma predeterminada es «No».

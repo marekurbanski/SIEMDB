@@ -114,7 +114,8 @@ $(function () {
         refreshSnmp();
     }
 
-    lastDefault = $.trim($port.val()) || null;
+    // Przy wejściu w edycję zapisany port zostaje (np. SSH na 2222) - domyślny wpisujemy tylko w puste pole.
+    lastDefault = null;
     refresh(true);
     $type.on('change', function () { refresh(false); });
     $conn.on('change', refreshConnection);

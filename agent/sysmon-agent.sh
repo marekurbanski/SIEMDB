@@ -1280,12 +1280,55 @@ emit_esxi_inventory() {
 
   printf '<ports>\n'
   if have ss; then
-    ss -tulpen 2>/dev/null | awk 'NR>1 {print $1 "|" $5 "|" $7}' | while IFS='|' read -r proto local service; do
+    # Proces przy porcie: z ss -p (pełne dane tylko jako root), a bez roota - właściciel gniazda (uid) i jednostka
+    # systemd z cgroup, z której numer procesu daje systemctl (to działa bez uprawnień). Ścieżka: /proc/PID/exe albo cmdline.
+    ss -tulpen 2>/dev/null | awk 'NR>1 {
+      proc=""; pid=""; uid=""; cg="";
+      for (i = 7; i <= NF; i++) {
+        f = $i;
+        if (f ~ /^users:\(\("/) { proc = f; sub(/^users:\(\("/, "", proc); sub(/".*/, "", proc); if (match(f, /pid=[0-9]+/)) pid = substr(f, RSTART + 4, RLENGTH - 4) }
+        else if (f ~ /^uid:[0-9]+$/) uid = substr(f, 5)
+        else if (f ~ /^cgroup:/ && cg == "") cg = substr(f, 8)
+        else if (f ~ /^ino:/) ext = 1
+      }
+      print $1 "|" $5 "|" proc "|" pid "|" uid "|" cg "|" ext; ext = 0
+    }' | while IFS='|' read -r proto local proc pid uid cg ext; do
       port="${local##*:}"
       addr="${local%:*}"
       if printf '%s' "$port" | grep -Eq '^[0-9]+$'; then
         proto_short="$(printf '%s' "$proto" | cut -c1-3)"
-        printf '<port protocol="%s" address="%s" number="%s" service="%s" />\n' "$(printf '%s' "$proto_short" | xml_escape)" "$(printf '%s' "$addr" | xml_escape)" "$(printf '%s' "$port" | xml_escape)" "$(printf '%s' "$service" | xml_escape)"
+        # ss nie pokazuje uid 0 - gniazdo z informacją rozszerzoną bez uid należy do roota.
+        [ -z "$uid" ] && [ "$ext" = "1" ] && uid=0
+        puser=""
+        if [ -n "$uid" ]; then
+          if have getent; then puser="$(getent passwd "$uid" 2>/dev/null | cut -d: -f1)"; fi
+          [ -z "$puser" ] && [ -r /etc/passwd ] && puser="$(awk -F: -v u="$uid" '$3 == u {print $1; exit}' /etc/passwd)"
+        fi
+        unit=""
+        case "$cg" in */*.service|*/*.scope) unit="${cg##*/}" ;; esac
+        if [ -z "$pid" ] && [ -n "$unit" ] && have systemctl; then
+          pid="$(systemctl show -p MainPID "$unit" 2>/dev/null | sed -n 's/^MainPID=//p')"
+          [ "$pid" = "0" ] && pid=""
+        fi
+        pexe=""
+        pcmd=""
+        if [ -n "$pid" ] && [ -d "/proc/$pid" ]; then
+          pexe="$(readlink "/proc/$pid/exe" 2>/dev/null || true)"
+          [ -z "$proc" ] && [ -r "/proc/$pid/comm" ] && proc="$(head -c 64 "/proc/$pid/comm" 2>/dev/null)"
+          [ -r "/proc/$pid/cmdline" ] && pcmd="$(tr '\000' ' ' < "/proc/$pid/cmdline" 2>/dev/null | tr -d '\001-\037' | cut -c1-250)"
+        else
+          pid=""
+        fi
+        # Bez dostępu do procesu: program z definicji usługi systemd (ExecStart).
+        if [ -z "$pexe" ] && [ -n "$unit" ] && have systemctl; then
+          pexe="$(systemctl show -p ExecStart "$unit" 2>/dev/null | sed -n 's/^ExecStart=.*path=\([^ ;]*\).*/\1/p' | head -1)"
+        fi
+        service="$proc"
+        [ -z "$service" ] && service="${unit%.service}"
+        printf '<port protocol="%s" address="%s" number="%s" service="%s" process="%s" pid="%s" user="%s" unit="%s" exe="%s" cmd="%s" />\n' \
+          "$(printf '%s' "$proto_short" | xml_escape)" "$(printf '%s' "$addr" | xml_escape)" "$(printf '%s' "$port" | xml_escape)" "$(printf '%s' "$service" | xml_escape)" \
+          "$(printf '%s' "$proc" | xml_escape)" "$(printf '%s' "$pid" | xml_escape)" "$(printf '%s' "${puser:-${uid:+uid $uid}}" | xml_escape)" "$(printf '%s' "$unit" | xml_escape)" \
+          "$(printf '%s' "$pexe" | xml_escape)" "$(printf '%s' "$pcmd" | xml_escape)"
       fi
     done
   elif have netstat; then
@@ -1353,9 +1396,12 @@ emit_esxi_inventory() {
   fi
   printf '</services>\n'
 
-  printf '<packages>\n'
+  # Lista pakietów: najpierw do pliku, żeby policzyć sumę kontrolną. Agent wysyłający raport sam (nie skan przez SSH)
+  # przesyła pełną listę tylko po zmianie sumy albo raz na dobę - w pozostałych raportach samą sumę („bez zmian”).
+  pkg_list="${SYS_MON_OUT_DIR}/packages-$$.txt"
+  {
   if have dpkg-query; then
-    dpkg-query -W -f='${Package} ${Version} ${source:Package} ${source:Version}\n' 2>/dev/null | head -6000 | while read -r pkg; do printf '<package>%s</package>\n' "$(printf '%s' "$pkg" | xml_escape)"; done
+    dpkg-query -W -f='${Package} ${Version} ${source:Package} ${source:Version}\n' 2>/dev/null | head -6000 | while read -r pkg; do printf '%s\n' "$pkg"; done
   elif have rpm; then
     # nazwa, [epoka:]wersja-wydanie, pakiet źródłowy, moduł (RHEL 8+; "-" gdy pakiet nie należy do modułu).
     # Starszy rpm (RHEL / CentOS 7) nie zna znacznika modułu - wtedy lista bez niego.
@@ -1366,11 +1412,40 @@ emit_esxi_inventory() {
     else
       rpm_fmt="$rpm_fmt -"
     fi
-    rpm -qa --qf "$rpm_fmt\n" 2>/dev/null | head -6000 | while read -r pkg; do printf '<package>%s</package>\n' "$(printf '%s' "$pkg" | xml_escape)"; done
+    rpm -qa --qf "$rpm_fmt\n" 2>/dev/null | head -6000 | while read -r pkg; do printf '%s\n' "$pkg"; done
   elif have apk; then
-    apk info -vv 2>/dev/null | head -6000 | while read -r pkg; do printf '<package>%s</package>\n' "$(printf '%s' "$pkg" | xml_escape)"; done
+    apk info -vv 2>/dev/null | head -6000 | while read -r pkg; do printf '%s\n' "$pkg"; done
   fi
-  printf '</packages>\n'
+  } > "$pkg_list" 2>/dev/null
+  pkg_hash=""
+  if [ -s "$pkg_list" ]; then
+    if have sha256sum; then
+      pkg_hash="$(grep -v '^$' "$pkg_list" | LC_ALL=C sort | sha256sum 2>/dev/null | awk '{print $1}')"
+    elif have openssl; then
+      pkg_hash="$(grep -v '^$' "$pkg_list" | LC_ALL=C sort | openssl dgst -sha256 2>/dev/null | awk '{print $NF}')"
+    fi
+  fi
+  pkg_state="${SYS_MON_OUT_DIR}/packages.state"
+  pkg_full=1
+  if [ -n "$pkg_hash" ] && [ "${SYS_MON_OUTPUT:-}" != "stdout" ] && [ -r "$pkg_state" ]; then
+    state_hash="$(awk 'NR==1 {print $1}' "$pkg_state" 2>/dev/null)"
+    state_time="$(awk 'NR==1 {print $2}' "$pkg_state" 2>/dev/null)"
+    now_time="$(date +%s 2>/dev/null || echo 0)"
+    case "$state_time" in ''|*[!0-9]*) state_time=0 ;; esac
+    if [ "$state_hash" = "$pkg_hash" ] && [ $((now_time - state_time)) -lt 86400 ]; then
+      pkg_full=0
+    fi
+  fi
+  if [ "$pkg_full" = "1" ]; then
+    printf '<packages hash="%s">\n' "$pkg_hash"
+    while IFS= read -r pkg; do
+      [ -n "$pkg" ] && printf '<package>%s</package>\n' "$(printf '%s' "$pkg" | xml_escape)"
+    done < "$pkg_list"
+    printf '</packages>\n'
+  else
+    printf '<packages hash="%s" unchanged="1" />\n' "$pkg_hash"
+  fi
+  rm -f "$pkg_list"
 
   # Wersje podane przez same programy - łapią też to, czego nie ma w pakietach (kompilacja ze źródeł, obce repozytoria).
   printf '<software>\n'
@@ -1455,6 +1530,16 @@ elif have wget; then
 else
   printf 'No curl/wget found. Scan XML stays here: %s\n' "${out_file}" >&2
 fi
+
+# Lista pakietów: po przyjęciu pełnej listy zapamiętujemy jej sumę; gdy portal jej nie zna - następny raport wyśle całość.
+case "$upload_reply" in
+  *'"packages_state":"unknown"'*) rm -f "${SYS_MON_OUT_DIR}/packages.state" 2>/dev/null || true ;;
+  *'"ok":true'*)
+    if [ "${pkg_full:-1}" = "1" ] && [ -n "${pkg_hash:-}" ]; then
+      printf '%s %s\n' "$pkg_hash" "$(date +%s 2>/dev/null || echo 0)" > "${SYS_MON_OUT_DIR}/packages.state" 2>/dev/null || true
+    fi
+    ;;
+esac
 
 # Portal przyjmuje dane tylko z ważnym tokenem API - bez niego nie dopisujemy się do crona i mówimy, skąd wziąć token.
 case "$upload_reply" in

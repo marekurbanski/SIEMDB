@@ -115,6 +115,12 @@ function migrate_discovery(PDO $pdo): void
             'state' => "ALTER TABLE discovered_ports ADD COLUMN state VARCHAR(20) NOT NULL DEFAULT 'open' AFTER scan_target_id",
             'discovered_host_id' => "ALTER TABLE discovered_ports ADD COLUMN discovered_host_id INT NULL AFTER state",
             'banner' => "ALTER TABLE discovered_ports ADD COLUMN banner VARCHAR(255) NULL AFTER discovered_host_id",
+            // Proces przy porcie nasłuchującym (agent): nazwa, właściciel, jednostka systemd, program i polecenie.
+            'process_name' => "ALTER TABLE discovered_ports ADD COLUMN process_name VARCHAR(120) NULL AFTER banner",
+            'process_user' => "ALTER TABLE discovered_ports ADD COLUMN process_user VARCHAR(64) NULL AFTER process_name",
+            'process_unit' => "ALTER TABLE discovered_ports ADD COLUMN process_unit VARCHAR(120) NULL AFTER process_user",
+            'process_path' => "ALTER TABLE discovered_ports ADD COLUMN process_path VARCHAR(255) NULL AFTER process_unit",
+            'process_cmd' => "ALTER TABLE discovered_ports ADD COLUMN process_cmd VARCHAR(255) NULL AFTER process_path",
         ],
     ];
     foreach ($add as $table => $defs) {
@@ -188,6 +194,11 @@ function discovery_mac_vendor(string $mac): array
     $prefix = strtolower(substr($mac, 0, 8));
     if (isset($oui[$prefix])) {
         return $oui[$prefix];
+    }
+    // Rejestr IEEE (wybrani producenci): producent karty, rodzaj tylko jako podpowiedź.
+    $ieee = function_exists('oui_vendor_table') ? (oui_vendor_table()[str_replace([':', '-'], '', $prefix)] ?? null) : null;
+    if ($ieee) {
+        return $ieee;
     }
     // Bit "locally administered" - losowy/prywatny MAC (telefony, tablety, kontenery)
     if (strlen($mac) >= 2 && (hexdec($mac[1]) & 0x2)) {
@@ -312,8 +323,14 @@ function discovery_guess(?int $ttl, array $openPorts, array $banners, string $ho
         $kind = $vendorKind;
         $weak();
         $why[] = 'producent karty: ' . $vendor;
-    } elseif ($vendorKind === 'router' && $kind !== 'windows') {
-        [$os, $kind] = ['MikroTik RouterOS', 'router'];
+    } elseif ($vendorKind !== '' && in_array($vendorKind, ['router', 'switch'], true) && $kind !== 'windows') {
+        $vendorOs = ['MikroTik' => 'MikroTik RouterOS', 'Juniper' => 'Juniper Junos', 'Digi' => 'Digi', 'Teltonika' => 'Teltonika RutOS'][$vendor] ?? '';
+        if ($vendorOs !== '') {
+            $os = $vendorOs;
+        } else {
+            $weak();
+        }
+        $kind = $vendorKind;
         $why[] = 'producent karty: ' . $vendor;
     } elseif ($vendorKind === 'vm' && $vendor !== '') {
         $why[] = 'karta wirtualna ' . $vendor;
@@ -326,6 +343,26 @@ function discovery_guess(?int $ttl, array $openPorts, array $banners, string $ho
                 $weak();
                 $why[] = 'nazwa hosta „' . trim($hostname) . '”';
             }
+            break;
+        }
+    }
+
+    // Certyfikat TLS / strona WWW: odpowiedź samego urządzenia - mocniejsza niż TTL, porty i producent karty.
+    foreach ($banners as $text) {
+        $found = function_exists('fingerprint_identify') ? fingerprint_identify((string) $text) : null;
+        if ($found) {
+            if ($found['os'] !== '') {
+                $os = $found['os'];
+            } elseif ($osFromTtlOnly) {
+                $os = '';
+            }
+            if ($found['kind'] !== '' && !($kind === 'hypervisor' && $found['kind'] === 'vm')) {
+                $kind = $found['kind'];
+            }
+            if ($osFromTtlOnly || $found['os'] !== '') {
+                $why = array_values(array_filter($why, fn ($w) => !str_starts_with((string) $w, 'TTL ')));    // certyfikat przesądza, TTL już nic nie wnosi
+            }
+            $why[] = $found['why'];
             break;
         }
     }
@@ -732,7 +769,8 @@ function discovery_probe_ports(array $ips, float $timeout = 0.8): array
             fclose($s);
         }
     }
-    return $open;
+    // Porty WWW: certyfikat TLS i nagłówki HTTP mówią zwykle, jaki to producent i produkt.
+    return function_exists('fingerprint_ports') ? fingerprint_ports($open) : $open;
 }
 
 /* ====================== Zapis ====================== */
@@ -786,13 +824,15 @@ function discovery_run_for_target(array &$ctx, ?array $remote = null): ?array
     // (portal nie widzi tamtej sieci) - tu tylko zapis. Bez $remote wszystko wykonuje portal, jak dotąd.
     // $remote['portal']: hosty i pingi zebrał sam portal (portal_scan.php); cel skanu nie istnieje, więc jego id jest puste.
     $byPortal = !empty($remote['portal']);
+    // $remote['sweep']: sieci dodatkowe przeszukane z samego urządzenia (discovery_sweep_store) - hosty, ping i porty od niego.
+    $bySweep = !empty($remote['sweep']);
     $pdo = db();
     $target = $ctx['target'];   // linked_type/linked_id uzupełnione przez scan_run_target po skanie
     $started = microtime(true);
     $now = vlan_db_now($pdo);
     $label = (string) $target['name'];
 
-    $candidates = $byPortal ? $remote['candidates'] : discovery_candidates($target);
+    $candidates = $byPortal || $bySweep ? $remote['candidates'] : discovery_candidates($target);
     // Świeża tablica ARP po pingu rozgłoszeniowym: hosty, których ostatni skan urządzenia jeszcze nie widział.
     $fresh = 0;
     if ($remote === null && function_exists('discovery_refresh_neighbors')) {
@@ -814,7 +854,7 @@ function discovery_run_for_target(array &$ctx, ?array $remote = null): ?array
         scan_log($ctx, 'Skan otoczenia: urządzenie nie zgłasza żadnych sąsiadów do sprawdzenia.');
         return null;
     }
-    scan_log($ctx, 'Skan otoczenia: ' . count($candidates) . ' hostów widzianych przez urządzenie.');
+    scan_log($ctx, ($bySweep ? 'Sieci dodatkowe: ' : 'Skan otoczenia: ') . count($candidates) . ' hostów widzianych przez urządzenie.');
 
     $pings = null;
     if ($remote !== null) {
@@ -882,7 +922,12 @@ function discovery_run_for_target(array &$ctx, ?array $remote = null): ?array
     $due = array_slice($dueAll, 0, DISCOVERY_PORT_HOSTS_PER_RUN);
     $probeStarted = microtime(true);
     $portsFrom = DISCOVERY_PORTAL_LABEL;
-    if ($remote !== null && !$byPortal) {
+    if ($bySweep) {
+        // Porty sprawdziło samo urządzenie (portal i agent relay nie mają trasy do tej sieci).
+        $probed = array_intersect_key((array) ($remote['ports'] ?? []), $rows);
+        $due = array_keys($probed);
+        $portsFrom = mb_substr('urządzenie ' . (string) ($remote['label'] ?? ''), 0, 60);
+    } elseif ($remote !== null && !$byPortal) {
         // Sonda sprawdza porty tylko na hostach wskazanych przez portal jako "do sprawdzenia" - inne wyniki pomijamy.
         $probed = array_slice(array_intersect_key((array) ($remote['ports'] ?? []), array_flip($dueAll)), 0, DISCOVERY_PORT_HOSTS_PER_RUN, true);
         $due = array_keys($probed);
@@ -936,6 +981,7 @@ function discovery_run_for_target(array &$ctx, ?array $remote = null): ?array
         }
         $hostname = $c['hostname'] !== '' ? $c['hostname'] : (string) $row['hostname'];
         $hostnameSource = $c['hostname'] !== '' ? $c['hostname_source'] : (string) $row['hostname_source'];
+        discovery_apply_fingerprint($pdo, $row, $banners, $hostname, $hostnameSource);
         $deepKnown = trim((string) ($row['deep_os'] ?? '')) !== '' || trim((string) ($row['deep_kind'] ?? '')) !== '';
         $weakFacts = $entityType && function_exists('discovery_entity_facts') && !empty((discovery_entity_facts((string) $entityType, (int) $entityId) ?? [])['weak']);
         $override = (int) ($row['deep_override'] ?? 0);
@@ -971,8 +1017,8 @@ function discovery_run_for_target(array &$ctx, ?array $remote = null): ?array
 
     $alive = $pings === null ? null : count(array_filter($pings, fn ($p) => $p['ok']));
     $summary = ['hosts' => count($candidates), 'alive' => $alive, 'new' => $new, 'ports_hosts' => count($due), 'open_ports' => $openTotal, 'seconds' => round(microtime(true) - $started, 1)];
-    $text = 'Otoczenie: ' . count($candidates) . ' hostów' . ($alive !== null ? ', ping odpowiada ' . $alive : '') . ($new ? ', nowych ' . $new : '') . ($due ? ', porty sprawdzone na ' . count($due) . ' (otwartych ' . $openTotal . ')' : '') . '.';
-    if (!$byPortal) {
+    $text = ($bySweep ? 'Sieci dodatkowe: ' : 'Otoczenie: ') . count($candidates) . ' hostów' . ($alive !== null ? ', ping odpowiada ' . $alive : '') . ($new ? ', nowych ' . $new : '') . ($due ? ', porty sprawdzone na ' . count($due) . ' (otwartych ' . $openTotal . ')' : '') . '.';
+    if (!$byPortal && !$bySweep) {
         $pdo->prepare('UPDATE scan_targets SET discover_last_at = ?, discover_summary = ? WHERE id = ?')->execute([$now, mb_substr($text, 0, 255), (int) $target['id']]);
     }
     scan_log($ctx, 'Skan otoczenia zakończony w ' . $summary['seconds'] . ' s: ' . $text);
@@ -1002,6 +1048,249 @@ function discovery_plan(array $target): ?array
         }
     }
     return ['ips' => array_map('strval', array_keys($candidates)), 'port_ips' => $portIps, 'port_limit' => DISCOVERY_PORT_HOSTS_PER_RUN];
+}
+
+/* ====================== Sieci dodatkowe przeszukiwane z urządzenia ====================== */
+
+/*
+ * Urządzenie skanowane (Linux, Proxmox przez SSH) samo przeszukuje podane sieci, do których ma trasę - np. sieć
+ * za routerem z NAT, której nie widzi ani portal, ani agent relay. Ping każdego adresu (fping, gdy jest), potem
+ * porty TCP hostów, które odpowiedziały - wszystko z urządzenia. Adresów MAC nie ma (ARP nie przechodzi przez router).
+ */
+const DISCOVERY_SWEEP_MIN_PREFIX = 16;
+const DISCOVERY_SWEEP_MAX_NETWORKS = 32;
+const DISCOVERY_SWEEP_MAX_ADDRESSES = 65536;      // razem jedna sieć /16 na urządzenie
+const DISCOVERY_SWEEP_PING_SECONDS = 420;         // potem urządzenie przestaje pingować (reszta przy kolejnym skanie)
+const DISCOVERY_SWEEP_TOTAL_SECONDS = 560;        // ping i porty razem
+const DISCOVERY_SWEEP_PORT_HOSTS = 128;           // tyle hostów najwyżej dostaje sprawdzenie portów w jednym skanie
+const DISCOVERY_SWEEP_TYPES = ['linux', 'proxmox'];
+
+/**
+ * Lista sieci z pola tekstowego: jedna w wierszu (przecinki i spacje też dzielą), tekst po # to komentarz.
+ * Adres bez maski = jeden host (/32), adres hosta z maską zamieniany na adres sieci. Tylko prywatne IPv4.
+ * @return string[]
+ */
+function discovery_sweep_parse(string $text, int $minPrefix = DISCOVERY_SWEEP_MIN_PREFIX, int $maxNetworks = DISCOVERY_SWEEP_MAX_NETWORKS, int $maxAddresses = DISCOVERY_SWEEP_MAX_ADDRESSES): array
+{
+    $out = [];
+    $total = 0;
+    foreach (preg_split('/\R/', $text) as $line) {
+        $line = trim((string) preg_replace('/#.*$/', '', $line));
+        foreach (preg_split('/[\s,;]+/', $line, -1, PREG_SPLIT_NO_EMPTY) as $item) {
+            if (!preg_match('~^(\d{1,3}(?:\.\d{1,3}){3})(?:/(\d{1,2}))?$~', $item, $m) || ip2long($m[1]) === false) {
+                throw new RuntimeException(t('„{net}” to nie jest sieć IPv4 (np. 10.20.0.0/16).', ['net' => $item]));
+            }
+            if (!discovery_private_ipv4($m[1])) {
+                throw new RuntimeException(t('Sieć {net} nie jest prywatna (10.x, 172.16-31.x, 192.168.x).', ['net' => $item]));
+            }
+            $prefix = isset($m[2]) && $m[2] !== '' ? (int) $m[2] : 32;
+            if ($prefix < $minPrefix || $prefix > 32) {
+                throw new RuntimeException(t('Sieć {net} jest za duża. Najwyżej /{n} – większą podziel na części.', ['net' => $item, 'n' => $minPrefix]));
+            }
+            $mask = ~((1 << (32 - $prefix)) - 1) & 0xFFFFFFFF;
+            $cidr = long2ip(ip2long($m[1]) & $mask) . '/' . $prefix;
+            if (!isset($out[$cidr])) {
+                $total += 2 ** (32 - $prefix);
+                $out[$cidr] = $cidr;
+            }
+        }
+    }
+    if (count($out) > $maxNetworks) {
+        throw new RuntimeException(t('Za dużo sieci dodatkowych: najwyżej {n}.', ['n' => $maxNetworks]));
+    }
+    if ($total > $maxAddresses) {
+        throw new RuntimeException(t('Sieci dodatkowe mają razem {count} adresów, najwyżej {n}.', ['count' => $total, 'n' => $maxAddresses]));
+    }
+    return array_values($out);
+}
+
+/** Sieci dodatkowe celu skanu (puste, gdy brak, błędne albo typ urządzenia ich nie obsługuje). @return string[] */
+function discovery_sweep_networks(array $target): array
+{
+    if (!in_array((string) ($target['device_type'] ?? ''), DISCOVERY_SWEEP_TYPES, true) || (string) ($target['connection_type'] ?? '') !== 'ssh') {
+        return [];
+    }
+    try {
+        return discovery_sweep_parse((string) ($target['extra_networks'] ?? ''));
+    } catch (RuntimeException $e) {
+        return [];
+    }
+}
+
+/** Skrypt sh dla urządzenia: ping (fping albo równoległe ping), potem porty TCP hostów, które odpowiedziały. */
+function discovery_sweep_script(array $nets): string
+{
+    $ranges = [];
+    foreach ($nets as $cidr) {
+        [$addr, $prefix] = explode('/', $cidr);
+        $start = ip2long($addr);
+        $end = $start + 2 ** (32 - (int) $prefix) - 1;
+        if ((int) $prefix < 31) {
+            [$start, $end] = [$start + 1, $end - 1];      // bez adresu sieci i rozgłoszeniowego
+        }
+        $ranges[] = $start . ':' . $end;
+    }
+    $cidrs = implode(' ', $nets);
+    $ranges = implode(' ', $ranges);
+    $ports = implode(' ', array_keys(discovery_tcp_ports()));
+    $pingBudget = DISCOVERY_SWEEP_PING_SECONDS;
+    $totalBudget = DISCOVERY_SWEEP_TOTAL_SECONDS;
+    $portHosts = DISCOVERY_SWEEP_PORT_HOSTS;
+    return <<<SH
+D=/tmp/sysmon-sweep-\$\$; rm -rf "\$D"; mkdir -p "\$D" && cd "\$D" || exit 1
+T0=\$(date +%s); END=\$((T0 + {$pingBudget})); END2=\$((T0 + {$totalBudget})); STOP=0; n=0; : > hits
+batch() { wait; cat p.* 2>/dev/null | grep -i "ttl=" >> hits; rm -f p.*; n=0; [ "\$(date +%s)" -ge "\$END" ] && STOP=1; }
+one() { ping -c 1 -W 1 "\$1" > "p.\$1" 2>&1 & n=\$((n + 1)); [ \$n -ge 256 ] && batch; }
+FP=0
+if command -v fping >/dev/null 2>&1; then
+  FP=1; : > alive
+  for c in {$cidrs}; do fping -a -r 1 -t 500 -i 1 -g "\$c" >> alive 2>/dev/null; [ \$? -ge 3 ] && FP=0; done
+fi
+echo "@@M \$FP"
+if [ \$FP = 1 ]; then
+  while read ip; do [ \$STOP = 1 ] && break; one "\$ip"; done < alive
+else
+  for r in {$ranges}; do
+    i=\${r%:*}; e=\${r#*:}
+    while [ \$i -le \$e ] && [ \$STOP = 0 ]; do one "\$((i >> 24 & 255)).\$((i >> 16 & 255)).\$((i >> 8 & 255)).\$((i & 255))"; i=\$((i + 1)); done
+  done
+fi
+batch
+echo "@@S \$STOP"
+sed 's/^/@@H /' hits
+if command -v bash >/dev/null 2>&1 && command -v timeout >/dev/null 2>&1; then PC=bash; elif command -v nc >/dev/null 2>&1; then PC=nc; else PC=; fi
+echo "@@T \$PC"
+chk() { if [ "\$PC" = bash ]; then timeout 2 bash -c ": </dev/tcp/\$1/\$2" >/dev/null 2>&1; else nc -z -w 1 "\$1" "\$2" >/dev/null 2>&1; fi; }
+if [ -n "\$PC" ]; then
+  k=0
+  for ip in \$(sed -n 's/.*from \\([^ :]* (\\)\\{0,1\\}\\([0-9][0-9.]*\\)[):].*/\\2/p' hits | sort -u | head -{$portHosts}); do
+    [ "\$(date +%s)" -ge "\$END2" ] && break
+    echo "@@C \$ip"
+    for p in {$ports}; do ( chk "\$ip" "\$p" && echo "@@O \$ip \$p" ) & done
+    k=\$((k + 1)); [ \$((k % 4)) -eq 0 ] && wait
+  done
+  wait
+fi
+cd /; rm -rf "\$D"
+SH;
+}
+
+/**
+ * Certyfikat TLS / strona WWW z banerów portów: nazwa hosta z CN (gdy żadne inne źródło jej nie zna) i producent
+ * urządzenia (gdy pusty). Wspólne dla skanu z portalu, sondy i agenta relay.
+ */
+function discovery_apply_fingerprint(PDO $pdo, array &$row, array $banners, string &$hostname, string &$hostnameSource): void
+{
+    foreach ($banners as $text) {
+        if ($hostname === '' && function_exists('fingerprint_hostname') && ($cn = fingerprint_hostname((string) $text)) !== '') {
+            [$hostname, $hostnameSource] = [$cn, 'certyfikat TLS'];
+        }
+        $found = function_exists('fingerprint_identify') ? fingerprint_identify((string) $text) : null;
+        if ($found && trim((string) ($row['device_vendor'] ?? '')) === '') {
+            $pdo->prepare("UPDATE discovered_hosts SET device_vendor = ? WHERE id = ? AND COALESCE(device_vendor, '') = ''")->execute([mb_substr($found['vendor'], 0, 120), (int) $row['id']]);
+            $row['device_vendor'] = $found['vendor'];
+        }
+    }
+}
+
+/** Czy adres IPv4 należy do którejś z sieci (CIDR). */
+function discovery_sweep_in_nets(string $ip, array $nets): bool
+{
+    $long = ip2long($ip);
+    if ($long === false) {
+        return false;
+    }
+    foreach ($nets as $cidr) {
+        [$addr, $prefix] = explode('/', $cidr);
+        $mask = ~((1 << (32 - (int) $prefix)) - 1) & 0xFFFFFFFF;
+        if (($long & $mask) === (ip2long($addr) & $mask)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/** Wynik skryptu: ['hosts' => [ip => [ok, ttl, rtt]], 'ports' => [ip => [port => '']], 'fping' => bool, 'stopped' => bool, 'port_tool' => str]. */
+function discovery_sweep_parse_output(string $out, array $nets): array
+{
+    $res = ['hosts' => [], 'ports' => [], 'fping' => false, 'stopped' => false, 'port_tool' => ''];
+    foreach (preg_split('/\R/', $out) as $line) {
+        if (preg_match('/^@@H .*?from (?:\S+ \()?(\d+\.\d+\.\d+\.\d+)\)?:?.*?ttl=(\d+)(?:.*?time[=<]\s*([\d.]+))?/i', $line, $m)) {
+            if (discovery_sweep_in_nets($m[1], $nets) && !isset($res['hosts'][$m[1]])) {
+                $res['hosts'][$m[1]] = ['ok' => true, 'ttl' => (int) $m[2], 'rtt' => isset($m[3]) && $m[3] !== '' ? (float) $m[3] : null];
+            }
+        } elseif (preg_match('/^@@C (\d+\.\d+\.\d+\.\d+)\s*$/', $line, $m)) {
+            $res['ports'][$m[1]] ??= [];
+        } elseif (preg_match('/^@@O (\d+\.\d+\.\d+\.\d+) (\d+)\s*$/', $line, $m)) {
+            $res['ports'][$m[1]][(int) $m[2]] = '';
+        } elseif (preg_match('/^@@M (\d)/', $line, $m)) {
+            $res['fping'] = $m[1] === '1';
+        } elseif (preg_match('/^@@S (\d)/', $line, $m)) {
+            $res['stopped'] = $m[1] === '1';
+        } elseif (preg_match('/^@@T (\S*)/', $line, $m)) {
+            $res['port_tool'] = $m[1];
+        }
+    }
+    $res['ports'] = array_intersect_key($res['ports'], $res['hosts']);
+    return $res;
+}
+
+/**
+ * Przeszukanie sieci dodatkowych z urządzenia (sesja SSH skanu). Zwraca dane do zapisu (discovery_sweep_store) albo
+ * null, gdy urządzenie nie ma sieci dodatkowych. Działa tak samo na portalu, w sondzie i w agencie relay.
+ */
+function discovery_sweep_collect(array &$ctx): ?array
+{
+    $nets = discovery_sweep_networks($ctx['target']);
+    if (!$nets) {
+        return null;
+    }
+    $started = microtime(true);
+    scan_log($ctx, 'Sieci dodatkowe: przeszukuję z urządzenia ' . implode(', ', $nets) . '.');
+    $res = scan_ssh_exec($ctx, 'sh -s', discovery_sweep_script($nets) . "\n", DISCOVERY_SWEEP_TOTAL_SECONDS + 60);
+    $data = discovery_sweep_parse_output((string) $res['stdout'], $nets);
+    $open = array_sum(array_map('count', $data['ports']));
+    scan_log($ctx, 'Sieci dodatkowe: ping ' . ($data['fping'] ? '(fping)' : '(ping)') . ' – odpowiada ' . count($data['hosts'])
+        . ', porty sprawdzone na ' . count($data['ports']) . ($data['port_tool'] === '' ? ' (brak bash i nc na urządzeniu – porty pominięte)' : '')
+        . ', otwartych ' . $open . ' (' . round(microtime(true) - $started, 1) . ' s).');
+    if ($data['stopped']) {
+        $ctx['warnings'][] = 'Sieci dodatkowe: nie zdążono spingować wszystkich adresów (limit czasu) – zainstaluj fping na urządzeniu albo zmniejsz sieci.';
+    }
+    return ['kind' => 'netsweep', 'networks' => $nets] + $data;
+}
+
+/** Zapis wyniku przeszukania sieci dodatkowych: hosty do „Wykrytych hostów”, z pingiem i portami z urządzenia. */
+function discovery_sweep_store(array &$ctx, array $data): ?array
+{
+    $nets = discovery_sweep_networks($ctx['target']);
+    if (!$nets) {
+        return null;
+    }
+    $hosts = [];
+    $candidates = [];
+    foreach (is_array($data['hosts'] ?? null) ? $data['hosts'] : [] as $ip => $ping) {
+        $ip = (string) $ip;
+        if (!is_array($ping) || !discovery_scannable_ip($ip) || !discovery_sweep_in_nets($ip, $nets)) {
+            continue;
+        }
+        if (count($candidates) >= 4096) {
+            break;
+        }
+        $hosts[$ip] = ['ok' => true, 'ttl' => isset($ping['ttl']) && is_numeric($ping['ttl']) ? (int) $ping['ttl'] : null, 'rtt' => isset($ping['rtt']) && is_numeric($ping['rtt']) ? (float) $ping['rtt'] : null];
+        $candidates[$ip] = ['mac' => '', 'hostname' => '', 'hostname_source' => '', 'description' => '', 'via' => 'sieć dodatkowa przeszukana z urządzenia'];
+    }
+    $ports = [];
+    foreach (is_array($data['ports'] ?? null) ? $data['ports'] : [] as $ip => $open) {
+        if (isset($hosts[(string) $ip]) && is_array($open)) {
+            $list = array_filter(array_map('intval', array_keys($open)), fn ($p) => $p > 0 && $p < 65536);
+            $ports[(string) $ip] = array_fill_keys($list, '');
+        }
+    }
+    if (!$candidates) {
+        scan_log($ctx, 'Sieci dodatkowe: żaden host nie odpowiedział na ping.');
+        return ['message' => 'Sieci dodatkowe: brak odpowiadających hostów.', 'summary' => ['hosts' => 0]];
+    }
+    return discovery_run_for_target($ctx, ['sweep' => true, 'candidates' => $candidates, 'pings' => $hosts, 'ports' => $ports, 'label' => (string) $ctx['target']['name']]);
 }
 
 /* ====================== Panele ====================== */
@@ -1106,6 +1395,31 @@ function discovery_ping_badge(?array $host): string
         : '<span class="badge badge-secondary" title="' . te('ostatnio') . ' ' . e((string) $host['last_ping_at']) . '"><i class="fas fa-times mr-1"></i>' . te('brak odpowiedzi') . '</span>';
 }
 
+/** Proces przy porcie nasłuchującym: nazwa (gdy inna niż usługa), jednostka systemd, użytkownik, program i polecenie. */
+function discovery_port_process_html(array $row, string $service): string
+{
+    $name = trim((string) ($row['process_name'] ?? ''));
+    $unit = trim((string) ($row['process_unit'] ?? ''));
+    $user = trim((string) ($row['process_user'] ?? ''));
+    $path = trim((string) ($row['process_path'] ?? ''));
+    $cmd = trim((string) ($row['process_cmd'] ?? ''));
+    $parts = [];
+    if ($name !== '' && $name !== $service) {
+        $parts[] = '<strong>' . e($name) . '</strong>';
+    }
+    if ($unit !== '' && $unit !== $service . '.service') {
+        $parts[] = '<span class="badge badge-light border font-weight-normal" title="' . te('jednostka systemd') . '"><i class="fas fa-cogs mr-1"></i>' . e($unit) . '</span>';
+    }
+    if ($user !== '') {
+        $parts[] = '<span class="badge badge-light border font-weight-normal" title="' . te('użytkownik procesu') . '"><i class="fas fa-user mr-1"></i>' . e($user) . '</span>';
+    }
+    $html = $parts ? ($service !== '' ? '<br>' : '') . implode(' ', $parts) : '';
+    if ($path !== '' || $cmd !== '') {
+        $html .= '<br><code class="small"' . ($cmd !== '' ? ' title="' . e($cmd) . '"' : '') . '>' . e($path !== '' ? $path : mb_substr($cmd, 0, 80)) . '</code>';
+    }
+    return $html;
+}
+
 /**
  * Porty elementu z informacją, skąd są widoczne. Ten sam port z kilku punktów widzenia to jedna linia
  * z listą punktów; port nasłuchujący lokalnie (z agenta) jest oznaczony osobno.
@@ -1140,14 +1454,21 @@ function render_discovered_ports_panel(string $type, int $id): string
                 $first = reset($rows);
                 $service = '';
                 $banner = '';
+                $process = null;
                 foreach ($rows as $row) {
                     $service = $service ?: (string) $row['service_name'];
                     $banner = $banner ?: (string) ($row['banner'] ?? '');
+                    if (!$process && trim((string) ($row['process_name'] ?? '') . ($row['process_unit'] ?? '') . ($row['process_path'] ?? '') . ($row['process_user'] ?? '')) !== '') {
+                        $process = $row;
+                    }
+                }
+                if ($process && preg_match('/^(uid|ino):\d+$/', $service)) {
+                    $service = '';     // stary zapis z ss bez nazwy procesu - zastępuje go opis procesu niżej
                 }
                 ?>
                 <tr>
                     <td class="text-nowrap"><strong><?= (int) $first['port'] ?></strong><span class="text-muted">/<?= e($first['protocol']) ?></span></td>
-                    <td class="text-wrap"><?= e($service) ?><?= $banner !== '' ? '<br><span class="text-muted small">' . e($banner) . '</span>' : '' ?></td>
+                    <td class="text-wrap"><?= e($service) ?><?= $process ? discovery_port_process_html($process, $service) : '' ?><?= $banner !== '' ? '<br><span class="text-muted small">' . e($banner) . '</span>' : '' ?></td>
                     <td><?php foreach (array_unique(array_filter(array_column($rows, 'ip_address'))) as $ip): ?><div><?= ip_link($ip, false) ?></div><?php endforeach; ?></td>
                     <td>
                         <?php foreach ($rows as $row): ?>

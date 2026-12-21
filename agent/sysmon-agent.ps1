@@ -93,10 +93,14 @@ $r.vlans = @($vl)
 $r.routes = @(Get-NetRoute -AddressFamily IPv4 | ForEach-Object { @{ value = "$($_.DestinationPrefix) via $($_.NextHop) dev $($_.InterfaceAlias) metric $($_.RouteMetric)" } })
 $r.neighbors = @(Get-NetNeighbor -AddressFamily IPv4 | Where-Object { $_.State -ne 'Unreachable' -and $_.LinkLayerAddress -notin '00-00-00-00-00-00', 'FF-FF-FF-FF-FF-FF', '' } | ForEach-Object { @{ ip = $_.IPAddress; mac = "$($_.LinkLayerAddress)".Replace('-', ':').ToLower(); dev = $_.InterfaceAlias; state = "$($_.State)" } })
 $procs = @{}
-Get-Process | ForEach-Object { $procs[$_.Id] = $_.ProcessName }
+$procPaths = @{}
+Get-Process | ForEach-Object { $procs[$_.Id] = $_.ProcessName; $procPaths[$_.Id] = "$($_.Path)" }
+# Windows service behind the process (svchost etc.) - the service name says more than the process name.
+$svcByPid = @{}
+Get-CimInstance Win32_Service -Filter 'ProcessId > 0' -ErrorAction SilentlyContinue | ForEach-Object { if (-not $svcByPid.ContainsKey([int]$_.ProcessId)) { $svcByPid[[int]$_.ProcessId] = $_.Name } }
 $ports = @()
-Get-NetTCPConnection -State Listen | ForEach-Object { $ports += @{ protocol = 'tcp'; port = $_.LocalPort; address = $_.LocalAddress; service = "$($procs[[int]$_.OwningProcess])" } }
-Get-NetUDPEndpoint | Where-Object { $_.LocalAddress -ne '127.0.0.1' -and $_.LocalAddress -ne '::1' } | ForEach-Object { $ports += @{ protocol = 'udp'; port = $_.LocalPort; address = $_.LocalAddress; service = "$($procs[[int]$_.OwningProcess])" } }
+Get-NetTCPConnection -State Listen | ForEach-Object { $op = [int]$_.OwningProcess; $ports += @{ protocol = 'tcp'; port = $_.LocalPort; address = $_.LocalAddress; service = "$($procs[$op])"; process = "$($procs[$op])"; unit = "$($svcByPid[$op])"; exe = "$($procPaths[$op])" } }
+Get-NetUDPEndpoint | Where-Object { $_.LocalAddress -ne '127.0.0.1' -and $_.LocalAddress -ne '::1' } | ForEach-Object { $op = [int]$_.OwningProcess; $ports += @{ protocol = 'udp'; port = $_.LocalPort; address = $_.LocalAddress; service = "$($procs[$op])"; process = "$($procs[$op])"; unit = "$($svcByPid[$op])"; exe = "$($procPaths[$op])" } }
 $r.ports = @($ports | Sort-Object { "$($_.protocol)$($_.address)$($_.port)" } -Unique)
 $r.firewall = @{ summary = ((Get-NetFirewallProfile | ForEach-Object { "$($_.Name): enabled=$($_.Enabled) in=$($_.DefaultInboundAction) out=$($_.DefaultOutboundAction)" }) -join "`n") }
 $r.services = @(Get-Service | Where-Object Status -eq 'Running' | ForEach-Object { "$($_.Name) ($($_.DisplayName))" })

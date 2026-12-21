@@ -73,6 +73,16 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         } catch (Throwable $e) {
             $_SESSION['relay_flash'] = ['class' => 'danger', 'text' => td($e->getMessage())];
         }
+    } elseif ($action === 'set_extra_nets') {
+        $back = 'index.php?page=relay&nets=' . rawurlencode($agentId) . '#relay-extra-nets';
+        try {
+            $list = relay_extra_networks_save($agentId, (string) ($_POST['extra_networks'] ?? ''));
+            $_SESSION['relay_flash'] = ['class' => 'success', 'text' => t('Agent „{id}”', ['id' => $agentId]) . ': '
+                . ($list ? t('sieci dodatkowe: {list}. Agent przeszuka je przy najbliższym wykrywaniu.', ['list' => implode(', ', $list)]) : t('bez sieci dodatkowych.'))];
+        } catch (Throwable $e) {
+            $_SESSION['relay_flash'] = ['class' => 'danger', 'text' => td($e->getMessage())];
+            $_SESSION['relay_extra_draft'] = [$agentId, (string) ($_POST['extra_networks'] ?? '')];
+        }
     } elseif ($action === 'delete_agent') {
         db()->prepare('DELETE FROM relay_credentials WHERE agent_id = ?')->execute([$agentId]);
         db()->prepare('DELETE FROM device_routes WHERE agent_id = ?')->execute([$agentId]);
@@ -207,7 +217,7 @@ ob_start();
                         <td><?= $a['queue_size'] === null ? '-' : (int) $a['queue_size'] ?></td>
                         <td><?= (int) $a['hosts'] ?></td>
                         <td class="text-nowrap">
-                            <a class="btn btn-xs btn-outline-primary" href="index.php?page=relay&amp;nets=<?= e(rawurlencode((string) $a['agent_id'])) ?>#relay-nets" title="<?= te('Strefa, firma, projekt i opis dla urządzeń z sieci tego agenta') ?>"><i class="fas fa-sitemap mr-1"></i><?= te('Sieci') ?></a>
+                            <a class="btn btn-xs btn-outline-primary" href="index.php?page=relay&amp;nets=<?= e(rawurlencode((string) $a['agent_id'])) ?>#relay-nets" title="<?= te('Sieci dodatkowe do przeszukania oraz strefa, firma, projekt i opis dla urządzeń z sieci tego agenta') ?>"><i class="fas fa-sitemap mr-1"></i><?= te('Sieci') ?><?php $extraCount = count(relay_extra_networks((string) $a['agent_id'])); ?><?php if ($extraCount): ?> <span class="badge badge-info" title="<?= te('Sieci dodatkowe (routowane)') ?>">+<?= $extraCount ?></span><?php endif; ?></a>
                             <?php if ($canManage): ?>
                             <form method="post" action="index.php?page=relay" class="d-inline">
                                 <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
@@ -241,12 +251,28 @@ ob_start();
     $netsCompanies = discovery_assign_options('companies');
     $netsProjects = discovery_assign_options('projects');
     $netsCidrs = relay_net_cidrs($netsId);
+    $extraDraft = $_SESSION['relay_extra_draft'] ?? null;
+    unset($_SESSION['relay_extra_draft']);
+    $extraText = $extraDraft && $extraDraft[0] === $netsId ? (string) $extraDraft[1] : implode("\n", relay_extra_networks($netsId));
 ?>
 <div class="card" id="relay-nets">
     <div class="card-header font-weight-bold"><i class="fas fa-sitemap mr-1"></i><?= te('Sieci agenta') ?> <?= e(relay_agent_label($netsId)) ?>
         <a class="float-right small font-weight-normal" href="index.php?page=relay"><?= te('Zamknij') ?></a></div>
     <div class="card-body pb-0">
         <p class="small text-muted mb-2"><?= te('Strefa jest ustawiana na sieci w ewidencji – dostaje ją wszystko z tej adresacji. Firma, projekt i opis trafiają na hosty wykryte przez tego agenta w tej sieci (i ich elementy w ewidencji) oraz na urządzenia, które agent skanuje. Nadawane raz: to, co potem zmienisz ręcznie, nie wraca. Puste pola niczego nie zmieniają.') ?></p>
+    </div>
+    <div class="card-body pt-0" id="relay-extra-nets">
+        <form method="post" action="index.php?page=relay">
+            <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
+            <input type="hidden" name="action" value="set_extra_nets">
+            <input type="hidden" name="agent_id" value="<?= e($netsId) ?>">
+            <label class="font-weight-bold mb-1" for="relay-extra-networks"><?= te('Sieci dodatkowe (routowane)') ?></label>
+            <div class="d-flex align-items-start">
+                <textarea class="form-control form-control-sm text-monospace mr-2" id="relay-extra-networks" name="extra_networks" rows="<?= max(3, min(12, substr_count($extraText, "\n") + 2)) ?>" style="max-width:320px" placeholder="10.20.0.0/16&#10;192.168.10.0/24"<?= $canManage ? '' : ' readonly' ?>><?= e($extraText) ?></textarea>
+                <?php if ($canManage): ?><button class="btn btn-sm btn-primary" type="submit"><?= te('Zapisz') ?></button><?php endif; ?>
+            </div>
+            <small class="form-text text-muted"><?= te('Sieci, w których agent nie ma adresu, ale ma do nich trasę przez router. Jedna w wierszu, tylko prywatne IPv4, od /{a} do /32, razem do {n} adresów. Agent pinguje każdy adres i sprawdza porty hostów, które odpowiedziały. Adresów MAC nie będzie – nie przechodzą przez router – a hosty, które nie odpowiadają na ping, zostaną pominięte.', ['a' => RELAY_EXTRA_MIN_PREFIX, 'n' => RELAY_EXTRA_MAX_ADDRESSES]) ?></small>
+        </form>
     </div>
     <div class="card-body p-0">
         <?php if (!$netsCidrs): ?>

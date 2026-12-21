@@ -50,6 +50,15 @@ function migrate_relay(PDO $pdo): void
         last_seen_at DATETIME NULL,
         created_at DATETIME NULL
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    // Sieci dodatkowe (routowane), które agent przeszukuje oprócz własnych - jedna w wierszu.
+    if (!$pdo->query("SHOW COLUMNS FROM relay_agents LIKE 'extra_networks'")->fetch()) {
+        $pdo->exec('ALTER TABLE relay_agents ADD COLUMN extra_networks TEXT NULL');
+    }
+    // Z sieciami dodatkowymi lista przeszukanych sieci bywa dłuższa niż 255 znaków.
+    $type = (string) $pdo->query("SELECT DATA_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'relay_agents' AND COLUMN_NAME = 'networks'")->fetchColumn();
+    if ($type === 'varchar') {
+        $pdo->exec('ALTER TABLE relay_agents MODIFY networks TEXT NULL');
+    }
     // Dane dostępowe do hostów wpisane w portalu. Hasło: scan_encrypt (klucz portalu) - agent dostaje je zaszyfrowane swoim kluczem.
     $pdo->exec("CREATE TABLE IF NOT EXISTS relay_credentials (
         id INT AUTO_INCREMENT PRIMARY KEY,
@@ -162,7 +171,8 @@ function relay_api_route(string $method, array $segments, array $query, array &$
         relay_verify($sender, api_request_token());
         $list = relay_credentials_for_agents($sender);
         $ctx['summary'] = 'dane dostępowe dla agenta „' . $sender . '”: ' . count($list);
-        return [200, ['status' => 'ok', 'credentials' => $list, 'time' => date('c')]];
+        // Sieci dodatkowe (routowane) do przeszukania - agent bierze je razem z danymi dostępowymi.
+        return [200, ['status' => 'ok', 'credentials' => $list, 'networks' => relay_extra_networks($sender), 'time' => date('c')]];
     }
     if (($segments[1] ?? '') === 'jobs' && count($segments) === 2) {
         if ($method !== 'GET') {
@@ -355,7 +365,7 @@ function relay_mirror_target(array $probe, array $target): int
 function relay_store_discovery(string $origin, array $record, array $path): void
 {
     $pdo = db();
-    $networks = mb_substr(trim((string) ($record['network'] ?? '')), 0, 255);
+    $networks = mb_substr(trim((string) ($record['network'] ?? '')), 0, 4000);
     $gateway = mb_substr(trim((string) ($record['gateway'] ?? '')), 0, 64);
     $pdo->prepare('UPDATE relay_agents SET networks = ?, gateway = ? WHERE agent_id = ?')
         ->execute([$networks, $gateway, $origin]);
@@ -421,7 +431,7 @@ function relay_store_discovery(string $origin, array $record, array $path): void
         foreach ((array) ($host['ports'] ?? []) as $port => $banner) {
             $port = (int) $port;
             if ($port > 0 && $port <= 65535) {
-                $openPorts[$port] = mb_substr(trim((string) $banner), 0, 200);
+                $openPorts[$port] = mb_substr(trim((string) $banner), 0, 250);   // certyfikat TLS / strona WWW bywa dłuższy niż baner
             }
         }
         if ($probed) {
@@ -442,6 +452,8 @@ function relay_store_discovery(string $origin, array $record, array $path): void
         }
         $hostnameNow = $hostname !== '' ? $hostname : (string) $row['hostname'];
         $hostnameSourceNow = $hostname !== '' ? $hostnameSource : (string) $row['hostname_source'];
+        // Certyfikat TLS i strona WWW, które agent przeczytał (te same reguły co na portalu).
+        discovery_apply_fingerprint($pdo, $row, $banners, $hostnameNow, $hostnameSourceNow);
         $facts = $entityType ? discovery_known_facts((string) $entityType, (int) $entityId) : null;
         if ($facts) {
             [$os, $kind, $why] = [$facts[0], $facts[1], 'pewne: ' . $facts[2]];
@@ -492,16 +504,31 @@ function relay_credentials_for_agents(string $agentId): array
     return $out;
 }
 
-/** Zlecenia narzędzi bezpieczeństwa dla hosta skanowanego przez agenta (jego lustrzany cel skanu). */
+/**
+ * Zlecenia dla hosta skanowanego przez agenta (z jego lustrzanego celu skanu): narzędzia bezpieczeństwa i sieci
+ * dodatkowe (Linux, Proxmox przez SSH) oraz plan skanu otoczenia z poprzedniego skanu (każdy typ urządzenia).
+ */
 function relay_security_fields(string $agentId, array $cred): array
 {
-    if ($cred['connection_type'] !== 'ssh' || !in_array($cred['device_type'], ['linux', 'proxmox'], true)) {
-        return [];
-    }
     $stmt = db()->prepare('SELECT t.* FROM scan_targets t JOIN scan_probes p ON p.id = t.probe_id WHERE p.relay_agent_id = ? AND t.host = ? ORDER BY t.port = ? DESC, t.id LIMIT 1');
     $stmt->execute([$agentId, $cred['ip'], (int) $cred['port']]);
     $target = $stmt->fetch();
-    return $target ? probe_security_fields($target) : [];
+    if (!$target) {
+        return [];
+    }
+    $out = [];
+    if ($cred['connection_type'] === 'ssh' && in_array($cred['device_type'], ['linux', 'proxmox'], true)) {
+        $out += probe_security_fields($target);
+        $nets = discovery_sweep_networks($target);
+        if ($nets) {
+            $out['extra_networks'] = implode("\n", $nets);
+        }
+    }
+    $plan = !empty($target['discover_enabled']) ? json_decode((string) ($target['discovery_plan'] ?? ''), true) : null;
+    if (is_array($plan) && !empty($plan['ips'])) {
+        $out['discovery_plan'] = $plan;
+    }
+    return $out;
 }
 
 /**

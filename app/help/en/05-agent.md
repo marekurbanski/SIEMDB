@@ -42,6 +42,16 @@ The system and full release number, kernel, CPU, RAM, disks, interfaces and VLAN
 
 The package list is turned into a [list of software with versions](help:wersje). On Debian and Ubuntu the agent also gives the source package of each package and the release code name, and on RHEL, CentOS, AlmaLinux and Rocky Linux – the version epoch, source package and module (AppStream). [Missing security fixes](help:podatnosci) are calculated from this. An agent downloaded before 2 December 2026 does not send this data – download it again.
 
+## Ports and processes
+
+For every listening port the agent reports the **process**: name, user, systemd unit, program path and command. An agent running as root (or an SSH scan with sudo) sees everything. Without root the system does not show other users' processes – then the agent takes the socket's systemd unit (e.g. `mongod.service`), its process and the program from the service definition, and turns the socket owner from a number (`uid:104`) into an account name. This is shown in the item's “Ports and services” tab. The Windows agent reports the process, the program path and the Windows service.
+
+## Package list and changes
+
+The agent calculates a **checksum** (SHA-256) of the package list. It sends the full list only when the checksum has changed or once a day; other reports carry only the checksum marked “unchanged”. When the portal does not know that checksum (e.g. after a database restore), it answers so that the next report sends the whole list. An SSH scan always sends the full list.
+
+The portal compares the list with the previous one. Added, removed and changed package versions are shown in the “Versions and software” tab (the “Installed packages – changes” card), and every change can raise an [incident](help:siem) – by default with the “low” level. The first list is the initial state and reports nothing.
+
 ## Windows agent
 
 You can download the PowerShell script from `Settings → Agents → Scanning agents → Windows agent` or from `…/agent.php?download=windows`. It works in Windows PowerShell 5.1 and newer.

@@ -10,6 +10,8 @@ A relay agent is a Docker container that you set up in a network the portal cann
 
 When the agent's computer has several network cards (e.g. 10.0.0.5 and 192.168.10.5), the agent sweeps **every private network it has an address in** – up to 8 networks, each up to /24. Docker and virtual interfaces are skipped. The addresses the agent sees are on the **Relay** page in the “IP addresses” column. It can also scan devices in a network where it has no address (a target with “Scanned by: Relay agent”), as long as it has a route to them.
 
+**What the agent collects.** In its own networks, the same as the portal's environment scan: ping, MAC addresses from ARP, DNS names, common TCP ports with banners, and the TLS certificate and web page on ports 443, 8443, 80 and 8080 (hence the host name from the CN, the vendor and the type, e.g. FortiGate). Devices that the agent scans over SSH or API have the same data as when scanned from the portal. If a device has “Use this device for neighborhood scanning” ticked, the agent also checks the hosts from its ARP and DHCP tables: it pings them from the device and checks their ports itself. The portal prepares that list of hosts at one scan of the device and the agent checks them at the next one, so they appear in “Discovered hosts” one cycle later.
+
 Agents do not talk to each other - each one is connected only to the portal.
 
 ## Two modes
@@ -58,6 +60,8 @@ directory), download a package for the same name and start it in a new directory
 **Custom name.** The agent ID (e.g. `relay-9a1c`) is set by the portal and cannot be changed. To know which agent is which, give it a custom name – when downloading (the “Custom name (optional)” field) or later on the **Relay** page in the “Agent” column. The name appears wherever you choose or see the agent: “Scanned by”, “Discovered by”, the console route, the agent's network.
 
 **Agent networks.** The “Networks” button next to an agent opens the list of its address ranges. For each you can set the **network zone** (stored on the network in the inventory – everything in that range gets it), **company**, **project** and **description**. Company, project and description go to hosts the agent discovers in that network (and their inventory items) and to devices the agent scans – right after saving and with every later result from the agent. They are assigned once: what you change by hand later does not come back. Empty fields change nothing.
+
+**Additional networks (routed).** On its own, the agent sweeps only the networks where it has an address. Enter a network reachable through a router (the agent has no address in it but has a route to it) in the agent's “Networks” view, in the **Additional networks (routed)** field – one per line, e.g. `10.20.0.0/16` and `192.168.10.0/24`. Only private IPv4 is allowed, from /16 to /32, up to 262,144 addresses in total (four /16 networks); an address without a mask is a single host. The agent gets the list at its next discovery, pings every address (about 1000 requests per second, so a /16 network takes about a minute) and then checks the ports of the hosts that replied. The hosts land in “Discovered hosts” just like those from its own network, but **without MAC addresses** (they do not pass through a router). The agent will not find hosts that do not answer ping. Additional networks also appear in the table below, so you can set their zone, company and project right away. The traffic comes from the agent's computer – any firewall on the way must let ping and the checked ports through.
 
 ## Updates
 

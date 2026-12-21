@@ -16,6 +16,29 @@ A device with “Use this device for neighborhood scanning” ticked (on by defa
 
 An open port **902 (vmware-auth)** means a VMware ESXi hypervisor, even when the other evidence (SSH, TTL 64) points to Linux. The exception: a host with Windows ports – there 902 is VMware Workstation.
 
+## Recognition by certificate and MAC address
+
+When a host has an open web port, the portal – or the probe or relay agent that checked the ports – reads what the device itself reports:
+
+- **443 and 8443** – the TLS certificate (CN name, organization O, unit OU, issuer); when the certificate says nothing, also the `Server` header and the page title over HTTPS,
+- **80 and 8080** – the `Server` header, the name from the login prompt and the page title.
+
+The result appears in the port banner column. Organization “Fortinet” means a Fortinet device, and a CN starting with `FGT` means a FortiGate (`FAZ` – FortiAnalyzer, `FMG` – FortiManager, `FAP` – FortiAP). Recognized vendors include Fortinet, MikroTik, Cisco, Aruba, Huawei, Digi, Palo Alto, TP-Link, VMware, Proxmox, Juniper, Ubiquiti, Sophos, SonicWall, Synology, QNAP, Dell iDRAC and HPE iLO. The certificate is the device's own answer, so it sets the **vendor, system and kind** more strongly than TTL, ports or the card vendor.
+
+A host without a name gets the name from the certificate CN (e.g. the FortiGate serial number), unless it is an IP address, a wildcard name or a default name (`localhost`, a Cisco self-signed certificate, login domains of home routers).
+
+When there is no web port or it says nothing, the **MAC address** remains: the portal knows card prefixes from the public IEEE registry for several dozen vendors of network equipment, servers, virtualization, printers, cameras and IoT. The card vendor suggests the kind (e.g. Fortinet and Palo Alto – firewall, MikroTik, Juniper and Digi – router), but it is the weakest evidence.
+
+## Networks behind a router (additional networks)
+
+A device scanned over SSH (Linux, Proxmox) can itself sweep networks it has a route to, even when the portal and the relay agent do not. Example: portal → relay agent → computer `10.0.0.4` → NAT router → network `192.168.10.0/24`. Only the computer `10.0.0.4` reaches that network.
+
+1. **Scanning agents** → edit the device (here `10.0.0.4`).
+2. In the **Additional networks to sweep from this device** field, enter the networks, one per line, e.g. `192.168.10.0/24`.
+3. Save. At every scan of this device (from the portal, a probe or through a relay agent) the device itself pings every address and then checks common TCP ports on the hosts that replied.
+
+The hosts land in **Discovered hosts**, and their ports have the source “device NAME”. Only private IPv4 is allowed, from /16 to /32, up to 65,536 addresses per device. With `fping` on the device a /16 network takes about a minute, without it a few minutes. Ping has a 7-minute limit; whatever it does not finish is reported in the scan notes. Ports are checked with `bash` (`/dev/tcp`) or `nc`, at most 128 hosts per scan. There will be no MAC addresses (they do not pass through a router), and the device will not find hosts that do not answer ping. You add SSH and SNMP to the hosts found as new devices to scan, as usual.
+
 ## Deep scan
 
 The deep scan examines one host thoroughly from the network. Every host has a **Deep scan** setting – “No” by default.

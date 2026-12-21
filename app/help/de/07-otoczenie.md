@@ -16,6 +16,29 @@ Ein Gerät mit aktivierter Option „Dieses Gerät für den Umgebungsscan verwen
 
 Ein offener Port **902 (vmware-auth)** bedeutet einen VMware-ESXi-Hypervisor, auch wenn die übrigen Anzeichen (SSH, TTL 64) auf Linux hindeuten. Ausnahme: ein Host mit Windows-Ports – dort ist 902 VMware Workstation.
 
+## Erkennung über Zertifikat und MAC-Adresse
+
+Hat ein Host einen offenen Webport, liest das Portal – oder die Sonde bzw. der Relay-Agent, der die Ports geprüft hat – das, was das Gerät selbst angibt:
+
+- **443 und 8443** – das TLS-Zertifikat (Name CN, Organisation O, Einheit OU, Aussteller); sagt das Zertifikat nichts, auch den Header `Server` und den Seitentitel über HTTPS,
+- **80 und 8080** – den Header `Server`, den Namen aus dem Anmeldefenster und den Seitentitel.
+
+Das Ergebnis steht in der Spalte mit dem Port-Banner. Die Organisation „Fortinet“ bedeutet ein Fortinet-Gerät, ein CN mit `FGT` am Anfang ein FortiGate (`FAZ` – FortiAnalyzer, `FMG` – FortiManager, `FAP` – FortiAP). Erkannt werden u. a. Fortinet, MikroTik, Cisco, Aruba, Huawei, Digi, Palo Alto, TP-Link, VMware, Proxmox, Juniper, Ubiquiti, Sophos, SonicWall, Synology, QNAP, Dell iDRAC und HPE iLO. Das Zertifikat ist die Antwort des Geräts selbst und bestimmt **Hersteller, System und Art** stärker als TTL, Ports oder der Kartenhersteller.
+
+Ein Host ohne Namen erhält den Namen aus dem CN des Zertifikats (z. B. die Seriennummer des FortiGate), außer es ist eine IP-Adresse, ein Name mit Stern oder ein Standardname (`localhost`, selbstsigniertes Cisco-Zertifikat, Anmeldedomains von Heimroutern).
+
+Gibt es keinen Webport oder sagt er nichts, bleibt die **MAC-Adresse**: Das Portal kennt Kartenpräfixe aus dem öffentlichen IEEE-Register für einige Dutzend Hersteller von Netzwerktechnik, Servern, Virtualisierung, Druckern, Kameras und IoT. Der Kartenhersteller deutet die Art an (z. B. Fortinet und Palo Alto – Firewall, MikroTik, Juniper und Digi – Router), ist aber das schwächste Indiz.
+
+## Netzwerke hinter einem Router (zusätzliche Netzwerke)
+
+Ein per SSH gescanntes Gerät (Linux, Proxmox) kann selbst Netzwerke durchsuchen, zu denen es eine Route hat, auch wenn Portal und Relay-Agent keine haben. Beispiel: Portal → Relay-Agent → Rechner `10.0.0.4` → NAT-Router → Netzwerk `192.168.10.0/24`. Nur der Rechner `10.0.0.4` erreicht dieses Netzwerk.
+
+1. **Scan-Agenten** → Gerät bearbeiten (hier `10.0.0.4`).
+2. Im Feld **Zusätzliche Netzwerke, die von diesem Gerät aus durchsucht werden** die Netzwerke eintragen, eines pro Zeile, z. B. `192.168.10.0/24`.
+3. Speichern. Bei jedem Scan dieses Geräts (vom Portal, von einer Sonde oder über einen Relay-Agenten) pingt das Gerät selbst jede Adresse an und prüft dann gängige TCP-Ports der Hosts, die geantwortet haben.
+
+Die Hosts landen unter **Entdeckte Hosts**, ihre Ports haben die Quelle „Gerät NAME“. Erlaubt sind nur private IPv4-Netze von /16 bis /32, insgesamt bis zu 65.536 Adressen pro Gerät. Mit `fping` auf dem Gerät dauert ein /16-Netz etwa eine Minute, ohne einige Minuten. Der Ping hat ein Limit von 7 Minuten; was nicht fertig wird, steht in den Hinweisen des Scans. Ports prüft `bash` (`/dev/tcp`) oder `nc`, höchstens 128 Hosts pro Scan. MAC-Adressen gibt es nicht (sie gelangen nicht durch einen Router), und Hosts, die nicht auf Ping antworten, findet das Gerät nicht. SSH und SNMP zu den gefundenen Hosts fügst du wie gewohnt als neue zu scannende Geräte hinzu.
+
 ## Tiefenscan
 
 Der Tiefenscan untersucht einen einzelnen Host gründlich über das Netzwerk. Jeder Host hat die Einstellung **Tiefenscan** – standardmäßig „Nein“.

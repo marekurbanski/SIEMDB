@@ -41,3 +41,7 @@ La evaluación necesita la configuración completa: MikroTik y FortiGate por SSH
 La misma detección en el mismo host aumenta el contador del incidente abierto. Una vez cerrado, la siguiente crea uno nuevo. La tarea tiene asignado el dispositivo, pero ninguna persona.
 
 Ve un incidente quien puede ver el dispositivo y tiene activado **Incidentes** en su perfil (por defecto, solo el administrador). Las contraseñas de las órdenes se ocultan, pero los registros pueden contener otros datos sensibles.
+
+### Cambio de paquetes instalados
+
+El portal también genera un incidente cuando el agente envía una lista de paquetes distinta de la anterior (añadidos, eliminados, versiones cambiadas). El nivel – o «no notificar» – se elige en la sección **Reacción a los incidentes**; por defecto «bajo». Un incidente abierto por host recoge los cambios posteriores, y el historial completo está en la pestaña «Versiones y software» del host. Este incidente no necesita OpenSearch.

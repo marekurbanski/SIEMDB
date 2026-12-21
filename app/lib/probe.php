@@ -223,6 +223,7 @@ function probe_store_result(array $probe, array $body): array
             throw new RuntimeException('Sonda nie przysłała danych skanu.');
         }
         $messages = [];
+        $neighbors = null;
         foreach ($collected as $item) {
             $kind = is_array($item) ? (string) ($item['kind'] ?? '') : '';
             if ($kind === 'host' && is_array($item['payload'] ?? null)) {
@@ -231,6 +232,26 @@ function probe_store_result(array $probe, array $body): array
                 $out = scan_import_host_payload($ctx, $payload);
             } elseif ($kind === 'network_device' && is_array($item['dev'] ?? null)) {
                 $out = import_network_device_scan($ctx, $item['dev']);
+            } elseif ($kind === 'neighbors') {
+                // Agent relay wykonał plan skanu otoczenia z poprzedniego skanu - zapis po danych urządzenia (niżej).
+                $neighbors = $item;
+                continue;
+            } elseif ($kind === 'netsweep') {
+                // Sieci dodatkowe przeszukane z urządzenia (po danych urządzenia, więc portal zna już jego element).
+                try {
+                    $sweepCtx = $ctx;
+                    $sweepCtx['target']['linked_type'] = $result['linked_type'] ?? ($target['linked_type'] ?? null);
+                    $sweepCtx['target']['linked_id'] = $result['linked_id'] ?? ($target['linked_id'] ?? null);
+                    $sweep = discovery_sweep_store($sweepCtx, $item);
+                    $ctx['log'] = $sweepCtx['log'];
+                    if ($sweep) {
+                        $messages[] = (string) $sweep['message'];
+                        $result['summary']['extra_networks'] = $sweep['summary'];
+                    }
+                } catch (Throwable $e) {
+                    $ctx['warnings'][] = 'Sieci dodatkowe: ' . mb_substr($e->getMessage(), 0, 200);
+                }
+                continue;
             } elseif ($kind === 'security' && is_string($item['body'] ?? null)) {
                 // Raport narzędzi bezpieczeństwa z hosta (po danych hosta, więc portal zna już jego agenta).
                 try {
@@ -252,18 +273,41 @@ function probe_store_result(array $probe, array $body): array
             $result['linked_type'] ??= $out['linked_type'] ?? null;
             $result['linked_id'] ??= $out['linked_id'] ?? null;
         }
-        $result['message'] = implode(' ', $messages);
         scan_log($ctx, 'Portal: zapisano dane zebrane przez sondę „' . $probe['name'] . '”.');
+        $byRelay = !empty($probe['relay_agent_id']);
 
         if (!empty($target['discover_enabled'])) {
+            $withLink = ['linked_type' => $result['linked_type'] ?? ($target['linked_type'] ?? null), 'linked_id' => $result['linked_id'] ?? ($target['linked_id'] ?? null)] + $target;
+            // Agent relay: pingi z urządzenia i porty sprawdzone przez agenta według planu z poprzedniego skanu.
+            if ($neighbors !== null) {
+                try {
+                    [$pings, $ports] = probe_clean_discovery($neighbors);
+                    $neighborCtx = ['target' => $withLink] + $ctx;
+                    $done = discovery_run_for_target($neighborCtx, ['pings' => $pings, 'ports' => $ports, 'label' => (string) $probe['name']]);
+                    $ctx['log'] = $neighborCtx['log'];
+                    if ($done) {
+                        $messages[] = (string) $done['message'];
+                        $result['summary']['discovery'] = $done['summary'];
+                    }
+                } catch (Throwable $e) {
+                    scan_log($ctx, 'Skan otoczenia przerwany: ' . mb_substr($e->getMessage(), 0, 200));
+                }
+            }
             try {
-                $withLink = ['linked_type' => $result['linked_type'] ?? ($target['linked_type'] ?? null), 'linked_id' => $result['linked_id'] ?? ($target['linked_id'] ?? null)] + $target;
                 $plan = discovery_plan($withLink);
-                scan_log($ctx, $plan ? 'Skan otoczenia: sonda dostała ' . count($plan['ips']) . ' hostów do sprawdzenia.' : 'Skan otoczenia: urządzenie nie zgłasza żadnych sąsiadów do sprawdzenia.');
+                scan_log($ctx, !$plan ? 'Skan otoczenia: urządzenie nie zgłasza żadnych sąsiadów do sprawdzenia.'
+                    : ($byRelay ? 'Skan otoczenia: agent relay sprawdzi ' . count($plan['ips']) . ' hostów przy kolejnym skanie.'
+                    : 'Skan otoczenia: sonda dostała ' . count($plan['ips']) . ' hostów do sprawdzenia.'));
             } catch (Throwable $e) {
                 scan_log($ctx, 'Skan otoczenia pominięty: ' . mb_substr($e->getMessage(), 0, 200));
             }
         }
+        // Agent relay nie odbiera odpowiedzi na wynik (wysyła z kolejki) - plan dostanie z listą urządzeń.
+        if ($byRelay) {
+            $pdo->prepare('UPDATE scan_targets SET discovery_plan = ? WHERE id = ?')
+                ->execute([$plan ? json_encode($plan, JSON_UNESCAPED_UNICODE) : null, $id]);
+        }
+        $result['message'] = implode(' ', $messages);
         scan_apply_assign($pdo, $ctx, $target, $result);
         $result['status'] = $ctx['warnings'] ? 'warning' : 'ok';
         if ($ctx['warnings']) {
@@ -282,14 +326,9 @@ function probe_store_result(array $probe, array $body): array
     return ['status' => $result['status'], 'message' => $result['message'], 'run_id' => $runId, 'discovery' => $plan];
 }
 
-/** Drugi krok skanu otoczenia: sonda odsyła wyniki pingów i portów, portal zapisuje je jak własne. */
-function probe_store_discovery(array $probe, array $body): array
+/** Wyniki drugiego kroku skanu otoczenia od sondy albo agenta relay: [pingi (null = ping nieobsługiwany), porty]. */
+function probe_clean_discovery(array $body): array
 {
-    $pdo = db();
-    $target = probe_target($probe, $body['target_id'] ?? 0);
-    $id = (int) $target['id'];
-    $ctx = ['target' => $target, 'secret' => '', 'log' => probe_log_lines($body['log'] ?? []), 'warnings' => []];
-
     $pings = null;
     if (is_array($body['pings'] ?? null)) {
         $pings = [];
@@ -305,6 +344,17 @@ function probe_store_discovery(array $probe, array $body): array
             $ports[(string) $ip] = $open;
         }
     }
+    return [$pings, $ports];
+}
+
+/** Drugi krok skanu otoczenia: sonda odsyła wyniki pingów i portów, portal zapisuje je jak własne. */
+function probe_store_discovery(array $probe, array $body): array
+{
+    $pdo = db();
+    $target = probe_target($probe, $body['target_id'] ?? 0);
+    $id = (int) $target['id'];
+    $ctx = ['target' => $target, 'secret' => '', 'log' => probe_log_lines($body['log'] ?? []), 'warnings' => []];
+    [$pings, $ports] = probe_clean_discovery($body);
     $message = '';
     $summary = null;
     try {

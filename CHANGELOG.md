@@ -1,5 +1,17 @@
 # Zmiany
 
+## 2.3.0
+
+- **Rozpoznanie po certyfikacie TLS i stronie WWW**: skan otoczenia (portal, sonda i agent relay) czyta certyfikat z portów 443 / 8443 i nagłówki z 80 / 8080. Organizacja i nazwa CN wskazują producenta, system i rodzaj (np. CN „FGT…” = FortiGate), a host bez nazwy dostaje nazwę z CN. Rozpoznawani m.in. Fortinet, MikroTik, Cisco, Aruba, Huawei, Digi, Palo Alto, TP-Link, VMware, Proxmox i Juniper.
+- **Producent z adresu MAC**: prefiksy z publicznego rejestru IEEE dla kilkudziesięciu producentów sprzętu sieciowego, serwerów, wirtualizacji, drukarek, kamer i IoT.
+- **Proces przy porcie**: agent podaje proces, użytkownika, jednostkę systemd, ścieżkę programu i polecenie – także bez roota (przez systemd); stare „uid:104” zamieniane na nazwę konta. Agent Windows podaje ścieżkę programu i usługę.
+- **Zmiany pakietów**: suma kontrolna listy pakietów; agent wysyła pełną listę tylko po zmianie albo raz na dobę. Historia dodanych, usuniętych i zmienionych pakietów w zakładce „Wersje i oprogramowanie”, a zmiana zgłasza incydent (poziom do wyboru w SIEM, domyślnie niski).
+- **Sieci za routerem przeszukiwane z urządzenia**: w edycji urządzenia w „Agentach skanujących” pole „Sieci dodatkowe do przeszukania z tego urządzenia” (jedna w wierszu, do /16). Przy każdym skanie Linux albo Proxmox (SSH) sam pinguje te sieci i sprawdza porty hostów, które odpowiedziały – także gdy skanuje go sonda albo agent relay, który do tej sieci trasy nie ma. Hosty trafiają do „Wykrytych hostów”.
+- **Sieci dodatkowe (routowane) agenta relay**: w widoku „Sieci” agenta lista sieci, w których agent nie ma adresu, ale ma do nich trasę – jedna w wierszu, do /16 (razem do 262 144 adresów). Agent pinguje je szybkim pingiem ICMP (sieć /16 w około minutę) i sprawdza porty hostów, które odpowiedziały; adresów MAC przez router nie widać.
+- **Agent relay jak portal**: przy wykrywaniu swoich sieci czyta też certyfikat TLS i stronę WWW (nazwa z CN, producent, rodzaj), a urządzenia, które skanuje, z opcją „Użyj tego urządzenia do skanowania otoczenia” dostają skan otoczenia: hosty z ich tablicy ARP / DHCP są pingowane z urządzenia, a porty sprawdza agent. Plan liczy portal przy jednym skanie, agent wykonuje go przy następnym.
+- Poprawka: w edycji urządzenia w „Agentach skanujących” niestandardowy port (np. SSH 2222) był po otwarciu formularza zamieniany na domyślny.
+- Agent relay: skrypty 2.1.4.
+
 ## 2.2.9
 
 - **Karta wykrytego hosta**: kliknięcie hosta otwiera jego kartę zamiast listy. Pierwsza zakładka „Host” to dane z wykrywania; host powiązany z elementem ewidencji ma obok wszystkie zakładki tego elementu (dane i edycja, projekty, zadania, dokumentacja, dostępność, bezpieczeństwo, konsola, RCE, położenie, osoby i licencje, zdjęcia, monitorowanie). Host bez elementu ma zakładkę „Ewidencja” z utworzeniem albo powiązaniem elementu – po utworzeniu wraca do karty hosta.

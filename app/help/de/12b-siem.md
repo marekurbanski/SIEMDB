@@ -41,3 +41,7 @@ Die Bewertung braucht die vollständige Konfiguration: MikroTik und FortiGate ü
 Derselbe Fund auf demselben Host erhöht den Zähler des offenen Vorfalls. Nach dem Schließen erzeugt der nächste Fund einen neuen. Der Aufgabe ist das Gerät zugewiesen, aber keine Person.
 
 Einen Vorfall sieht, wer das Gerät sehen darf und im Profil **Vorfälle** aktiviert hat (standardmäßig nur der Administrator). Passwörter in Befehlen werden verdeckt, Logs können aber andere sensible Daten enthalten.
+
+### Änderung installierter Pakete
+
+Das Portal meldet auch einen Vorfall, wenn der Agent eine andere Paketliste als zuvor sendet (hinzugefügt, entfernt, geänderte Versionen). Die Stufe – oder „nicht melden“ – wird im Abschnitt **Reaktion auf Vorfälle** gewählt; Standard ist „niedrig“. Ein offener Vorfall pro Host sammelt weitere Änderungen, die vollständige Historie steht im Tab „Versionen und Software“ des Hosts. Dieser Vorfall braucht kein OpenSearch.

@@ -79,6 +79,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             setting_set('siem_task_project', $project > 0 ? (string) $project : null);
             setting_set('siem_notification', $notification > 0 ? (string) $notification : null);
             setting_set('siem_notify_level', isset(SIEM_LEVELS[$notifyLevel]) ? $notifyLevel : 'high');
+            $packagesLevel = (string) ($_POST['packages_level'] ?? 'low');
+            setting_set('packages_incident_level', isset(SIEM_LEVELS[$packagesLevel]) ? $packagesLevel : 'none');
             // Starsze incydenty nie mają nagle wyjść hurtem po wybraniu powiadomienia.
             db()->exec('UPDATE siem_incidents SET notified_at = NOW() WHERE notified_at IS NULL');
             return [t('Zapisano.')];
@@ -215,6 +217,10 @@ ob_start();
                     <div class="form-row">
                         <div class="form-group col-md-6"><label for="r-notify"><?= te('Wyślij powiadomienie') ?></label><select class="form-control" id="r-notify" name="notification"><option value=""><?= te('nie wysyłaj') ?></option><?php foreach (notifications_all() as $n): ?><option value="<?= (int) $n['id'] ?>"<?= (int) $n['id'] === setting_int('siem_notification', 0) ? ' selected' : '' ?>><?= e($n['name']) ?></option><?php endforeach; ?></select></div>
                         <div class="form-group col-md-6"><label for="r-nlevel"><?= te('Od poziomu') ?></label><select class="form-control" id="r-nlevel" name="notify_level"><?= $levels((string) setting_get('siem_notify_level', 'high')) ?></select></div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group col-md-6 mb-0"><label for="r-packages"><?= te('Zmiana zainstalowanych pakietów na hoście') ?></label><select class="form-control" id="r-packages" name="packages_level"><?= str_replace('value=""', 'value="none"', $levels(packages_incident_level() !== '' ? packages_incident_level() : 'none', t('nie zgłaszaj'))) ?></select>
+                            <small class="form-text text-muted"><?= te('Agent porównuje listę pakietów z poprzednią (suma kontrolna). Zmiana – dodane, usunięte albo nowe wersje – zgłasza incydent z tym poziomem; jeden otwarty incydent na host zbiera kolejne zmiany.') ?></small></div>
                     </div>
                 </div>
                 <div class="card-footer"><button class="btn btn-primary"><i class="fas fa-save mr-1"></i><?= te('Zapisz') ?></button></div>

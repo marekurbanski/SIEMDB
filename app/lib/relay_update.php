@@ -45,6 +45,7 @@ function relay_package_files(): array
         'app/probe_bootstrap.php' => $bootstrap,
         'app/cli/relay_scan.php' => $root . '/app/cli/relay_scan.php',
         'app/cli/relay_rce.php' => $root . '/app/cli/relay_rce.php',
+        'app/cli/relay_fingerprint.php' => $root . '/app/cli/relay_fingerprint.php',
         'app/lib/relay_crypto.php' => $root . '/app/lib/relay_crypto.php',
     ];
     preg_match_all("~'((?:config|lib)/[a-z0-9_]+\\.php)'~", (string) @file_get_contents($bootstrap), $m);

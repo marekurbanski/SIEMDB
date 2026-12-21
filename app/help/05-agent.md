@@ -42,6 +42,16 @@ System i pełny numer wydania, jądro, CPU, RAM, dyski, interfejsy i VLAN-y, są
 
 Z listy pakietów powstaje [lista oprogramowania z wersjami](help:wersje). Na Debianie i Ubuntu agent podaje przy każdym pakiecie także pakiet źródłowy oraz nazwę kodową wydania, a na RHEL, CentOS, AlmaLinux i Rocky Linux – epokę wersji, pakiet źródłowy i moduł (AppStream). Z tego liczone są [zaległe poprawki bezpieczeństwa](help:podatnosci). Agent pobrany przed 2 grudnia 2026 tych danych nie wysyła – pobierz go ponownie.
 
+## Porty i procesy
+
+Przy każdym nasłuchującym porcie agent podaje **proces**: nazwę, użytkownika, jednostkę systemd, ścieżkę programu i polecenie. Agent uruchomiony jako root (albo skan SSH z sudo) widzi wszystko. Bez roota system nie pokazuje procesów innych użytkowników – wtedy agent bierze jednostkę systemd gniazda (np. `mongod.service`), jej proces i program z definicji usługi, a właściciela gniazda zamienia z numeru (`uid:104`) na nazwę konta. Widać to w zakładce „Porty i usługi” elementu. Agent Windows podaje proces, ścieżkę programu i usługę Windows.
+
+## Lista pakietów i zmiany
+
+Agent liczy **sumę kontrolną** (SHA-256) listy pakietów. Pełną listę wysyła tylko wtedy, gdy suma się zmieniła albo raz na dobę; w pozostałych raportach – samą sumę z informacją „bez zmian”. Gdy portal nie zna tej sumy (np. po odtworzeniu bazy), odpowiada tak, że następny raport wyśle całą listę. Skan przez SSH zawsze przesyła pełną listę.
+
+Portal porównuje listę z poprzednią. Dodane, usunięte i zmienione wersje pakietów są w zakładce „Wersje i oprogramowanie” (karta „Zainstalowane pakiety – zmiany”), a każda zmiana może zgłosić [incydent](help:siem) – domyślnie z poziomem „niski”. Pierwsza lista to stan zastany i niczego nie zgłasza.
+
 ## Agent Windows
 
 Skrypt PowerShell pobierzesz z `Ustawienia → Agenty → Agenty skanujące → Agent Windows` albo z adresu `…/agent.php?download=windows`. Działa w Windows PowerShell 5.1 i nowszych.

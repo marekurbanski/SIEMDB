@@ -590,6 +590,22 @@ function scan_run_target(int $id): array
             }
         }
 
+        // Sieci dodatkowe: urządzenie samo przeszukuje sieci, do których ma trasę (np. za routerem z NAT).
+        if (function_exists('discovery_sweep_collect') && discovery_sweep_networks($target)) {
+            try {
+                $ctx['target']['linked_type'] = $result['linked_type'] ?? ($target['linked_type'] ?? null);
+                $ctx['target']['linked_id'] = $result['linked_id'] ?? ($target['linked_id'] ?? null);
+                $sweep = discovery_sweep_store($ctx, discovery_sweep_collect($ctx) ?? []);
+                if ($sweep) {
+                    $result['message'] .= ' ' . $sweep['message'];
+                    $result['summary']['extra_networks'] = $sweep['summary'];
+                }
+            } catch (Throwable $e) {
+                scan_log($ctx, 'Sieci dodatkowe przerwane: ' . $e->getMessage());
+                $ctx['warnings'][] = 'Sieci dodatkowe nie powiodły się: ' . mb_substr($e->getMessage(), 0, 200);
+            }
+        }
+
         scan_apply_assign($pdo, $ctx, $target, $result);
 
         $result['status'] = $ctx['warnings'] ? 'warning' : 'ok';
@@ -732,7 +748,7 @@ function migrate_scan_connections(PDO $pdo): void
     if (!str_contains($columns['device_type'] ?? '', "'snmp'")) {
         $changes[] = "MODIFY device_type ENUM('esxi', 'proxmox', 'linux', 'windows', 'cisco', 'mikrotik', 'fortigate', 'snmp') NOT NULL";
     }
-    foreach (['snmp_version' => 'VARCHAR(4) NULL', 'snmp_auth_proto' => 'VARCHAR(12) NULL', 'snmp_priv_proto' => 'VARCHAR(12) NULL', 'snmp_priv_enc' => 'TEXT NULL'] as $column => $definition) {
+    foreach (['snmp_version' => 'VARCHAR(4) NULL', 'snmp_auth_proto' => 'VARCHAR(12) NULL', 'snmp_priv_proto' => 'VARCHAR(12) NULL', 'snmp_priv_enc' => 'TEXT NULL', 'extra_networks' => 'TEXT NULL', 'discovery_plan' => 'MEDIUMTEXT NULL'] as $column => $definition) {
         if (!isset($columns[$column])) {
             $changes[] = "ADD COLUMN {$column} {$definition}";
         }
@@ -919,6 +935,7 @@ function agents_save_target(array $post, array $types): int
         'username' => mb_substr($username, 0, 190),
         'verify_tls' => !empty($post['verify_tls']) ? 1 : 0,
         'discover_enabled' => !empty($post['discover_enabled']) ? 1 : 0,
+        'extra_networks' => scan_target_extra_networks($post, $deviceType, $connection),
         'notes' => trim((string) ($post['notes'] ?? '')) ?: null,
         'probe_id' => $probeId > 0 ? $probeId : null,
         'secret_on_probe' => $secretOnProbe ? 1 : 0,
@@ -973,6 +990,16 @@ function agents_save_target(array $post, array $types): int
     $cols = array_keys($fields);
     $pdo->prepare('INSERT INTO scan_targets (' . implode(', ', $cols) . ') VALUES (:' . implode(', :', $cols) . ')')->execute($fields);
     return (int) $pdo->lastInsertId();
+}
+
+/** Sieci dodatkowe z formularza celu skanu: sprawdzone i znormalizowane, jedna w wierszu (null = brak). */
+function scan_target_extra_networks(array $post, string $deviceType, string $connection): ?string
+{
+    $list = discovery_sweep_parse((string) ($post['extra_networks'] ?? ''));
+    if ($list && (!in_array($deviceType, DISCOVERY_SWEEP_TYPES, true) || $connection !== 'ssh')) {
+        throw new RuntimeException(t('Sieci dodatkowe przeszukuje tylko Linux i Proxmox skanowany przez SSH.'));
+    }
+    return $list ? implode("\n", $list) : null;
 }
 
 /** Typy urządzeń dla skryptu formularza (połączenia z domyślnymi portami i podpowiedzi) - window.SYSMON_SCAN_TYPES. */

@@ -41,3 +41,7 @@ Ocena wymaga pełnej konfiguracji: MikroTik i FortiGate przez SSH, Cisco z konte
 To samo wykrycie na tym samym hoście zwiększa licznik otwartego incydentu. Po zamknięciu kolejne wykrycie tworzy nowy. Zadanie ma przypisane urządzenie, ale nie ma osoby.
 
 Incydent widzi ten, kto widzi urządzenie i ma w profilu włączoną pozycję **Incydenty** (domyślnie tylko administrator). Hasła w poleceniach są zasłaniane, ale logi mogą zawierać inne wrażliwe dane.
+
+### Zmiana zainstalowanych pakietów
+
+Portal zgłasza też incydent, gdy agent przyśle listę pakietów inną niż poprzednia (dodane, usunięte, zmienione wersje). Poziom – albo „nie zgłaszaj” – wybiera się w części **Reakcja na incydent**; domyślnie „niski”. Jeden otwarty incydent na host zbiera kolejne zmiany, a pełna historia jest w zakładce „Wersje i oprogramowanie” hosta. Ten incydent nie wymaga OpenSearch.

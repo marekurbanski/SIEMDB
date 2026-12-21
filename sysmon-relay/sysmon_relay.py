@@ -21,10 +21,12 @@ import http.client
 import ipaddress
 import json
 import os
+import random
 import re
 import shutil
 import socket
 import socketserver
+import struct
 import sqlite3
 import subprocess
 import sys
@@ -126,7 +128,8 @@ PING_FROM_RE = re.compile(r"from (\d+\.\d+\.\d+\.\d+)")
 # Te same porty co na portalu (discovery_tcp_ports w app/lib/discovery.php) - wynik ma wyglądać tak samo.
 DISCOVERY_PORTS = [21, 22, 23, 25, 53, 80, 110, 135, 139, 143, 443, 445, 465, 515, 554, 587, 631, 902, 993, 995,
                    1433, 1521, 1883, 3306, 3389, 5000, 5432, 5900, 5985, 8006, 8080, 8291, 8443, 8728, 9100, 10000]
-BANNER_PORTS = {21, 22, 25, 110, 143, 587, 902}   # usługi, które same wysyłają baner powitalny
+BANNER_PORTS = {21, 22, 25, 110, 143, 587, 902}
+WEB_PORTS = {80, 443, 8080, 8443}                   # tu agent czyta certyfikat TLS albo stronę (relay_fingerprint.php)   # usługi, które same wysyłają baner powitalny
 PORT_TIMEOUT = 0.8
 PORT_WORKERS = 64
 
@@ -173,6 +176,111 @@ def ping_broadcast(net):
         if m:
             found.setdefault(m.group(1), _ping_info(line))
     return found
+
+
+# Sieci dodatkowe (routowane): ustawiane w portalu, przychodzą razem z danymi dostępowymi.
+EXTRA_MIN_PREFIX = 16
+EXTRA_MAX_ADDRESSES = 262144
+ICMP_RATE = max(50, int(os.environ.get("SYSMON_ICMP_RATE") or 1000))   # zapytań ping na sekundę
+
+
+def extra_networks_from(value):
+    """Lista sieci od portalu -> [IPv4Network], tylko prywatne, najwyżej /16, razem do EXTRA_MAX_ADDRESSES adresów."""
+    nets, total = [], 0
+    for item in value if isinstance(value, list) else []:
+        try:
+            net = ipaddress.ip_network(str(item), strict=False)
+        except ValueError:
+            continue
+        if net.version != 4 or not net.is_private or net.prefixlen < EXTRA_MIN_PREFIX or net in nets:
+            continue
+        if total + net.num_addresses > EXTRA_MAX_ADDRESSES:
+            break
+        total += net.num_addresses
+        nets.append(net)
+    return nets
+
+
+def _icmp_checksum(data):
+    if len(data) % 2:
+        data += b"\0"
+    total = sum(struct.unpack(f"!{len(data) // 2}H", data))
+    total = (total >> 16) + (total & 0xFFFF)
+    total += total >> 16
+    return ~total & 0xFFFF
+
+
+def _icmp_packet(ident, seq):
+    payload = b"sysmon-relay" + struct.pack("!d", time.time())
+    header = struct.pack("!BBHHH", 8, 0, 0, ident, seq)
+    return struct.pack("!BBHHH", 8, 0, _icmp_checksum(header + payload), ident, seq) + payload
+
+
+def icmp_sweep(net, rate=ICMP_RATE, wait=2.0):
+    """Szybki ping całej sieci jednym gniazdem ICMP (bez procesu ping na adres) - na duże sieci, np. /16.
+    Zwraca {ip: {ttl, rtt}} albo None, gdy system nie pozwala na surowe gniazdo (brak roota / CAP_NET_RAW)."""
+    try:
+        sock = socket.socket(socket.AF_INET, socket.SOCK_RAW, socket.IPPROTO_ICMP)
+    except OSError:
+        return None
+    ident = random.randint(1, 0xFFFF)
+    sent, alive = {}, {}
+
+    def drain(timeout):
+        end = time.monotonic() + timeout
+        while True:
+            left = end - time.monotonic()
+            if left <= 0:
+                return
+            sock.settimeout(left)
+            try:
+                data, addr = sock.recvfrom(2048)
+            except socket.timeout:
+                return
+            except OSError:
+                return
+            ihl = (data[0] & 0x0F) * 4
+            if len(data) < ihl + 8 or data[ihl] != 0:
+                continue
+            if struct.unpack("!H", data[ihl + 4:ihl + 6])[0] != ident:
+                continue
+            ip = addr[0]
+            if ip in sent and ip not in alive:
+                alive[ip] = {"ttl": data[8], "rtt": round((time.monotonic() - sent[ip]) * 1000, 2)}
+
+    try:
+        started = time.monotonic()
+        hosts = net.hosts() if net.prefixlen < 31 else iter(net)
+        for count, host in enumerate(hosts):
+            ip = str(host)
+            try:
+                sock.sendto(_icmp_packet(ident, count & 0xFFFF), (ip, 0))
+                sent[ip] = time.monotonic()
+            except OSError:
+                pass        # brak trasy do części adresów - pomijamy
+            # Tempo: najwyżej `rate` zapytań na sekundę; w przerwach zbieramy odpowiedzi.
+            ahead = (count + 1) / rate - (time.monotonic() - started)
+            if ahead > 0:
+                drain(ahead)
+        drain(wait)
+    finally:
+        sock.close()
+    return alive
+
+
+def sweep_routed(net):
+    """Sieć za routerem: ping każdego adresu (bez rozgłoszenia i ARP - nie przechodzą przez router).
+    Zwraca {ip: {mac: "", ping}}."""
+    pings = icmp_sweep(net)
+    if pings is None:
+        log(f"Sieć {net}: brak surowego gniazda ICMP - pinguję po jednym adresie (wolniej).")
+        hosts = [str(h) for h in (net.hosts() if net.prefixlen < 31 else net)]
+        pings = {}
+        with ThreadPoolExecutor(max_workers=SWEEP_WORKERS) as pool:
+            for ip, info in zip(hosts, pool.map(_safe_ping, hosts)):
+                if info is not None:
+                    pings[ip] = info
+    return {ip: {"mac": "", "ping": info} for ip, info in pings.items()}
 
 
 def probe_port(ip, port):
@@ -277,14 +385,14 @@ def sweep_one(net):
     return {ip: {"mac": macs.get(ip, ""), "ping": pings.get(ip)} for ip in set(pings) | set(macs)}
 
 
-def discover_network():
-    """Jedno wykrywanie we wszystkich sieciach komputera agenta. Zwraca (sieci, brama, {ip: {mac, ping}}) albo None,
-    gdy agent nie ma żadnej sieci."""
+def discover_network(extra=()):
+    """Jedno wykrywanie we wszystkich sieciach komputera agenta i w sieciach dodatkowych (routowanych) z portalu.
+    Zwraca (sieci, brama, {ip: {mac, ping}}) albo None, gdy agent nie ma żadnej sieci."""
     gw, nets = local_networks()
-    if not nets:
+    if not nets and not extra:
         log("Brak adresu IPv4 na interfejsach - pomijam wykrywanie sieci.")
         return None
-    if nets[0][2].startswith(IGNORED_IFACE_PREFIXES):
+    if nets and nets[0][2].startswith(IGNORED_IFACE_PREFIXES):
         log(f"Trasa do 1.1.1.1 idzie przez interfejs {nets[0][2]} (wirtualny) - wykrywanie może być niepełne.")
     found = {}
     for net, _, iface in nets:
@@ -292,7 +400,17 @@ def discover_network():
         log(f"Sieć {net} ({iface}): hostów {len(hosts)}.")
         for ip, info in hosts.items():
             found.setdefault(ip, info)
-    return [net for net, _, _ in nets], gw, found
+    swept = [net for net, _, _ in nets]
+    for net in extra:
+        if any(net.subnet_of(n) for n in swept):
+            continue        # już przeszukana jako sieć własna agenta
+        began = time.time()
+        hosts = sweep_routed(net)
+        log(f"Sieć dodatkowa {net}: hostów {len(hosts)} ({int(time.time() - began)} s).")
+        for ip, info in hosts.items():
+            found.setdefault(ip, info)
+        swept.append(net)
+    return swept, gw, found
 
 
 class Queue:
@@ -482,6 +600,7 @@ class Agent:
         self.version, self.build = str(own.get("version", "")), str(own.get("build", ""))
         self.pending = os.environ.get("SYSMON_PENDING") == "1"
         self.credentials = None       # ostatnia lista z portalu, tylko w pamięci
+        self.extra_networks = []      # sieci dodatkowe (routowane) z portalu
         self.lock = threading.Lock()
         self.send_errors = 0          # kolejne odmowy portalu dla paczki wyników
         self.working = 0              # trwające skany i zlecenia
@@ -596,13 +715,14 @@ class Agent:
     # --- wykrywanie własnej sieci ---
     def discover(self):
         now = utc_now()
-        result = discover_network()
+        self.load_credentials()       # razem z nimi przychodzą sieci dodatkowe
+        result = discover_network(self.extra_networks)
         if result is None:
             return
         nets, gw, found = result
         # Te same dane, które portal zbiera dla swoich hostów: ping (TTL, czas), porty TCP z banerami, nazwa DNS.
         ips = sorted(found, key=ipaddress.ip_address)
-        ports = probe_ports(ips)
+        ports = self.fingerprint(probe_ports(ips))
         names = names_for(ips)
         hosts = []
         for ip in ips:
@@ -618,6 +738,29 @@ class Agent:
                         "network": ", ".join(str(n) for n in nets), "gateway": gw, "hosts": hosts})
         log(f"Wykrywanie {', '.join(str(n) for n in nets)}: brama {gw or '-'}, hostów {len(hosts)}.")
 
+    def fingerprint(self, ports):
+        """Certyfikat TLS i strona WWW (porty 443 / 8443 / 80 / 8080) - te same reguły co na portalu
+        (app/cli/relay_fingerprint.php). Uzupełnia banery tych portów; przy błędzie zostawia porty bez zmian."""
+        web = {ip: {str(p): b for p, b in found.items()} for ip, found in ports.items() if set(found) & WEB_PORTS}
+        if not web:
+            return ports
+        try:
+            out = json.loads(self.php("relay_fingerprint.php", web, 120).stdout or "{}")
+        except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
+            log(f"Certyfikaty TLS i strony WWW pominięte: {exc}")
+            return ports
+        read = 0
+        for ip, found in (out.items() if isinstance(out, dict) else []):
+            if ip not in ports or not isinstance(found, dict):
+                continue
+            for port, banner in found.items():
+                port = int(port) if str(port).isdigit() else 0
+                if port in ports[ip] and isinstance(banner, str) and banner and not ports[ip][port]:
+                    ports[ip][port] = banner[:250]
+                    read += 1
+        log(f"Certyfikaty TLS i strony WWW: hostów {len(web)}, odczytano {read}.")
+        return ports
+
     # --- skan urządzeń ---
     def load_credentials(self):
         # Zaraz po starcie tunel dopiero wstaje - bez tego pierwszy skan czekałby cały odstęp.
@@ -626,8 +769,10 @@ class Agent:
                 break
             time.sleep(1)
         try:
-            creds = self.call("GET", "/v1/relay/credentials").get("credentials")
+            reply = self.call("GET", "/v1/relay/credentials")
+            creds = reply.get("credentials")
             self.credentials = [c for c in creds if isinstance(c, dict)] if isinstance(creds, list) else []
+            self.extra_networks = extra_networks_from(reply.get("networks"))
         except PortalError as exc:
             if self.credentials is None:
                 log(f"Nie mam jeszcze danych dostępowych: {exc}")
@@ -646,8 +791,10 @@ class Agent:
                   "username": str(cred.get("username", "")), "verify_tls": bool(cred.get("verify_tls", 0))}
         started, now = time.time(), utc_now()
         try:
-            # Zlecenia narzędzi bezpieczeństwa idą tylko do skanera; w wyniku (target) ich nie ma.
-            sec = {"sec_want": str(cred.get("sec_want", "")), "sec_collect": int(cred.get("sec_collect") or 0)}
+            # Zlecenia narzędzi, sieci dodatkowe i plan skanu otoczenia idą tylko do skanera; w wyniku (target) ich nie ma.
+            sec = {"sec_want": str(cred.get("sec_want", "")), "sec_collect": int(cred.get("sec_collect") or 0),
+                   "extra_networks": str(cred.get("extra_networks", "")),   # sieci, które urządzenie samo przeszukuje
+                   "discovery_plan": cred.get("discovery_plan") if isinstance(cred.get("discovery_plan"), dict) else None}   # sąsiedzi do sprawdzenia
             proc = self.php("relay_scan.php", {"targets": [dict(target, password_enc=str(cred.get("password_enc", "")), **sec)]}, SCAN_TIMEOUT)
             results = json.loads(proc.stdout).get("results") or []
             if not results:
