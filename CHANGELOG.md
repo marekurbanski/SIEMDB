@@ -1,5 +1,12 @@
 # Zmiany
 
+## 2.2.5
+
+- **Cel skanu za agentem relay**: w formularzu „Dodaj urządzenie” pole „Kto skanuje” ma agenty relay. Dane logowania trafiają do agenta, wynik do tego samego wpisu, a usunięcie wpisu usuwa je z agenta. Wynik od agenta nie tworzy już drugiego wpisu, gdy cel ma własną nazwę.
+- **Strefa sieciowa hurtem**: na listach urządzeń, serwerów, wirtualizatorów, maszyn VM i wykrytych hostów „Zmiany hurtowe” mają „Strefa sieciowa – ustaw ręcznie” (strefa albo „bez strefy”) i „licz z sieci”. Strefa ręczna zastępuje wyliczoną i ma znaczek ręki.
+- Strefy: host widziany przez interfejs routera w sieci bez strefy nie dostaje już strefy z innego interfejsu tego routera (wcześniej wszystkie hosty takiej sieci trafiały do strefy innej sieci routera).
+- **Wykryte przez**: nowa kolumna na listach wykrytych hostów, urządzeń sieciowych, serwerów, wirtualizatorów, maszyn VM i sieci oraz pole w ich kartach – portal, sonda, agent relay albo agent na hoście (po najechaniu: przez jakie urządzenie lub cel skanu).
+
 ## 2.2.4
 
 - Agent relay: formularz domyślnie wybiera tryb klient (agent łączy się z portalem – nie trzeba wpisywać jego adresu). W trybie serwer bez wpisanego adresu portal przyjmuje adres hosta, który pobrał paczkę z linku.

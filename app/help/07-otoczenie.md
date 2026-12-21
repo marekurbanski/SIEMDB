@@ -123,6 +123,10 @@ Grupa z wpisami należącymi do **różnych** elementów ewidencji jest oznaczon
 
 Host nieznany zapamiętuje przypisanie; gdy utworzysz z niego element albo skan dopasuje go do istniejącego, przypisanie przechodzi na ten element. Host będący już w ewidencji pokazuje przypisania swojego elementu.
 
+## Wykryte przez
+
+Kolumna i pole **Wykryte przez** (wykryte hosty, urządzenia sieciowe, serwery, wirtualizatory, maszyny VM i sieci) mówi, skąd są dane: **Portal** (skan z portalu), **Sonda** z nazwą, **Relay** z nazwą agenta relay albo **Agent** z nazwą hosta, na którym działa agent. Po najechaniu widać, przez jakie urządzenie lub cel skanu. Maszyna VM dostaje też źródło swojego wirtualizatora, a sieć – źródła hostów, które w niej wykryto.
+
 ## Porty i punkty widzenia
 
 Zakładka **Porty** w karcie elementu oraz lista `Aplikacje → Wykryte porty i usługi` pokazują porty z informacją „widziany z”: z portalu, z nazwanej sondy albo zgłoszony przez agenta na samym hoście. Ten sam port może być otwarty z jednej sieci i niewidoczny z innej.

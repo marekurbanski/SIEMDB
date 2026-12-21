@@ -794,6 +794,48 @@ function scan_queue_state(): array
 /* ====================== Urządzenia skanowane: zapis i opis typów dla formularzy ====================== */
 
 /** Zapis urządzenia skanowanego zdalnie (dodanie albo edycja). */
+/** Wybór „Kto skanuje” = agent relay: jego ID albo null. Nieistniejący agent to błąd. */
+function scan_relay_choice(array $post): ?string
+{
+    $raw = (string) ($post['probe_id'] ?? '');
+    if (!str_starts_with($raw, 'relay:')) {
+        return null;
+    }
+    $agent = relay_clean_id(substr($raw, 6));
+    $stmt = db()->prepare('SELECT 1 FROM relay_agents WHERE agent_id = ?');
+    $stmt->execute([$agent]);
+    if (!$stmt->fetchColumn()) {
+        throw new RuntimeException(t('Wybrany agent relay nie istnieje.'));
+    }
+    return $agent;
+}
+
+/** Wpis sondy agenta relay (bez zmiany „ostatniego kontaktu” - tworzy go też pierwsza paczka od agenta). */
+function scan_relay_probe_id(string $agent): int
+{
+    $pdo = db();
+    $stmt = $pdo->prepare('SELECT id FROM scan_probes WHERE relay_agent_id = ?');
+    $stmt->execute([$agent]);
+    $id = $stmt->fetchColumn();
+    if (!$id) {
+        $pdo->prepare('INSERT INTO scan_probes (name, relay_agent_id, notes, created_at) VALUES (?, ?, ?, NOW())')->execute(['Agent ' . $agent, $agent, 'Agent relay']);
+        $id = $pdo->lastInsertId();
+    }
+    return (int) $id;
+}
+
+/** Agent relay, który skanuje ten cel (jego sonda), albo null. */
+function scan_target_relay_agent(array $target): ?string
+{
+    if (empty($target['probe_id'])) {
+        return null;
+    }
+    $stmt = db()->prepare('SELECT relay_agent_id FROM scan_probes WHERE id = ?');
+    $stmt->execute([(int) $target['probe_id']]);
+    $agent = $stmt->fetchColumn();
+    return $agent ? (string) $agent : null;
+}
+
 function agents_save_target(array $post, array $types): int
 {
     $id = (int) ($post['target_id'] ?? 0);
@@ -836,9 +878,26 @@ function agents_save_target(array $post, array $types): int
     if ($username === '' && !$noLogin) {
         throw new RuntimeException($connection === 'snmp' ? t('Podaj nazwę użytkownika SNMP v3.') : t('Podaj login.'));
     }
-    // Kto skanuje: portal (0) albo sonda stojąca w sieci urządzenia. Hasło może zostać tylko na sondzie - wtedy portal go nie przechowuje.
-    $probeId = (int) ($post['probe_id'] ?? 0);
-    if ($probeId > 0) {
+    // Kto skanuje: portal (0), sonda stojąca w sieci urządzenia albo agent relay („relay:ID”). Hasło może zostać tylko na sondzie - wtedy portal go nie przechowuje.
+    $relayAgent = scan_relay_choice($post);
+    if ($relayAgent !== null) {
+        if (!in_array($deviceType, RELAY_DEVICE_TYPES, true) || !in_array($connection, ['ssh', 'api'], true)) {
+            throw new RuntimeException(t('Agent relay skanuje tylko ESXi, Proxmox, Linux, Windows, Cisco, MikroTik i FortiGate przez SSH albo API.'));
+        }
+        if (!filter_var($host, FILTER_VALIDATE_IP)) {
+            throw new RuntimeException(t('Urządzenie skanowane przez agenta relay musi mieć adres IP.'));
+        }
+        $probeId = scan_relay_probe_id($relayAgent);
+        $hasCred = db()->prepare('SELECT password_enc FROM relay_credentials WHERE agent_id = ? AND ip = ?');
+        $hasCred->execute([$relayAgent, $host]);
+        if ($password === '' && !$hasCred->fetchColumn()) {
+            throw new RuntimeException(t('Podaj hasło (albo token API).'));
+        }
+        $post['secret_on_probe'] = '';
+    } else {
+        $probeId = (int) ($post['probe_id'] ?? 0);
+    }
+    if ($probeId > 0 && $relayAgent === null) {
         $probeExists = db()->prepare('SELECT 1 FROM scan_probes WHERE id = ?');
         $probeExists->execute([$probeId]);
         if (!$probeExists->fetchColumn()) {
@@ -846,7 +905,7 @@ function agents_save_target(array $post, array $types): int
         }
     }
     $secretOnProbe = $probeId > 0 && !empty($post['secret_on_probe']);
-    if ($id === 0 && $password === '' && !$secretOnProbe && !$noSecret) {
+    if ($id === 0 && $password === '' && !$secretOnProbe && !$noSecret && $relayAgent === null) {
         throw new RuntimeException($connection === 'snmp' ? t('Podaj community (v1 / v2c) albo hasło uwierzytelniania (v3).') : t('Podaj hasło (albo token API).'));
     }
 
@@ -870,7 +929,17 @@ function agents_save_target(array $post, array $types): int
     } elseif ($privPassword !== '') {
         $fields['snmp_priv_enc'] = scan_encrypt($privPassword);
     }
-    if ($secretOnProbe) {
+    // Cel przeniesiony z agenta relay (inny agent, adres albo port): stare dane logowania znikają z tamtego agenta.
+    if ($id > 0 && ($before = scan_target_load($id)) && ($oldRelay = scan_target_relay_agent($before)) !== null
+        && ($oldRelay !== $relayAgent || (string) $before['host'] !== $host || (int) $before['port'] !== $port)) {
+        db()->prepare('DELETE FROM relay_credentials WHERE agent_id = ? AND ip = ? AND port = ?')->execute([$oldRelay, (string) $before['host'], (int) $before['port']]);
+    }
+    if ($relayAgent !== null) {
+        // Hasło agenta relay leży w jego danych dostępowych (relay_credentials) - tam, skąd agent je pobiera.
+        relay_save_credential(['agent_id' => $relayAgent, 'ip' => $host, 'port' => $port, 'device_type' => $deviceType, 'connection_type' => $connection,
+            'username' => $username, 'password' => $password, 'verify_tls' => !empty($post['verify_tls'])]);
+        $fields['secret_enc'] = '';
+    } elseif ($secretOnProbe) {
         $fields['secret_enc'] = '';     // hasło zna tylko sonda - z portalu znika także wcześniej zapisane
     } elseif ($password !== '') {
         $fields['secret_enc'] = scan_encrypt($password);

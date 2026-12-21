@@ -37,6 +37,8 @@ Las zonas de dispositivos, servidores y máquinas **las calcula el portal** y la
 
 Haga clic en las zonas de la cabecera para ver el motivo. Si no se sabe por qué interfaz se ve un host, solo transmite su zona un dispositivo que esté en una única zona; de lo contrario, un router pondría cada host en todas las zonas.
 
+**Zona manual.** En las listas de dispositivos, servidores, hipervisores, VM y hosts detectados, marque filas y elija **Zona de red – establecer manualmente** en «Cambios masivos» (una zona concreta o «sin zona»). La zona manual sustituye a la calculada y lleva el icono de una mano. **Zona de red – calcular a partir de la red** vuelve al cálculo automático. Un host detectado que está en el inventario toma la zona de su elemento. Los hosts vistos a través de una interfaz en una red sin zona ya no heredan zonas de otras interfaces del mismo router.
+
 ## VLAN
 
 - La lista de VLAN muestra en la columna «Dispositivos» dónde aparece cada VLAN.

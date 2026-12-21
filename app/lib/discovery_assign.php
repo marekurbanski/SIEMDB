@@ -53,6 +53,8 @@ function discovery_assign_ops(): array
         'deep_on' => t('Skan głęboki – włącz (Tak)'),
         'deep_off' => t('Skan głęboki – wyłącz (Nie)'),
         'deep_now' => t('Skan głęboki – wykonaj teraz (jednorazowo)'),
+        'zone_set' => t('Strefa sieciowa – ustaw ręcznie'),
+        'zone_clear' => t('Strefa sieciowa – licz z sieci (usuń ręczną)'),
     ];
 }
 
@@ -331,7 +333,25 @@ function discovery_assign_bulk(PDO $pdo, array $ids, string $op, array $post): a
     [$kind, $verb] = explode('_', $op, 2);
     $apply = null;
 
-    if ($kind === 'guess') {
+    if ($kind === 'zone') {
+        $zone = false;
+        if ($verb === 'set') {
+            [$zone, $error] = zones_bulk_choice($post);
+            if ($error !== null) {
+                return ['error' => $error] + $result;
+            }
+        }
+        $result['what'] = $verb === 'clear' ? t('strefa sieciowa liczona z sieci') : t('strefa sieciowa ustawiona ręcznie') . ': ' . ($zone === null ? t('bez strefy') : zones_all()[$zone]['name']);
+        $by = (string) (current_user()['name'] ?? '');
+        // Host w ewidencji: strefa trafia na sam element (tak jak projekty i tagi), host ją przejmuje.
+        $apply = function (array $host) use ($zone, $by): bool {
+            if ($host['entity_id'] && in_array($host['entity_type'], ZONE_TYPES, true) && user_can('edit', (string) $host['entity_type'], (int) $host['entity_id'])) {
+                $changed = zones_set_override((string) $host['entity_type'], (int) $host['entity_id'], $zone, $by);
+                return zones_set_override('discovered_hosts', (int) $host['id'], false, $by) || $changed;
+            }
+            return zones_set_override('discovered_hosts', (int) $host['id'], $zone, $by);
+        };
+    } elseif ($kind === 'guess') {
         $newKind = null;
         $newOs = null;
         if ($verb === 'assign') {
@@ -556,6 +576,7 @@ function render_discovery_bulk_modal(string $csrf, string $returnStatus, int $so
                             <?php if (!$tags): ?><span class="text-muted"><?= te('Brak tagów do przypinania – zdefiniuj je w „Ustawienia → Słowniki → Tagi”.') ?></span><?php endif; ?>
                         </div>
                     </div>
+                    <?= zones_bulk_section() ?>
                     <div class="bulk-section" data-bulk-ops="guess_assign">
                         <div class="form-group"><label><?= te('Rodzaj') ?></label>
                             <select class="form-control" name="guess_kind">

@@ -103,7 +103,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             // Nieaktywne urządzenie nie dostaje skanu od ręki po zapisie.
             $scanNow = !empty($_POST['scan_now']) && !empty(scan_target_load($id)['enabled']);
-            if ($scanNow && !empty($_POST['probe_id']) && scan_queue_request($id)) {
+            if (scan_target_relay_agent(scan_target_load($id) ?: []) !== null) {
+                agents_flash('success', t('Zapisano urządzenie. Agent relay pobierze dane logowania przy najbliższym kontakcie z portalem i przeskanuje je w swoim cyklu – wynik pojawi się sam w kolumnie „Status”.'));
+            } elseif ($scanNow && !empty($_POST['probe_id']) && scan_queue_request($id)) {
                 agents_flash('success', t('Zapisano urządzenie. Skan wykona sonda przy najbliższym połączeniu z portalem – wynik pojawi się sam w kolumnie „Status”.'));
             } elseif ($scanNow && scan_scheduler_alive() && scan_queue_request($id)) {
                 agents_flash('success', t('Zapisano urządzenie. Skan uruchomi się w tle w ciągu kilku sekund – wynik pojawi się sam w kolumnie „Status”.'));
@@ -124,6 +126,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 agents_flash('warning', t('Urządzenie jest nieaktywne – najpierw je włącz, potem je przeskanujesz.'));
                 redirect('index.php?page=agents#scan-targets');
             }
+            if ($target && scan_target_relay_agent($target) !== null) {
+                agents_flash('info', t('To urządzenie skanuje agent relay – robi to sam w swoim cyklu, a wynik pojawi się w kolumnie „Status”.'));
+                redirect('index.php?page=agents#scan-targets');
+            }
             if (!empty($target['probe_id']) && scan_queue_request($id)) {
                 agents_flash('success', t('Skan zlecony sondzie – wykona go przy najbliższym połączeniu z portalem (zwykle w ciągu minuty), a wynik pojawi się sam w kolumnie „Status”.'));
                 redirect('index.php?page=agents#scan-targets');
@@ -139,6 +145,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($action === 'delete_target') {
             $id = (int) ($_POST['target_id'] ?? 0);
+            // Cel agenta relay: znikają też jego dane logowania na agencie, inaczej agent skanowałby go dalej.
+            if (($old = scan_target_load($id)) && ($relayId = scan_target_relay_agent($old)) !== null) {
+                db()->prepare('DELETE FROM relay_credentials WHERE agent_id = ? AND ip = ? AND port = ?')->execute([$relayId, (string) $old['host'], (int) $old['port']]);
+            }
             $removedReports = agent_cleanup_scan_target(db(), $id);
             db()->prepare('DELETE FROM scan_targets WHERE id = ?')->execute([$id]);
             agents_flash('warning', t('Usunięto urządzenie z listy skanowania razem z historią skanów{removed_reports}. Elementy w ewidencji zostają – usuń je osobno, jeśli też mają zniknąć.', ['removed_reports' => ($removedReports ? ' ' . t('i raportem agenta ({n})', ['n' => $removedReports]) : '')]));
@@ -193,6 +203,9 @@ if (!empty($_SESSION['agents_flash'])) {
 }
 
 $probes = probe_all();
+$relayAgents = db()->query('SELECT agent_id FROM relay_agents ORDER BY agent_id')->fetchAll(PDO::FETCH_COLUMN);
+$relayByProbe = array_column(array_filter($probes, fn ($p) => !empty($p['relay_agent_id'])), 'relay_agent_id', 'id');
+$plainProbes = array_filter($probes, fn ($p) => empty($p['relay_agent_id']));
 $probeNames = array_column($probes, 'name', 'id');
 $newProbeToken = $_SESSION['agents_probe_token'] ?? null;
 unset($_SESSION['agents_probe_token']);
@@ -338,15 +351,20 @@ if ($formPage) {
                 </div>
             </div>
             <p class="form-help mb-3" id="scan-hint"></p>
-            <?php if ($probes): ?>
+            <?php if ($plainProbes || $relayAgents): ?>
+                <?php $who = (string) ($form['probe_id'] ?? '0'); $who = isset($relayByProbe[(int) $who]) && !str_starts_with($who, 'relay:') ? 'relay:' . $relayByProbe[(int) $who] : $who; ?>
                 <div class="form-group">
                     <label for="scan-probe"><?= te('Kto skanuje') ?></label>
                     <select class="form-control" name="probe_id" id="scan-probe">
                         <option value="0"><?= te('Portal (urządzenie jest osiągalne z serwera)') ?></option>
-                        <?php foreach ($probes as $probe): ?>
-                            <option value="<?= (int) $probe['id'] ?>" <?= (int) ($form['probe_id'] ?? 0) === (int) $probe['id'] ? 'selected' : '' ?>><?= te('Sonda:') ?> <?= e($probe['name']) ?></option>
+                        <?php foreach ($plainProbes as $probe): ?>
+                            <option value="<?= (int) $probe['id'] ?>" <?= $who === (string) (int) $probe['id'] ? 'selected' : '' ?>><?= te('Sonda:') ?> <?= e($probe['name']) ?></option>
+                        <?php endforeach; ?>
+                        <?php foreach ($relayAgents as $relayId): ?>
+                            <option value="relay:<?= e($relayId) ?>" <?= $who === 'relay:' . $relayId ? 'selected' : '' ?>><?= te('Agent relay:') ?> <?= e($relayId) ?></option>
                         <?php endforeach; ?>
                     </select>
+                    <?php if ($relayAgents): ?><div class="form-help"><?= te('Agent relay skanuje urządzenie ze swojej sieci (adres IP; ESXi, Proxmox, Linux, Windows, Cisco, MikroTik, FortiGate przez SSH albo API). Dane logowania trafiają do agenta przy jego najbliższym kontakcie z portalem, a skan wykonuje on w swoim cyklu.') ?></div><?php endif; ?>
                     <div class="custom-control custom-checkbox mt-2">
                         <input class="custom-control-input" type="checkbox" id="scan-secret-on-probe" name="secret_on_probe" value="1" <?= !empty($form['secret_on_probe']) ? 'checked' : '' ?>>
                         <label class="custom-control-label" for="scan-secret-on-probe"><?= te('Hasło trzymane tylko na sondzie (portal go nie zapisuje)') ?></label>
@@ -453,7 +471,7 @@ $schedulerFresh = $scheduler && !empty($scheduler['interval_seconds']) && (time(
                 }
                 ?>
                 <tr>
-                    <td><strong><?= e($t['name']) ?></strong><?php if (!empty($t['probe_id'])): ?> <span class="badge badge-light border font-weight-normal" title="<?= te('Skanuje sonda – portal nie łączy się z tym urządzeniem') ?><?= !empty($t['secret_on_probe']) ? '; ' . te('hasło trzymane tylko na sondzie') : '' ?>"><i class="fas fa-broadcast-tower mr-1"></i><?= te('sonda:') ?> <?= e($probeNames[$t['probe_id']] ?? t('usunięta')) ?></span><?php endif; ?><?= render_scan_assign_summary($t) ?></td>
+                    <td><strong><?= e($t['name']) ?></strong><?php if (!empty($t['probe_id']) && isset($relayByProbe[$t['probe_id']])): ?> <span class="badge badge-light border font-weight-normal" title="<?= te('Skanuje agent relay – portal nie łączy się z tym urządzeniem') ?>"><i class="fas fa-project-diagram mr-1"></i><?= te('agent relay:') ?> <?= e($relayByProbe[$t['probe_id']]) ?></span><?php elseif (!empty($t['probe_id'])): ?> <span class="badge badge-light border font-weight-normal" title="<?= te('Skanuje sonda – portal nie łączy się z tym urządzeniem') ?><?= !empty($t['secret_on_probe']) ? '; ' . te('hasło trzymane tylko na sondzie') : '' ?>"><i class="fas fa-broadcast-tower mr-1"></i><?= te('sonda:') ?> <?= e($probeNames[$t['probe_id']] ?? t('usunięta')) ?></span><?php endif; ?><?= render_scan_assign_summary($t) ?></td>
                     <td><i class="<?= e($type['icon']) ?> mr-1 text-muted"></i><?= e($type['label']) ?></td>
                     <td><code><?= e($t['host']) ?>:<?= (int) $t['port'] ?></code></td>
                     <td>

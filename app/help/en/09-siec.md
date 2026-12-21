@@ -37,6 +37,8 @@ The zones of devices, servers and machines are **worked out by the portal** and 
 
 Click the zones in the header to see the reason. When the interface through which a host is seen is unknown, the zone is passed on only by a device that is itself in one zone - otherwise a router would put every host into all zones.
 
+**Manual zone.** On the lists of devices, servers, hypervisors, VMs and discovered hosts, select rows and choose **Network zone – set manually** in “Bulk changes” (a specific zone or “no zone”). A manual zone replaces the computed one and is marked with a hand icon. **Network zone – compute from the network** returns to automatic computation. A discovered host that is in the inventory takes the zone of its element. Hosts seen through an interface in a network without a zone no longer inherit zones from other interfaces of the same router.
+
 ## VLANs
 
 - The list of VLANs shows in the “Devices” column where each VLAN occurs.

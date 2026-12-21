@@ -233,6 +233,10 @@ function bulk_operations(string $type, array $def): array
     if (bulk_fields($def)) {
         $ops['field_set'] = t('Ustaw wartość pola');
     }
+    if (in_array($type, ZONE_TYPES, true)) {
+        $ops['zone_set'] = t('Strefa sieciowa – ustaw ręcznie');
+        $ops['zone_clear'] = t('Strefa sieciowa – licz z sieci (usuń ręczną)');
+    }
     if ($type === 'virtual_machines') {
         $ops['vm_merge'] = t('Połącz – to ten sam host');     // bulk.php kieruje na stronę porównania
     }
@@ -341,6 +345,7 @@ function render_bulk_modal(string $type, array $def): string
                             </div>
                         </div>
                     <?php endif; ?>
+                    <?php if (isset($ops['zone_set'])): ?><?= zones_bulk_section() ?><?php endif; ?>
                     <?php if (isset($ops['field_set'])): ?>
                         <div class="bulk-section" data-bulk-ops="field_set">
                             <div class="form-group">
@@ -565,6 +570,20 @@ function bulk_apply(string $type, array $ids, string $op, array $post): array
             $column = preg_replace('/[^a-z0-9_]/i', '', $field);
             $update = $pdo->prepare("UPDATE {$table} SET {$column} = ? WHERE id = ?");
             $apply = fn (int $id) => $update->execute([$value, $id]);
+            break;
+
+        case 'zone_set':
+        case 'zone_clear':
+            $zone = false;
+            if ($op === 'zone_set') {
+                [$zone, $error] = zones_bulk_choice($post);
+                if ($error !== null) {
+                    return ['error' => $error] + $result;
+                }
+            }
+            $result['what'] = $op === 'zone_clear' ? t('strefa sieciowa liczona z sieci') : t('strefa sieciowa ustawiona ręcznie') . ': ' . ($zone === null ? t('bez strefy') : zones_all()[$zone]['name']);
+            $by = (string) (current_user()['name'] ?? '');
+            $apply = fn (int $id) => zones_set_override($type, $id, $zone, $by);
             break;
     }
 

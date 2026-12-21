@@ -123,6 +123,10 @@ Eine Gruppe mit Einträgen, die zu **verschiedenen** Inventarelementen gehören,
 
 Ein unbekannter Host merkt sich seine Zuweisung; wenn Sie daraus ein Element erstellen oder ein Scan ihn einem vorhandenen zuordnet, geht die Zuweisung auf dieses Element über. Ein Host, der bereits im Inventar ist, zeigt die Zuweisungen seines Elements.
 
+## Erkannt durch
+
+Die Spalte und das Feld **Erkannt durch** (erkannte Hosts, Netzwerkgeräte, Server, Hypervisoren, VMs und Netzwerke) zeigen, woher die Daten stammen: **Portal** (Scan vom Portal), **Sonde** mit Namen, **Relay** mit dem Namen des Relay-Agenten oder **Agent** mit dem Namen des Hosts, auf dem der Agent läuft. Beim Darüberfahren sieht man, über welches Gerät oder Scanziel. Eine VM erhält auch die Quelle ihres Hypervisors, ein Netzwerk die Quellen der darin erkannten Hosts.
+
 ## Ports und Beobachtungspunkte
 
 Die Registerkarte **Ports** auf der Elementseite und die Liste `Anwendungen → Erkannte Ports und Dienste` zeigen Ports mit der Angabe „Gesehen von“: vom Portal, von einer namentlich genannten Sonde oder vom Agenten auf dem Host selbst gemeldet. Derselbe Port kann aus einem Netzwerk offen und aus einem anderen unsichtbar sein.

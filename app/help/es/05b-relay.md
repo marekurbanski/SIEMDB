@@ -130,6 +130,8 @@ Quien tome el control del portal llegará también a las redes que hay detrás d
 
 El usuario y la contraseña de los dispositivos se introducen en **Hosts descubiertos por agentes**. Cada agente recibe solo sus propias entradas.
 
+Un dispositivo que sabe que está detrás del agente también puede añadirlo directamente en `Ajustes → Agentes → Añadir dispositivo`: en **Escaneado por**, elija **Agente relay: nombre**. La dirección debe ser una IP y el tipo uno de los que admite el agente (ESXi, Proxmox, Linux, Windows, Cisco, MikroTik, FortiGate; SSH o API). La contraseña va a las credenciales del agente y el resultado del escaneo a la misma entrada de la lista. Al eliminar la entrada también se eliminan los datos del agente.
+
 ## Si algo no funciona
 
 La columna **Túnel** indica el motivo de la falta de conexión:

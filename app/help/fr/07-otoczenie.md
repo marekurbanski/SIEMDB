@@ -123,6 +123,10 @@ Un groupe dont les entrées appartiennent à des éléments d'inventaire **diff�
 
 Un hôte inconnu mémorise son affectation ; lorsque vous créez un élément à partir de lui ou qu'un scan l'associe à un élément existant, l'affectation passe à cet élément. Un hôte déjà présent dans l'inventaire affiche les affectations de son élément.
 
+## Détecté par
+
+La colonne et le champ **Détecté par** (hôtes détectés, équipements réseau, serveurs, hyperviseurs, VM et réseaux) indiquent d’où viennent les données : **Portail** (scan depuis le portail), **Sonde** avec son nom, **Relais** avec le nom de l’agent relais ou **Agent** avec le nom de l’hôte sur lequel tourne l’agent. Au survol, on voit par quel équipement ou cible de scan. Une VM reçoit aussi la source de son hyperviseur, et un réseau les sources des hôtes détectés dans ce réseau.
+
 ## Ports et points de vue
 
 L'onglet **Ports** de la fiche d'un élément et la liste `Applications → Ports et services détectés` affichent les ports avec l'information « vu depuis » : depuis le portail, depuis une sonde nommée, ou signalé par un agent sur l'hôte lui-même. Un même port peut être ouvert depuis un réseau et invisible depuis un autre.

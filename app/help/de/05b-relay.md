@@ -130,6 +130,8 @@ Wer das Portal übernimmt, gelangt auch in die Netzwerke hinter den Agenten. Beg
 
 Benutzername und Passwort für die Geräte geben Sie unter **Von Agenten entdeckte Hosts** ein. Ein Agent erhält nur seine eigenen Einträge.
 
+Ein Gerät, von dem Sie wissen, dass es hinter dem Agenten steht, können Sie auch direkt unter `Einstellungen → Agenten → Gerät hinzufügen` anlegen: Wählen Sie unter **Gescannt von** den Eintrag **Relay-Agent: Name**. Die Adresse muss eine IP sein und der Typ einer, den der Agent unterstützt (ESXi, Proxmox, Linux, Windows, Cisco, MikroTik, FortiGate; SSH oder API). Das Passwort landet in den Zugangsdaten des Agenten, das Scanergebnis im selben Eintrag der Liste. Das Löschen des Eintrags entfernt auch die Daten vom Agenten.
+
 ## Fehlersuche
 
 Die Spalte **Tunnel** nennt den Grund für eine fehlende Verbindung:

@@ -291,6 +291,7 @@ if ($action === 'new' || ($action === 'edit' && $id)) {
         <?php if (isset(versions_types()[$type])): ?><span class="ml-3"><span class="text-muted small mr-1">CVE:</span><?= render_cve_badge($type, $id, cve_reports($type, $id)[$id] ?? null) ?></span><?php endif; ?>
         <?= versions_maintainer_header($type, $row) ?>
         <?= zones_header($type, $row) ?>
+        <?= found_by_header($type, $row) ?>
         <div class="ml-auto"><?= render_power_buttons($type, $id) ?></div>
     </div>
     <?php if ($type === 'network_device_interfaces'): ?><?= netdev_interface_facts($row) ?><?php endif; ?>
@@ -817,6 +818,9 @@ function render_cell(array $def, string $column, mixed $value, array $row = []):
     }
     if ($column === 'zones') {
         return zones_badges((string) $def['table'], (int) ($row['id'] ?? 0));
+    }
+    if ($column === 'found_by') {
+        return found_by_badges((string) $def['table'], (int) ($row['id'] ?? 0));
     }
     $meta = $def['fields'][$column] ?? [];
 

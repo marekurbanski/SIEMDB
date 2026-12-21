@@ -123,6 +123,10 @@ A group with entries belonging to **different** inventory items is marked as a c
 
 An unknown host remembers its assignment; when you create an item from it or a scan matches it to an existing one, the assignment moves to that item. A host already in the inventory shows the assignments of its item.
 
+## Discovered by
+
+The **Discovered by** column and field (discovered hosts, network devices, servers, hypervisors, VMs and networks) shows where the data came from: **Portal** (scan from the portal), **Probe** with its name, **Relay** with the relay agent's name, or **Agent** with the name of the host running the agent. Hover to see through which device or scan target. A VM also gets the source of its hypervisor, and a network the sources of the hosts discovered in it.
+
 ## Ports and viewpoints
 
 The **Ports** tab on an item card and the list `Applications → Detected ports and services` show ports with the information “seen from”: from the portal, from a named probe, or reported by an agent on the host itself. The same port may be open from one network and invisible from another.

@@ -103,6 +103,7 @@ require_once __DIR__ . '/lib/siem_tools.php';
 require_once __DIR__ . '/lib/netsec.php';
 require_once __DIR__ . '/lib/syslog_routes.php';
 require_once __DIR__ . '/lib/zones.php';
+require_once __DIR__ . '/lib/found_by.php';
 require_once __DIR__ . '/lib/portal_scan.php';
 require_once __DIR__ . '/lib/tls.php';
 require_once __DIR__ . '/lib/layout.php';

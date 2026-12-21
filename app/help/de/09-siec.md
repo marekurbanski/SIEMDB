@@ -37,6 +37,8 @@ Die Zonen von Geräten, Servern und Maschinen **ermittelt das Portal selbst** un
 
 Klicken Sie in der Kopfzeile auf die Zonen, um den Grund zu sehen. Ist unbekannt, über welche Schnittstelle ein Host gesehen wird, gibt nur ein Gerät seine Zone weiter, das selbst in einer einzigen Zone ist - sonst würde ein Router jeden Host in alle Zonen eintragen.
 
+**Manuelle Zone.** In den Listen der Geräte, Server, Hypervisoren, VMs und erkannten Hosts Zeilen markieren und unter „Sammeländerungen“ **Netzwerkzone – manuell festlegen** wählen (eine bestimmte Zone oder „ohne Zone“). Eine manuelle Zone ersetzt die berechnete und ist mit einem Hand-Symbol markiert. **Netzwerkzone – aus dem Netzwerk berechnen** kehrt zur automatischen Berechnung zurück. Ein erkannter Host, der im Bestand ist, übernimmt die Zone seines Elements. Hosts, die über eine Schnittstelle in einem Netzwerk ohne Zone sichtbar sind, übernehmen keine Zonen mehr von anderen Schnittstellen desselben Routers.
+
 ## VLANs
 
 - Die VLAN-Liste zeigt in der Spalte „Geräte“, wo das jeweilige VLAN vorkommt.

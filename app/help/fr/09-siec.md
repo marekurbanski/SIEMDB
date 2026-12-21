@@ -37,6 +37,8 @@ Les zones des équipements, serveurs et machines sont **déterminées par le por
 
 Cliquez sur les zones dans l'en-tête pour voir la raison. Si l'interface par laquelle un hôte est vu est inconnue, seul un équipement situé lui-même dans une seule zone transmet sa zone ; sinon, un routeur placerait chaque hôte dans toutes les zones.
 
+**Zone manuelle.** Dans les listes d’équipements, de serveurs, d’hyperviseurs, de VM et d’hôtes détectés, cochez des lignes et choisissez **Zone réseau – définir manuellement** dans « Modifications groupées » (une zone précise ou « sans zone »). La zone manuelle remplace la zone calculée et porte une icône de main. **Zone réseau – calculer à partir du réseau** revient au calcul automatique. Un hôte détecté présent dans l’inventaire prend la zone de son élément. Les hôtes vus via une interface dans un réseau sans zone n’héritent plus des zones des autres interfaces du même routeur.
+
 ## VLAN
 
 - La liste des VLAN indique dans la colonne « Équipements » où chaque VLAN est présent.

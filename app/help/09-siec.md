@@ -37,6 +37,8 @@ Strefy urządzeń, serwerów i maszyn **portal wylicza sam** i pokazuje w nagł�
 
 Kliknij strefy w nagłówku, żeby zobaczyć powód. Gdy nie wiadomo, przez który interfejs widać hosta, strefa przechodzi tylko z urządzenia, które samo jest w jednej strefie - inaczej router wpisałby każdego hosta do wszystkich stref.
 
+**Strefa ręczna.** Na listach urządzeń, serwerów, wirtualizatorów, maszyn VM i wykrytych hostów zaznacz wiersze i wybierz w „Zmiany hurtowe” **Strefa sieciowa – ustaw ręcznie** (konkretna strefa albo „bez strefy”). Strefa ręczna zastępuje wyliczoną i ma znaczek ręki. **Strefa sieciowa – licz z sieci** wraca do liczenia automatycznego. Wykryty host, który jest w ewidencji, dostaje strefę z elementu. Hosty, które widać przez interfejs w sieci bez strefy, nie przejmują już stref z innych interfejsów tego samego routera.
+
 ## VLANy
 
 - Lista VLAN-ów pokazuje w kolumnie „Urządzenia”, na czym dany VLAN występuje.

@@ -130,6 +130,8 @@ Whoever takes over the portal also gets to the networks behind the agents. Limit
 
 You enter the login and password for devices in **Hosts discovered by agents**. An agent gets only its own entries.
 
+You can also add a device you know is behind the agent directly in `Settings → Agents → Add device`: in **Scanned by**, choose **Relay agent: name**. The address must be an IP, and the type one the agent supports (ESXi, Proxmox, Linux, Windows, Cisco, MikroTik, FortiGate; SSH or API). The password goes to the agent's credentials, and the scan result to the same entry in the list. Deleting the entry also removes the data from the agent.
+
 ## Troubleshooting
 
 The **Tunnel** column gives the reason for a missing connection:

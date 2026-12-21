@@ -130,6 +130,8 @@ Quiconque prend le contrôle du portail accède aussi aux réseaux situés derri
 
 Vous saisissez l'identifiant et le mot de passe des équipements dans **Hôtes découverts par les agents**. Un agent ne reçoit que ses propres entrées.
 
+Un équipement dont vous savez qu’il se trouve derrière l’agent peut aussi être ajouté directement dans `Paramètres → Agents → Ajouter un équipement` : dans **Scanné par**, choisissez **Agent relais : nom**. L’adresse doit être une IP et le type l’un de ceux pris en charge par l’agent (ESXi, Proxmox, Linux, Windows, Cisco, MikroTik, FortiGate ; SSH ou API). Le mot de passe va dans les identifiants de l’agent, et le résultat du scan dans la même entrée de la liste. Supprimer l’entrée supprime aussi les données de l’agent.
+
 ## Résolution des problèmes
 
 La colonne **Tunnel** indique la raison d'une absence de connexion :

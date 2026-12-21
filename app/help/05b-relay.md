@@ -130,6 +130,8 @@ Kto przejmie portal, dostanie się też do sieci za agentami. Ogranicz to polem 
 
 Login i hasło do urządzeń wpisujesz w **Wykryte hosty przez agenty**. Agent dostaje tylko swoje wpisy.
 
+Urządzenie, o którym wiesz, że stoi za agentem, możesz też dodać od razu w `Ustawienia → Agenty → Dodaj urządzenie`: w polu **Kto skanuje** wybierz **Agent relay: nazwa**. Adres musi być IP, a typ jeden z obsługiwanych przez agenta (ESXi, Proxmox, Linux, Windows, Cisco, MikroTik, FortiGate; SSH albo API). Hasło trafia do danych dostępowych agenta, a wynik skanu do tego samego wpisu na liście. Usunięcie wpisu usuwa też dane z agenta.
+
 ## Rozwiązywanie problemów
 
 Kolumna **Tunel** podaje powód braku połączenia:

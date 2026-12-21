@@ -123,6 +123,10 @@ Un grupo con entradas que pertenecen a **distintos** elementos del inventario se
 
 Un host desconocido recuerda su asignación; cuando se crea un elemento a partir de él o un escaneo lo relaciona con uno existente, la asignación pasa a ese elemento. Un host que ya está en el inventario muestra las asignaciones de su elemento.
 
+## Detectado por
+
+La columna y el campo **Detectado por** (hosts detectados, dispositivos de red, servidores, hipervisores, VM y redes) indican de dónde vienen los datos: **Portal** (escaneo desde el portal), **Sonda** con su nombre, **Relay** con el nombre del agente relay o **Agente** con el nombre del host donde funciona el agente. Al pasar el ratón se ve a través de qué dispositivo u objetivo de escaneo. Una VM recibe también la fuente de su hipervisor y una red las fuentes de los hosts detectados en ella.
+
 ## Puertos y puntos de observación
 
 La pestaña **Puertos** de la ficha del elemento y la lista `Aplicaciones → Puertos y servicios detectados` muestran los puertos con la información «visto desde»: desde el portal, desde una sonda concreta o notificado por un agente en el propio host. El mismo puerto puede estar abierto desde una red y no verse desde otra.

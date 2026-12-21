@@ -24,6 +24,15 @@ function migrate_zones(PDO $pdo): void
         UNIQUE KEY uq_network_zones_name (name)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
     project_add_column($pdo, 'networks', 'zone_id', 'INT NULL', true);
+    // Strefa ustawiona ręcznie przy elemencie (zmiana hurtowa) - zastępuje wyliczoną. zone_id NULL = „bez strefy”.
+    $pdo->exec("CREATE TABLE IF NOT EXISTS zone_overrides (
+        entity_type VARCHAR(40) NOT NULL,
+        entity_id INT NOT NULL,
+        zone_id INT NULL,
+        set_by VARCHAR(190) NULL,
+        set_at DATETIME NULL,
+        PRIMARY KEY (entity_type, entity_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
     if (project_seed_claim($pdo, 'network_zones_v1')) {
         $insert = $pdo->prepare('INSERT IGNORE INTO network_zones (name, color, sort_order) VALUES (?, ?, ?)');
         foreach ([['WAN', 'danger'], ['DMZ', 'warning'], ['LAN', 'success'], ['SERVERS', 'primary'], ['MGMT', 'dark'], ['VPN', 'info'], ['GUEST', 'secondary'], ['IoT', 'secondary']] as $i => [$name, $color]) {
@@ -86,6 +95,86 @@ function zones_networks_of_ip(string $ip): array
     return [];
 }
 
+/** Strefy ręczne: ['typ:id' => ['zone' => ?int, 'by' => string]]. */
+function zones_overrides(bool $reload = false): array
+{
+    static $rows = null;
+    if ($rows === null || $reload) {
+        $rows = [];
+        foreach (db()->query('SELECT entity_type, entity_id, zone_id, set_by FROM zone_overrides') as $r) {
+            $rows[$r['entity_type'] . ':' . $r['entity_id']] = ['zone' => $r['zone_id'] !== null ? (int) $r['zone_id'] : null, 'by' => (string) $r['set_by']];
+        }
+    }
+    return $rows;
+}
+
+/**
+ * Ustawia strefę ręczną elementu. $zone: id strefy, null = „bez strefy”, false = wróć do liczenia automatycznego.
+ * Zwraca true, gdy coś się zmieniło.
+ */
+function zones_set_override(string $type, int $id, int|null|false $zone, string $by): bool
+{
+    $pdo = db();
+    $current = zones_overrides()[$type . ':' . $id] ?? false;
+    if ($zone === false) {
+        if ($current === false) {
+            return false;
+        }
+        $pdo->prepare('DELETE FROM zone_overrides WHERE entity_type = ? AND entity_id = ?')->execute([$type, $id]);
+    } else {
+        if ($current !== false && $current['zone'] === $zone) {
+            return false;
+        }
+        $pdo->prepare('INSERT INTO zone_overrides (entity_type, entity_id, zone_id, set_by, set_at) VALUES (?, ?, ?, ?, NOW())
+            ON DUPLICATE KEY UPDATE zone_id = VALUES(zone_id), set_by = VALUES(set_by), set_at = VALUES(set_at)')
+            ->execute([$type, $id, $zone, mb_substr($by, 0, 190)]);
+    }
+    zones_overrides(true);
+    return true;
+}
+
+/** Czy strefa elementu jest ustawiona ręcznie (także przejęta przez wykryty host z elementu w ewidencji). */
+function zones_manual(string $type, int $id): ?array
+{
+    zones_map();
+    return zones_manual_keys()[$type . ':' . $id] ?? null;
+}
+
+function zones_manual_keys(?array $set = null): array
+{
+    static $keys = [];
+    if ($set !== null) {
+        $keys = $set;
+    }
+    return $keys;
+}
+
+/** Czy adres leży w którejkolwiek sieci z ewidencji (także bez strefy). */
+function zones_ip_in_any_network(string $ip): bool
+{
+    static $nets = null;
+    $ip = explode('/', trim($ip))[0];
+    if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+        return false;
+    }
+    if ($nets === null) {
+        $nets = [];
+        foreach (db()->query('SELECT cidr FROM networks')->fetchAll(PDO::FETCH_COLUMN) as $cidr) {
+            [$net, $bits] = explode('/', trim((string) $cidr)) + [1 => '32'];
+            if (filter_var($net, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) && ctype_digit((string) $bits) && (int) $bits >= 1 && (int) $bits <= 32) {
+                $nets[(int) $bits][ip2long($net) >> (32 - (int) $bits)] = true;
+            }
+        }
+    }
+    $long = ip2long($ip);
+    foreach ($nets as $bits => $keys) {
+        if (isset($keys[$long >> (32 - $bits)])) {
+            return true;
+        }
+    }
+    return false;
+}
+
 /**
  * Strefy wszystkich elementów i wykrytych hostów: ['typ:id' => [strefa => [powody]]].
  * Powód: ['own', interfejs, adres, sieć] albo ['seen', obserwator ('typ:id' lub 'agent:ID'), interfejs].
@@ -98,7 +187,7 @@ function zones_map(): array
     }
     $map = [];
     $known = zones_lookup()['byId'];
-    if (!$known) {
+    if (!$known && !zones_overrides()) {
         return $map;
     }
     $pdo = db();
@@ -128,9 +217,11 @@ function zones_map(): array
 
     // 1. Własne adresy.
     $ifaceZones = [];
+    $ifaceKnown = [];
     foreach ($pdo->query("SELECT network_device_id AS id, network_id, name, ip_address FROM network_device_interfaces
         WHERE (network_id IS NOT NULL OR ip_address <> '') AND COALESCE(status, '') NOT IN ('disabled', 'administratively down')") as $r) {
         $key = 'network_devices:' . $r['id'];
+        $ifaceKnown[$key][(string) $r['name']] = true;
         foreach ($own($key, (string) $r['name'], $r['ip_address'], (int) $r['network_id']) as $zone) {
             $ifaceZones[$key][(string) $r['name']][$zone] = true;
         }
@@ -200,7 +291,11 @@ function zones_map(): array
             $via = (string) $r['seen_via'];
             $zones = array_keys($ifaceZones[$by][$via] ?? []);
             $sure = $zones && !empty($r['mac']);
-            $zones = $zones ?: ($base[$by] ?? []);
+            // Strefy całego urządzenia tylko wtedy, gdy nie wiadomo, który to interfejs, a adres hosta nie leży
+            // w żadnej znanej sieci. Interfejs w sieci bez strefy albo host w sieci bez strefy = brak strefy.
+            if (!$zones && !isset($ifaceKnown[$by][$via]) && !zones_ip_in_any_network($ip)) {
+                $zones = $base[$by] ?? [];
+            }
         }
         if (!$sure && (count($zones) !== 1 || zones_networks_of_ip($ip))) {
             continue;
@@ -214,6 +309,18 @@ function zones_map(): array
         }
     }
     $share();
+
+    // 3. Strefy ustawione ręcznie zastępują wyliczone. Wykryty host w ewidencji bierze strefę ręczną elementu.
+    $manual = zones_overrides();
+    foreach ($hosts as $hostId => [$keys]) {
+        if (isset($keys[1], $manual[$keys[1]]) && !isset($manual['discovered_hosts:' . $hostId])) {
+            $manual['discovered_hosts:' . $hostId] = $manual[$keys[1]];
+        }
+    }
+    foreach ($manual as $key => $row) {
+        $map[$key] = $row['zone'] !== null ? [$row['zone'] => [['manual', $row['by']]]] : [];
+    }
+    zones_manual_keys($manual);
     $order = array_flip(array_keys(zones_all()));
     foreach ($map as &$zones) {
         uksort($zones, fn ($a, $b) => ($order[$a] ?? 999) <=> ($order[$b] ?? 999));
@@ -238,11 +345,21 @@ function zone_badge(int $zoneId): string
 
 function zones_badges(string $type, int $id): string
 {
-    return implode('', array_map('zone_badge', array_keys(zones_of($type, $id))));
+    $html = implode('', array_map('zone_badge', array_keys(zones_of($type, $id))));
+    $manual = zones_manual($type, $id);
+    if ($manual !== null) {
+        $title = e(t('Strefa ustawiona ręcznie') . ($manual['by'] !== '' ? ' (' . $manual['by'] . ')' : ''));
+        $html = ($html !== '' ? $html : '<span class="badge badge-light border font-weight-normal mr-1">' . te('bez strefy') . '</span>')
+            . '<i class="fas fa-hand-paper text-muted small" title="' . $title . '"></i>';
+    }
+    return $html;
 }
 
 function zone_reason(array $why): string
 {
+    if ($why[0] === 'manual') {
+        return t('ustawiona ręcznie') . ($why[1] !== '' ? ' (' . $why[1] . ')' : '');
+    }
     if ($why[0] === 'own') {
         return trim($why[1] . ' ' . $why[2]) . ' · ' . t('sieć') . ' ' . $why[3];
     }
@@ -262,7 +379,7 @@ function zones_header(string $type, array $row): string
     }
     $zones = zones_of($type, (int) $row['id']);
     if (!$zones) {
-        return '<span class="ml-3 text-muted small">' . te('Strefy sieciowe: brak') . '</span>';
+        return '<span class="ml-3 text-muted small">' . te('Strefy sieciowe: brak') . (zones_manual($type, (int) $row['id']) !== null ? ' (' . te('ustawiona ręcznie') . ')' : '') . '</span>';
     }
     $html = '';
     foreach ($zones as $id => $reasons) {
@@ -328,4 +445,29 @@ function render_zone_members(array $members): string
         $html .= '<tr><td>' . entity_link($type, $id) . '</td><td>' . e($defs[$type]['singular']) . '</td><td class="text-wrap small">' . e(implode('; ', array_map('zone_reason', $reasons))) . '</td></tr>';
     }
     return '<div class="table-responsive"><table class="table table-sm table-hover mb-0 sysmon-data-table" data-page-size="50"><thead><tr><th>' . te('Element') . '</th><th>' . te('Rodzaj') . '</th><th>' . te('Dlaczego') . '</th></tr></thead><tbody>' . $html . '</tbody></table></div>';
+}
+
+/** Pole wyboru strefy w oknie zmian hurtowych (wspólne dla list w ewidencji i wykrytych hostów). */
+function zones_bulk_section(): string
+{
+    $html = '<div class="bulk-section" data-bulk-ops="zone_set"><div class="form-group"><label>' . te('Strefa sieciowa') . '</label><select class="form-control" name="zone_id">'
+        . '<option value="">- ' . te('wybierz') . ' -</option><option value="none">' . te('bez strefy') . '</option>';
+    foreach (zones_all() as $id => $zone) {
+        $html .= '<option value="' . (int) $id . '">' . e((string) $zone['name']) . '</option>';
+    }
+    return $html . '</select><small class="form-text text-muted">' . te('Strefa ręczna zastępuje strefę wyliczoną z sieci – także wtedy, gdy sieć ma inną strefę.') . '</small></div></div>'
+        . '<div class="bulk-section" data-bulk-ops="zone_clear"><p class="text-muted mb-0">' . te('Zaznaczone wiersze wrócą do strefy wyliczanej z sieci, w których leżą ich adresy.') . '</p></div>';
+}
+
+/** Odczyt wyboru strefy z formularza: [strefa (int|null), błąd]. */
+function zones_bulk_choice(array $post): array
+{
+    $raw = (string) ($post['zone_id'] ?? '');
+    if ($raw === 'none') {
+        return [null, null];
+    }
+    if ($raw === '' || !isset(zones_all()[(int) $raw])) {
+        return [false, t('Wybierz strefę sieciową.')];
+    }
+    return [(int) $raw, null];
 }

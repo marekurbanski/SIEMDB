@@ -320,8 +320,9 @@ function relay_mirror_target(array $probe, array $target): int
     if ($name === '') {
         $name = $host;
     }
-    $stmt = $pdo->prepare('SELECT id FROM scan_targets WHERE probe_id = ? AND host = ? AND device_type = ? AND name = ?');
-    $stmt->execute([(int) $probe['id'], $host, $type, $name]);
+    // Cel dodany w portalu („Kto skanuje: agent relay”) ma własną nazwę - wynik trafia do niego, a nie do nowego wpisu.
+    $stmt = $pdo->prepare('SELECT id FROM scan_targets WHERE probe_id = ? AND host = ? AND device_type = ? ORDER BY name = ? DESC, port = ? DESC, id LIMIT 1');
+    $stmt->execute([(int) $probe['id'], $host, $type, $name, $port]);
     $id = $stmt->fetchColumn();
     if ($id) {
         $pdo->prepare('UPDATE scan_targets SET port = ?, connection_type = ? WHERE id = ?')->execute([$port, $connection, (int) $id]);
