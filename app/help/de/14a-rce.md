@@ -11,7 +11,7 @@ Die Skripttabelle hat Suche, Spaltenfilter und Export wie andere Listen. Die Zah
 Ausführen:
 
 1. Wählen Sie Skripte mit dem Kästchen am Zeilenanfang aus.
-2. Wählen Sie in der Karte **Ausgewählte Skripte ausführen** die Geräte: Hypervisoren, VMs, Netzwerkgeräte, physische Server und gefundene Hosts. Mehrere wählen Sie mit Strg / Cmd oder Umschalt; das Feld über der Liste schränkt sie ein (z. B. 192.168.10.).
+2. Wählen Sie in der Karte **Ausgewählte Skripte ausführen** die Geräte: Hypervisoren, VMs, Netzwerkgeräte, physische Server und gefundene Hosts. Mehrere wählen Sie mit Strg / Cmd oder Umschalt; das Feld über der Liste schränkt sie ein (z. B. 192.168.10.). Suche: ein Punkt ist ein normaler Punkt, `*` ist eine beliebige Zeichenfolge, `_` ein Zeichen. Eine vollständige IP-Adresse passt nur als Ganzes (192.168.10.1 findet nicht 192.168.10.15), eine unvollständige passt auf den Anfang der Adresse. Eine geänderte Suche hebt die Auswahl in dieser Liste auf, damit keine Einträge aus der vorherigen Suche hinzukommen.
 3. Optional wählen Sie **Anmeldedaten** – einen Satz aus Zugangsdaten.
 4. Klicken Sie auf **Prüfen und ausführen**. Der nächste Bildschirm zeigt, wie viele Geräte zu jedem Skript passen und warum der Rest entfällt (Art, Version, kein Weg, Variablen). Der Auftrag kommt erst nach **In Warteschlange stellen** in die Warteschlange.
 

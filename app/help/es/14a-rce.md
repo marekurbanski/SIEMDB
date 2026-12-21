@@ -11,7 +11,7 @@ La tabla de scripts tiene búsqueda, filtros de columna y exportación como otra
 Ejecución:
 
 1. Marca los scripts con la casilla al inicio de la fila.
-2. En la tarjeta **Ejecutar los scripts seleccionados** elige los dispositivos: hipervisores, máquinas VM, dispositivos de red, servidores físicos y hosts detectados. Varios a la vez con Ctrl / Cmd o Mayús; el campo sobre la lista la acota (p. ej. 192.168.10.).
+2. En la tarjeta **Ejecutar los scripts seleccionados** elige los dispositivos: hipervisores, máquinas VM, dispositivos de red, servidores físicos y hosts detectados. Varios a la vez con Ctrl / Cmd o Mayús; el campo sobre la lista la acota (p. ej. 192.168.10.). Búsqueda: el punto es un punto normal, `*` es cualquier cadena y `_` un carácter. Una dirección IP completa solo coincide entera (192.168.10.1 no encuentra 192.168.10.15); una incompleta coincide con el inicio de la dirección. Cambiar la búsqueda borra la selección de esa lista, para no añadir elementos de la búsqueda anterior.
 3. Opcionalmente elige **Credenciales de acceso**: un conjunto de Credenciales.
 4. Pulsa **Comprobar y ejecutar**. La siguiente pantalla muestra cuántos dispositivos coinciden con cada script y por qué se descarta el resto (tipo, versión, sin ruta, variables). La orden entra en la cola solo tras **Añadir a la cola**.
 

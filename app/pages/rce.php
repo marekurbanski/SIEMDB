@@ -381,11 +381,12 @@ ob_start();
                     <small class="text-muted"><?= te('Zestaw z RCE → Credentials zastępuje login i hasło, które urządzenie ma przypisane.') ?> <a href="index.php?page=rce&view=credentials"><?= te('Zarządzaj') ?></a></small></div>
             </div>
             <label class="small mb-1 d-block"><?= te('Urządzenia (wiele naraz: Ctrl / Cmd albo Shift; pole nad listą zawęża ją)') ?></label>
+            <p class="small text-muted mb-1"><?= te('Szukanie: kropka to zwykła kropka, * = dowolny ciąg, _ = jeden znak. Pełny adres IP pasuje w całości (10.0.0.1 nie znajdzie 10.0.0.10), niepełny - do początku adresu (10.0.0. to cała podsieć). Nowe wyszukiwanie czyści zaznaczenie w tej liście.') ?></p>
             <div class="form-row">
                 <?php foreach ($pickLists as $type => $list): ?>
                     <div class="form-group col-xl col-lg-4 col-md-6">
                         <label class="small mb-1"><i class="<?= e($list['icon']) ?> text-primary mr-1"></i><?= e($list['title']) ?> <span class="badge badge-light js-pick-count">0 / <?= count($list['rows']) ?></span></label>
-                        <input type="search" class="form-control form-control-sm mb-1 js-pick-filter" placeholder="<?= te('Szukaj: nazwa, IP…') ?>">
+                        <input type="search" class="form-control form-control-sm mb-1 js-pick-filter" placeholder="<?= te('Szukaj: nazwa, IP…') ?>" title="<?= te('Kropka to zwykła kropka. * = dowolny ciąg, _ = jeden znak. Pełny adres IP pasuje w całości (10.0.0.1 nie znajdzie 10.0.0.10), niepełny - do początku adresu (10.0.0. to cała podsieć). Zmiana wyszukiwania czyści zaznaczenie w tej liście.') ?>">
                         <select class="form-control js-pick" name="el[]" multiple size="10">
                             <?php foreach ($list['rows'] as $row): ?><option value="<?= e($type . ':' . (int) $row['id']) ?>"><?= e($row['label']) ?></option><?php endforeach; ?>
                         </select>
@@ -406,15 +407,33 @@ document.addEventListener('DOMContentLoaded', function () {
     document.addEventListener('change', function (ev) {
         if (ev.target.closest && ev.target.closest('#rce-scripts')) { document.getElementById('rce-picked-scripts').textContent = checked().length; }
     });
+    // Szukanie w listach urządzeń: znaki dosłownie (kropka to kropka), * = dowolny ciąg, _ = jeden znak.
+    // Adres IP: pełny pasuje w całości, niepełny - do początku adresu; reszta pasuje do fragmentu nazwy.
+    function matcher(word) {
+        var rx = word.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/_/g, '.');
+        if (/^[0-9.*_]+$/.test(word) && word.indexOf('.') !== -1) {
+            // Adres IPv4: pełny (4 liczby) pasuje w całości, niepełny - do początku adresu (wynik już w trakcie pisania).
+            var full = word.split('.').length === 4;
+            return new RegExp('(^|[\\s(])' + rx + (full ? '($|[\\s)])' : ''));
+        }
+        return new RegExp(rx);
+    }
     form.querySelectorAll('.js-pick').forEach(function (select) {
         var group = select.closest('.form-group'), count = group.querySelector('.js-pick-count'), total = select.options.length;
-        select.addEventListener('change', function () { count.textContent = select.selectedOptions.length + ' / ' + total; });
+        function recount() { count.textContent = select.selectedOptions.length + ' / ' + total; }
+        select.addEventListener('change', function () {
+            // Shift + klik zaznacza też ukryte pozycje między klikniętymi - ukryte nie mogą być wybrane.
+            Array.prototype.forEach.call(select.options, function (opt) { if (opt.hidden) { opt.selected = false; } });
+            recount();
+        });
         group.querySelector('.js-pick-filter').addEventListener('input', function () {
-            var words = this.value.toLowerCase().split(/\s+/).filter(Boolean);
+            var tests = this.value.toLowerCase().split(/\s+/).filter(Boolean).map(matcher);
             Array.prototype.forEach.call(select.options, function (opt) {
                 var text = opt.text.toLowerCase();
-                opt.hidden = !words.every(function (w) { return text.indexOf(w) !== -1; }) && !opt.selected;
+                opt.hidden = !tests.every(function (rx) { return rx.test(text); });
+                opt.selected = false;      // nowe wyszukiwanie = nowy wybór, żeby nie dołączyć pozycji z poprzedniego
             });
+            recount();
         });
     });
     form.addEventListener('submit', function (ev) {

@@ -11,7 +11,7 @@ The scripts table has search, column filters and export like other lists. The nu
 Running:
 
 1. Select scripts with the box at the start of the row.
-2. In the **Run selected scripts** card choose devices: hypervisors, VMs, network devices, physical servers and discovered hosts. Pick several with Ctrl / Cmd or Shift; the field above a list narrows it (e.g. 192.168.10.).
+2. In the **Run selected scripts** card choose devices: hypervisors, VMs, network devices, physical servers and discovered hosts. Pick several with Ctrl / Cmd or Shift; the field above a list narrows it (e.g. 192.168.10.). Search: a dot is a plain dot, `*` is any string and `_` one character. A full IP address matches only as a whole (192.168.10.1 does not find 192.168.10.15), a partial one matches the start of the address. Changing the search clears the selection in that list, so items from the previous search are not added.
 3. Optionally choose **Login credentials** – a set from Credentials.
 4. Click **Check and run**. The next screen shows how many devices match each script and why the rest are skipped (kind, version, no route, variables). The job is queued only after **Add to queue**.
 

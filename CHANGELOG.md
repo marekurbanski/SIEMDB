@@ -1,5 +1,9 @@
 # Zmiany
 
+## 2.5.3
+
+- **RCE – szukanie w listach urządzeń**: kropka to zwykła kropka, `*` = dowolny ciąg, `_` = jeden znak; pełny adres IP pasuje tylko w całości (10.0.0.1 nie znajduje już 10.0.0.10), niepełny – do początku adresu. Zmiana wyszukiwania czyści zaznaczenie w liście, a pozycje ukryte filtrem nie dają się zaznaczyć (np. Shift + klik), więc do wyboru nie trafiają przypadkowe urządzenia.
+
 ## 2.5.2
 
 - **Wykres Gantta**: oś czasu ma co najmniej 3 szerokości ekranu i nie jest już rozciągana do szerokości okna – da się ją przesuwać w lewo i w prawo (dwa palce na touchpadzie, Shift + kółko, pasek przewijania), a przy brzegu dochodzi kolejny odcinek czasu. Przesunięcie w lewo nie cofa już strony w przeglądarce.

@@ -11,7 +11,7 @@ Le tableau des scripts offre recherche, filtres de colonnes et export comme les 
 Exécution :
 
 1. Cochez les scripts avec la case en début de ligne.
-2. Dans la carte **Exécuter les scripts sélectionnés**, choisissez les appareils : hyperviseurs, VM, équipements réseau, serveurs physiques et hôtes découverts. Plusieurs à la fois avec Ctrl / Cmd ou Maj ; le champ au-dessus d'une liste la filtre (ex. 192.168.10.).
+2. Dans la carte **Exécuter les scripts sélectionnés**, choisissez les appareils : hyperviseurs, VM, équipements réseau, serveurs physiques et hôtes découverts. Plusieurs à la fois avec Ctrl / Cmd ou Maj ; le champ au-dessus d'une liste la filtre (ex. 192.168.10.). Recherche : le point est un point ordinaire, `*` remplace une suite quelconque et `_` un caractère. Une adresse IP complète ne correspond qu'en entier (192.168.10.1 ne trouve pas 192.168.10.15), une adresse partielle correspond au début de l'adresse. Modifier la recherche efface la sélection dans cette liste, pour ne pas ajouter d'éléments de la recherche précédente.
 3. Choisissez éventuellement les **Identifiants de connexion** – un jeu de la page Identifiants.
 4. Cliquez sur **Vérifier et exécuter**. L'écran suivant indique combien d'appareils correspondent à chaque script et pourquoi les autres sont écartés (type, version, pas de chemin, variables). La tâche n'est mise en file d'attente qu'après **Ajouter à la file**.
 

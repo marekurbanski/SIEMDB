@@ -5,6 +5,8 @@ return [
     'name' => 'English',
     'flag' => '<rect width="16" height="11" fill="#012169"/><path d="M0 0l16 11M16 0L0 11" stroke="#fff" stroke-width="2.2"/><path d="M0 0l16 11M16 0L0 11" stroke="#c8102e" stroke-width=".9"/><path d="M8 0v11M0 5.5h16" stroke="#fff" stroke-width="3.6"/><path d="M8 0v11M0 5.5h16" stroke="#c8102e" stroke-width="2.1"/>',
     'phrases' => [
+        'Kropka to zwykła kropka. * = dowolny ciąg, _ = jeden znak. Pełny adres IP pasuje w całości (10.0.0.1 nie znajdzie 10.0.0.10), niepełny - do początku adresu (10.0.0. to cała podsieć). Zmiana wyszukiwania czyści zaznaczenie w tej liście.' => 'A dot is a plain dot. * = any string, _ = one character. A full IP address matches as a whole (10.0.0.1 does not find 10.0.0.10), a partial one matches the start of the address (10.0.0. is the whole subnet). Changing the search clears the selection in this list.',
+        'Szukanie: kropka to zwykła kropka, * = dowolny ciąg, _ = jeden znak. Pełny adres IP pasuje w całości (10.0.0.1 nie znajdzie 10.0.0.10), niepełny - do początku adresu (10.0.0. to cała podsieć). Nowe wyszukiwanie czyści zaznaczenie w tej liście.' => 'Search: a dot is a plain dot, * = any string, _ = one character. A full IP address matches as a whole (10.0.0.1 does not find 10.0.0.10), a partial one matches the start of the address (10.0.0. is the whole subnet). A new search clears the selection in that list.',
         'Brak skryptów.' => 'No scripts.',
         'Brak zestawów. Dodaj pierwszy poniżej.' => 'No sets. Add the first one below.',
         'Credentials' => 'Credentials',

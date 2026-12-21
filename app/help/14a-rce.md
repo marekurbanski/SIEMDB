@@ -11,7 +11,7 @@ Tabela skryptów ma wyszukiwanie, filtry kolumn i eksport jak inne listy. Liczba
 Uruchomienie:
 
 1. Zaznacz skrypty polem na początku wiersza.
-2. W karcie **Uruchom zaznaczone skrypty** wybierz urządzenia: wirtualizatory, maszyny VM, urządzenia sieciowe, serwery fizyczne i wykryte hosty. Kilka naraz wybierzesz z Ctrl / Cmd albo Shift, a pole nad listą ją zawęża (np. 192.168.10.).
+2. W karcie **Uruchom zaznaczone skrypty** wybierz urządzenia: wirtualizatory, maszyny VM, urządzenia sieciowe, serwery fizyczne i wykryte hosty. Kilka naraz wybierzesz z Ctrl / Cmd albo Shift, a pole nad listą ją zawęża (np. 192.168.10.). Szukanie: kropka to zwykła kropka, `*` to dowolny ciąg, `_` jeden znak. Pełny adres IP pasuje tylko w całości (192.168.10.1 nie znajdzie 192.168.10.15), niepełny – do początku adresu. Zmiana wyszukiwania czyści zaznaczenie w tej liście, żeby nie dołączyć pozycji z poprzedniego wyszukiwania.
 3. Opcjonalnie wybierz **Dane logowania** – zestaw z Credentials.
 4. Kliknij **Sprawdź i uruchom**. Następny ekran pokazuje, ile urządzeń pasuje do każdego skryptu i dlaczego reszta odpada (rodzaj, wersja, brak drogi, zmienne). Zlecenie trafia do kolejki dopiero po **Dodaj do kolejki**.
 
