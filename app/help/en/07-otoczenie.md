@@ -97,10 +97,10 @@ With a host you can:
 | Link to an existing one | the host is attached to an item that is already in the inventory |
 | Ignore | the host disappears from the list of “new” ones and is no longer checked |
 | Deep scan now | a one-time thorough scan of the host – see “Deep scan” |
-| Add to scanning | after you enter the login and password the host goes to “Scanning agents” – the type and connection are suggested |
+| Add to scanning | after you enter the login and password the host goes to “Scanning agents” (SSH, Telnet, SNMP or API). The type and connection are suggested, and “Who scans” and the hop are based on who discovered the host: a host from an additional network of a Linux / Proxmox device connects through that device, a host seen by a relay agent or probe – through the same scanner |
 
 - A double click on “guess” opens a window for quickly confirming or correcting the kind and system.
-- Several hosts at once: select rows and use “Bulk change”.
+- Several hosts at once: select rows and use “Bulk change”. The **Scan access – add** operation adds all selected hosts with the same login and password; it picks the scanner and hop for each one separately, like the single form. Hosts that are already scanned stay unchanged.
 
 ### After adding to scanning
 

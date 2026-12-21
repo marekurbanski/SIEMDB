@@ -97,10 +97,10 @@ Z hostem można:
 | Powiąż z istniejącym | host zostaje podpięty pod element, który już jest w ewidencji |
 | Ignoruj | host znika z listy „nowych” i nie jest dalej sprawdzany |
 | Skanuj głęboko teraz | jednorazowy dokładny skan hosta – patrz „Skan głęboki” |
-| Dodaj do skanowania | po podaniu loginu i hasła host trafia do „Agenty skanujące” – typ i połączenie są podpowiadane |
+| Dodaj do skanowania | po podaniu loginu i hasła host trafia do „Agenty skanujące” (SSH, Telnet, SNMP albo API). Typ i połączenie są podpowiadane, a „Kto skanuje” i hop – na podstawie tego, kto wykrył host: host z sieci dodatkowej Linuksa / Proxmoxa łączy się przez to urządzenie, host widziany przez agenta relay albo sondę – przez ten sam skaner |
 
 - Dwuklik na „przypuszczenie” otwiera okno szybkiego potwierdzenia albo poprawienia rodzaju i systemu.
-- Kilka hostów naraz: zaznacz wiersze i użyj „Zmień hurtem”.
+- Kilka hostów naraz: zaznacz wiersze i użyj „Zmień hurtem”. Operacja **Dostęp do skanowania – dodaj** dopisuje wszystkie zaznaczone hosty z tym samym loginem i hasłem; skaner i hop dobiera dla każdego osobno, tak jak pojedynczy formularz. Hosty, które już są skanowane, zostają bez zmian.
 
 ### Po dodaniu do skanowania
 

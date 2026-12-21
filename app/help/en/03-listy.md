@@ -41,6 +41,8 @@ After you select rows, the **Bulk change** button opens a window with a list of 
 | Project – change / add / remove | “change” replaces the current project (all of them or one you point to) |
 | Contact person – add / remove | with a role, e.g. Technical administrator |
 | Set a field value | any form field except names, IP addresses, serial numbers and passwords; you can also clear a field |
+| Network zone – set | devices, servers, hypervisors and VMs: manual zone; networks: the network's zone, which items with addresses in that network get right away |
+| Scan access – add | network devices, servers, hypervisors and VMs: the management address goes to “Scanning agents” with one login and password (SSH, Telnet, SNMP or API); the scanner and hop are chosen automatically – see [Neighborhood](help:otoczenie) |
 
 Each row is checked separately: the change covers only those you have the right to edit, and the message says how many were changed, how many skipped and how many needed no change.
 

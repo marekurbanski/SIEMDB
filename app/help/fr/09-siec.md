@@ -24,10 +24,11 @@ La fiche de l'équipement comporte des onglets qui dépendent de ce que l'équip
 - Chaque adresse IP du système est un lien vers son réseau.
 - La fiche du réseau comporte l'onglet **Adresses du réseau** – tous les équipements de cette plage, y compris les hôtes connus uniquement par ARP.
 - Un réseau peut être associé à un VLAN, une entreprise et un centre de données.
+- Pour un réseau plus grand que /24, la grille d'adresses montre un bloc /24 à la fois. La liste des blocs indique combien d'adresses sont occupées dans chaque bloc (équipements, serveurs, VM et hôtes découverts par les scans). Le choix d'un bloc reste dans le même onglet.
 
 ## Zones réseau
 
-Une zone indique à quoi sert un réseau : LAN, DMZ, WAN, invités. La liste se modifie dans `Paramètres → Dictionnaires → Zones réseau`. Un réseau a une seule zone ; choisissez-la dans les données du réseau ou cochez plusieurs réseaux à la fois sur la fiche de la zone.
+Une zone indique à quoi sert un réseau : LAN, DMZ, WAN, invités. La liste se modifie dans `Paramètres → Dictionnaires → Zones réseau`. Un réseau a une seule zone ; choisissez-la dans les données du réseau ou cochez plusieurs réseaux à la fois sur la fiche de la zone. Dans la liste des réseaux, vous pouvez aussi sélectionner des lignes et choisir **Zone réseau – définir** dans « Modification groupée ». Le champ **Ordre** fixe l'ordre des zones ; vide = la zone va en fin de liste.
 
 Les zones des équipements, serveurs et machines sont **déterminées par le portail** et affichées dans l'en-tête de la fiche et dans une colonne de la liste. Un élément peut être dans plusieurs zones. Il entre dans une zone lorsque :
 

@@ -19,6 +19,8 @@ require __DIR__ . '/../bootstrap.php';
 
 $onlyId = null;
 $queued = in_array('--queued', $argv, true);    // tylko skany zlecone z panelu ("Zapisz i skanuj", "Aktualizuj")
+// Proces potomny przebiegu równoległego: skanuje jedno urządzenie (--id) i kończy; blokadę trzyma proces nadrzędny.
+$child = in_array('--child', $argv, true);
 foreach ($argv as $arg) {
     if (preg_match('/^--id=(\d+)$/', $arg, $m)) {
         $onlyId = (int) $m[1];
@@ -34,7 +36,7 @@ $storageDir = dirname(__DIR__) . '/storage';
 if (!is_dir($storageDir)) {
     @mkdir($storageDir, 0770, true);
 }
-$lock = @fopen($storageDir . '/scan-all.lock', 'c');
+$lock = $child ? false : @fopen($storageDir . '/scan-all.lock', 'c');
 if ($lock && !flock($lock, LOCK_EX | LOCK_NB)) {
     if (!$queued) {
         printf("[%s] poprzedni skan jeszcze trwa - pomijam ten przebieg\n", date('Y-m-d H:i:s'));
@@ -44,12 +46,16 @@ if ($lock && !flock($lock, LOCK_EX | LOCK_NB)) {
 $runStarted = time();
 // Blokada trzyma tylko ten proces, więc przebiegi "running" starsze niż kilka minut to martwe wpisy po przerwanym skanie.
 try {
-    scan_close_stale_runs(5);
+    if (!$child) {
+        scan_close_stale_runs(5);
+    }
 } catch (Throwable $e) {
     printf("[%s] sprzątanie przerwanych skanów nie powiodło się: %s\n", date('Y-m-d H:i:s'), $e->getMessage());
 }
 
-if ($queued) {
+if ($child) {
+    $targets = $onlyId ? [scan_target_load($onlyId)] : [];
+} elseif ($queued) {
     $targets = db()->query('SELECT * FROM scan_targets WHERE scan_requested_at IS NOT NULL AND probe_id IS NULL ORDER BY scan_requested_at, id')->fetchAll();
     if (!$targets) {
         @unlink($storageDir . '/scan-queue.flag');
@@ -62,7 +68,50 @@ if ($queued) {
 }
 
 $failed = 0;
-foreach (array_filter($targets) as $target) {
+$targets = array_values(array_filter($targets));
+$workers = scan_parallel_workers();
+if ($workers > 1) {
+    // Każdy proces to osobne połączenie z bazą: zostawiamy zapas na panel, harmonogram i skan głęboki.
+    $maxConnections = (int) (db()->query('SELECT @@max_connections')->fetchColumn() ?: 151);
+    $workers = max(1, min($workers, $maxConnections - 40));
+}
+if (!$child && $workers > 1 && count($targets) > 1) {
+    // Kilka urządzeń naraz: każde w osobnym procesie (własne połączenie z bazą), najwyżej $workers jednocześnie.
+    $php = PHP_BINARY ?: 'php';
+    $running = [];
+    $queue = $targets;
+    while ($queue || $running) {
+        while ($queue && count($running) < $workers) {
+            $target = array_shift($queue);
+            db()->prepare('UPDATE scan_targets SET scan_requested_at = NULL WHERE id = ?')->execute([(int) $target['id']]);
+            $args = [$php, __FILE__, '--child', '--id=' . (int) $target['id']];
+            if ($queued) {
+                $args[] = '--queued';
+            }
+            $proc = @proc_open($args, [0 => ['file', '/dev/null', 'r'], 1 => STDOUT, 2 => STDERR], $pipes);
+            if (!is_resource($proc)) {
+                $failed++;
+                printf("[%s] %-24s error    nie udało się uruchomić procesu skanu\n", date('Y-m-d H:i:s'), $target['name']);
+                continue;
+            }
+            $running[] = $proc;
+        }
+        usleep(200000);
+        foreach ($running as $i => $proc) {
+            $status = proc_get_status($proc);
+            if (!$status['running']) {
+                if ((int) $status['exitcode'] !== 0) {
+                    $failed++;
+                }
+                proc_close($proc);
+                unset($running[$i]);
+            }
+        }
+    }
+    $targets = array_fill(0, count($targets), true);    // liczba urządzeń do znacznika "scheduler.json"
+    $parallelDone = true;
+}
+foreach (empty($parallelDone) ? $targets : [] as $target) {
     $started = microtime(true);
     // Zlecenie zdejmujemy przed skanem: ponowne kliknięcie w trakcie ustawi je od nowa i skan powtórzy się raz.
     db()->prepare('UPDATE scan_targets SET scan_requested_at = NULL WHERE id = ?')->execute([(int) $target['id']]);
@@ -78,6 +127,10 @@ foreach (array_filter($targets) as $target) {
     // Pełny przebieg trwa nieraz kilkanaście minut i harmonogram na niego czeka, więc alarmy i wiadomości idą po każdym urządzeniu.
     // Zamknięte deskryptory: proces w tle nie może trzymać blokady tego skanu.
     exec('php ' . escapeshellarg(__DIR__ . '/notify.php') . ' 3>&- 4>&- 5>&- 6>&- 7>&- 8>&- 9>&- >> /proc/1/fd/1 2>&1 &');
+}
+
+if ($child) {
+    exit($failed > 0 ? 1 : 0);
 }
 
 // Komentarze z urządzeń przepisywane do adresów IPAM (tylko gdy adres nie ma ręcznego komentarza).

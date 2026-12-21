@@ -100,6 +100,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif ($action === 'orphans_check' || $action === 'orphans_clean') {
             $done = cleanup_orphans(db(), $action === 'orphans_check');
             $_SESSION['settings_notice'] = ($action === 'orphans_check' ? t('Sprawdzenie (nic nie usunięto)') . ': ' : t('Usunięto osierocone wpisy') . ': ') . cleanup_orphans_text($done) . '.';
+        } elseif ($action === 'save_scan_parallel') {
+            $workers = (int) ($_POST['scan_parallel_workers'] ?? 4);
+            if ($workers < 1 || $workers > SCAN_PARALLEL_MAX) {
+                throw new RuntimeException(t('Skanów naraz: od 1 do {n}.', ['n' => SCAN_PARALLEL_MAX]));
+            }
+            setting_set('scan_parallel_workers', (string) $workers);
+            log_event('settings', 'update', 'Skanów urządzeń naraz: ' . $workers);
+            $_SESSION['settings_notice'] = t('Zapisano. Od najbliższego przebiegu portal skanuje do {n} urządzeń naraz.', ['n' => $workers]);
         } elseif ($action === 'save_deepscan') {
             $workers = (int) ($_POST['deep_scan_workers'] ?? 3);
             $days = (int) ($_POST['deep_scan_interval_days'] ?? 7);
@@ -285,6 +293,23 @@ $deepDue = deepscan_due_count(db(), $deepConfig);
                 </div>
             </div>
             <p class="small text-muted mb-0"><?= te('Starsze wpisy są usuwane przy porządkowaniu (raz na dobę albo przyciskiem „Uporządkuj teraz”).') ?></p>
+        </div>
+        <div class="card-footer"><button type="submit" class="btn btn-primary"><i class="fas fa-save mr-1"></i><?= te('Zapisz') ?></button></div>
+    </form>
+</div>
+<div class="card" id="scan-parallel-settings">
+    <div class="card-header"><h3 class="card-title"><i class="fas fa-stream mr-2"></i><?= te('Skanowanie urządzeń') ?></h3></div>
+    <form method="post" action="index.php?page=settings">
+        <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
+        <input type="hidden" name="action" value="save_scan_parallel">
+        <div class="card-body">
+            <div class="form-row">
+                <div class="form-group col-sm-4 col-lg-3 mb-2">
+                    <label for="scan-parallel"><?= te('Skanów naraz') ?></label>
+                    <input type="number" class="form-control" id="scan-parallel" name="scan_parallel_workers" min="1" max="<?= SCAN_PARALLEL_MAX ?>" value="<?= scan_parallel_workers() ?>" required>
+                </div>
+            </div>
+            <p class="small text-muted mb-0"><?= te('Ile urządzeń z „Agentów skanujących” portal skanuje jednocześnie – w harmonogramie i po „Aktualizuj”. Każde urządzenie to osobny proces z własnym połączeniem z bazą (około 30 MB pamięci). Dotyczy skanów wykonywanych przez portal; sondy i agenty relay mają własny rytm. Skan głęboki ma osobne ustawienie poniżej.') ?></p>
         </div>
         <div class="card-footer"><button type="submit" class="btn btn-primary"><i class="fas fa-save mr-1"></i><?= te('Zapisz') ?></button></div>
     </form>

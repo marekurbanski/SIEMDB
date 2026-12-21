@@ -40,6 +40,8 @@ Ocena wymaga pełnej konfiguracji: MikroTik i FortiGate przez SSH, Cisco z konte
 
 To samo wykrycie na tym samym hoście zwiększa licznik otwartego incydentu. Po zamknięciu kolejne wykrycie tworzy nowy. Zadanie ma przypisane urządzenie, ale nie ma osoby.
 
+Lista incydentów (Otwarte i Wszystkie) odświeża się sama co 30 sekund. Najważniejsze otwarte incydenty są też na ekranie **Monitor (ekran)** – z CPU, RAM i dyskiem urządzenia oraz liczbą skanujących je agentów: lokalnych (agent na hoście) i zdalnych (portal, sonda, agent relay).
+
 Incydent widzi ten, kto widzi urządzenie i ma w profilu włączoną pozycję **Incydenty** (domyślnie tylko administrator). Hasła w poleceniach są zasłaniane, ale logi mogą zawierać inne wrażliwe dane.
 
 ### Zmiana zainstalowanych pakietów

@@ -24,10 +24,11 @@ The device card has tabs that depend on what the device reported:
 - Every IP address in the system is a link to its network.
 - The network card has the **Addresses in the network** tab – all devices from this class, also hosts known only from ARP.
 - A network can be linked to a VLAN, a company and a data center.
+- For a network larger than /24 the address grid shows one /24 block at a time. The block list shows how many addresses are in use in each block (devices, servers, VMs and hosts discovered by scans). Choosing a block keeps you on the same tab.
 
 ## Network zones
 
-A zone says what a network is for: LAN, DMZ, WAN, guests. You edit the list in `Settings → Dictionaries → Network zones`. A network has one zone; choose it in the network’s data, or tick many networks at once on the zone’s card.
+A zone says what a network is for: LAN, DMZ, WAN, guests. You edit the list in `Settings → Dictionaries → Network zones`. A network has one zone; choose it in the network’s data, or tick many networks at once on the zone’s card. On the network list you can also select rows and choose **Network zone – set** in “Bulk change”. The **Order** field sets the order of zones; empty = the zone goes to the end of the list.
 
 The zones of devices, servers and machines are **worked out by the portal** and shown in the card header and in a list column. An element can be in several zones. It is placed in a zone when:
 

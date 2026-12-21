@@ -41,6 +41,8 @@ Nach der Auswahl von Zeilen öffnet die Schaltfläche **Sammeländerung** ein Fe
 | Projekt – ändern / hinzufügen / entfernen | „ändern“ ersetzt das bisherige Projekt (alle oder ein bestimmtes) |
 | Kontaktperson – hinzufügen / entfernen | mit einer Rolle, z. B. Technischer Administrator |
 | Feldwert setzen | jedes Formularfeld außer Namen, IP-Adressen, Seriennummern und Passwörtern; ein Feld lässt sich auch leeren |
+| Netzwerkzone – festlegen | Geräte, Server, Hypervisoren und VMs: manuelle Zone; Netze: Zone des Netzes, die Elemente mit Adressen in diesem Netz sofort erhalten |
+| Scan-Zugang – hinzufügen | Netzwerkgeräte, Server, Hypervisoren und VMs: die Verwaltungsadresse kommt mit einem Benutzernamen und Passwort in „Scan-Agenten“ (SSH, Telnet, SNMP oder API); Scanner und Hop werden automatisch gewählt – siehe [Umgebung](help:otoczenie) |
 
 Jede Zeile wird einzeln geprüft: Die Änderung gilt nur für Elemente, die Sie bearbeiten dürfen, und die Meldung nennt, wie viele geändert und wie viele übersprungen wurden und bei wie vielen keine Änderung nötig war.
 

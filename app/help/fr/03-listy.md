@@ -41,6 +41,8 @@ Une fois des lignes sélectionnées, le bouton **Modification groupée** ouvre u
 | Projet – changer / ajouter / supprimer l'affectation | « changer » remplace le projet actuel (tous ou celui que vous indiquez) |
 | Contact – ajouter / supprimer l'affectation | avec une fonction, p. ex. Administrateur technique |
 | Définir la valeur d'un champ | n'importe quel champ du formulaire sauf les noms, adresses IP, numéros de série et mots de passe ; vous pouvez aussi effacer un champ |
+| Zone réseau – définir | équipements, serveurs, hyperviseurs et VM : zone manuelle ; réseaux : zone du réseau, que les éléments ayant des adresses dans ce réseau reçoivent immédiatement |
+| Accès d'analyse – ajouter | équipements réseau, serveurs, hyperviseurs et VM : l'adresse de gestion rejoint les « Agents de scan » avec un même identifiant et mot de passe (SSH, Telnet, SNMP ou API) ; le scanner et le rebond sont choisis automatiquement – voir [Voisinage](help:otoczenie) |
 
 Chaque ligne est vérifiée séparément : la modification ne concerne que celles que vous avez le droit de modifier, et le message indique combien ont été modifiées, combien ont été ignorées et combien n'avaient pas besoin de l'être.
 

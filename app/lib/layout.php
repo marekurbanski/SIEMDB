@@ -7,6 +7,8 @@ function menu_items_all(): array
     $items = [
         ['dashboard', 'Dashboard', 'fas fa-tachometer-alt', 'index.php?page=dashboard'],
         ['noc', 'Monitor (ekran)', 'fas fa-desktop', 'index.php?page=noc'],
+        ['alerts', 'Alarmy', 'fas fa-bell', 'index.php?page=alerts'],
+        ['incidents', 'Incydenty', 'fas fa-shield-alt', 'index.php?page=incidents'],
         [null, 'Projekty', 'fas fa-folder-open', [
             ['projects', 'Projekty', 'fas fa-folder-open', $e('projects')],
             ['tasks', 'Zadania', 'fas fa-tasks', $e('tasks')],
@@ -58,8 +60,6 @@ function menu_items_all(): array
             ['topology', 'Mapa warstwowa', 'fas fa-layer-group', 'index.php?page=topology'],
             ['maps', 'Schematy klasyczne', 'fas fa-map', 'index.php?page=maps'],
         ]],
-        ['alerts', 'Alarmy', 'fas fa-bell', 'index.php?page=alerts'],
-        ['incidents', 'Incydenty', 'fas fa-shield-alt', 'index.php?page=incidents'],
         ['access_matrix', 'Dostępy zasobów', 'fas fa-user-lock', 'index.php?page=access'],
         [null, 'Ustawienia', 'fas fa-cog', [
             ['settings', 'Ogólne', 'fas fa-sliders-h', 'index.php?page=settings'],
@@ -293,7 +293,7 @@ function render_layout(string $title, string $content, ?string $active = null): 
             return window.T(source, params).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; });
         };
     </script>
-    <script src="assets/app.js?v=20261221-hop"></script>
+    <script src="assets/app.js?v=20261221-access"></script>
     <script src="assets/records.js?v=20261220-foot2"></script>
     <script src="assets/tables.js?v=20261220-foot2"></script>
     <?php foreach ($GLOBALS['sysmon_extra_scripts'] ?? [] as $src): ?><script src="<?= e($src) ?>"></script>

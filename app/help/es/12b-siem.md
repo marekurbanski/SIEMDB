@@ -40,6 +40,8 @@ La evaluación necesita la configuración completa: MikroTik y FortiGate por SSH
 
 La misma detección en el mismo host aumenta el contador del incidente abierto. Una vez cerrado, la siguiente crea uno nuevo. La tarea tiene asignado el dispositivo, pero ninguna persona.
 
+La lista de incidentes (Abiertos y Todos) se actualiza sola cada 30 segundos. Los incidentes abiertos más importantes también aparecen en el **Monitor (pantalla)**, con la CPU, la RAM y el disco del dispositivo y el número de agentes que lo escanean: locales (agente en el host) y remotos (portal, sonda, agente relay).
+
 Ve un incidente quien puede ver el dispositivo y tiene activado **Incidentes** en su perfil (por defecto, solo el administrador). Las contraseñas de las órdenes se ocultan, pero los registros pueden contener otros datos sensibles.
 
 ### Cambio de paquetes instalados

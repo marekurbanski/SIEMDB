@@ -97,10 +97,10 @@ Con un host se puede:
 | Vincular a uno existente | el host se vincula a un elemento que ya está en el inventario |
 | Ignorar | el host desaparece de la lista de «nuevos» y deja de comprobarse |
 | Escanear a fondo ahora | un escaneo único y a fondo del host; véase «Escaneo profundo» |
-| Añadir al escaneo | tras introducir el usuario y la contraseña, el host pasa a «Agentes de escaneo»; el tipo y la conexión se sugieren |
+| Añadir al escaneo | tras introducir el usuario y la contraseña, el host pasa a «Agentes de escaneo» (SSH, Telnet, SNMP o API). El tipo y la conexión se sugieren, y «Quién escanea» y el salto se basan en quién descubrió el host: un host de una red adicional de un Linux / Proxmox se conecta a través de ese dispositivo; un host visto por un agente relay o una sonda, a través del mismo escáner |
 
 - Un doble clic en «suposición» abre una ventana para confirmar o corregir rápidamente el tipo y el sistema.
-- Varios hosts a la vez: seleccione filas y use «Cambio masivo».
+- Varios hosts a la vez: seleccione filas y use «Cambio masivo». La operación **Acceso de escaneo: añadir** añade todos los hosts seleccionados con el mismo usuario y contraseña; elige el escáner y el salto para cada uno por separado, como el formulario individual. Los hosts que ya se escanean no cambian.
 
 ### Después de añadir al escaneo
 

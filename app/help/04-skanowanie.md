@@ -74,6 +74,7 @@ Podaj sieci IPv4 (także publiczne adresy używane wewnątrz sieci) od /20 do /3
 
 - **Aktualizuj** przy urządzeniu zleca skan; wykonuje się w tle w ciągu kilku sekund, a kolumna „Status” pokazuje „w kolejce”, „skanuje…” i wynik. Strona odświeża się sama.
 - **Skan automatyczny** obejmuje wszystkie włączone urządzenia co 15 minut (równo o :00, :15, :30, :45). Jego stan widać w nagłówku listy urządzeń. Z tych skanów powstają wykresy zużycia i historia dostępności.
+- **Skanów naraz** (`Ustawienia → Ogólne → Skanowanie urządzeń`, domyślnie 4, najwyżej 100): tyle urządzeń portal skanuje jednocześnie, każde w osobnym procesie. Przy wielu urządzeniach pełny przebieg trwa kilka razy krócej. Portal sam zmniejsza tę liczbę, gdy baza nie przyjmie tylu połączeń (limit `max_connections` minus 40).
 - Urządzenie z dopiskiem „sonda: …” skanuje sonda stojąca w jego sieci, nie portal – patrz [Sondy](help:sondy).
 
 ## Wynik, log i diagnoza

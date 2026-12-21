@@ -110,6 +110,7 @@
     });
 
     $(document).on('change', '.js-ipam-block', function () {
-        this.form.submit();
+        // Zostajemy w edycji sieci, przy siatce adresów.
+        window.location.href = 'index.php?' + $(this.form).serialize() + '#network-members';
     });
 })();

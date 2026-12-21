@@ -24,10 +24,11 @@ Welche Registerkarten die Geräteseite hat, hängt davon ab, was das Gerät geme
 - Jede IP-Adresse im System ist ein Link zu ihrem Netzwerk.
 - Die Seite des Netzwerks hat die Registerkarte **Adressen im Netzwerk** – alle Geräte aus diesem Adressbereich, auch nur aus ARP bekannte Hosts.
 - Ein Netzwerk kann mit einem VLAN, einer Firma und einem Rechenzentrum verknüpft werden.
+- Bei einem Netz größer als /24 zeigt das Adressraster jeweils einen /24-Block. Die Blockliste zeigt, wie viele Adressen in jedem Block belegt sind (Geräte, Server, VMs und durch Scans entdeckte Hosts). Die Blockauswahl bleibt im selben Reiter.
 
 ## Netzwerkzonen
 
-Eine Zone sagt, wozu ein Netz dient: LAN, DMZ, WAN, Gäste. Die Liste ändern Sie unter `Einstellungen → Wörterbücher → Netzwerkzonen`. Ein Netz hat eine Zone; Sie wählen sie in den Daten des Netzes oder markieren auf der Seite der Zone viele Netze auf einmal.
+Eine Zone sagt, wozu ein Netz dient: LAN, DMZ, WAN, Gäste. Die Liste ändern Sie unter `Einstellungen → Wörterbücher → Netzwerkzonen`. Ein Netz hat eine Zone; Sie wählen sie in den Daten des Netzes oder markieren auf der Seite der Zone viele Netze auf einmal. In der Netzliste können Sie auch Zeilen auswählen und in „Sammeländerung“ **Netzwerkzone – festlegen** wählen. Das Feld **Reihenfolge** legt die Reihenfolge der Zonen fest; leer = die Zone kommt ans Ende der Liste.
 
 Die Zonen von Geräten, Servern und Maschinen **ermittelt das Portal selbst** und zeigt sie in der Kopfzeile und in einer Listenspalte. Ein Element kann in mehreren Zonen sein. Es gehört zu einer Zone, wenn:
 

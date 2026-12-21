@@ -24,10 +24,11 @@ La ficha del dispositivo tiene pestañas que dependen de lo que este haya comuni
 - Cada dirección IP del sistema es un enlace a su red.
 - La ficha de la red tiene la pestaña **Direcciones en la red**: todos los dispositivos de esa clase, también los hosts conocidos solo por ARP.
 - Una red se puede vincular a una VLAN, una empresa y un centro de datos.
+- En una red mayor que /24, la cuadrícula de direcciones muestra un bloque /24 cada vez. La lista de bloques indica cuántas direcciones ocupadas hay en cada bloque (dispositivos, servidores, VM y hosts descubiertos por escaneo). Al elegir un bloque se queda en la misma pestaña.
 
 ## Zonas de red
 
-La zona indica para qué sirve una red: LAN, DMZ, WAN, invitados. La lista se cambia en `Ajustes → Diccionarios → Zonas de red`. Una red tiene una sola zona; elíjala en los datos de la red o marque muchas redes a la vez en la ficha de la zona.
+La zona indica para qué sirve una red: LAN, DMZ, WAN, invitados. La lista se cambia en `Ajustes → Diccionarios → Zonas de red`. Una red tiene una sola zona; elíjala en los datos de la red o marque muchas redes a la vez en la ficha de la zona. En la lista de redes también puede seleccionar filas y elegir **Zona de red: establecer** en «Cambio masivo». El campo **Orden** fija el orden de las zonas; vacío = la zona va al final de la lista.
 
 Las zonas de dispositivos, servidores y máquinas **las calcula el portal** y las muestra en la cabecera de la ficha y en una columna de la lista. Un elemento puede estar en varias zonas. Entra en una zona cuando:
 

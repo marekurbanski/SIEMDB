@@ -149,6 +149,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $formError === '') {
         $value = trim((string) ($_POST[$field] ?? ''));
         $data[$field] = $value === '' ? null : $value;
     }
+    if ($type === 'network_zones' && ($data['sort_order'] ?? null) === null) {
+        // Pusta kolejność: nowa strefa trafia na koniec listy, a przy edycji zostaje dotychczasowa.
+        if ($action === 'edit' && $id) {
+            unset($data['sort_order']);
+        } else {
+            $data['sort_order'] = (int) db()->query('SELECT COALESCE(MAX(sort_order), 0) + 10 FROM network_zones')->fetchColumn();
+        }
+    }
     if ($handler !== '') {
         try {
             $data = ($handler . '_before_save')($data, $_POST, $action === 'edit' && $id ? (int) $id : 0);

@@ -41,6 +41,8 @@ Po zaznaczeniu wierszy przycisk **Zmień hurtem** otwiera okno z listą operacji
 | Projekt – zmień / dopisz / usuń | „zmień” zastępuje dotychczasowy projekt (wszystkie albo jeden wskazany) |
 | Osoba kontaktowa – dopisz / usuń | z rolą, np. Administrator techniczny |
 | Ustaw wartość pola | dowolne pole formularza poza nazwami, adresami IP, numerami seryjnymi i hasłami; można też wyczyścić pole |
+| Strefa sieciowa – ustaw | urządzenia, serwery, wirtualizatory i VM: strefa ręczna; sieci: strefa sieci, którą od razu dostają elementy z adresami w tej sieci |
+| Dostęp do skanowania – dodaj | urządzenia sieciowe, serwery, wirtualizatory i VM: adres zarządzania trafia do „Agenty skanujące” z jednym loginem i hasłem (SSH, Telnet, SNMP albo API); skaner i hop dobierane automatycznie – patrz [Otoczenie](help:otoczenie) |
 
 Każdy wiersz jest sprawdzany osobno: zmiana obejmuje tylko te, do których masz prawo edycji, a komunikat podaje, ile zmieniono, ile pominięto i ile nie wymagało zmiany.
 

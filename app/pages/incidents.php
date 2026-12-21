@@ -104,14 +104,9 @@ if ($id > 0) {
 
 $all = ($_GET['show'] ?? '') === 'all';
 $rows = array_values(array_filter(db()->query('SELECT * FROM siem_incidents' . ($all ? '' : " WHERE status <> 'closed'") . " ORDER BY status = 'closed', FIELD(level, 'critical', 'high', 'medium', 'low'), last_seen DESC LIMIT 2000")->fetchAll(), 'siem_can_view'));
+// Lista incydentów (także odświeżana w tle co 30 s - ?partial=1 zwraca samą listę).
 ob_start();
 ?>
-<?= flash_render() ?>
-<ul class="nav nav-pills mb-3">
-    <li class="nav-item"><a class="nav-link<?= $all ? '' : ' active' ?>" href="index.php?page=incidents"><?= te('Otwarte') ?></a></li>
-    <li class="nav-item"><a class="nav-link<?= $all ? ' active' : '' ?>" href="index.php?page=incidents&amp;show=all"><?= te('Wszystkie') ?></a></li>
-</ul>
-<div class="card"><div class="card-body table-responsive p-0">
     <?php if (!$rows): ?><p class="p-3 mb-0 text-muted"><?= $all || siem_configured() ? te('Brak incydentów.') : te('SIEM nie jest jeszcze połączony. Administrator ustawia go w Ustawienia → SIEM.') ?></p><?php else: ?>
     <table class="table table-hover mb-0 sysmon-data-table" data-page-size="50">
         <thead><tr><th><?= te('Poziom') ?></th><th><?= te('Stan') ?></th><th><?= te('Co się stało') ?></th><th><?= te('Urządzenie') ?></th><th><?= te('Ile razy') ?></th><th><?= te('Ostatni raz') ?></th><th><?= te('Zadanie') ?></th></tr></thead>
@@ -130,6 +125,42 @@ ob_start();
         </tbody>
     </table>
     <?php endif; ?>
-</div></div>
+<?php
+$list = (string) ob_get_clean();
+if (($_GET['partial'] ?? '') === '1') {
+    header('Content-Type: text/html; charset=utf-8');
+    header('Cache-Control: no-store');
+    echo $list;
+    exit;
+}
+$partialUrl = 'index.php?page=incidents' . ($all ? '&show=all' : '') . '&partial=1';
+ob_start();
+?>
+<?= flash_render() ?>
+<ul class="nav nav-pills mb-3">
+    <li class="nav-item"><a class="nav-link<?= $all ? '' : ' active' ?>" href="index.php?page=incidents"><?= te('Otwarte') ?></a></li>
+    <li class="nav-item"><a class="nav-link<?= $all ? ' active' : '' ?>" href="index.php?page=incidents&amp;show=all"><?= te('Wszystkie') ?></a></li>
+    <li class="nav-item ml-auto small text-muted align-self-center"><i class="fas fa-sync-alt mr-1"></i><?= te('odświeżane co 30 sekund') ?></li>
+</ul>
+<div class="card" id="incidents-live" data-url="<?= e($partialUrl) ?>"><div class="card-body table-responsive p-0"><?= $list ?></div></div>
+<script>
+(function () {
+    // Odświeżanie w tle; pomijane, gdy ktoś właśnie pisze w filtrze tabeli albo karta jest ukryta.
+    var box = document.getElementById('incidents-live');
+    setInterval(function () {
+        if (document.hidden || (document.activeElement && box.contains(document.activeElement) && document.activeElement.tagName === 'INPUT')) {
+            return;
+        }
+        fetch(box.getAttribute('data-url'), { credentials: 'same-origin', cache: 'no-store' })
+            .then(function (r) { if (!r.ok || r.redirected) { throw new Error(r.status); } return r.text(); })
+            .then(function (html) {
+                // Pasek narzędzi i stronicowanie tabeli leżą obok niej, w tej samej karcie - całość budowana od nowa.
+                box.innerHTML = '<div class="card-body table-responsive p-0">' + html + '</div>';
+                if (window.sysmonEnhanceTables) { window.sysmonEnhanceTables(box); }
+            })
+            .catch(function () { /* zostaje poprzedni stan */ });
+    }, 30000);
+})();
+</script>
 <?php
 render_layout(t('Incydenty'), (string) ob_get_clean(), 'incidents');

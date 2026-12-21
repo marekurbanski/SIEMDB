@@ -345,10 +345,20 @@ function render_ipam_panel(int $networkId, ?int $blockParam = null): string
     }
     ipam_sync_comments($network);
     layout_add_style('assets/ipam.css?v=2');
-    layout_add_script('assets/ipam.js?v=20261219-lang3');
+    layout_add_script('assets/ipam.js?v=20261221-block');
 
     [$start, $end] = ipam_grid_block($range, $blockParam);
     $states = ipam_states($network);
+    // Zajęte adresy w każdym bloku /24 (urządzenia, serwery, VM i hosty wykryte skanem) - do listy bloków.
+    $blockHosts = [];
+    if ($range['prefix'] < 24) {
+        foreach ($states as $ipStr => $info) {
+            $long = ip2long((string) $ipStr);
+            if ($info['busy'] && $long !== false && $long >= $range['base'] && $long < $range['base'] + $range['size']) {
+                $blockHosts[$long & (~255 & 0xFFFFFFFF)] = ($blockHosts[$long & (~255 & 0xFFFFFFFF)] ?? 0) + 1;
+            }
+        }
+    }
     $sum = ipam_summary_counts($network);
     $canManage = user_has('manage_inventory');
     $user = (string) (current_user()['name'] ?? '');
@@ -398,11 +408,12 @@ function render_ipam_panel(int $networkId, ?int $blockParam = null): string
                 <form method="get" action="index.php" class="form-inline ml-auto js-ipam-block-form">
                     <input type="hidden" name="page" value="entity">
                     <input type="hidden" name="type" value="networks">
+                    <input type="hidden" name="action" value="edit">
                     <input type="hidden" name="id" value="<?= $networkId ?>">
                     <label class="small mr-2 mb-0"><?= te('Blok /24:') ?></label>
                     <select class="form-control form-control-sm js-ipam-block" name="block">
                         <?php for ($b = $range['base']; $b < $range['base'] + $range['size']; $b += 256): ?>
-                            <option value="<?= $b ?>"<?= $b === $start ? ' selected' : '' ?>><?= e(long2ip($b)) ?>/24</option>
+                            <option value="<?= $b ?>"<?= $b === $start ? ' selected' : '' ?>><?= e(long2ip($b)) ?>/24<?= !empty($blockHosts[$b]) ? ' – ' . e(t('hosty: {n}', ['n' => $blockHosts[$b]])) : '' ?></option>
                         <?php endfor; ?>
                     </select>
                 </form>

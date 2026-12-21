@@ -37,6 +37,10 @@ Gemeinsam genutzte Ressourcen **bleiben erhalten** (VLANs, Netzwerke, Projekte, 
 
 Vor dem Löschen erscheint eine Vorschau: was zusammen mit dem Eintrag verschwindet, was erhalten bleibt und warum. Elemente, die **ausschließlich** zu den gelöschten Projekten gehören, werden mit ihnen gelöscht; ein Element, das auch anderswo zugewiesen ist, bleibt erhalten und verliert nur diese Zuweisung. Bei einem Projekt gibt es die Variante „nur den Eintrag löschen, Elemente behalten“.
 
+## Gerätescan
+
+**Gleichzeitige Scans** – wie viele Geräte aus „Scan-Agenten“ das Portal gleichzeitig scannt (1–100, Standard 4). Jedes ist ein eigener Prozess mit eigener Datenbankverbindung, etwa 30 MB Speicher. Sonden und Relay-Agenten scannen in ihrem eigenen Rhythmus.
+
 ## Umgebungsscan und Tiefenscan
 
 In dieser Karte stellen Sie den [Tiefenscan](help:otoczenie) entdeckter Hosts ein:

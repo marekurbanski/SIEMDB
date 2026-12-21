@@ -74,6 +74,7 @@ Indiquez des réseaux IPv4 (y compris des adresses publiques utilisées en inter
 
 - **Mettre à jour** à côté d'un équipement demande un scan ; il s'exécute en arrière-plan en quelques secondes, et la colonne « Statut » affiche « en file d'attente », « scan en cours… » puis le résultat. La page s'actualise d'elle-même.
 - **Le scan automatique** couvre tous les équipements actifs toutes les 15 minutes (exactement à :00, :15, :30, :45). Son état est indiqué dans l'en-tête de la liste des équipements. Ces scans alimentent les graphiques d'utilisation et l'historique de disponibilité.
+- **Analyses simultanées** (`Paramètres → Général → Analyse des équipements`, 4 par défaut, 100 au maximum) : le portail analyse autant d'équipements en même temps, chacun dans un processus distinct. Avec beaucoup d'équipements, un passage complet dure plusieurs fois moins. Le portail réduit lui-même ce nombre si la base n'accepte pas autant de connexions (`max_connections` moins 40).
 - Un équipement portant la mention « sonde : … » est scanné par une sonde placée dans son réseau, et non par le portail – voir [Sondes](help:sondy).
 
 ## Résultat, journal et diagnostic

@@ -1,5 +1,16 @@
 # Zmiany
 
+## 2.4.2
+
+- **Równoległe skany urządzeń**: w `Ustawienia → Ogólne → Skanowanie urządzeń` pole „Skanów naraz” (1–100, domyślnie 4). Portal skanuje tyle urządzeń jednocześnie, każde w osobnym procesie – w harmonogramie i po „Aktualizuj”. Liczba jest sama zmniejszana, gdy baza nie przyjmie tylu połączeń.
+- **Dostęp do skanowania hurtem**: w „Zmień hurtem” na listach wykrytych hostów, urządzeń sieciowych, serwerów, wirtualizatorów i VM operacja „Dostęp do skanowania – dodaj (SSH / Telnet / SNMP / API)” – jeden login i hasło dla wszystkich zaznaczonych.
+- **Skaner i hop podpowiadane z wykrycia**: przy dodawaniu wykrytego hosta do skanowania (pojedynczo i hurtem) „Kto skanuje” i „Połączenie przez urządzenie (hop)” ustawiają się na podstawie tego, kto host wykrył – host z sieci dodatkowej Linuksa / Proxmoxa łączy się przez to urządzenie, host widziany przez agenta relay albo sondę – przez ten sam skaner. Wcześniej taki host dostawał skan z portalu i się nie łączył.
+- **Strefa sieciowa sieci hurtem**: na liście sieci operacja „Strefa sieciowa – ustaw”.
+- **Strefy sieciowe**: puste pole „Kolejność” przy nowej strefie nie daje już błędu – strefa trafia na koniec listy.
+- **Sieci większe niż /24**: lista bloków /24 podaje liczbę zajętych adresów w bloku (urządzenia, serwery, VM i hosty wykryte skanem), a wybór bloku zostaje w zakładce „Adresy w sieci”.
+- **Incydenty**: lista (Otwarte i Wszystkie) odświeża się sama co 30 sekund; Alarmy i Incydenty są w menu nad Projektami.
+- **Monitor (ekran)**: zamiast wykresu „Stan wg rodzaju” – otwarte incydenty z CPU, RAM i dyskiem urządzenia oraz liczbą skanujących je agentów (lokalnych i zdalnych); nowy kafelek „Skanowanie”; odświeżanie co 30 sekund.
+
 ## 2.4.1
 
 - **Publiczne adresy w sieci wewnętrznej**: skany, sieci dodatkowe (urządzenia i agenta relay), skan z portalu i skan głęboki przyjmują każdy zwykły adres IPv4, także publiczny – dla sieci wewnętrznych adresowanych publicznymi pulami. Odrzucane są tylko 0.x, loopback 127.x, link-local 169.254.x oraz multicast i zarezerwowane od 224.x. Agent relay przeszukuje też własne sieci z adresami publicznymi.

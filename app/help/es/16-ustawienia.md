@@ -37,6 +37,10 @@ Los recursos compartidos **se conservan** (VLAN, redes, proyectos, etiquetas, pe
 
 Antes de eliminar se muestra una vista previa: qué desaparecerá junto con la entrada y qué se conservará y por qué. Los elementos que pertenecen **solo** a los proyectos eliminados se eliminan con ellos; un elemento asignado también a otro lugar se conserva y pierde únicamente esa asignación. Para un proyecto existe la variante «eliminar solo la entrada, conservar los elementos».
 
+## Escaneo de dispositivos
+
+**Escaneos a la vez**: cuántos dispositivos de «Agentes de escaneo» escanea el portal a la vez (1–100, 4 por defecto). Cada uno es un proceso aparte con su propia conexión a la base de datos, unos 30 MB de memoria. Las sondas y los agentes relay escanean a su propio ritmo.
+
 ## Escaneo del entorno y escaneo profundo
 
 La tarjeta configura el [escaneo profundo](help:otoczenie) de los hosts descubiertos:

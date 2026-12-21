@@ -110,3 +110,57 @@ function noc_collect(): array
         'networks_top' => array_map(fn ($n) => ['name' => $n['name'], 'cidr' => $n['cidr'], 'addrs' => (int) $n['addrs']], array_slice($networks, 0, 8)),
     ];
 }
+
+/**
+ * Otwarte incydenty do monitora: najważniejsze najpierw, z parametrami urządzenia (CPU, RAM, dysk) i tym,
+ * kto je skanuje (agent na hoście = lokalnie; portal, sonda, agent relay = zdalnie).
+ */
+function noc_incidents(int $limit = 8): array
+{
+    if (!function_exists('siem_can_view')) {
+        return ['total' => 0, 'rows' => []];
+    }
+    $all = array_values(array_filter(db()->query("SELECT * FROM siem_incidents WHERE status <> 'closed'
+        ORDER BY FIELD(level, 'critical', 'high', 'medium', 'low'), last_seen DESC LIMIT 500")->fetchAll(), 'siem_can_view'));
+    $usage = [
+        'network_devices' => ['cpu_usage_percent', 'memory_usage_percent', null],
+        'hypervisors' => ['cpu_usage_percent', 'memory_usage_percent', 'storage_usage_percent'],
+        'virtual_machines' => ['cpu_usage_percent', 'memory_usage_percent', 'disk_usage_percent'],
+        'physical_servers' => [null, null, null],
+    ];
+    $rows = [];
+    foreach (array_slice($all, 0, $limit) as $incident) {
+        $type = (string) $incident['entity_type'];
+        $id = (int) $incident['entity_id'];
+        $row = ['incident' => $incident, 'cpu' => null, 'ram' => null, 'disk' => null, 'local' => 0, 'remote' => 0];
+        if ($id > 0 && isset($usage[$type])) {
+            $cols = array_values(array_filter($usage[$type]));
+            if ($cols) {
+                $stmt = db()->prepare('SELECT ' . implode(', ', $cols) . " FROM {$type} WHERE id = ?");
+                $stmt->execute([$id]);
+                $values = $stmt->fetch() ?: [];
+                [$cpu, $ram, $disk] = $usage[$type];
+                $row['cpu'] = $cpu !== null && isset($values[$cpu]) ? (float) $values[$cpu] : null;
+                $row['ram'] = $ram !== null && isset($values[$ram]) ? (float) $values[$ram] : null;
+                $row['disk'] = $disk !== null && isset($values[$disk]) ? (float) $values[$disk] : null;
+            }
+            foreach (found_by_of($type, $id) as $source) {
+                $source['kind'] === 'agent' ? $row['local']++ : $row['remote']++;
+            }
+        }
+        $rows[] = $row;
+    }
+    return ['total' => count($all), 'rows' => $rows];
+}
+
+/** Liczba skanujących: agenty na hostach (lokalne) i skanery zdalne (urządzenia skanowane, agenty relay, sondy). */
+function noc_scanners(): array
+{
+    $pdo = db();
+    return [
+        'local' => (int) $pdo->query('SELECT COUNT(*) FROM agent_hosts WHERE scan_target_id IS NULL')->fetchColumn(),
+        'targets' => (int) $pdo->query('SELECT COUNT(*) FROM scan_targets WHERE enabled = 1')->fetchColumn(),
+        'relays' => (int) $pdo->query('SELECT COUNT(*) FROM relay_agents')->fetchColumn(),
+        'probes' => (int) $pdo->query('SELECT COUNT(*) FROM scan_probes WHERE relay_agent_id IS NULL')->fetchColumn(),
+    ];
+}

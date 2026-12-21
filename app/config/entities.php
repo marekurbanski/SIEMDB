@@ -545,7 +545,7 @@ function entity_definitions_source(): array
             'fields' => [
                 'name' => ['label' => 'Nazwa strefy', 'type' => 'text', 'required' => true],
                 'color' => ['label' => 'Kolor', 'type' => 'select_static', 'required' => true, 'options' => ['secondary' => 'Szary', 'primary' => 'Niebieski', 'info' => 'Turkusowy', 'success' => 'Zielony', 'warning' => 'Żółty', 'danger' => 'Czerwony', 'dark' => 'Ciemny']],
-                'sort_order' => ['label' => 'Kolejność', 'type' => 'number'],
+                'sort_order' => ['label' => 'Kolejność (puste = na końcu listy)', 'type' => 'number'],
                 'description' => ['label' => 'Opis', 'type' => 'text'],
             ],
         ],

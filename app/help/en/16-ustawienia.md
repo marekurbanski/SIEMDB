@@ -37,6 +37,10 @@ Shared resources **stay** (VLANs, networks, projects, tags, people, licenses), a
 
 Before deletion a preview is shown: what will disappear together with the entry, and what will stay and why. Items belonging **only** to the deleted projects are deleted together with them; an item also assigned elsewhere stays and loses only this assignment. For a project there is the variant “delete only the entry, leave the items”.
 
+## Device scanning
+
+**Scans at once** – how many devices from “Scanning agents” the portal scans at the same time (1–100, default 4). Each is a separate process with its own database connection, about 30 MB of memory. Probes and relay agents scan at their own pace.
+
 ## Neighborhood scanning and deep scan
 
 The card sets up the [deep scan](help:otoczenie) of discovered hosts:

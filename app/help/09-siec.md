@@ -24,10 +24,11 @@ Karta urządzenia ma zakładki zależne od tego, co urządzenie zgłosiło:
 - Każdy adres IP w systemie jest linkiem do swojej sieci.
 - Karta sieci ma zakładkę **Adresy w sieci** – wszystkie urządzenia z tej klasy, także hosty znane tylko z ARP.
 - Sieć może być powiązana z VLAN-em, firmą i serwerownią.
+- Przy sieci większej niż /24 siatka adresów pokazuje jeden blok /24 naraz. Lista bloków podaje, ile zajętych adresów jest w każdym bloku (urządzenia, serwery, maszyny VM i hosty wykryte skanem). Wybór bloku zostaje w tej samej zakładce.
 
 ## Strefy sieciowe
 
-Strefa mówi, do czego służy sieć: LAN, DMZ, WAN, goście. Listę stref zmieniasz w `Ustawienia → Słowniki → Strefy sieciowe`. Sieć ma jedną strefę; wybierasz ją w danych sieci albo zaznaczasz wiele sieci naraz na karcie strefy.
+Strefa mówi, do czego służy sieć: LAN, DMZ, WAN, goście. Listę stref zmieniasz w `Ustawienia → Słowniki → Strefy sieciowe`. Sieć ma jedną strefę; wybierasz ją w danych sieci albo zaznaczasz wiele sieci naraz na karcie strefy. Na liście sieci możesz też zaznaczyć wiersze i wybrać w „Zmień hurtem” **Strefa sieciowa – ustaw**. Pole **Kolejność** ustala porządek stref; puste = strefa trafia na koniec listy.
 
 Strefy urządzeń, serwerów i maszyn **portal wylicza sam** i pokazuje w nagłówku karty oraz w kolumnie listy. Element może być w kilku strefach. Trafia do strefy, gdy:
 

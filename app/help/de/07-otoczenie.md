@@ -97,10 +97,10 @@ Mit einem Host können Sie Folgendes tun:
 | Mit vorhandenem Element verknüpfen | der Host wird einem Element zugeordnet, das bereits im Inventar ist |
 | Ignorieren | der Host verschwindet aus der Liste der „neuen“ und wird nicht mehr geprüft |
 | Jetzt Tiefenscan starten | ein einmaliger gründlicher Scan des Hosts – siehe „Tiefenscan“ |
-| Zum Scannen hinzufügen | nach Eingabe von Benutzername und Passwort kommt der Host in „Scan-Agenten“ – Typ und Verbindung werden vorgeschlagen |
+| Zum Scannen hinzufügen | nach Eingabe von Benutzername und Passwort kommt der Host in „Scan-Agenten“ (SSH, Telnet, SNMP oder API). Typ und Verbindung werden vorgeschlagen, „Wer scannt“ und Hop danach, wer den Host erkannt hat: ein Host aus dem zusätzlichen Netz eines Linux- / Proxmox-Geräts verbindet sich über dieses Gerät, ein von einem Relay-Agenten oder einer Sonde gesehener Host – über denselben Scanner |
 
 - Ein Doppelklick auf „Vermutung“ öffnet ein Fenster zum schnellen Bestätigen oder Korrigieren von Art und System.
-- Mehrere Hosts auf einmal: Wählen Sie die Zeilen aus und verwenden Sie „Sammeländerung“.
+- Mehrere Hosts auf einmal: Wählen Sie die Zeilen aus und verwenden Sie „Sammeländerung“. Die Operation **Scan-Zugang – hinzufügen** fügt alle ausgewählten Hosts mit demselben Benutzernamen und Passwort hinzu; Scanner und Hop wählt sie für jeden einzeln, wie das Einzelformular. Bereits gescannte Hosts bleiben unverändert.
 
 ### Nach dem Hinzufügen zum Scannen
 

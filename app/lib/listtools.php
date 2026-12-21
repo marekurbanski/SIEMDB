@@ -233,9 +233,15 @@ function bulk_operations(string $type, array $def): array
     if (bulk_fields($def)) {
         $ops['field_set'] = t('Ustaw wartość pola');
     }
+    if ($type === 'networks') {
+        $ops['zone_set'] = t('Strefa sieciowa – ustaw');
+    }
     if (in_array($type, ZONE_TYPES, true)) {
         $ops['zone_set'] = t('Strefa sieciowa – ustaw ręcznie');
         $ops['zone_clear'] = t('Strefa sieciowa – licz z sieci (usuń ręczną)');
+    }
+    if (in_array($type, ZONE_TYPES, true) && user_has('manage_inventory')) {
+        $ops['scan_access'] = t('Dostęp do skanowania – dodaj (SSH / Telnet / SNMP / API)');
     }
     if ($type === 'virtual_machines') {
         $ops['vm_merge'] = t('Połącz – to ten sam host');     // bulk.php kieruje na stronę porównania
@@ -345,7 +351,8 @@ function render_bulk_modal(string $type, array $def): string
                             </div>
                         </div>
                     <?php endif; ?>
-                    <?php if (isset($ops['zone_set'])): ?><?= zones_bulk_section() ?><?php endif; ?>
+                    <?php if (isset($ops['zone_set'])): ?><?= zones_bulk_section($type === 'networks') ?><?php endif; ?>
+                    <?php if (isset($ops['scan_access'])): ?><?= render_scan_access_bulk_section() ?><?php endif; ?>
                     <?php if (isset($ops['field_set'])): ?>
                         <div class="bulk-section" data-bulk-ops="field_set">
                             <div class="form-group">
@@ -458,6 +465,29 @@ function bulk_apply(string $type, array $ids, string $op, array $post): array
     }
     $pdo = db();
     $table = preg_replace('/[^a-z0-9_]/i', '', (string) $def['table']);
+
+    // Dostęp do skanowania: każdy element osobno (adres zarządzania / IP), bez wspólnej transakcji.
+    if ($op === 'scan_access') {
+        $ipColumn = $type === 'virtual_machines' ? 'ip_address' : 'management_ip';
+        $nameColumn = $type === 'physical_servers' ? 'hostname' : 'name';
+        $load = $pdo->prepare("SELECT id, {$ipColumn} AS ip, {$nameColumn} AS label FROM {$table} WHERE id = ?");
+        $items = [];
+        foreach ($ids as $id) {
+            $load->execute([$id]);
+            $row = $load->fetch();
+            if (!$row || !user_can('edit', $type, $id) || trim((string) $row['ip']) === '') {
+                $result['skipped']++;
+                continue;
+            }
+            $items[] = [trim((string) $row['ip']), (string) $row['label'], ['notes' => 'Dodane hurtowo z listy: ' . $def['title'] . ' (' . date('Y-m-d') . ').']];
+        }
+        $bulk = scan_access_bulk($pdo, $items, $post);
+        $bulk['skipped'] += $result['skipped'];
+        if ($bulk['error'] === null && $bulk['errors']) {
+            $bulk['what'] .= '.' . rtrim(scan_access_bulk_errors_text($bulk), '.');
+        }
+        return $bulk;
+    }
 
     // Przygotowanie operacji: funkcja wykonywana dla jednego elementu.
     $apply = null;
@@ -580,6 +610,12 @@ function bulk_apply(string $type, array $ids, string $op, array $post): array
                 if ($error !== null) {
                     return ['error' => $error] + $result;
                 }
+            }
+            if ($type === 'networks') {
+                $result['what'] = t('strefa sieciowa') . ': ' . ($zone === null ? t('bez strefy') : zones_all()[$zone]['name']);
+                $update = $pdo->prepare('UPDATE networks SET zone_id = ? WHERE id = ?');
+                $apply = fn (int $id) => $update->execute([$zone, $id]);
+                break;
             }
             $result['what'] = $op === 'zone_clear' ? t('strefa sieciowa liczona z sieci') : t('strefa sieciowa ustawiona ręcznie') . ': ' . ($zone === null ? t('bez strefy') : zones_all()[$zone]['name']);
             $by = (string) (current_user()['name'] ?? '');

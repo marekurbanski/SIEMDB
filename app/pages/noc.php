@@ -37,6 +37,24 @@ foreach ($d['networks_top'] as $row) {
     $netRows .= '<tr><td>' . e($row['name']) . '</td><td><code>' . e($row['cidr']) . '</code></td><td class="text-right">' . (int) $row['addrs'] . '</td></tr>';
 }
 
+// Otwarte incydenty z parametrami urządzenia (zamiast wykresu „Stan wg rodzaju”).
+$inc = noc_incidents(8);
+$scanners = noc_scanners();
+$pctText = fn (?float $v) => $v === null ? '–' : round($v) . '%';
+$incRows = '';
+foreach ($inc['rows'] as $row) {
+    $r = $row['incident'];
+    $device = $r['entity_id'] ? '<a href="' . e(entity_url((string) $r['entity_type'], (int) $r['entity_id'])) . '">' . e(entity_display_name((string) $r['entity_type'], (int) $r['entity_id'])) . '</a>'
+        : e((string) ($r['host_name'] ?: ($r['host_ip'] ?: '–')));
+    $params = $r['entity_id']
+        ? 'CPU ' . $pctText($row['cpu']) . ' · RAM ' . $pctText($row['ram']) . ' · ' . te('dysk') . ' ' . $pctText($row['disk'])
+          . ' · ' . te('skanują: lokalnie {a}, zdalnie {b}', ['a' => $row['local'], 'b' => $row['remote']])
+        : te('urządzenie spoza ewidencji');
+    $incRows .= '<li class="noc-inc"><div>' . siem_level_badge((string) $r['level']) . ' <a href="index.php?page=incidents&amp;id=' . (int) $r['id'] . '">' . e(mb_strimwidth(siem_rule_label($r), 0, 70, '…')) . '</a>'
+        . ' <span class="text-muted small">× ' . (int) $r['hits'] . '</span></div>'
+        . '<div class="small"><strong>' . $device . '</strong> <span class="text-muted">· ' . $params . ' · ' . e(substr((string) $r['last_seen'], 0, 16)) . '</span></div></li>';
+}
+
 $typeLabels = [];
 $typeUp = $typeDown = $typePaused = $typeOff = $typeNone = [];
 foreach ($d['by_type'] as $t) {
@@ -60,7 +78,7 @@ $payload = [
 
 $wrap = '<div class="noc-wrap">
   <div class="d-flex justify-content-between align-items-center mb-2">
-    <div class="small text-muted">' . te('Stan na') . ': ' . e($d['generated']) . ' · ' . te('odświeżanie co minutę w tle') . '</div>
+    <div class="small text-muted">' . te('Stan na') . ': ' . e($d['generated']) . ' · ' . te('odświeżanie co 30 sekund w tle') . '</div>
     <div class="small text-muted"><i class="fas fa-sync-alt mr-1"></i>' . te('automatycznie') . '</div>
   </div>
   <div class="noc-tiles">'
@@ -69,11 +87,13 @@ $wrap = '<div class="noc-wrap">
      . $tile(t('Nie odpowiadają'), (string) $d['down_count'], t('urządzeń w tym momencie'), $d['down_count'] > 0 ? 'down' : 'up')
      . $tile(t('CVE krytyczne i wysokie'), (string) $critHigh, $sev['CRITICAL'] . ' ' . t('krytycznych') . ' · ' . $sev['HIGH'] . ' ' . t('wysokich'), $critHigh > 0 ? 'down' : 'up')
      . $tile(t('CVE w KEV (aktywnie wykorzystywane)'), (string) $d['cve_kev'], t('wpisy na liście CISA KEV'), $d['cve_kev'] > 0 ? 'warn' : 'up')
+     . $tile(t('Skanowanie'), (string) ($scanners['local'] + $scanners['targets']), $scanners['local'] . ' ' . t('agentów na hostach (lokalnie)') . ' · ' . $scanners['targets'] . ' ' . t('urządzeń skanowanych zdalnie') . ' · ' . $scanners['relays'] . ' ' . t('agentów relay') . ($scanners['probes'] ? ' · ' . $scanners['probes'] . ' ' . t('sond') : ''), 'info')
      . $tile(t('Sieci'), (string) $d['networks_total'], $d['addresses_total'] . ' ' . t('adresów') . ' · ' . $d['vlans_total'] . ' ' . t('VLANów'), 'info')
      . '</div>
   <div class="noc-grid">
     <div class="noc-card noc-span-3"><h3>' . te('Stan urządzeń') . '</h3><div class="noc-chart"><canvas id="noc-state"></canvas></div></div>
-    <div class="noc-card noc-span-5"><h3>' . te('Stan wg rodzaju') . '</h3><div class="noc-chart"><canvas id="noc-type"></canvas></div></div>
+    <div class="noc-card noc-span-5"><h3><a class="text-reset" href="index.php?page=incidents">' . te('Incydenty otwarte') . ' (' . (int) $inc['total'] . ')</a></h3>'
+     . ($incRows !== '' ? '<ul class="noc-list noc-incidents">' . $incRows . '</ul>' : '<div class="text-muted">' . te('Brak otwartych incydentów.') . '</div>') . '</div>
     <div class="noc-card noc-span-4"><h3>' . te('Zagrożenia CVE wg wagi') . '</h3><div class="noc-chart"><canvas id="noc-cve"></canvas></div></div>
     <div class="noc-card noc-span-4"><h3>' . te('Nie odpowiadają') . ' (' . (int) $d['down_count'] . ')</h3>'
      . ($downRows !== '' ? '<ul class="noc-list">' . $downRows . '</ul>' : '<div class="text-muted">' . te('Wszystko odpowiada.') . '</div>') . '</div>
@@ -112,6 +132,7 @@ $html = '
 .noc-chart { position: relative; height: 240px; }
 .noc-list { max-height: 260px; overflow: auto; margin: 0; padding-left: 0; list-style: none; }
 .noc-list li { padding: 3px 0; border-bottom: 1px solid #eef0f2; }
+.noc-incidents { max-height: 240px; } .noc-inc { padding: 5px 0 !important; }
 .noc-fs .main-header, .noc-fs .main-sidebar, .noc-fs .main-footer { display: none !important; }
 .noc-fs .content-wrapper { margin-left: 0 !important; }
 @media (max-width: 991px) { .noc-span-3, .noc-span-4, .noc-span-5, .noc-span-8 { grid-column: span 12; } }
@@ -156,7 +177,7 @@ window.NOC = ' . json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | J
       .catch(function () { /* zostaje poprzedni stan; następna próba za minutę */ });
   }
   window.addEventListener("load", draw);
-  setInterval(refresh, 60 * 1000);
+  setInterval(refresh, 30 * 1000);
 })();
 </script>';
 

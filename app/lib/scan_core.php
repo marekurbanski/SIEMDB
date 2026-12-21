@@ -536,6 +536,14 @@ function scan_tcp_precheck(array &$ctx, string $host, int $port, string $label, 
  * Zamyka przebiegi, które zostały "running" po przerwanym skanie (np. restart kontenera w trakcie).
  * Wywoływać tylko wtedy, gdy nic innego nie skanuje (scan-all trzyma blokadę), inaczej ubije działający skan.
  */
+const SCAN_PARALLEL_MAX = 100;
+
+/** Ile urządzeń skanuje portal naraz (Ustawienia → Skanowanie urządzeń); każde w osobnym procesie. */
+function scan_parallel_workers(): int
+{
+    return max(1, min(SCAN_PARALLEL_MAX, setting_int('scan_parallel_workers', 4)));
+}
+
 function scan_close_stale_runs(int $olderThanMinutes = 5): int
 {
     $pdo = db();

@@ -60,6 +60,15 @@ $(function () {
         $('[data-merge-from="' + $(this).data('merge-main') + '"]').not('[data-empty]').prop('checked', true);
     });
 
+    // Dostęp do skanowania (wykryte hosty, zmiany hurtowe): z wybranym pośrednikiem skanuje ten sam skaner co on.
+    function refreshAccessRoute(el) {
+        var $wrap = $(el).closest('form');
+        var via = $wrap.find('.js-access-via').val();
+        $wrap.find('.js-access-probe').prop('disabled', via !== undefined && via !== '0' && via !== 'auto');
+    }
+    $(document).on('change', '.js-access-via', function () { refreshAccessRoute(this); });
+    $('.js-access-via').each(function () { refreshAccessRoute(this); });
+
     var types = window.SYSMON_SCAN_TYPES;
     var $type = $('#scan-device-type');
     if (!types || !$type.length) {

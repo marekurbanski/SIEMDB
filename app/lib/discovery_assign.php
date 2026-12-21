@@ -55,7 +55,7 @@ function discovery_assign_ops(): array
         'deep_now' => t('Skan głęboki – wykonaj teraz (jednorazowo)'),
         'zone_set' => t('Strefa sieciowa – ustaw ręcznie'),
         'zone_clear' => t('Strefa sieciowa – licz z sieci (usuń ręczną)'),
-    ];
+    ] + (user_has('manage_inventory') ? ['scan_access' => t('Dostęp do skanowania – dodaj (SSH / Telnet / SNMP / API)')] : []);
 }
 
 /**
@@ -330,6 +330,28 @@ function discovery_assign_bulk(PDO $pdo, array $ids, string $op, array $post): a
     if (count($ids) > 2000) {
         return ['error' => t('Za dużo wierszy naraz (limit 2000).')] + $result;
     }
+    if ($op === 'scan_access') {
+        $load = $pdo->prepare('SELECT * FROM discovered_hosts WHERE id = ?');
+        $items = [];
+        $seen = [];
+        foreach ($ids as $id) {
+            $load->execute([$id]);
+            $host = $load->fetch();
+            if (!$host || isset($seen[$host['ip']])) {
+                $result['skipped'] += $host ? 0 : 1;
+                continue;
+            }
+            $seen[$host['ip']] = true;
+            $extra = ['notes' => 'Dodane hurtowo z listy wykrytych hostów (' . date('Y-m-d') . ').'] + discovery_scan_assign_for($pdo, $host);
+            $items[] = [(string) $host['ip'], (string) ($host['hostname'] ?: $host['ip']), $extra];
+        }
+        $bulk = scan_access_bulk($pdo, $items, $post);
+        $bulk['skipped'] += $result['skipped'];
+        if ($bulk['error'] === null && $bulk['errors']) {
+            $bulk['what'] .= '.' . rtrim(scan_access_bulk_errors_text($bulk), '.');
+        }
+        return $bulk;
+    }
     [$kind, $verb] = explode('_', $op, 2);
     $apply = null;
 
@@ -577,6 +599,7 @@ function render_discovery_bulk_modal(string $csrf, string $returnStatus, int $so
                         </div>
                     </div>
                     <?= zones_bulk_section() ?>
+                    <?php if (user_has('manage_inventory')): ?><?= render_scan_access_bulk_section() ?><?php endif; ?>
                     <div class="bulk-section" data-bulk-ops="guess_assign">
                         <div class="form-group"><label><?= te('Rodzaj') ?></label>
                             <select class="form-control" name="guess_kind">
@@ -943,6 +966,11 @@ function discovery_scan_add(PDO $pdo, array $host, array $post): int
     if (!empty($post['copy_assign'])) {
         $data += discovery_scan_assign_for($pdo, $host);
     }
+    // Kto skanuje i hop: z formularza (podpowiedź z tego, kto wykrył host), a bez tych pól - automatycznie.
+    $route = scan_access_route($pdo, (string) $host['ip']);
+    $data['probe_id'] = isset($post['probe_id']) && $post['probe_id'] !== 'auto' ? (string) $post['probe_id'] : $route['probe_id'];
+    $data['via_target_id'] = isset($post['via_target_id']) && $post['via_target_id'] !== 'auto' ? (int) $post['via_target_id'] : $route['via_target_id'];
+    $data['snmp_version'] = (string) ($post['snmp_version'] ?? '2c');
     return agents_save_target($data, scan_device_types());
 }
 
@@ -989,7 +1017,7 @@ function render_discovery_scan_form(PDO $pdo, array $host, array $assigned, arra
         <input type="hidden" name="host_id" value="<?= (int) $host['id'] ?>">
         <input type="hidden" name="return_status" value="<?= e($returnStatus) ?>">
         <input type="hidden" name="action" value="add_scan">
-        <h6><i class="fas fa-satellite-dish mr-1"></i><?= te('Dodaj do skanowania (dostęp SSH / API)') ?></h6>
+        <h6><i class="fas fa-satellite-dish mr-1"></i><?= te('Dodaj do skanowania (dostęp SSH / Telnet / SNMP / API)') ?></h6>
         <p class="small text-muted mb-2"><?= te('Podaj dostęp, a host') ?> <?= e((string) $host['ip']) ?> <?= te('trafi na listę skanowanych urządzeń i zostanie zinwentaryzowany przy najbliższym skanie (sprzęt, system, usługi, porty, zużycie).') ?></p>
         <?php if ($noPort): ?><p class="small text-warning mb-2"><i class="fas fa-exclamation-triangle mr-1"></i><?= te('Z portalu nie widać na tym hoście otwartego portu SSH ani API – skan może się nie połączyć.') ?></p><?php endif; ?>
         <div class="form-row">
@@ -1009,6 +1037,8 @@ function render_discovery_scan_form(PDO $pdo, array $host, array $assigned, arra
             <div class="form-group col-md-4"><label class="small mb-1"><?= te('Nazwa na liście') ?></label><input class="form-control form-control-sm" name="name" value="<?= e((string) ($host['hostname'] ?: $host['ip'])) ?>"></div>
         </div>
         <p class="form-help mb-2" id="scan-hint"></p>
+        <?php $route = scan_access_route($pdo, (string) $host['ip']); ?>
+        <?= render_scan_access_route_fields($route['probe_id'], (int) $route['via_target_id'], false, $route['why']) ?>
         <div class="custom-control custom-checkbox mb-1">
             <input class="custom-control-input" type="checkbox" id="host-scan-discover" name="discover_enabled" value="1" checked>
             <label class="custom-control-label small" for="host-scan-discover"><?= te('Użyj tego hosta także do skanowania jego otoczenia') ?></label>

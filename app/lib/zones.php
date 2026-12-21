@@ -448,8 +448,16 @@ function render_zone_members(array $members): string
 }
 
 /** Pole wyboru strefy w oknie zmian hurtowych (wspólne dla list w ewidencji i wykrytych hostów). */
-function zones_bulk_section(): string
+function zones_bulk_section(bool $networks = false): string
 {
+    if ($networks) {
+        $html = '<div class="bulk-section" data-bulk-ops="zone_set"><div class="form-group"><label>' . te('Strefa sieciowa') . '</label><select class="form-control" name="zone_id">'
+            . '<option value="">- ' . te('wybierz') . ' -</option><option value="none">' . te('bez strefy') . '</option>';
+        foreach (zones_all() as $id => $zone) {
+            $html .= '<option value="' . (int) $id . '">' . e((string) $zone['name']) . '</option>';
+        }
+        return $html . '</select><small class="form-text text-muted">' . te('Urządzenia i serwery z adresami w tych sieciach od razu dostaną tę strefę (chyba że mają strefę ustawioną ręcznie).') . '</small></div></div>';
+    }
     $html = '<div class="bulk-section" data-bulk-ops="zone_set"><div class="form-group"><label>' . te('Strefa sieciowa') . '</label><select class="form-control" name="zone_id">'
         . '<option value="">- ' . te('wybierz') . ' -</option><option value="none">' . te('bez strefy') . '</option>';
     foreach (zones_all() as $id => $zone) {

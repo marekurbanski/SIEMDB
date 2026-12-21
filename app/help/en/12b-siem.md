@@ -40,6 +40,8 @@ The assessment needs the full configuration: MikroTik and FortiGate over SSH, Ci
 
 The same finding on the same host raises the counter of the open incident. After closing, the next finding creates a new one. The task has the device assigned, but no person.
 
+The incident list (Open and All) refreshes itself every 30 seconds. The most important open incidents are also on the **Monitor (screen)** – with the device's CPU, RAM and disk and the number of agents scanning it: local (agent on the host) and remote (portal, probe, relay agent).
+
 An incident is visible to those who can see the device and have **Incidents** enabled in their profile (by default only the administrator). Passwords in commands are masked, but logs may contain other sensitive data.
 
 ### Change of installed packages

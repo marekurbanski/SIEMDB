@@ -37,6 +37,10 @@ Usunięcie elementu usuwa wszystko, co należało wyłącznie do niego – takż
 
 Przed usunięciem pokazuje się podgląd: co zniknie razem z wpisem, a co zostanie i dlaczego. Razem z nimi usuwane są elementy należące **wyłącznie** do usuwanych projektów; element przypisany także gdzie indziej zostaje i traci tylko to przypisanie. Dla projektu jest wariant „usuń tylko wpis, elementy zostaw”.
 
+## Skanowanie urządzeń
+
+**Skanów naraz** – ile urządzeń z „Agenty skanujące” portal skanuje jednocześnie (1–100, domyślnie 4). Każde to osobny proces z własnym połączeniem z bazą, około 30 MB pamięci. Sondy i agenty relay skanują w swoim rytmie.
+
 ## Skanowanie otoczenia i skan głęboki
 
 Karta ustawia [skan głęboki](help:otoczenie) wykrytych hostów:

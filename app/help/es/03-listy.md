@@ -41,6 +41,8 @@ Tras seleccionar filas, el botón **Cambio masivo** abre una ventana con una lis
 | Proyecto – cambiar / añadir / quitar | «cambiar» sustituye el proyecto actual (todos o uno concreto que se indique) |
 | Persona de contacto – añadir / quitar | con un rol, p. ej. Administrador técnico |
 | Establecer el valor de un campo | cualquier campo del formulario excepto nombres, direcciones IP, números de serie y contraseñas; también se puede vaciar un campo |
+| Zona de red: establecer | dispositivos, servidores, hipervisores y VM: zona manual; redes: zona de la red, que reciben al instante los elementos con direcciones en esa red |
+| Acceso de escaneo: añadir | dispositivos de red, servidores, hipervisores y VM: la dirección de gestión pasa a «Agentes de escaneo» con un mismo usuario y contraseña (SSH, Telnet, SNMP o API); el escáner y el salto se eligen automáticamente; consulte [Entorno](help:otoczenie) |
 
 Cada fila se comprueba por separado: el cambio afecta solo a las que tiene permiso para editar, y el mensaje indica cuántas se han modificado, cuántas se han omitido y cuántas no necesitaban cambios.
 

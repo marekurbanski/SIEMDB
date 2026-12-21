@@ -37,6 +37,10 @@ Les ressources partagées **sont conservées** (VLAN, réseaux, projets, étique
 
 Avant la suppression, un aperçu s'affiche : ce qui disparaîtra avec l'entrée, ce qui sera conservé et pourquoi. Les éléments appartenant **uniquement** aux projets supprimés sont supprimés avec eux ; un élément également affecté ailleurs est conservé et ne perd que cette affectation. Pour un projet, il existe la variante « supprimer uniquement l'entrée, conserver les éléments ».
 
+## Analyse des équipements
+
+**Analyses simultanées** – nombre d'équipements des « Agents de scan » que le portail analyse en même temps (1–100, 4 par défaut). Chacun est un processus distinct avec sa propre connexion à la base, environ 30 Mo de mémoire. Les sondes et agents relais analysent à leur propre rythme.
+
 ## Scan du voisinage et scan approfondi
 
 La carte règle le [scan approfondi](help:otoczenie) des hôtes découverts :

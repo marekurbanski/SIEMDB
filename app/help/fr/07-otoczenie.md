@@ -97,10 +97,10 @@ Avec un hôte, vous pouvez :
 | Associer à un élément existant | l'hôte est rattaché à un élément déjà présent dans l'inventaire |
 | Ignorer | l'hôte disparaît de la liste des « nouveaux » et n'est plus vérifié |
 | Lancer un scan approfondi | un scan unique et détaillé de l'hôte – voir « Scan approfondi » |
-| Ajouter aux scans | une fois l'identifiant et le mot de passe saisis, l'hôte passe dans « Agents de scan » – le type et la connexion sont proposés |
+| Ajouter aux scans | une fois l'identifiant et le mot de passe saisis, l'hôte passe dans « Agents de scan » (SSH, Telnet, SNMP ou API). Le type et la connexion sont proposés, et « Qui analyse » et le rebond selon qui a découvert l'hôte : un hôte d'un réseau supplémentaire d'un Linux / Proxmox se connecte via cet équipement, un hôte vu par un agent relais ou une sonde – via le même scanner |
 
 - Un double-clic sur « supposition » ouvre une fenêtre pour confirmer ou corriger rapidement le type et le système.
-- Plusieurs hôtes à la fois : sélectionnez des lignes et utilisez « Modification groupée ».
+- Plusieurs hôtes à la fois : sélectionnez des lignes et utilisez « Modification groupée ». L'opération **Accès d'analyse – ajouter** ajoute tous les hôtes sélectionnés avec le même identifiant et mot de passe ; elle choisit le scanner et le rebond pour chacun séparément, comme le formulaire individuel. Les hôtes déjà analysés restent inchangés.
 
 ### Après l'ajout aux scans
 

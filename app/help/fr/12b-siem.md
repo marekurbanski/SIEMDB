@@ -40,6 +40,8 @@ L’évaluation nécessite la configuration complète : MikroTik et FortiGate pa
 
 La même détection sur le même hôte augmente le compteur de l’incident ouvert. Une fois celui-ci fermé, la suivante en crée un nouveau. La tâche est liée à l’appareil, mais à aucune personne.
 
+La liste des incidents (Ouverts et Tous) s'actualise seule toutes les 30 secondes. Les incidents ouverts les plus importants figurent aussi sur le **Moniteur (écran)** – avec le CPU, la RAM et le disque de l'équipement et le nombre d'agents qui l'analysent : locaux (agent sur l'hôte) et distants (portail, sonde, agent relais).
+
 Un incident est visible par ceux qui voient l’appareil et dont le profil active **Incidents** (par défaut, seulement l’administrateur). Les mots de passe des commandes sont masqués, mais les journaux peuvent contenir d’autres données sensibles.
 
 ### Changement des paquets installés
