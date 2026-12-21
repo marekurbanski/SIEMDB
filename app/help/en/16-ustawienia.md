@@ -41,6 +41,8 @@ Before deletion a preview is shown: what will disappear together with the entry,
 
 **Scans at once** – how many devices from “Scanning agents” the portal scans at the same time (1–100, default 4). Each is a separate process with its own database connection, about 30 MB of memory. Probes and relay agents scan at their own pace.
 
+**Minimum interval between scans** – the automatic scan skips a device scanned less than this many minutes ago (0–1440, default 10, 0 = no limit). A manual “Update” always scans right away.
+
 ## Neighborhood scanning and deep scan
 
 The card sets up the [deep scan](help:otoczenie) of discovered hosts:

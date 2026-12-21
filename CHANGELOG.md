@@ -1,5 +1,15 @@
 # Zmiany
 
+## 2.5.0
+
+- **Asystent AI** (nowe menu pod Incydentami): po kliknięciu „Odśwież sugestie” zewnętrzne AI (Claude, API Anthropic) przegląda incydenty, alarmy, stan urządzeń, podatności, zmiany, zadania z kalendarza, projekty i powiązania, i pokazuje: podsumowanie z oznaczeniem faktów i przypuszczeń, plan naprawczy z kolejnością kroków, priorytety CVE według ekspozycji i aktywnego wykorzystywania (KEV) z obejściami, ryzyko zaplanowanych prac, zasięg incydentów i możliwe ścieżki ataku, schemat zależności, luki w danych i powtarzalny szum. Każdy wniosek wskazuje źródło (element, incydent, CVE). Asystent tylko doradza – niczego nie zmienia.
+- **Rady priorytetowe albo raport szczegółowy**: domyślnie „Odśwież sugestie” daje 3–7 najważniejszych spraw – co zrobić, skutek, jeśli się tego nie zrobi, zagrożenia i ścieżkę zagrożenia. Pełny raport z zakładkami – po zaznaczeniu „Raport szczegółowy”.
+- **Decyzje o CVE**: podatności oznaczone jako „nie dotyczy”, „zabezpieczone inaczej” albo „ryzyko zaakceptowane” AI traktuje jako decyzję zespołu i nie zgłasza ich ponownie.
+- **Rozmowa z AI** pod analizą: dopytanie o rekomendacje i dopisanie, czego AI nie wie; rozmowa jest widoczna tylko dla jej autora.
+- **Ustawienia → Ogólne → Asystent AI**: klucz API (zaszyfrowany w bazie), model, dokładność analizy, ukrywanie adresów IP przed wysłaniem, stała dodatkowa wiedza dla AI, sprawdzenie połączenia. Koszt każdej analizy i odpowiedzi jest pokazany przy wyniku. Menu trzeba włączyć w profilach uprawnień.
+- **Minimalny odstęp między skanami** (`Ustawienia → Ogólne → Skanowanie urządzeń`, domyślnie 10 minut): automatyczny skan pomija urządzenie zeskanowane niedawno. Ręczne „Aktualizuj” skanuje zawsze od razu.
+- Aktualizacja przebudowuje obraz portalu (oficjalna biblioteka PHP Anthropic instalowana przez Composer) – trwa kilka minut dłużej niż zwykle.
+
 ## 2.4.2
 
 - **Równoległe skany urządzeń**: w `Ustawienia → Ogólne → Skanowanie urządzeń` pole „Skanów naraz” (1–100, domyślnie 4). Portal skanuje tyle urządzeń jednocześnie, każde w osobnym procesie – w harmonogramie i po „Aktualizuj”. Liczba jest sama zmniejszana, gdy baza nie przyjmie tylu połączeń.

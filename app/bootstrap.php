@@ -3,6 +3,10 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/lib/errors.php';
+// Biblioteki PHP z obrazu Dockera (Composer, poza katalogiem kodu) - na razie tylko klient API Claude dla asystenta AI.
+if (is_file('/opt/siemdb/vendor/autoload.php')) {
+    require_once '/opt/siemdb/vendor/autoload.php';
+}
 ini_set('default_charset', 'UTF-8');
 if (!headers_sent()) {
     header('Content-Type: text/html; charset=UTF-8');
@@ -97,6 +101,7 @@ require_once __DIR__ . '/lib/telnet.php';
 require_once __DIR__ . '/lib/snmp.php';
 require_once __DIR__ . '/lib/scan_hop.php';
 require_once __DIR__ . '/lib/scan_access.php';
+require_once __DIR__ . '/lib/ai.php';
 require_once __DIR__ . '/lib/winrm.php';
 require_once __DIR__ . '/lib/discovery_neighbors.php';
 require_once __DIR__ . '/lib/deepscan.php';

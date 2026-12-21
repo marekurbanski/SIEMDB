@@ -75,6 +75,7 @@ Enter IPv4 networks (public addresses used inside the network too) from /20 to /
 - **Update** next to a device requests a scan; it runs in the background within a few seconds, and the “Status” column shows “queued”, “scanning…” and the result. The page refreshes by itself.
 - **The automatic scan** covers all active devices every 15 minutes (exactly at :00, :15, :30, :45). Its state is shown in the header of the device list. These scans produce the usage charts and the availability history.
 - **Scans at once** (`Settings → General → Device scanning`, default 4, at most 100): the portal scans this many devices at the same time, each in a separate process. With many devices a full pass takes several times less. The portal lowers this number itself when the database will not accept that many connections (`max_connections` minus 40).
+- **Minimum interval between scans** (same place, default 10 minutes, 0 = no limit): an automatic pass skips a device scanned less than this many minutes ago, so it is not burdened with too frequent logins. A manual **Update** always scans right away.
 - A device with the note “probe: …” is scanned by a probe standing in its network, not by the portal – see [Probes](help:sondy).
 
 ## Result, log and diagnosis

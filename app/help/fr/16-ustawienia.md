@@ -41,6 +41,8 @@ Avant la suppression, un aperçu s'affiche : ce qui disparaîtra avec l'entrée
 
 **Analyses simultanées** – nombre d'équipements des « Agents de scan » que le portail analyse en même temps (1–100, 4 par défaut). Chacun est un processus distinct avec sa propre connexion à la base, environ 30 Mo de mémoire. Les sondes et agents relais analysent à leur propre rythme.
 
+**Intervalle minimal entre analyses** – l'analyse automatique ignore un équipement analysé il y a moins de ce nombre de minutes (0–1440, 10 par défaut, 0 = sans limite). « Mettre à jour » manuel analyse toujours immédiatement.
+
 ## Scan du voisinage et scan approfondi
 
 La carte règle le [scan approfondi](help:otoczenie) des hôtes découverts :

@@ -9,6 +9,7 @@ function menu_items_all(): array
         ['noc', 'Monitor (ekran)', 'fas fa-desktop', 'index.php?page=noc'],
         ['alerts', 'Alarmy', 'fas fa-bell', 'index.php?page=alerts'],
         ['incidents', 'Incydenty', 'fas fa-shield-alt', 'index.php?page=incidents'],
+        ['ai', 'Asystent AI', 'fas fa-robot', 'index.php?page=ai'],
         [null, 'Projekty', 'fas fa-folder-open', [
             ['projects', 'Projekty', 'fas fa-folder-open', $e('projects')],
             ['tasks', 'Zadania', 'fas fa-tasks', $e('tasks')],

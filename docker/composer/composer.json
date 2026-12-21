@@ -1,0 +1,16 @@
+{
+    "name": "siemdb/portal-deps",
+    "description": "Biblioteki PHP portalu SIEMDB (instalowane w obrazie Dockera, poza katalogiem kodu).",
+    "type": "project",
+    "license": "proprietary",
+    "require": {
+        "php": ">=8.2",
+        "anthropic-ai/sdk": "^1",
+        "guzzlehttp/guzzle": "^7"
+    },
+    "config": {
+        "platform": {"php": "8.2.37"},
+        "sort-packages": true,
+        "allow-plugins": {"php-http/discovery": true}
+    }
+}

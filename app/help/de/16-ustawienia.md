@@ -41,6 +41,8 @@ Vor dem Löschen erscheint eine Vorschau: was zusammen mit dem Eintrag verschwin
 
 **Gleichzeitige Scans** – wie viele Geräte aus „Scan-Agenten“ das Portal gleichzeitig scannt (1–100, Standard 4). Jedes ist ein eigener Prozess mit eigener Datenbankverbindung, etwa 30 MB Speicher. Sonden und Relay-Agenten scannen in ihrem eigenen Rhythmus.
 
+**Mindestabstand zwischen Scans** – der automatische Scan überspringt ein Gerät, das vor weniger als so vielen Minuten gescannt wurde (0–1440, Standard 10, 0 = ohne Begrenzung). Ein manuelles „Aktualisieren“ scannt immer sofort.
+
 ## Umgebungsscan und Tiefenscan
 
 In dieser Karte stellen Sie den [Tiefenscan](help:otoczenie) entdeckter Hosts ein:

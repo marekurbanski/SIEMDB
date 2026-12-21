@@ -22,7 +22,7 @@ const PROFILE_FLAGS = ['manage_inventory' => 'can_manage_inventory', 'manage_use
 const PROFILE_ADMIN_MENUS = ['settings', 'messaging', 'profiles', 'backup', 'api', 'siem', 'https'];
 
 /** Pozycje ukryte, dopóki profil ich wyraźnie nie włączy (dane innych osób, adresaci powiadomień). */
-const PROFILE_OPT_IN_MENUS = ['logs', 'notifications', 'schedules', 'incidents'];
+const PROFILE_OPT_IN_MENUS = ['logs', 'notifications', 'schedules', 'incidents', 'ai'];
 
 /** Pozycje, które poza zaznaczeniem w menu wymagają uprawnienia globalnego. */
 const PROFILE_FLAG_MENUS = ['agent_add' => 'manage_inventory', 'users' => 'manage_users', 'translations' => 'translate'];
@@ -190,7 +190,7 @@ function menu_key_for_page(string $page, array $get): ?string
         'topology' => 'topology', 'maps' => 'maps', 'access' => 'access_matrix', 'alerts' => 'alerts', 'agents' => 'agent_hosts', 'relay' => 'agent_relay',
         'relay_hosts' => 'agent_relay', 'apidocs' => 'apidocs', 'power' => 'power', 'users' => 'users', 'translations' => 'translations', 'settings' => 'settings',
         'messaging' => 'messaging', 'profiles' => 'profiles', 'notifications' => 'notifications', 'schedules' => 'schedules', 'backup' => 'backup',
-        'logs' => 'logs', 'api' => 'api', 'incidents' => 'incidents', 'siem' => 'siem', 'https' => 'https', 'netsec' => 'netsec',
+        'logs' => 'logs', 'api' => 'api', 'incidents' => 'incidents', 'ai' => 'ai', 'siem' => 'siem', 'https' => 'https', 'netsec' => 'netsec',
     ][$page] ?? null;
 }
 

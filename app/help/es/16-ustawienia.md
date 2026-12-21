@@ -41,6 +41,8 @@ Antes de eliminar se muestra una vista previa: qué desaparecerá junto con la e
 
 **Escaneos a la vez**: cuántos dispositivos de «Agentes de escaneo» escanea el portal a la vez (1–100, 4 por defecto). Cada uno es un proceso aparte con su propia conexión a la base de datos, unos 30 MB de memoria. Las sondas y los agentes relay escanean a su propio ritmo.
 
+**Intervalo mínimo entre escaneos**: el escaneo automático omite un dispositivo escaneado hace menos de esos minutos (0–1440, 10 por defecto, 0 = sin límite). «Actualizar» manual escanea siempre al instante.
+
 ## Escaneo del entorno y escaneo profundo
 
 La tarjeta configura el [escaneo profundo](help:otoczenie) de los hosts descubiertos:

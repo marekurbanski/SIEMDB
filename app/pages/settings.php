@@ -102,12 +102,44 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['settings_notice'] = ($action === 'orphans_check' ? t('Sprawdzenie (nic nie usunięto)') . ': ' : t('Usunięto osierocone wpisy') . ': ') . cleanup_orphans_text($done) . '.';
         } elseif ($action === 'save_scan_parallel') {
             $workers = (int) ($_POST['scan_parallel_workers'] ?? 4);
+            $minInterval = (int) ($_POST['scan_min_interval_minutes'] ?? 10);
             if ($workers < 1 || $workers > SCAN_PARALLEL_MAX) {
                 throw new RuntimeException(t('Skanów naraz: od 1 do {n}.', ['n' => SCAN_PARALLEL_MAX]));
             }
+            if ($minInterval < 0 || $minInterval > SCAN_MIN_INTERVAL_MAX) {
+                throw new RuntimeException(t('Minimalny odstęp między skanami: od 0 do {n} minut.', ['n' => SCAN_MIN_INTERVAL_MAX]));
+            }
             setting_set('scan_parallel_workers', (string) $workers);
-            log_event('settings', 'update', 'Skanów urządzeń naraz: ' . $workers);
+            setting_set('scan_min_interval_minutes', (string) $minInterval);
+            log_event('settings', 'update', 'Skanów urządzeń naraz: ' . $workers . ', minimalny odstęp: ' . $minInterval . ' min');
             $_SESSION['settings_notice'] = t('Zapisano. Od najbliższego przebiegu portal skanuje do {n} urządzeń naraz.', ['n' => $workers]);
+        } elseif ($action === 'save_ai' || $action === 'test_ai') {
+            $key = trim((string) ($_POST['ai_api_key'] ?? ''));
+            if ($key !== '') {
+                if (!preg_match('/^sk-ant-[A-Za-z0-9_\-]{20,}$/', $key)) {
+                    throw new RuntimeException(t('To nie wygląda na klucz API Claude (zaczyna się od sk-ant-).'));
+                }
+                setting_set('ai_api_key_enc', scan_encrypt($key));
+                setting_set('ai_key_mode', '');
+            } elseif (!empty($_POST['ai_key_delete'])) {
+                setting_set('ai_api_key_enc', '');
+            }
+            $model = (string) ($_POST['ai_model'] ?? AI_DEFAULT_MODEL);
+            $effort = (string) ($_POST['ai_effort'] ?? 'high');
+            setting_set('ai_model', isset(AI_MODELS[$model]) ? $model : AI_DEFAULT_MODEL);
+            setting_set('ai_effort', in_array($effort, AI_EFFORTS, true) ? $effort : 'high');
+            setting_set('ai_mask_ips', !empty($_POST['ai_mask_ips']) ? '1' : '0');
+            setting_set('ai_extra_context', mb_substr(trim((string) ($_POST['ai_extra_context'] ?? '')), 0, 20000));
+            log_event('settings', 'update', 'Asystent AI: model ' . ai_model() . ', dokładność ' . ai_effort() . ($key !== '' ? ', nowy klucz' : '') . (!empty($_POST['ai_key_delete']) && $key === '' ? ', klucz usunięty' : ''));
+            if ($action === 'test_ai') {
+                [$ok, $text] = ai_test_connection();
+                if (!$ok) {
+                    throw new RuntimeException($text);
+                }
+                $_SESSION['settings_notice'] = $text;
+            } else {
+                $_SESSION['settings_notice'] = t('Zapisano ustawienia asystenta AI.');
+            }
         } elseif ($action === 'save_deepscan') {
             $workers = (int) ($_POST['deep_scan_workers'] ?? 3);
             $days = (int) ($_POST['deep_scan_interval_days'] ?? 7);
@@ -308,10 +340,66 @@ $deepDue = deepscan_due_count(db(), $deepConfig);
                     <label for="scan-parallel"><?= te('Skanów naraz') ?></label>
                     <input type="number" class="form-control" id="scan-parallel" name="scan_parallel_workers" min="1" max="<?= SCAN_PARALLEL_MAX ?>" value="<?= scan_parallel_workers() ?>" required>
                 </div>
+                <div class="form-group col-sm-4 col-lg-3 mb-2">
+                    <label for="scan-min-interval"><?= te('Minimalny odstęp między skanami (min)') ?></label>
+                    <input type="number" class="form-control" id="scan-min-interval" name="scan_min_interval_minutes" min="0" max="<?= SCAN_MIN_INTERVAL_MAX ?>" value="<?= scan_min_interval_minutes() ?>" required>
+                </div>
             </div>
+            <p class="small text-muted mb-1"><?= te('Minimalny odstęp: automatyczny skan pomija urządzenie, które zeskanowano wcześniej niż tyle minut temu (0 = bez ograniczenia, domyślnie 10). Ręczne „Aktualizuj” skanuje zawsze od razu.') ?></p>
             <p class="small text-muted mb-0"><?= te('Ile urządzeń z „Agentów skanujących” portal skanuje jednocześnie – w harmonogramie i po „Aktualizuj”. Każde urządzenie to osobny proces z własnym połączeniem z bazą (około 30 MB pamięci). Dotyczy skanów wykonywanych przez portal; sondy i agenty relay mają własny rytm. Skan głęboki ma osobne ustawienie poniżej.') ?></p>
         </div>
         <div class="card-footer"><button type="submit" class="btn btn-primary"><i class="fas fa-save mr-1"></i><?= te('Zapisz') ?></button></div>
+    </form>
+</div>
+<div class="card" id="ai-settings">
+    <div class="card-header"><h3 class="card-title"><i class="fas fa-robot mr-2"></i><?= te('Asystent AI (zewnętrzne API Claude)') ?></h3></div>
+    <form method="post" action="index.php?page=settings#ai-settings" autocomplete="off">
+        <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
+        <div class="card-body">
+            <p class="small mb-2"><?= te('Asystent w menu „Asystent AI” wysyła migawkę danych portalu (incydenty, alarmy, stan i nazwy urządzeń, adresy IP, podatności, zmiany, zadania, powiązania) do API Claude firmy Anthropic i pokazuje wnioski oraz plan naprawczy. Nie wysyła haseł, kluczy ani danych kontaktowych osób. Tylko doradza – niczego nie zmienia. Klucz utworzysz w konsoli Anthropic (platform.claude.com → API keys); jest zapisany zaszyfrowany w bazie.') ?></p>
+            <?php if (!ai_library_ready()): ?>
+                <div class="alert alert-warning small py-2"><?= te('W obrazie portalu brakuje biblioteki API Claude – zaktualizuj portal (aktualizacja przebuduje kontenery).') ?></div>
+            <?php endif; ?>
+            <div class="form-row">
+                <div class="form-group col-md-5">
+                    <label for="ai-key"><?= te('Klucz API') ?></label>
+                    <input type="password" class="form-control" id="ai-key" name="ai_api_key" autocomplete="new-password" placeholder="<?= ai_configured() ? te('zapisany – zostaw puste = bez zmian') : 'sk-ant-…' ?>">
+                    <?php if (ai_configured()): ?>
+                        <div class="custom-control custom-checkbox mt-1"><input type="checkbox" class="custom-control-input" id="ai-key-delete" name="ai_key_delete" value="1"><label class="custom-control-label small" for="ai-key-delete"><?= te('Usuń zapisany klucz') ?></label></div>
+                    <?php endif; ?>
+                </div>
+                <div class="form-group col-md-4">
+                    <label for="ai-model"><?= te('Model') ?></label>
+                    <select class="form-control" id="ai-model" name="ai_model">
+                        <?php foreach (AI_MODELS as $id => [$label, $in, $out]): ?>
+                            <option value="<?= e($id) ?>" <?= ai_model() === $id ? 'selected' : '' ?>><?= e($label) ?> (<?= e('$' . rtrim(rtrim(number_format($in, 2, '.', ''), '0'), '.') . ' / $' . rtrim(rtrim(number_format($out, 2, '.', ''), '0'), '.')) ?>)</option>
+                        <?php endforeach; ?>
+                    </select>
+                    <small class="form-text text-muted"><?= te('Cena za milion tokenów: wejście / wyjście. Jedna analiza to zwykle kilkadziesiąt tysięcy tokenów wejścia.') ?></small>
+                </div>
+                <div class="form-group col-md-3">
+                    <label for="ai-effort"><?= te('Dokładność analizy') ?></label>
+                    <select class="form-control" id="ai-effort" name="ai_effort">
+                        <?php foreach (['low' => t('niska (szybko, tanio)'), 'medium' => t('średnia'), 'high' => t('wysoka (zalecana)'), 'xhigh' => t('bardzo wysoka'), 'max' => t('maksymalna (wolno, drogo)')] as $value => $label): ?>
+                            <option value="<?= $value ?>" <?= ai_effort() === $value ? 'selected' : '' ?>><?= e($label) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+            </div>
+            <div class="custom-control custom-checkbox mb-3">
+                <input type="checkbox" class="custom-control-input" id="ai-mask" name="ai_mask_ips" value="1" <?= ai_mask_ips() ? 'checked' : '' ?>>
+                <label class="custom-control-label" for="ai-mask"><?= te('Ukrywaj adresy IP') ?></label>
+                <small class="form-text text-muted"><?= te('Adresy idą do API jako znaczniki IP-1, IP-2…; portal zamienia je z powrotem przy wyświetlaniu. Nazwy urządzeń zostają.') ?></small>
+            </div>
+            <div class="form-group mb-0">
+                <label for="ai-extra"><?= te('Dodatkowa wiedza dla AI') ?></label>
+                <textarea class="form-control" id="ai-extra" name="ai_extra_context" rows="5" maxlength="20000" placeholder="<?= te('Np. które systemy są krytyczne dla firmy, okna serwisowe, historia poważnych awarii i ich przyczyny, czego nie wolno restartować w godzinach pracy. Bez haseł.') ?>"><?= e(ai_extra_context()) ?></textarea>
+            </div>
+        </div>
+        <div class="card-footer">
+            <button type="submit" name="action" value="save_ai" class="btn btn-primary"><i class="fas fa-save mr-1"></i><?= te('Zapisz') ?></button>
+            <button type="submit" name="action" value="test_ai" class="btn btn-default ml-1"><i class="fas fa-plug mr-1"></i><?= te('Zapisz i sprawdź połączenie') ?></button>
+        </div>
     </form>
 </div>
 <div class="card" id="deep-scan-settings">

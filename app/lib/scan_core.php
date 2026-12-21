@@ -537,6 +537,15 @@ function scan_tcp_precheck(array &$ctx, string $host, int $port, string $label, 
  * Wywoływać tylko wtedy, gdy nic innego nie skanuje (scan-all trzyma blokadę), inaczej ubije działający skan.
  */
 const SCAN_PARALLEL_MAX = 100;
+/** Najdłuższy odstęp między skanami jednego urządzenia, jaki można ustawić (minuty). */
+const SCAN_MIN_INTERVAL_MAX = 1440;
+
+/** Minimalny odstęp (minuty) między automatycznymi skanami jednego urządzenia; 0 = bez ograniczenia. Ręczne „Aktualizuj” go pomija. */
+function scan_min_interval_minutes(): int
+{
+    return max(0, min(SCAN_MIN_INTERVAL_MAX, setting_int('scan_min_interval_minutes', 10)));
+}
+
 
 /** Ile urządzeń skanuje portal naraz (Ustawienia → Skanowanie urządzeń); każde w osobnym procesie. */
 function scan_parallel_workers(): int

@@ -70,6 +70,7 @@ $routes = [
     'feedback' => __DIR__ . '/../app/pages/feedback.php',
     'account' => __DIR__ . '/../app/pages/account.php',
     'incidents' => __DIR__ . '/../app/pages/incidents.php',
+    'ai' => __DIR__ . '/../app/pages/ai.php',
     'netsec' => __DIR__ . '/../app/pages/netsec.php',
     'zones' => __DIR__ . '/../app/pages/zones.php',
     'siem' => __DIR__ . '/../app/pages/siem.php',

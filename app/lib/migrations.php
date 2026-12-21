@@ -302,6 +302,7 @@ function run_migration_steps(PDO $pdo): void
     migrate_cve_distro($pdo);
     migrate_versions_log($pdo);
     migrate_rename_siemdb($pdo);
+    migrate_ai($pdo);
 
     // Przykładowe dane tylko na wyraźne życzenie (SYSMON_DEMO_DATA=1 w .env) - zwykła instalacja startuje pusta.
     if (getenv('SYSMON_DEMO_DATA') !== '1') {

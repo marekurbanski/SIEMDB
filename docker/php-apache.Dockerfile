@@ -20,4 +20,12 @@ RUN a2enmod ssl
 COPY docker/apache.conf /etc/apache2/sites-available/000-default.conf
 COPY docker/ports.conf /etc/apache2/ports.conf
 COPY --chmod=755 docker/siemdb-web.sh /usr/local/bin/siemdb-web
+# Biblioteki PHP (Composer) poza katalogiem kodu, który compose podmontowuje: klient API Claude dla asystenta AI.
+# Wersje przypięte w docker/composer/composer.lock; sam Composer nie zostaje w obrazie.
+COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
+COPY docker/composer/composer.json docker/composer/composer.lock /opt/siemdb/
+RUN cd /opt/siemdb \
+    && COMPOSER_ALLOW_SUPERUSER=1 composer install --no-dev --no-interaction --no-progress --classmap-authoritative \
+    && rm /usr/local/bin/composer
+
 CMD ["siemdb-web"]

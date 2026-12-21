@@ -1,0 +1,48 @@
+# Asystent AI
+<!-- grupa: Dane i widoki | strony: ai | opis: Wnioski, zagrożenia i plan naprawczy od zewnętrznego AI (Claude) na podstawie danych portalu oraz rozmowa o nich. -->
+
+## Co robi
+
+Menu **Asystent AI** (pod Incydentami) wysyła migawkę danych portalu do API Claude firmy Anthropic. Domyślnie **Odśwież sugestie** daje krótkie **rady priorytetowe**: 3–7 najważniejszych spraw, przy każdej – co zrobić, jaki będzie skutek, jeśli się tego nie zrobi, jakie zagrożenia usuwa i ścieżka zagrożenia (od elementu wystawionego albo awarii do tego, co by ucierpiało).
+
+Z zaznaczonym polem **Raport szczegółowy** (obok przycisku) wynik jest pełny – dłużej i drożej – i pokazuje:
+
+- **Podsumowanie** – ogólny stan i najważniejsze ustalenia, każde z oznaczeniem „fakt z danych” albo „przypuszczenie”;
+- **Plan naprawczy** – kroki po kolei, z zależnościami („po kroku 2”), nakładem i skutkiem pominięcia;
+- **Priorytety CVE** – podatności ułożone według ekspozycji, strefy, powiązań i tego, czy są aktywnie wykorzystywane (lista KEV), a nie tylko według wyniku CVSS; przy każdej obejście, gdy łatka musi poczekać;
+- **Zmiany i zadania** – ryzyko zaplanowanych prac, np. „nie aktualizuj tego, zanim nie zniknie incydent”;
+- **Zasięg i ścieżki ataku** – co przestanie działać przy danym incydencie i jak napastnik mógłby przejść między elementami;
+- **Schemat zależności** – wykres elementów istotnych dla obecnych zagrożeń;
+- **Jakość danych i szum** – luki w ewidencji (hosty bez opisu, nieudane skany) i powtarzalne zgłoszenia, które warto wyciszyć.
+
+Asystent **tylko doradza** – niczego nie zmienia w portalu ani na urządzeniach. Odnośniki w wynikach prowadzą do elementów, incydentów, zadań i opisów CVE. Wnioski modelu trzeba sprawdzić przed działaniem.
+
+## Odświeżanie i rozmowa
+
+Przycisk **Odśwież sugestie** (prawy górny róg) zbiera aktualne dane i zleca nową analizę. Trwa ona zwykle 1–3 minuty; strona odświeża się sama. Naraz działa jedna analiza. Starsze analizy wybierasz z listy obok przycisku.
+
+Pod wynikiem jest **Rozmowa o tej analizie**. AI widzi te same dane i swoje wnioski, więc możesz dopytać o szczegóły albo dopisać, czego nie wie (np. „ten router jest za firewallem”). Rozmowa jest widoczna tylko dla osoby, która ją prowadzi. Nie wpisuj tam haseł ani kluczy.
+
+## Co trafia do API
+
+Migawka obejmuje: urządzenia (stan, system, adresy, strefy, zużycie, kto skanuje), podatności z alarmami, incydenty otwarte i zamknięte z 90 dni, alarmy, awarie z 30 dni, niebezpieczne ustawienia urządzeń sieciowych, zmiany z 30 dni, zadania, projekty z krytycznością, pozostałe elementy ewidencji, powiązania i luki w danych. **Nie trafiają**: hasła, klucze, dane logowania skanów ani dane kontaktowe osób.
+
+**Decyzje o CVE**: podatności oznaczone w portalu jako „Nie dotyczy tego urządzenia”, „Zabezpieczone inaczej” albo „Ryzyko zaakceptowane” trafiają do AI jako decyzja zespołu. AI nie zgłasza ich ponownie i nie każe ich łatać – chyba że w danych pojawi się nowy fakt, który decyzji przeczy (wtedy go wskazuje).
+
+Opcja **Ukrywaj adresy IP** zamienia adresy na znaczniki IP-1, IP-2…; portal zamienia je z powrotem przy wyświetlaniu. Nazwy urządzeń zostają.
+
+## Ustawienia
+
+`Ustawienia → Ogólne → Asystent AI` (tylko administrator):
+
+| Pole | Znaczenie |
+|---|---|
+| Klucz API | klucz z konsoli Anthropic (platform.claude.com → API keys), zaczyna się od `sk-ant-`; zapisany zaszyfrowany w bazie, puste pole = bez zmian |
+| Model | Claude Opus 5.5 (zalecany), Sonnet 5.5, Haiku 5.5 albo Fable 5.2; obok cena za milion tokenów |
+| Dokładność analizy | od niskiej (szybko, tanio) do maksymalnej (wolno, drogo); zalecana wysoka |
+| Ukrywaj adresy IP | patrz wyżej |
+| Dodatkowa wiedza dla AI | stałe informacje: krytyczne systemy, okna serwisowe, historia awarii, czego nie restartować w godzinach pracy |
+
+Przycisk **Zapisz i sprawdź połączenie** sprawdza klucz w API. Jedna analiza to zwykle kilkadziesiąt tysięcy tokenów wejścia; koszt każdej analizy i odpowiedzi jest pokazany przy wyniku. Opłaty nalicza Anthropic na koncie, do którego należy klucz.
+
+Menu **Asystent AI** w profilach uprawnień trzeba włączyć ręcznie (domyślnie widzi je tylko administrator).

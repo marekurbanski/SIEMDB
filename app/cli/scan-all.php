@@ -65,6 +65,17 @@ if ($child) {
     $targets = $onlyId
         ? [scan_target_load($onlyId)]
         : db()->query('SELECT * FROM scan_targets WHERE enabled = 1 AND probe_id IS NULL ORDER BY id')->fetchAll();
+    $minInterval = $onlyId ? 0 : scan_min_interval_minutes();
+    if ($minInterval > 0) {
+        // Urządzenie zeskanowane niedawno (np. ręcznie albo przez przedłużony poprzedni przebieg) czeka do kolejnego przebiegu.
+        // 30 s zapasu: przebieg co 15 minut nie może pominąć urządzenia tylko dlatego, że poprzedni skan skończył się chwilę później.
+        $limit = time() - $minInterval * 60 + 30;
+        $before = count($targets);
+        $targets = array_values(array_filter($targets, static fn (array $t): bool => empty($t['last_scan_at']) || strtotime((string) $t['last_scan_at']) <= $limit));
+        if ($before > count($targets)) {
+            printf("[%s] pominięto %d urządzeń zeskanowanych w ostatnich %d min\n", date('Y-m-d H:i:s'), $before - count($targets), $minInterval);
+        }
+    }
 }
 
 $failed = 0;

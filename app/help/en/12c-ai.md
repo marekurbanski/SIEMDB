@@ -1,0 +1,48 @@
+# AI assistant
+<!-- grupa: Data and views | opis: Conclusions, threats and a remediation plan from an external AI (Claude) based on portal data, and a conversation about them. -->
+
+## What it does
+
+The **AI assistant** menu (below Incidents) sends a snapshot of portal data to Anthropic's Claude API. By default **Refresh suggestions** gives short **priority advice**: the 3–7 most important matters, each with what to do, the consequence if it is not done, which threats it removes and the threat path (from the exposed or failing element to what would be hit).
+
+With **Detailed report** ticked (next to the button) the result is complete – slower and more expensive – and shows:
+
+- **Summary** – the overall state and the most important findings, each marked as “fact from data” or “assumption”;
+- **Remediation plan** – steps in order, with dependencies (“after step 2”), effort and the risk if skipped;
+- **CVE priorities** – vulnerabilities ordered by exposure, zone, relations and whether they are actively exploited (the KEV list), not only by CVSS score; each with a workaround if the patch has to wait;
+- **Changes and tasks** – the risk of planned work, e.g. “do not update this until the incident is gone”;
+- **Blast radius and attack paths** – what stops working with a given incident and how an attacker could move between items;
+- **Dependency diagram** – a diagram of the items that matter for the current threats;
+- **Data quality and noise** – gaps in the inventory (hosts without a description, failed scans) and recurring reports worth silencing.
+
+The assistant **only advises** – it changes nothing in the portal or on devices. Links in the results lead to items, incidents, tasks and CVE descriptions. Verify the model's conclusions before acting.
+
+## Refreshing and the conversation
+
+The **Refresh suggestions** button (top right) collects current data and requests a new analysis. It usually takes 1–3 minutes; the page refreshes itself. One analysis runs at a time. Choose older analyses from the list next to the button.
+
+Below the result is **Conversation about this analysis**. The AI sees the same data and its own conclusions, so you can ask for details or add what it does not know (e.g. “this router is behind a firewall”). The conversation is visible only to the person who holds it. Do not type passwords or keys there.
+
+## What goes to the API
+
+The snapshot covers: devices (state, system, addresses, zones, usage, who scans), vulnerabilities with alarms, open incidents and incidents closed in the last 90 days, alarms, outages from 30 days, risky settings of network devices, changes from 30 days, tasks, projects with criticality, other inventory items, relations and data gaps. **Not sent**: passwords, keys, scan credentials or people's contact details.
+
+**CVE decisions**: vulnerabilities marked in the portal as “Does not affect this device”, “Mitigated otherwise” or “Risk accepted” go to the AI as the team's decision. The AI does not report them again or tell you to patch them – unless the data shows a new fact that contradicts the decision (then it points to it).
+
+The **Hide IP addresses** option replaces addresses with markers IP-1, IP-2…; the portal swaps them back when displaying. Device names stay.
+
+## Settings
+
+`Settings → General → AI assistant` (administrator only):
+
+| Field | Meaning |
+|---|---|
+| API key | a key from the Anthropic console (platform.claude.com → API keys), starts with `sk-ant-`; stored encrypted in the database, empty field = unchanged |
+| Model | Claude Opus 5.5 (recommended), Sonnet 5.5, Haiku 5.5 or Fable 5.2; the price per million tokens is shown next to it |
+| Analysis depth | from low (fast, cheap) to maximum (slow, expensive); high is recommended |
+| Hide IP addresses | see above |
+| Additional knowledge for the AI | permanent information: critical systems, maintenance windows, outage history, what must not be restarted during working hours |
+
+The **Save and test the connection** button checks the key against the API. One analysis is usually several tens of thousands of input tokens; the cost of each analysis and answer is shown with the result. Anthropic charges the account the key belongs to.
+
+The **AI assistant** menu has to be enabled manually in permission profiles (by default only the administrator sees it).
