@@ -61,8 +61,16 @@ function migrate_ai(PDO $pdo): void
         INDEX idx_ai_messages_run (run_id, user_id, id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
     // 1 = raport szczegółowy (zakładki), 0 = rady priorytetowe. Analizy sprzed tej kolumny były szczegółowe.
-    if (!table_has_column($pdo, 'ai_runs', 'detail')) {
-        $pdo->exec('ALTER TABLE ai_runs ADD COLUMN detail TINYINT(1) NOT NULL DEFAULT 1 AFTER effort');
+    // Bez table_has_column(): jego pamięć w procesie nie widzi kolumny dodanej chwilę wcześniej (drugi przebieg migracji
+    // albo równoległy proces), a ponowne ADD COLUMN kończy aktualizację błędem.
+    if (!$pdo->query("SHOW COLUMNS FROM ai_runs LIKE 'detail'")->fetch()) {
+        try {
+            $pdo->exec('ALTER TABLE ai_runs ADD COLUMN detail TINYINT(1) NOT NULL DEFAULT 1 AFTER effort');
+        } catch (PDOException $e) {
+            if ((int) ($e->errorInfo[1] ?? 0) !== 1060) { // 1060 = kolumna już jest
+                throw $e;
+            }
+        }
     }
 }
 

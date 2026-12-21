@@ -1,5 +1,9 @@
 # Zmiany
 
+## 2.5.1
+
+- Poprawka: aktualizacja do 2.5.0 mogła się zatrzymać na migracji bazy („Duplicate column name 'detail'”) i wycofać do poprzedniej wersji. Migracja tabeli asystenta AI jest teraz odporna na ponowne uruchomienie.
+
 ## 2.5.0
 
 - **Asystent AI** (nowe menu pod Incydentami): po kliknięciu „Odśwież sugestie” zewnętrzne AI (Claude, API Anthropic) przegląda incydenty, alarmy, stan urządzeń, podatności, zmiany, zadania z kalendarza, projekty i powiązania, i pokazuje: podsumowanie z oznaczeniem faktów i przypuszczeń, plan naprawczy z kolejnością kroków, priorytety CVE według ekspozycji i aktywnego wykorzystywania (KEV) z obejściami, ryzyko zaplanowanych prac, zasięg incydentów i możliwe ścieżki ataku, schemat zależności, luki w danych i powtarzalny szum. Każdy wniosek wskazuje źródło (element, incydent, CVE). Asystent tylko doradza – niczego nie zmienia.
