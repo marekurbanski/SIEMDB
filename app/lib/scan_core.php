@@ -546,10 +546,36 @@ function scan_min_interval_minutes(): int
 }
 
 
+/** Najwięcej skanów naraz, jakie można ustawić (na razie). */
+const SCAN_PARALLEL_MAX = 500;
+
 /** Ile urządzeń skanuje portal naraz (Ustawienia → Skanowanie urządzeń); każde w osobnym procesie. */
 function scan_parallel_workers(): int
 {
-    return max(1, setting_int('scan_parallel_workers', 4));
+    return max(1, min(SCAN_PARALLEL_MAX, setting_int('scan_parallel_workers', 4)));
+}
+
+/**
+ * Czy jest pamięć na kolejny proces skanu: MemAvailable co najmniej 10% pamięci serwera i nie mniej niż 512 MB.
+ * Sprawdzane najwyżej raz na sekundę; bez /proc/meminfo zawsze tak.
+ */
+function scan_memory_allows_worker(): bool
+{
+    static $checked = 0.0, $ok = true;
+    if (microtime(true) - $checked < 1.0) {
+        return $ok;
+    }
+    $checked = microtime(true);
+    $mem = [];
+    foreach (@file('/proc/meminfo', FILE_IGNORE_NEW_LINES) ?: [] as $line) {
+        if (preg_match('/^(MemTotal|MemAvailable):\s+(\d+)/', $line, $m)) {
+            $mem[$m[1]] = (int) $m[2];
+        }
+    }
+    if (empty($mem['MemTotal']) || !isset($mem['MemAvailable'])) {
+        return $ok = true;
+    }
+    return $ok = $mem['MemAvailable'] >= max(512 * 1024, intdiv($mem['MemTotal'], 10));
 }
 
 /**

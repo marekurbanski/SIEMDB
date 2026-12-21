@@ -9,7 +9,8 @@ services:
     restart: unless-stopped
     # Skany to tysiące drobnych zapisów. Dziennik trafia na dysk co sekundę, a nie po każdym zapisie: kilka razy szybciej,
     # a przy nagłym zaniku zasilania przepada najwyżej ostatnia sekunda. Dziennik binarny służy replikacji - tu jej nie ma.
-    command: ["--innodb-flush-log-at-trx-commit=2", "--skip-log-bin", "--innodb-buffer-pool-size=${SYSMON_DB_MEMORY:-128m}"]
+    # max-connections: każdy równoległy skan portalu to osobne połączenie (do 500 naraz) plus zapas dla panelu i harmonogramu.
+    command: ["--innodb-flush-log-at-trx-commit=2", "--skip-log-bin", "--innodb-buffer-pool-size=${SYSMON_DB_MEMORY:-128m}", "--max-connections=${SYSMON_DB_MAX_CONNECTIONS:-700}"]
     environment:
       MYSQL_DATABASE: "${DB_NAME:-sysmon}"
       MYSQL_USER: "${DB_USER:-sysmon}"

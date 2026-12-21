@@ -103,8 +103,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif ($action === 'save_scan_parallel') {
             $workers = (int) ($_POST['scan_parallel_workers'] ?? 4);
             $minInterval = (int) ($_POST['scan_min_interval_minutes'] ?? 10);
-            if ($workers < 1) {
-                throw new RuntimeException(t('Skanów naraz: co najmniej 1.'));
+            if ($workers < 1 || $workers > SCAN_PARALLEL_MAX) {
+                throw new RuntimeException(t('Skanów naraz: od 1 do {n}.', ['n' => SCAN_PARALLEL_MAX]));
             }
             if ($minInterval < 0 || $minInterval > SCAN_MIN_INTERVAL_MAX) {
                 throw new RuntimeException(t('Minimalny odstęp między skanami: od 0 do {n} minut.', ['n' => SCAN_MIN_INTERVAL_MAX]));
@@ -338,7 +338,7 @@ $deepDue = deepscan_due_count(db(), $deepConfig);
             <div class="form-row">
                 <div class="form-group col-sm-4 col-lg-3 mb-2">
                     <label for="scan-parallel"><?= te('Skanów naraz') ?></label>
-                    <input type="number" class="form-control" id="scan-parallel" name="scan_parallel_workers" min="1" value="<?= scan_parallel_workers() ?>" required>
+                    <input type="number" class="form-control" id="scan-parallel" name="scan_parallel_workers" min="1" max="<?= SCAN_PARALLEL_MAX ?>" value="<?= scan_parallel_workers() ?>" required>
                     <?php if (scan_parallel_workers() > scan_parallel_db_cap()): ?><small class="text-warning d-block"><?= te('Baza danych pozwala na {n} naraz – tyle faktycznie ruszy.', ['n' => scan_parallel_db_cap()]) ?></small><?php endif; ?>
                 </div>
                 <div class="form-group col-sm-4 col-lg-3 mb-2">
@@ -347,7 +347,7 @@ $deepDue = deepscan_due_count(db(), $deepConfig);
                 </div>
             </div>
             <p class="small text-muted mb-1"><?= te('Minimalny odstęp: automatyczny skan pomija urządzenie, które zeskanowano wcześniej niż tyle minut temu (0 = bez ograniczenia, domyślnie 10). Ręczne „Aktualizuj” skanuje zawsze od razu.') ?></p>
-            <p class="small text-muted mb-0"><?= te('Ile urządzeń z „Agentów skanujących” portal skanuje jednocześnie – w harmonogramie i po „Aktualizuj”. Każde urządzenie to osobny proces z własnym połączeniem z bazą (około 30 MB pamięci). Dotyczy skanów wykonywanych przez portal; sondy i agenty relay mają własny rytm. Skan głęboki ma osobne ustawienie poniżej.') ?> <?= te('Bez górnej granicy, ale naraz ruszy najwyżej tyle procesów, ile pozwala baza danych: teraz {n} (max_connections minus 40 połączeń zapasu dla panelu).', ['n' => scan_parallel_db_cap()]) ?></p>
+            <p class="small text-muted mb-0"><?= te('Ile urządzeń z „Agentów skanujących” portal skanuje jednocześnie – w harmonogramie i po „Aktualizuj”. Każde urządzenie to osobny proces z własnym połączeniem z bazą (około 30 MB pamięci). Dotyczy skanów wykonywanych przez portal; sondy i agenty relay mają własny rytm. Skan głęboki ma osobne ustawienie poniżej.') ?> <?= te('Najwyżej {max}. Naraz ruszy też najwyżej tyle procesów, ile pozwala baza danych: teraz {n} (max_connections minus 40 połączeń zapasu dla panelu), i tylko przy wolnej pamięci serwera (co najmniej 10% i 512 MB).', ['max' => SCAN_PARALLEL_MAX, 'n' => scan_parallel_db_cap()]) ?></p>
         </div>
         <div class="card-footer"><button type="submit" class="btn btn-primary"><i class="fas fa-save mr-1"></i><?= te('Zapisz') ?></button></div>
     </form>

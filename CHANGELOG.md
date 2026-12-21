@@ -1,5 +1,12 @@
 # Zmiany
 
+## 2.5.5
+
+- **Skanów naraz: najwyżej 500.** Nowy proces skanu rusza tylko przy wolnej pamięci serwera (co najmniej 10% i 512 MB), dalej też najwyżej tyle, ile przyjmie baza (`max_connections` minus 40).
+- **Baza danych: `max_connections` 700** w nowych instalacjach (`docker-compose.db.yml`, zmienna `SYSMON_DB_MAX_CONNECTIONS`), żeby 500 skanów naraz miało zapas. Na istniejącej bazie: `SET PERSIST max_connections = 700;` albo przebudowa kontenera bazy.
+- **Monitor: wykres działających agentów** obok obciążenia portalu – lokalne (agenty na hostach, które zgłosiły się w ostatniej godzinie) i zdalne (agenty relay i sondy z ostatnich 10 minut) na jednym wykresie.
+- Proces próbek obciążenia budzi się także na starcie pełnego skanu (wcześniej po jego zatrzymaniu czekał do końca skanu).
+
 ## 2.5.4
 
 - **Skanów naraz bez górnej granicy** (było najwyżej 100). Naraz rusza najwyżej tyle procesów, ile przyjmie baza danych (`max_connections` minus 40) – Ustawienia pokazują tę liczbę.

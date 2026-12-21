@@ -2,8 +2,8 @@
 
 /**
  * Próbki obciążenia portalu co minutę (app/lib/portal_metrics.php). Długi proces z blokadą pliku - budzi go co kilka sekund
- * rce-worker.php, więc działa także wtedy, gdy harmonogram czeka na długi pełny skan. Po kilku godzinach kończy się sam,
- * żeby następne uruchomienie wczytało świeży kod.
+ * rce-worker.php oraz start każdego przebiegu scan-all.php; raz uruchomiony działa dalej także w czasie długiego pełnego skanu.
+ * Po kilku godzinach kończy się sam, żeby następne uruchomienie wczytało świeży kod.
  */
 
 if (PHP_SAPI !== 'cli') {

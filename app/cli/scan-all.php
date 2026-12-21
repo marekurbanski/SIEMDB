@@ -21,6 +21,10 @@ $onlyId = null;
 $queued = in_array('--queued', $argv, true);    // tylko skany zlecone z panelu ("Zapisz i skanuj", "Aktualizuj")
 // Proces potomny przebiegu równoległego: skanuje jedno urządzenie (--id) i kończy; blokadę trzyma proces nadrzędny.
 $child = in_array('--child', $argv, true);
+if (!$child) {
+    // Próbki obciążenia portalu: pełny skan wstrzymuje pętlę harmonogramu, więc proces próbek budzimy także tu (sam pilnuje, żeby nie działały dwa).
+    exec('php ' . escapeshellarg(__DIR__ . '/portal-metrics.php') . ' >> /proc/1/fd/1 2>&1 &');
+}
 foreach ($argv as $arg) {
     if (preg_match('/^--id=(\d+)$/', $arg, $m)) {
         $onlyId = (int) $m[1];
@@ -91,7 +95,8 @@ if (!$child && $workers > 1 && count($targets) > 1) {
     $running = [];
     $queue = $targets;
     while ($queue || $running) {
-        while ($queue && count($running) < $workers) {
+        // Bezpiecznik pamięci: nowy proces skanu rusza tylko przy wolnej pamięci serwera (setki procesów to kilka GB).
+        while ($queue && count($running) < $workers && (!$running || scan_memory_allows_worker())) {
             $target = array_shift($queue);
             db()->prepare('UPDATE scan_targets SET scan_requested_at = NULL WHERE id = ?')->execute([(int) $target['id']]);
             $args = [$php, __FILE__, '--child', '--id=' . (int) $target['id']];

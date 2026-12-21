@@ -5,6 +5,11 @@ return [
     'name' => 'English',
     'flag' => '<rect width="16" height="11" fill="#012169"/><path d="M0 0l16 11M16 0L0 11" stroke="#fff" stroke-width="2.2"/><path d="M0 0l16 11M16 0L0 11" stroke="#c8102e" stroke-width=".9"/><path d="M8 0v11M0 5.5h16" stroke="#fff" stroke-width="3.6"/><path d="M8 0v11M0 5.5h16" stroke="#c8102e" stroke-width="2.1"/>',
     'phrases' => [
+        'Działające agenty' => 'Running agents',
+        'Najwyżej {max}. Naraz ruszy też najwyżej tyle procesów, ile pozwala baza danych: teraz {n} (max_connections minus 40 połączeń zapasu dla panelu), i tylko przy wolnej pamięci serwera (co najmniej 10% i 512 MB).' => 'At most {max}. Also, no more processes start at once than the database allows: now {n} (max_connections minus 40 connections kept for the panel), and only while the server has free memory (at least 10% and 512 MB).',
+        'agenty: lokalnie {a}, zdalnie {b}' => 'agents: local {a}, remote {b}',
+        'lokalnie (na hostach)' => 'local (on hosts)',
+        'zdalnie (relay, sondy)' => 'remote (relay, probes)',
         'Baza danych pozwala na {n} naraz – tyle faktycznie ruszy.' => 'The database allows {n} at once – that many will actually start.',
         'Bez górnej granicy, ale naraz ruszy najwyżej tyle procesów, ile pozwala baza danych: teraz {n} (max_connections minus 40 połączeń zapasu dla panelu).' => 'No upper limit, but at most as many processes start at once as the database allows: now {n} (max_connections minus 40 connections kept for the panel).',
         'Brak próbek – pierwsza pojawi się w ciągu minuty od uruchomienia harmonogramu.' => 'No samples yet – the first one appears within a minute after the scheduler starts.',

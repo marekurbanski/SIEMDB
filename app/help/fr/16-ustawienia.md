@@ -39,7 +39,7 @@ Avant la suppression, un aperçu s'affiche : ce qui disparaîtra avec l'entrée
 
 ## Analyse des équipements
 
-**Analyses simultanées** – nombre d'équipements des « Agents de scan » que le portail analyse en même temps (au moins 1, sans limite supérieure, 4 par défaut ; au plus autant démarrent en même temps que la base de données le permet : `max_connections` moins 40). Chacun est un processus distinct avec sa propre connexion à la base, environ 30 Mo de mémoire. Les sondes et agents relais analysent à leur propre rythme.
+**Analyses simultanées** – nombre d'équipements des « Agents de scan » que le portail analyse en même temps (1–500, 4 par défaut ; au plus autant démarrent en même temps que la base de données le permet : `max_connections` moins 40, et seulement si le serveur a de la mémoire libre : au moins 10 % et 512 Mo). Chacun est un processus distinct avec sa propre connexion à la base, environ 30 Mo de mémoire. Les sondes et agents relais analysent à leur propre rythme.
 
 **Intervalle minimal entre analyses** – l'analyse automatique ignore un équipement analysé il y a moins de ce nombre de minutes (0–1440, 10 par défaut, 0 = sans limite). « Mettre à jour » manuel analyse toujours immédiatement.
 

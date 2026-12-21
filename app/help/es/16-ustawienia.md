@@ -39,7 +39,7 @@ Antes de eliminar se muestra una vista previa: qué desaparecerá junto con la e
 
 ## Escaneo de dispositivos
 
-**Escaneos a la vez**: cuántos dispositivos de «Agentes de escaneo» escanea el portal a la vez (al menos 1, sin límite superior, 4 por defecto; a la vez arrancan como máximo los que permite la base de datos: `max_connections` menos 40). Cada uno es un proceso aparte con su propia conexión a la base de datos, unos 30 MB de memoria. Las sondas y los agentes relay escanean a su propio ritmo.
+**Escaneos a la vez**: cuántos dispositivos de «Agentes de escaneo» escanea el portal a la vez (1–500, 4 por defecto; a la vez arrancan como máximo los que permite la base de datos: `max_connections` menos 40, y solo con memoria libre en el servidor: al menos un 10 % y 512 MB). Cada uno es un proceso aparte con su propia conexión a la base de datos, unos 30 MB de memoria. Las sondas y los agentes relay escanean a su propio ritmo.
 
 **Intervalo mínimo entre escaneos**: el escaneo automático omite un dispositivo escaneado hace menos de esos minutos (0–1440, 10 por defecto, 0 = sin límite). «Actualizar» manual escanea siempre al instante.
 

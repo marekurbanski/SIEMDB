@@ -83,6 +83,7 @@ $portalHead = $pl
       . ' · ' . t('dysk') . ' ' . $fmt($pl['disk_pct']) . '% (' . $fmt($pl['disk_used_gb']) . ' / ' . $fmt($pl['disk_total_gb']) . ' GB)'
       . ' · ' . t('sieć') . ' ↓' . $fmt($pl['net_rx_kbps']) . ' ↑' . $fmt($pl['net_tx_kbps']) . ' kB/s'
       . ' · ' . t('połączenia z bazą') . ' ' . $fmt($pl['db_conn'])
+      . ' · ' . t('agenty: lokalnie {a}, zdalnie {b}', ['a' => $fmt($pl['agents_local'] ?? null), 'b' => $fmt($pl['agents_remote'] ?? null)])
       . ' · ' . substr((string) $pl['ts'], 11, 5)
     : t('Brak próbek – pierwsza pojawi się w ciągu minuty od uruchomienia harmonogramu.');
 
@@ -112,7 +113,7 @@ $wrap = '<div class="noc-wrap">
     <div class="noc-card noc-span-4"><h3>' . te('Najczęściej występujące CVE') . '</h3>'
      . ($freqRows !== '' ? '<table class="table table-sm mb-0"><thead><tr><th>CVE</th><th>Waga</th><th class="text-right">' . te('Urządzeń') . '</th></tr></thead><tbody>' . $freqRows . '</tbody></table>' : '<div class="text-muted">' . te('Brak trafień CVE.') . '</div>') . '</div>
     <div class="noc-card noc-span-8"><h3>' . te('Obciążenie portalu (24 h)') . '</h3><div class="small text-muted mb-1">' . e($portalHead) . '</div>
-      <div class="noc-portal"><div class="noc-chart noc-chart-sm"><canvas id="noc-portal-pct"></canvas></div><div class="noc-chart noc-chart-sm"><canvas id="noc-portal-net"></canvas></div></div></div>
+      <div class="noc-portal"><div class="noc-chart noc-chart-sm"><canvas id="noc-portal-pct"></canvas></div><div class="noc-chart noc-chart-sm"><canvas id="noc-portal-net"></canvas></div><div class="noc-chart noc-chart-sm"><canvas id="noc-portal-agents"></canvas></div></div></div>
     <div class="noc-card noc-span-4"><h3>' . te('Sieci') . '</h3>'
      . ($netRows !== '' ? '<table class="table table-sm mb-0"><thead><tr><th>' . te('Nazwa') . '</th><th>CIDR</th><th class="text-right">' . te('Adresy') . '</th></tr></thead><tbody>' . $netRows . '</tbody></table>' : '<div class="text-muted">' . te('Brak sieci.') . '</div>') . '</div>
   </div>
@@ -141,7 +142,7 @@ $html = '
 .noc-span-3 { grid-column: span 3; } .noc-span-4 { grid-column: span 4; } .noc-span-5 { grid-column: span 5; }
 .noc-span-8 { grid-column: span 8; }
 .noc-chart { position: relative; height: 240px; }
-.noc-portal { display: grid; grid-template-columns: 3fr 2fr; gap: 10px; } .noc-portal > div { min-width: 0; overflow: hidden; } .noc-chart-sm { height: 220px; }
+.noc-portal { display: grid; grid-template-columns: 3fr 2fr 2fr; gap: 10px; } .noc-portal > div { min-width: 0; overflow: hidden; } .noc-chart-sm { height: 220px; }
 @media (max-width: 991px) { .noc-portal { grid-template-columns: 1fr; } }
 .noc-list { max-height: 260px; overflow: auto; margin: 0; padding-left: 0; list-style: none; }
 .noc-list li { padding: 3px 0; border-bottom: 1px solid #eef0f2; }
@@ -155,7 +156,7 @@ $html = '
 window.NOC = ' . json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . ';
 (function () {
   var grid = { color: "rgba(0,0,0,.06)" };
-  var charts = ["noc-state", "noc-type", "noc-cve", "noc-portal-pct", "noc-portal-net"];
+  var charts = ["noc-state", "noc-type", "noc-cve", "noc-portal-pct", "noc-portal-net", "noc-portal-agents"];
   function draw() {
     if (!window.Chart) { return; }
     charts.forEach(function (id) { var c = Chart.getChart(document.getElementById(id)); if (c) { c.destroy(); } });
@@ -186,6 +187,12 @@ window.NOC = ' . json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | J
       options: { maintainAspectRatio: false, animation: false, interaction: { mode: "index", intersect: false },
         scales: { y: { min: 0, grid: grid }, x: { grid: { display: false }, ticks: { maxTicksLimit: 6, autoSkip: true } } },
         plugins: { legend: legend, title: { display: true, text: ' . json_encode(t('Sieć portalu'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . ', font: { size: 11 } } } } });
+    bar("noc-portal-agents", { type: "line", data: { labels: P.labels || [], datasets: [
+        Object.assign(line(' . json_encode(t('lokalnie (na hostach)'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . ', P.agl || [], "#6f42c1"), { stepped: true, tension: 0 }),
+        Object.assign(line(' . json_encode(t('zdalnie (relay, sondy)'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . ', P.agr || [], "#20c997"), { stepped: true, tension: 0 })] },
+      options: { maintainAspectRatio: false, animation: false, interaction: { mode: "index", intersect: false },
+        scales: { y: { min: 0, grid: grid, ticks: { precision: 0 } }, x: { grid: { display: false }, ticks: { maxTicksLimit: 6, autoSkip: true } } },
+        plugins: { legend: legend, title: { display: true, text: ' . json_encode(t('Działające agenty'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . ', font: { size: 11 } } } } });
   }
   function refresh() {
     fetch("index.php?page=noc&partial=1", { credentials: "same-origin", cache: "no-store" })

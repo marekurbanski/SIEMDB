@@ -24,8 +24,41 @@ function migrate_portal_metrics(PDO $pdo): void
         disk_total_gb DECIMAL(10,1) NULL,
         net_rx_kbps DECIMAL(12,1) NULL,
         net_tx_kbps DECIMAL(12,1) NULL,
-        db_conn INT NULL
+        db_conn INT NULL,
+        agents_local INT NULL,
+        agents_remote INT NULL
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    $cols = $pdo->query('SHOW COLUMNS FROM portal_metrics')->fetchAll(PDO::FETCH_COLUMN);
+    foreach (['agents_local', 'agents_remote'] as $col) {
+        if (!in_array($col, $cols, true)) {
+            try {
+                $pdo->exec("ALTER TABLE portal_metrics ADD COLUMN {$col} INT NULL");
+            } catch (PDOException $e) {
+                if (($e->errorInfo[1] ?? 0) !== 1060) {
+                    throw $e;
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Agenty, które teraz działają: lokalne = agenty na hostach, które zgłosiły się w ostatniej godzinie;
+ * zdalne = agenty relay i sondy, które odezwały się w ostatnich 10 minutach.
+ */
+function portal_metrics_agents(): array
+{
+    $one = function (string $sql): ?int {
+        try {
+            return (int) db()->query($sql)->fetchColumn();
+        } catch (Throwable) {
+            return null;
+        }
+    };
+    $local = $one('SELECT COUNT(*) FROM agent_hosts WHERE scan_target_id IS NULL AND last_seen_at >= NOW() - INTERVAL 1 HOUR');
+    $relays = $one('SELECT COUNT(*) FROM relay_agents WHERE GREATEST(COALESCE(last_seen_at, 0), COALESCE(last_pull_at, 0)) >= NOW() - INTERVAL 10 MINUTE');
+    $probes = $one('SELECT COUNT(*) FROM scan_probes WHERE relay_agent_id IS NULL AND last_seen_at >= NOW() - INTERVAL 10 MINUTE');
+    return ['agents_local' => $local, 'agents_remote' => $relays === null && $probes === null ? null : (int) $relays + (int) $probes];
 }
 
 /** Liczniki CPU z /proc/stat: [czas bezczynny, czas razem] albo null. */
@@ -100,7 +133,7 @@ function portal_metrics_gauges(): array
     } catch (Throwable) {
         $out['db_conn'] = null;
     }
-    return $out;
+    return $out + portal_metrics_agents();
 }
 
 /** Zapisuje jedną próbkę; $cpu i $net to procent CPU i kB/s policzone z różnicy liczników. */
@@ -119,15 +152,15 @@ function portal_metrics_store(?float $cpu, ?array $net): void
 
 /**
  * Dane do wykresu na Monitorze: średnie w przedziałach (24 h → co 5 min) i ostatnia próbka.
- * Zwraca ['labels' => [...], 'cpu' => [...], 'mem' => [...], 'disk' => [...], 'rx' => [...], 'tx' => [...], 'load' => [...], 'last' => wiersz|null].
+ * Zwraca ['labels', 'cpu', 'mem', 'disk', 'rx', 'tx', 'load', 'agl' (agenty lokalne), 'agr' (zdalne) => [...], 'last' => wiersz|null].
  */
 function portal_metrics_series(int $hours = 24, int $bucketMinutes = 5): array
 {
-    $out = ['labels' => [], 'cpu' => [], 'mem' => [], 'disk' => [], 'rx' => [], 'tx' => [], 'load' => [], 'last' => null];
+    $out = ['labels' => [], 'cpu' => [], 'mem' => [], 'disk' => [], 'rx' => [], 'tx' => [], 'load' => [], 'agl' => [], 'agr' => [], 'last' => null];
     try {
         $sec = max(60, $bucketMinutes * 60);
         $stmt = db()->prepare("SELECT FROM_UNIXTIME(FLOOR(UNIX_TIMESTAMP(ts) / {$sec}) * {$sec}) AS b, AVG(cpu_pct) cpu, AVG(mem_pct) mem, AVG(disk_pct) disk,
-                AVG(net_rx_kbps) rx, AVG(net_tx_kbps) tx, AVG(load1) load1
+                AVG(net_rx_kbps) rx, AVG(net_tx_kbps) tx, AVG(load1) load1, MAX(agents_local) agl, MAX(agents_remote) agr
             FROM portal_metrics WHERE ts >= NOW() - INTERVAL ? HOUR GROUP BY b ORDER BY b");
         $stmt->execute([$hours]);
         foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $r) {
@@ -136,6 +169,8 @@ function portal_metrics_series(int $hours = 24, int $bucketMinutes = 5): array
                 $out[$k][] = $r[$k] === null ? null : round((float) $r[$k], 1);
             }
             $out['load'][] = $r['load1'] === null ? null : round((float) $r['load1'], 2);
+            $out['agl'][] = $r['agl'] === null ? null : (int) $r['agl'];
+            $out['agr'][] = $r['agr'] === null ? null : (int) $r['agr'];
         }
         $out['last'] = db()->query('SELECT * FROM portal_metrics ORDER BY ts DESC LIMIT 1')->fetch(PDO::FETCH_ASSOC) ?: null;
     } catch (Throwable) {
