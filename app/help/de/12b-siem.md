@@ -40,7 +40,7 @@ Die Bewertung braucht die vollständige Konfiguration: MikroTik und FortiGate ü
 
 Derselbe Fund auf demselben Host erhöht den Zähler des offenen Vorfalls. Nach dem Schließen erzeugt der nächste Fund einen neuen. Der Aufgabe ist das Gerät zugewiesen, aber keine Person.
 
-Die Vorfallsliste (Offen und Alle) aktualisiert sich alle 30 Sekunden selbst. Die wichtigsten offenen Vorfälle stehen auch auf dem **Monitor (Bildschirm)** – mit CPU, RAM und Festplatte des Geräts und der Zahl der Agenten, die es scannen: lokal (Agent auf dem Host) und entfernt (Portal, Sonde, Relay-Agent).
+Die Vorfallsliste (Offen und Alle) aktualisiert sich alle 30 Sekunden selbst. Die wichtigsten offenen Vorfälle stehen auch auf dem **Monitor (Bildschirm)** – mit CPU, RAM und Festplatte des Geräts und der Zahl der Agenten, die es scannen: lokal (Agent auf dem Host) und entfernt (Portal, Sonde, Relay-Agent). Die Karte **Portal-Auslastung (24 h)** auf diesem Bildschirm zeigt CPU, RAM, Festplatte, Load und Netzwerk des Servers, auf dem das Portal läuft (eine Probe pro Minute, 30 Tage Verlauf), sowie die Zahl der Datenbankverbindungen.
 
 Einen Vorfall sieht, wer das Gerät sehen darf und im Profil **Vorfälle** aktiviert hat (standardmäßig nur der Administrator). Passwörter in Befehlen werden verdeckt, Logs können aber andere sensible Daten enthalten.
 

@@ -1,5 +1,10 @@
 # Zmiany
 
+## 2.5.4
+
+- **Skanów naraz bez górnej granicy** (było najwyżej 100). Naraz rusza najwyżej tyle procesów, ile przyjmie baza danych (`max_connections` minus 40) – Ustawienia pokazują tę liczbę.
+- **Monitor: obciążenie portalu** zamiast wykresu „Adresy w sieciach (największe)”: CPU, RAM i dysk (%) oraz sieć (kB/s) serwera portalu z ostatnich 24 godzin, a w nagłówku bieżące wartości z load i liczbą połączeń z bazą. Próbka co minutę, historia 30 dni (nowa tabela `portal_metrics`).
+
 ## 2.5.3
 
 - **RCE – szukanie w listach urządzeń**: kropka to zwykła kropka, `*` = dowolny ciąg, `_` = jeden znak; pełny adres IP pasuje tylko w całości (10.0.0.1 nie znajduje już 10.0.0.10), niepełny – do początku adresu. Zmiana wyszukiwania czyści zaznaczenie w liście, a pozycje ukryte filtrem nie dają się zaznaczyć (np. Shift + klik), więc do wyboru nie trafiają przypadkowe urządzenia.

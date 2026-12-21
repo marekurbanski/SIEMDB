@@ -74,7 +74,7 @@ Indique redes IPv4 (también direcciones públicas usadas dentro de la red) de /
 
 - **Actualizar** junto a un dispositivo solicita un escaneo; se ejecuta en segundo plano en unos segundos, y la columna «Estado» muestra «en cola», «escaneando…» y el resultado. La página se actualiza sola.
 - **El escaneo automático** abarca todos los dispositivos activos cada 15 minutos (exactamente a las :00, :15, :30 y :45). Su estado se ve en la cabecera de la lista de dispositivos. De estos escaneos salen los gráficos de uso y el historial de disponibilidad.
-- **Escaneos a la vez** (`Ajustes → General → Escaneo de dispositivos`, 4 por defecto, como máximo 100): el portal escanea a la vez tantos dispositivos, cada uno en un proceso aparte. Con muchos dispositivos, una pasada completa dura varias veces menos. El portal reduce el número por sí mismo si la base de datos no admite tantas conexiones (`max_connections` menos 40).
+- **Escaneos a la vez** (`Ajustes → General → Escaneo de dispositivos`, 4 por defecto, sin límite superior): el portal escanea a la vez tantos dispositivos, cada uno en un proceso aparte. Con muchos dispositivos, una pasada completa dura varias veces menos. El portal reduce el número por sí mismo si la base de datos no admite tantas conexiones (`max_connections` menos 40).
 - **Intervalo mínimo entre escaneos** (en el mismo lugar, 10 minutos por defecto, 0 = sin límite): un pase automático omite un dispositivo escaneado hace menos de esos minutos, para no cargarlo con inicios de sesión demasiado frecuentes. «Actualizar» manual escanea siempre al instante.
 - Un dispositivo con la nota «sonda: …» lo escanea una sonda situada en su red, no el portal; véase [Sondas](help:sondy).
 

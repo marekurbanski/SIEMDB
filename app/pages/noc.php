@@ -72,9 +72,19 @@ $payload = [
     'typeUp' => $typeUp, 'typeDown' => $typeDown, 'typePaused' => $typePaused, 'typeOff' => $typeOff, 'typeNone' => $typeNone,
     'sevLabels' => array_map('t', array_keys($sev)),
     'sevValues' => array_values($sev),
-    'netLabels' => array_map(fn ($n) => $n['name'], $d['networks_top']),
-    'netValues' => array_map(fn ($n) => $n['addrs'], $d['networks_top']),
+    'portal' => array_diff_key($pm = portal_metrics_series(24, 5), ['last' => 1]),
 ];
+// Obciążenie portalu: ostatnia próbka w nagłówku karty.
+$pl = $pm['last'];
+$fmt = fn ($v, int $dec = 0) => $v === null ? '–' : number_format((float) $v, $dec, ',', ' ');
+$portalHead = $pl
+    ? 'CPU ' . $fmt($pl['cpu_pct']) . '%' . ($pl['cpus'] ? ' (' . (int) $pl['cpus'] . ' ' . t('rdzeni') . ')' : '') . ' · load ' . $fmt($pl['load1'], 2)
+      . ' · RAM ' . $fmt($pl['mem_pct']) . '% (' . $fmt($pl['mem_used_mb'] / 1024, 1) . ' / ' . $fmt($pl['mem_total_mb'] / 1024, 1) . ' GB)'
+      . ' · ' . t('dysk') . ' ' . $fmt($pl['disk_pct']) . '% (' . $fmt($pl['disk_used_gb']) . ' / ' . $fmt($pl['disk_total_gb']) . ' GB)'
+      . ' · ' . t('sieć') . ' ↓' . $fmt($pl['net_rx_kbps']) . ' ↑' . $fmt($pl['net_tx_kbps']) . ' kB/s'
+      . ' · ' . t('połączenia z bazą') . ' ' . $fmt($pl['db_conn'])
+      . ' · ' . substr((string) $pl['ts'], 11, 5)
+    : t('Brak próbek – pierwsza pojawi się w ciągu minuty od uruchomienia harmonogramu.');
 
 $wrap = '<div class="noc-wrap">
   <div class="d-flex justify-content-between align-items-center mb-2">
@@ -101,7 +111,8 @@ $wrap = '<div class="noc-wrap">
      . ($cveRows !== '' ? '<table class="table table-sm mb-0"><tbody>' . $cveRows . '</tbody></table>' : '<div class="text-muted">' . te('Brak alertów.') . '</div>') . '</div>
     <div class="noc-card noc-span-4"><h3>' . te('Najczęściej występujące CVE') . '</h3>'
      . ($freqRows !== '' ? '<table class="table table-sm mb-0"><thead><tr><th>CVE</th><th>Waga</th><th class="text-right">' . te('Urządzeń') . '</th></tr></thead><tbody>' . $freqRows . '</tbody></table>' : '<div class="text-muted">' . te('Brak trafień CVE.') . '</div>') . '</div>
-    <div class="noc-card noc-span-8"><h3>' . te('Adresy w sieciach (największe)') . '</h3><div class="noc-chart"><canvas id="noc-net"></canvas></div></div>
+    <div class="noc-card noc-span-8"><h3>' . te('Obciążenie portalu (24 h)') . '</h3><div class="small text-muted mb-1">' . e($portalHead) . '</div>
+      <div class="noc-portal"><div class="noc-chart noc-chart-sm"><canvas id="noc-portal-pct"></canvas></div><div class="noc-chart noc-chart-sm"><canvas id="noc-portal-net"></canvas></div></div></div>
     <div class="noc-card noc-span-4"><h3>' . te('Sieci') . '</h3>'
      . ($netRows !== '' ? '<table class="table table-sm mb-0"><thead><tr><th>' . te('Nazwa') . '</th><th>CIDR</th><th class="text-right">' . te('Adresy') . '</th></tr></thead><tbody>' . $netRows . '</tbody></table>' : '<div class="text-muted">' . te('Brak sieci.') . '</div>') . '</div>
   </div>
@@ -130,6 +141,8 @@ $html = '
 .noc-span-3 { grid-column: span 3; } .noc-span-4 { grid-column: span 4; } .noc-span-5 { grid-column: span 5; }
 .noc-span-8 { grid-column: span 8; }
 .noc-chart { position: relative; height: 240px; }
+.noc-portal { display: grid; grid-template-columns: 3fr 2fr; gap: 10px; } .noc-portal > div { min-width: 0; overflow: hidden; } .noc-chart-sm { height: 220px; }
+@media (max-width: 991px) { .noc-portal { grid-template-columns: 1fr; } }
 .noc-list { max-height: 260px; overflow: auto; margin: 0; padding-left: 0; list-style: none; }
 .noc-list li { padding: 3px 0; border-bottom: 1px solid #eef0f2; }
 .noc-incidents { max-height: 240px; } .noc-inc { padding: 5px 0 !important; }
@@ -142,7 +155,7 @@ $html = '
 window.NOC = ' . json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . ';
 (function () {
   var grid = { color: "rgba(0,0,0,.06)" };
-  var charts = ["noc-state", "noc-type", "noc-cve", "noc-net"];
+  var charts = ["noc-state", "noc-type", "noc-cve", "noc-portal-pct", "noc-portal-net"];
   function draw() {
     if (!window.Chart) { return; }
     charts.forEach(function (id) { var c = Chart.getChart(document.getElementById(id)); if (c) { c.destroy(); } });
@@ -161,8 +174,18 @@ window.NOC = ' . json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | J
     bar("noc-cve", { type: "bar", data: { labels: N.sevLabels, datasets: [{ label: ' . json_encode(t('trafienia'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . ', data: N.sevValues,
         backgroundColor: ["#7b1fa2", "#dc3545", "#fd7e14", "#ffc107", "#adb5bd"] }] },
       options: { maintainAspectRatio: false, animation: false, indexAxis: "y", scales: { x: { grid: grid } }, plugins: { legend: { display: false } } } });
-    bar("noc-net", { type: "bar", data: { labels: N.netLabels, datasets: [{ label: ' . json_encode(t('adresy'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . ', data: N.netValues, backgroundColor: "#17a2b8" }] },
-      options: { maintainAspectRatio: false, animation: false, indexAxis: "y", scales: { x: { grid: grid } }, plugins: { legend: { display: false } } } });
+    var P = N.portal || {}, line = function (label, data, color) { return { label: label, data: data, borderColor: color, backgroundColor: color, borderWidth: 2, pointRadius: (data || []).length < 4 ? 3 : 0, tension: 0.2, spanGaps: true }; };
+    var legend = { position: "bottom", labels: { boxWidth: 12, font: { size: 11 } } };
+    bar("noc-portal-pct", { type: "line", data: { labels: P.labels || [], datasets: [
+        line("CPU %", P.cpu || [], "#0d6efd"), line("RAM %", P.mem || [], "#7b1fa2"), line(' . json_encode(t('dysk') . ' %', JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . ', P.disk || [], "#fd7e14")] },
+      options: { maintainAspectRatio: false, animation: false, interaction: { mode: "index", intersect: false },
+        scales: { y: { min: 0, max: 100, grid: grid, ticks: { callback: function (v) { return v + "%"; } } }, x: { grid: { display: false }, ticks: { maxTicksLimit: 8, autoSkip: true } } },
+        plugins: { legend: legend } } });
+    bar("noc-portal-net", { type: "line", data: { labels: P.labels || [], datasets: [
+        line(' . json_encode(t('odbiór kB/s'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . ', P.rx || [], "#17a2b8"), line(' . json_encode(t('wysyłka kB/s'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . ', P.tx || [], "#28a745")] },
+      options: { maintainAspectRatio: false, animation: false, interaction: { mode: "index", intersect: false },
+        scales: { y: { min: 0, grid: grid }, x: { grid: { display: false }, ticks: { maxTicksLimit: 6, autoSkip: true } } },
+        plugins: { legend: legend, title: { display: true, text: ' . json_encode(t('Sieć portalu'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . ', font: { size: 11 } } } } });
   }
   function refresh() {
     fetch("index.php?page=noc&partial=1", { credentials: "same-origin", cache: "no-store" })

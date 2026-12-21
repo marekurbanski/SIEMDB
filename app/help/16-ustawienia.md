@@ -39,7 +39,7 @@ Przed usunięciem pokazuje się podgląd: co zniknie razem z wpisem, a co zostan
 
 ## Skanowanie urządzeń
 
-**Skanów naraz** – ile urządzeń z „Agenty skanujące” portal skanuje jednocześnie (1–100, domyślnie 4). Każde to osobny proces z własnym połączeniem z bazą, około 30 MB pamięci. Sondy i agenty relay skanują w swoim rytmie.
+**Skanów naraz** – ile urządzeń z „Agenty skanujące” portal skanuje jednocześnie (co najmniej 1, bez górnej granicy, domyślnie 4; naraz ruszy najwyżej tyle, ile pozwala baza: `max_connections` minus 40). Każde to osobny proces z własnym połączeniem z bazą, około 30 MB pamięci. Sondy i agenty relay skanują w swoim rytmie.
 
 **Minimalny odstęp między skanami** – automatyczny skan pomija urządzenie zeskanowane wcześniej niż tyle minut temu (0–1440, domyślnie 10, 0 = bez ograniczenia). Ręczne „Aktualizuj” skanuje zawsze od razu.
 

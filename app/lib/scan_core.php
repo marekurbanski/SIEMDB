@@ -536,7 +536,6 @@ function scan_tcp_precheck(array &$ctx, string $host, int $port, string $label, 
  * Zamyka przebiegi, które zostały "running" po przerwanym skanie (np. restart kontenera w trakcie).
  * Wywoływać tylko wtedy, gdy nic innego nie skanuje (scan-all trzyma blokadę), inaczej ubije działający skan.
  */
-const SCAN_PARALLEL_MAX = 100;
 /** Najdłuższy odstęp między skanami jednego urządzenia, jaki można ustawić (minuty). */
 const SCAN_MIN_INTERVAL_MAX = 1440;
 
@@ -550,7 +549,25 @@ function scan_min_interval_minutes(): int
 /** Ile urządzeń skanuje portal naraz (Ustawienia → Skanowanie urządzeń); każde w osobnym procesie. */
 function scan_parallel_workers(): int
 {
-    return max(1, min(SCAN_PARALLEL_MAX, setting_int('scan_parallel_workers', 4)));
+    return max(1, setting_int('scan_parallel_workers', 4));
+}
+
+/**
+ * Ile procesów skanu naraz udźwignie baza: każdy ma własne połączenie, a 40 zostaje na panel, harmonogram i skan głęboki.
+ * Ustawienie „Skanów naraz” nie ma górnej granicy, ale więcej procesów niż to i tak nie ruszy (zamiast błędów „Too many connections”).
+ */
+function scan_parallel_db_cap(): int
+{
+    static $cap = null;
+    if ($cap === null) {
+        try {
+            $max = (int) (db()->query('SELECT @@max_connections')->fetchColumn() ?: 151);
+        } catch (Throwable) {
+            $max = 151;
+        }
+        $cap = max(1, $max - 40);
+    }
+    return $cap;
 }
 
 function scan_close_stale_runs(int $olderThanMinutes = 5): int

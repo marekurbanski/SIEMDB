@@ -275,6 +275,7 @@ function run_migration_steps(PDO $pdo): void
     migrate_i18n($pdo);
     migrate_rce($pdo);
     migrate_rce_variables($pdo);
+    migrate_portal_metrics($pdo);
     migrate_totp($pdo);
     migrate_profiles($pdo);
     migrate_passwords($pdo);

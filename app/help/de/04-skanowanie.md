@@ -74,7 +74,7 @@ Geben Sie IPv4-Netze (auch intern genutzte öffentliche Adressen) von /20 bis /3
 
 - **Aktualisieren** bei einem Gerät fordert einen Scan an; er startet innerhalb weniger Sekunden im Hintergrund, und die Spalte „Status“ zeigt „in der Warteschlange“, „wird gescannt…“ und das Ergebnis. Die Seite aktualisiert sich selbst.
 - **Der automatische Scan** umfasst alle 15 Minuten alle aktiven Geräte (genau um :00, :15, :30, :45). Sein Status steht im Kopf der Geräteliste. Aus diesen Scans entstehen die Auslastungsdiagramme und der Verfügbarkeitsverlauf.
-- **Gleichzeitige Scans** (`Einstellungen → Allgemein → Gerätescan`, Standard 4, höchstens 100): so viele Geräte scannt das Portal gleichzeitig, jedes in einem eigenen Prozess. Bei vielen Geräten dauert ein vollständiger Durchlauf um ein Mehrfaches kürzer. Das Portal senkt die Zahl selbst, wenn die Datenbank nicht so viele Verbindungen annimmt (`max_connections` minus 40).
+- **Gleichzeitige Scans** (`Einstellungen → Allgemein → Gerätescan`, Standard 4, ohne Obergrenze): so viele Geräte scannt das Portal gleichzeitig, jedes in einem eigenen Prozess. Bei vielen Geräten dauert ein vollständiger Durchlauf um ein Mehrfaches kürzer. Das Portal senkt die Zahl selbst, wenn die Datenbank nicht so viele Verbindungen annimmt (`max_connections` minus 40).
 - **Mindestabstand zwischen Scans** (an derselben Stelle, Standard 10 Minuten, 0 = ohne Begrenzung): ein automatischer Durchlauf überspringt ein Gerät, das vor weniger als so vielen Minuten gescannt wurde, damit es nicht mit zu häufigen Anmeldungen belastet wird. Ein manuelles **Aktualisieren** scannt immer sofort.
 - Ein Gerät mit dem Vermerk „Sonde: …“ wird von einer Sonde in seinem Netzwerk gescannt, nicht vom Portal – siehe [Sonden](help:sondy).
 

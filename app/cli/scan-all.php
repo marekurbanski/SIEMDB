@@ -83,8 +83,7 @@ $targets = array_values(array_filter($targets));
 $workers = scan_parallel_workers();
 if ($workers > 1) {
     // Każdy proces to osobne połączenie z bazą: zostawiamy zapas na panel, harmonogram i skan głęboki.
-    $maxConnections = (int) (db()->query('SELECT @@max_connections')->fetchColumn() ?: 151);
-    $workers = max(1, min($workers, $maxConnections - 40));
+    $workers = min($workers, scan_parallel_db_cap());
 }
 if (!$child && $workers > 1 && count($targets) > 1) {
     // Kilka urządzeń naraz: każde w osobnym procesie (własne połączenie z bazą), najwyżej $workers jednocześnie.
