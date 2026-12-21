@@ -130,9 +130,10 @@ function relay_kit_entries(array $agent): array
     if ($agent['syslog_port'] > 0) {
         array_push($ports, "{$agent['syslog_port']}:{$agent['syslog_port']}/udp", "{$agent['syslog_port']}:{$agent['syslog_port']}/tcp");
     }
-    $compose = fn (string $network) => "name: " . preg_replace('/[^a-z0-9_-]/', '-', $name) . "\n\nservices:\n  relay:\n    build: .\n    image: sysmon-relay\n    container_name: {$name}\n    restart: unless-stopped\n"
+    // Linux: obraz budowany w sieci hosta - działa także tam, gdzie Docker nie ma sieci "bridge" ("network bridge not found").
+    $compose = fn (string $network, string $build = "    build: .\n") => "name: " . preg_replace('/[^a-z0-9_-]/', '-', $name) . "\n\nservices:\n  relay:\n" . $build . "    image: sysmon-relay\n    container_name: {$name}\n    restart: unless-stopped\n"
         . $network . "    env_file: .env\n    volumes:\n      - ./config:/config:ro\n      - ./data:/data\n    logging:\n      options:\n        max-size: 10m\n        max-file: \"3\"\n";
-    $entries['docker-compose.yml'] = ["# Linux: agent w sieci hosta - widzi sieć lokalną razem z adresami MAC.\n" . $compose("    network_mode: host\n    environment:\n      SYSMON_NET: host\n"), null, 0644];
+    $entries['docker-compose.yml'] = ["# Linux: agent w sieci hosta - widzi sieć lokalną razem z adresami MAC.\n" . $compose("    network_mode: host\n    environment:\n      SYSMON_NET: host\n", "    build:\n      context: .\n      network: host\n"), null, 0644];
     $entries['docker-compose.desktop.yml'] = ["# Docker Desktop (Windows, macOS): bez sieci hosta, więc port trzeba wystawić.\n"
         . $compose("    environment:\n      SYSMON_NET: bridge\n" . ($ports ? "    ports:\n" . implode('', array_map(fn ($p) => "      - \"{$p}\"\n", $ports)) : '')), null, 0644];
 

@@ -1,5 +1,9 @@
 # Zmiany
 
+## 2.2.3
+
+- Agent relay na Linuksie: obraz buduje się w sieci hosta, więc instalacja działa też tam, gdzie Docker nie ma sieci `bridge` (błąd „network bridge not found”, np. `"bridge": "none"` w `/etc/docker/daemon.json`).
+
 ## 2.2.2
 
 - **Agent relay z linku**: przycisk „Link do instalacji z sieci” daje polecenie (`curl` albo `wget`) do wklejenia na hoście – pobiera paczkę, w razie potrzeby instaluje Dockera i Docker Compose i uruchamia agenta. Link jest jednorazowy i ważny godzinę. Nowy `install.sh` jest też w ZIP-ie; `start.sh` działa także ze starszym `docker-compose`.
