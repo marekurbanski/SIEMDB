@@ -794,7 +794,9 @@ class Agent:
             # Zlecenia narzędzi, sieci dodatkowe i plan skanu otoczenia idą tylko do skanera; w wyniku (target) ich nie ma.
             sec = {"sec_want": str(cred.get("sec_want", "")), "sec_collect": int(cred.get("sec_collect") or 0),
                    "extra_networks": str(cred.get("extra_networks", "")),   # sieci, które urządzenie samo przeszukuje
-                   "discovery_plan": cred.get("discovery_plan") if isinstance(cred.get("discovery_plan"), dict) else None}   # sąsiedzi do sprawdzenia
+                   "discovery_plan": cred.get("discovery_plan") if isinstance(cred.get("discovery_plan"), dict) else None,   # sąsiedzi do sprawdzenia
+                   "hop": cred.get("hop") if isinstance(cred.get("hop"), dict) else None,   # urządzenie pośredniczące (hasło zaszyfrowane)
+                   "snmp_version": str(cred.get("snmp_version", ""))}
             proc = self.php("relay_scan.php", {"targets": [dict(target, password_enc=str(cred.get("password_enc", "")), **sec)]}, SCAN_TIMEOUT)
             results = json.loads(proc.stdout).get("results") or []
             if not results:

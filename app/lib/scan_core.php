@@ -123,10 +123,24 @@ function scan_ssh_args(array $ctx): array
     $t = $ctx['target'];
     // Wspólne połączenie na cały skan (jedno logowanie): kolejne komendy idą tym samym, już zalogowanym połączeniem.
     $mux = empty($ctx['ssh_mux']) ? [] : ['-o', 'ControlMaster=auto', '-o', 'ControlPath=' . $ctx['ssh_mux'], '-o', 'ControlPersist=30'];
+    // Hop: połączenie przez urządzenie pośredniczące (app/lib/scan_hop.php).
+    $proxy = empty($ctx['hop']) ? [] : ['-o', 'ProxyCommand=' . scan_hop_proxy_command($ctx['hop'])];
     return [
         'sshpass', '-e',
         'ssh',
         ...$mux,
+        ...$proxy,
+        ...scan_ssh_common_options(),
+        '-p', (string) (int) $t['port'],
+        '-l', (string) $t['username'],
+        '--', (string) $t['host'],
+    ];
+}
+
+/** Opcje klienta SSH wspólne dla skanu i połączenia przez urządzenie pośredniczące. */
+function scan_ssh_common_options(): array
+{
+    return [
         '-o', 'StrictHostKeyChecking=no',
         '-o', 'UserKnownHostsFile=/dev/null',
         '-o', 'GlobalKnownHostsFile=/dev/null',
@@ -142,9 +156,6 @@ function scan_ssh_args(array $ctx): array
         '-o', 'HostKeyAlgorithms=+ssh-rsa',
         '-o', 'PubkeyAcceptedAlgorithms=+ssh-rsa',
         '-o', 'Ciphers=+aes128-cbc,aes256-cbc,3des-cbc',
-        '-p', (string) (int) $t['port'],
-        '-l', (string) $t['username'],
-        '--', (string) $t['host'],
     ];
 }
 
@@ -172,7 +183,7 @@ function scan_ssh_exec(array &$ctx, string $command, ?string $stdin = null, int 
         'PATH' => getenv('PATH') ?: '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin',
         'HOME' => sys_get_temp_dir(),
         'LANG' => 'C.UTF-8',
-    ];
+    ] + scan_hop_env($ctx);
     $descriptors = [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
     $process = proc_open($args, $descriptors, $pipes, null, $env);
     if (!is_resource($process)) {
@@ -290,6 +301,9 @@ function scan_ssh_mux_close(array &$ctx): void
     if (function_exists('scan_winrm_close')) {
         scan_winrm_close($ctx);
     }
+    if (function_exists('scan_hop_close')) {
+        scan_hop_close($ctx);
+    }
     if (empty($ctx['ssh_mux'])) {
         return;
     }
@@ -319,7 +333,7 @@ function scan_ssh_probe(array $ctx): string
     $clean = array_slice(scan_ssh_args($ctx), 2);
     array_splice($clean, 1, 0, ['-o', 'LogLevel=DEBUG1', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=8', '-o', 'PreferredAuthentications=none']);
     array_unshift($clean, 'timeout', '25');
-    $env = ['PATH' => getenv('PATH') ?: '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin', 'HOME' => sys_get_temp_dir(), 'LANG' => 'C.UTF-8'];
+    $env = ['PATH' => getenv('PATH') ?: '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin', 'HOME' => sys_get_temp_dir(), 'LANG' => 'C.UTF-8'] + scan_hop_env($ctx);
     $process = @proc_open($clean, [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null, $env);
     if (!is_resource($process)) {
         return '';
@@ -561,14 +575,18 @@ function scan_run_target(int $id): array
     try {
         $ctx['secret'] = scan_decrypt($target['secret_enc']);
         scan_log($ctx, 'Start: ' . $target['device_type'] . ' / ' . $target['connection_type'] . ' → ' . $target['host'] . ':' . $target['port']);
-        if ($target['connection_type'] === 'ssh') {
+        scan_hop_require($ctx);
+        if (!empty($ctx['hop'])) {
+            // Hop: portal łączy się tylko z urządzeniem pośredniczącym - to jego port sprawdzamy.
+            scan_tcp_precheck($ctx, (string) $ctx['hop']['host'], (int) $ctx['hop']['port'], 'SSH (' . $ctx['hop']['name'] . ')');
+        } elseif ($target['connection_type'] === 'ssh') {
             // Szybki test portu: host, który nie odpowiada, kosztuje kilka sekund zamiast pełnego ConnectTimeout SSH.
             scan_tcp_precheck($ctx, (string) $target['host'], (int) $target['port'], 'SSH');
         }
 
         $handler = scan_handler_for($target);
 
-        if ($target['device_type'] === 'mikrotik' && $target['connection_type'] === 'ssh') {
+        if ($target['connection_type'] === 'ssh' && ($target['device_type'] === 'mikrotik' || !empty($ctx['hop']))) {
             scan_ssh_mux_open($ctx);      // jedno logowanie na cały skan zamiast kilku pod rząd
         }
         $out = $handler($ctx);
@@ -748,7 +766,7 @@ function migrate_scan_connections(PDO $pdo): void
     if (!str_contains($columns['device_type'] ?? '', "'snmp'")) {
         $changes[] = "MODIFY device_type ENUM('esxi', 'proxmox', 'linux', 'windows', 'cisco', 'mikrotik', 'fortigate', 'snmp') NOT NULL";
     }
-    foreach (['snmp_version' => 'VARCHAR(4) NULL', 'snmp_auth_proto' => 'VARCHAR(12) NULL', 'snmp_priv_proto' => 'VARCHAR(12) NULL', 'snmp_priv_enc' => 'TEXT NULL', 'extra_networks' => 'TEXT NULL', 'discovery_plan' => 'MEDIUMTEXT NULL'] as $column => $definition) {
+    foreach (['snmp_version' => 'VARCHAR(4) NULL', 'snmp_auth_proto' => 'VARCHAR(12) NULL', 'snmp_priv_proto' => 'VARCHAR(12) NULL', 'snmp_priv_enc' => 'TEXT NULL', 'extra_networks' => 'TEXT NULL', 'discovery_plan' => 'MEDIUMTEXT NULL', 'via_target_id' => 'INT NULL'] as $column => $definition) {
         if (!isset($columns[$column])) {
             $changes[] = "ADD COLUMN {$column} {$definition}";
         }
@@ -852,6 +870,58 @@ function scan_target_relay_agent(array $target): ?string
     return $agent ? (string) $agent : null;
 }
 
+/**
+ * Pole „Połączenie przez urządzenie”: urządzenie pośredniczące (Linux / Proxmox przez SSH) albo null. Sprawdza też,
+ * czy ten cel sam nie pośredniczy (bez łańcuchów) i czy skaner pośredniczącego obsłuży to połączenie.
+ */
+function scan_target_hop_choice(array $post, int $id, string $connection, ?string $snmpVersion): ?array
+{
+    $viaId = (int) ($post['via_target_id'] ?? 0);
+    if ($viaId <= 0) {
+        return null;
+    }
+    if (!in_array($connection, SCAN_HOP_CONNECTIONS, true)) {
+        throw new RuntimeException(t('Połączenie przez urządzenie działa dla SSH, Telnetu i SNMP.'));
+    }
+    if ($viaId === $id) {
+        throw new RuntimeException(t('Urządzenie nie może łączyć się przez samo siebie.'));
+    }
+    $via = scan_target_load($viaId);
+    if (!$via || !scan_hop_can_jump($via)) {
+        throw new RuntimeException(t('Urządzenie pośredniczące musi być Linuksem albo Proxmoxem skanowanym przez SSH, który sam nie łączy się przez inne urządzenie.'));
+    }
+    if ($id > 0) {
+        $children = db()->prepare('SELECT COUNT(*) FROM scan_targets WHERE via_target_id = ?');
+        $children->execute([$id]);
+        if ((int) $children->fetchColumn() > 0) {
+            throw new RuntimeException(t('Przez to urządzenie łączą się inne - ono samo nie może iść przez kolejne urządzenie.'));
+        }
+    }
+    if (scan_target_relay_agent($via) !== null && $connection === 'snmp' && $snmpVersion === '3') {
+        throw new RuntimeException(t('SNMP v3 przez urządzenie skanowane przez agenta relay nie jest obsługiwane – użyj SNMP v2c albo SSH.'));
+    }
+    return $via;
+}
+
+/** Urządzenie pośredniczące może zmienić typ, połączenie albo skaner tylko wtedy, gdy nikt przez nie nie łączy się. */
+function scan_target_hop_guard(int $id, array $fields): void
+{
+    if ($id <= 0) {
+        return;
+    }
+    $children = db()->prepare('SELECT name FROM scan_targets WHERE via_target_id = ? ORDER BY name');
+    $children->execute([$id]);
+    $names = $children->fetchAll(PDO::FETCH_COLUMN);
+    $before = scan_target_load($id);
+    if (!$names || !$before) {
+        return;
+    }
+    $changed = !scan_hop_can_jump($fields + $before) || (int) ($before['probe_id'] ?? 0) !== (int) ($fields['probe_id'] ?? 0);
+    if ($changed) {
+        throw new RuntimeException(t('Przez to urządzenie łączą się: {names}. Najpierw zmień im pole „Połączenie przez urządzenie” – dopiero potem typ, połączenie albo „Kto skanuje” tego urządzenia.', ['names' => implode(', ', array_slice($names, 0, 8))]));
+    }
+}
+
 function agents_save_target(array $post, array $types): int
 {
     $id = (int) ($post['target_id'] ?? 0);
@@ -894,9 +964,28 @@ function agents_save_target(array $post, array $types): int
     if ($username === '' && !$noLogin) {
         throw new RuntimeException($connection === 'snmp' ? t('Podaj nazwę użytkownika SNMP v3.') : t('Podaj login.'));
     }
+    // Połączenie przez urządzenie (hop): skanuje ten sam skaner, co urządzenie pośredniczące (portal, sonda albo agent relay).
+    $via = scan_target_hop_choice($post, $id, $connection, $snmp['snmp_version']);
+    if ($via !== null) {
+        $viaRelay = scan_target_relay_agent($via);
+        $post['probe_id'] = $viaRelay !== null ? 'relay:' . $viaRelay : (string) (int) ($via['probe_id'] ?? 0);
+        if ($viaRelay !== null) {
+            $post['secret_on_probe'] = '';
+        }
+    }
     // Kto skanuje: portal (0), sonda stojąca w sieci urządzenia albo agent relay („relay:ID”). Hasło może zostać tylko na sondzie - wtedy portal go nie przechowuje.
     $relayAgent = scan_relay_choice($post);
-    if ($relayAgent !== null) {
+    if ($relayAgent !== null && $via !== null) {
+        if (!filter_var($host, FILTER_VALIDATE_IP)) {
+            throw new RuntimeException(t('Urządzenie skanowane przez agenta relay musi mieć adres IP.'));
+        }
+        $probeId = scan_relay_probe_id($relayAgent);
+        $hasCred = db()->prepare('SELECT password_enc FROM relay_credentials WHERE agent_id = ? AND ip = ?');
+        $hasCred->execute([$relayAgent, $host]);
+        if ($password === '' && !$noSecret && !$hasCred->fetchColumn()) {
+            throw new RuntimeException(t('Podaj hasło (albo token API).'));
+        }
+    } elseif ($relayAgent !== null) {
         if (!in_array($deviceType, RELAY_DEVICE_TYPES, true) || !in_array($connection, ['ssh', 'api'], true)) {
             throw new RuntimeException(t('Agent relay skanuje tylko ESXi, Proxmox, Linux, Windows, Cisco, MikroTik i FortiGate przez SSH albo API.'));
         }
@@ -936,10 +1025,12 @@ function agents_save_target(array $post, array $types): int
         'verify_tls' => !empty($post['verify_tls']) ? 1 : 0,
         'discover_enabled' => !empty($post['discover_enabled']) ? 1 : 0,
         'extra_networks' => scan_target_extra_networks($post, $deviceType, $connection),
+        'via_target_id' => $via !== null ? (int) $via['id'] : null,
         'notes' => trim((string) ($post['notes'] ?? '')) ?: null,
         'probe_id' => $probeId > 0 ? $probeId : null,
         'secret_on_probe' => $secretOnProbe ? 1 : 0,
     ] + $snmp;
+    scan_target_hop_guard($id, $fields);
     $privPassword = (string) ($post['snmp_priv_password'] ?? '');
     if ($snmp['snmp_priv_proto'] === null || !empty($post['snmp_priv_clear'])) {
         $fields['snmp_priv_enc'] = null;
@@ -954,7 +1045,7 @@ function agents_save_target(array $post, array $types): int
     if ($relayAgent !== null) {
         // Hasło agenta relay leży w jego danych dostępowych (relay_credentials) - tam, skąd agent je pobiera.
         relay_save_credential(['agent_id' => $relayAgent, 'ip' => $host, 'port' => $port, 'device_type' => $deviceType, 'connection_type' => $connection,
-            'username' => $username, 'password' => $password, 'verify_tls' => !empty($post['verify_tls'])]);
+            'username' => $username, 'password' => $password, 'verify_tls' => !empty($post['verify_tls']), 'hop' => $via !== null]);
         $fields['secret_enc'] = '';
     } elseif ($secretOnProbe) {
         $fields['secret_enc'] = '';     // hasło zna tylko sonda - z portalu znika także wcześniej zapisane

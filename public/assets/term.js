@@ -68,6 +68,7 @@
     }
 
     function via(s) {
+        if (s.via) return ' ' + T('przez urządzenie {name}', { name: s.viaName || s.via }) + (s.agent ? ' (' + T('przez agenta {name}', { name: s.agent }) + ')' : '');
         return s.agent ? ' ' + T('przez agenta {name}', { name: s.agent }) : '';
     }
 
@@ -80,7 +81,7 @@
         }
         s.connectBtn && (s.connectBtn.disabled = true);
         setStatus(s, T('Łączenie z {host}…', { host: s.ip + ':' + s.port + via(s) }), 'text-muted');
-        post(s, { action: 'open', ip: s.ip, proto: s.proto, port: s.port, login: login, agent: s.agent, element: s.element }).then(function (j) {
+        post(s, { action: 'open', ip: s.ip, proto: s.proto, port: s.port, login: login, agent: s.agent, via: s.via, element: s.element }).then(function (j) {
             if (s.closed) return;
             s.id = j.id;
             s.term = new Terminal({ cursorBlink: true, convertEol: true, fontSize: 13, cols: 110, rows: 30,
@@ -124,6 +125,8 @@
             ip: btn.getAttribute('data-term-ip'),
             port: parseInt(btn.getAttribute('data-term-port'), 10),
             agent: btn.getAttribute('data-term-agent') || '',
+            via: btn.getAttribute('data-term-via') || '',
+            viaName: btn.getAttribute('data-term-via-name') || '',
             element: btn.getAttribute('data-term-element') || '',
             csrf: btn.getAttribute('data-term-csrf'),
             since: 0, id: null, term: null, polling: false, closed: false, queue: null
@@ -157,7 +160,7 @@
         }
         var container = btn.closest('.sysmon-term-inline');
         var panel = container.querySelector('.sysmon-term-panel') || buildPanel(container);
-        var key = btn.getAttribute('data-term-proto') + '|' + btn.getAttribute('data-term-port') + '|' + (btn.getAttribute('data-term-agent') || '');
+        var key = btn.getAttribute('data-term-proto') + '|' + btn.getAttribute('data-term-port') + '|' + (btn.getAttribute('data-term-agent') || '') + '|' + (btn.getAttribute('data-term-via') || '');
 
         // Ta sama konsola już działa: tylko pokazujemy ją (sesja przeżyła zmianę zakładki).
         if (panel._sess && !panel._sess.closed && panel._key === key) {

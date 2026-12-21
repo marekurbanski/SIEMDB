@@ -111,8 +111,21 @@ $(function () {
         lastDefault = def;
         $hint.text(cfg.hints[$conn.val()] || '');
         $tls.toggle($conn.val() === 'api');
+        var viaOk = ['ssh', 'telnet', 'snmp'].indexOf($conn.val()) >= 0;
+        $('#scan-via-wrap').toggle(viaOk);
+        $('#scan-via').prop('disabled', !viaOk);
+        if (typeof refreshVia === 'function') {
+            refreshVia();
+        }
         refreshSnmp();
     }
+
+    // Hop: urządzenie skanuje ten sam skaner, co pośredniczące - wybór „Kto skanuje” nie ma wtedy znaczenia.
+    function refreshVia() {
+        $('#scan-probe').prop('disabled', !$('#scan-via').prop('disabled') && $('#scan-via').val() > 0);
+    }
+    $('#scan-via').on('change', refreshVia);
+    refreshVia();
 
     // Przy wejściu w edycję zapisany port zostaje (np. SSH na 2222) - domyślny wpisujemy tylko w puste pole.
     lastDefault = null;

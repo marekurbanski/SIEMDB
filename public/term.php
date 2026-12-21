@@ -53,26 +53,38 @@ try {
             $port = (int) ($_POST['port'] ?? 0);
             $login = trim((string) ($_POST['login'] ?? ''));
             $agent = trim((string) ($_POST['agent'] ?? '')) ?: null;
+            $via = (int) ($_POST['via'] ?? 0) ?: null;
             if (!filter_var($ip, FILTER_VALIDATE_IP) || !isset(TERM_PROTOCOLS[$proto]) || $port < 1 || $port > 65535) {
                 term_reply(400, ['ok' => false, 'error' => t('Nieprawidłowy adres, protokół albo port.')]);
             }
             if (!preg_match('/^[A-Za-z0-9._@-]{0,64}$/', $login)) {
                 term_reply(400, ['ok' => false, 'error' => t('Login: litery, cyfry i . _ @ - (do 64 znaków).')]);
             }
-            if (!term_reachable($ip, $proto, $port, $agent, (string) ($_POST['element'] ?? ''))) {
+            if (!term_reachable($ip, $proto, $port, $agent, (string) ($_POST['element'] ?? ''), $via)) {
                 term_reply(403, ['ok' => false, 'error' => $agent === null
                     ? t('Portal nie ma bezpośredniego połączenia z tym urządzeniem (port {port} nie jest otwarty z portalu).', ['port' => $port])
                     : t('Agent „{agent}” nie widzi tego urządzenia na porcie {port} albo jest odcięty.', ['agent' => $agent, 'port' => $port])]);
             }
+            // Hop: usługa konsoli łączy się najpierw z urządzeniem pośredniczącym (jego login i hasło z portalu), z niego dalej.
+            $jump = null;
+            if ($via !== null) {
+                $jump = term_hop_payload($via);
+                if ($jump === null) {
+                    term_reply(409, ['ok' => false, 'error' => t('Urządzenie pośredniczące nie ma hasła zapisanego w portalu ani u agenta relay.')]);
+                }
+            }
+            $request = ['proto' => $proto, 'host' => $ip, 'port' => $port, 'user' => $login] + ($jump ? ['jump' => array_diff_key($jump, ['name' => 1])] : []);
             if ($agent !== null) {
-                $termId = (string) relay_tunnel_call('POST', '/sessions', ['agent' => $agent, 'proto' => $proto, 'host' => $ip, 'port' => $port, 'user' => $login], 10)['id'];
+                $termId = (string) relay_tunnel_call('POST', '/sessions', ['agent' => $agent] + $request, 10)['id'];
                 $_SESSION['term_sessions'][$termId] = ['agent' => $agent];
             } else {
-                $termId = (string) term_call('POST', '/sessions', ['proto' => $proto, 'host' => $ip, 'port' => $port, 'user' => $login])['id'];
+                $termId = (string) term_call('POST', '/sessions', $request, $jump ? 15 : 0)['id'];
                 $_SESSION['term_sessions'][$termId] = time();
             }
-            device_route_save($ip, (string) ($_POST['element'] ?? ''), $agent, 'used');
-            term_log_open($termId, $ip, $proto, $port, $login, $agent);
+            if ($jump === null) {
+                device_route_save($ip, (string) ($_POST['element'] ?? ''), $agent, 'used');
+            }
+            term_log_open($termId, $ip, $proto, $port, $login, $agent, $jump['name'] ?? null);
             term_reply(200, ['ok' => true, 'id' => $termId]);
             break;
 

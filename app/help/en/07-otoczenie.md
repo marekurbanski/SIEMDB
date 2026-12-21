@@ -37,7 +37,19 @@ A device scanned over SSH (Linux, Proxmox) can itself sweep networks it has a ro
 2. In the **Additional networks to sweep from this device** field, enter the networks, one per line, e.g. `192.168.10.0/24`.
 3. Save. At every scan of this device (from the portal, a probe or through a relay agent) the device itself pings every address and then checks common TCP ports on the hosts that replied.
 
-The hosts land in **Discovered hosts**, and their ports have the source “device NAME”. Only private IPv4 is allowed, from /16 to /32, up to 65,536 addresses per device. With `fping` on the device a /16 network takes about a minute, without it a few minutes. Ping has a 7-minute limit; whatever it does not finish is reported in the scan notes. Ports are checked with `bash` (`/dev/tcp`) or `nc`, at most 128 hosts per scan. There will be no MAC addresses (they do not pass through a router), and the device will not find hosts that do not answer ping. You add SSH and SNMP to the hosts found as new devices to scan, as usual.
+The hosts land in **Discovered hosts**, and their ports have the source “device NAME”. Only private IPv4 is allowed, from /16 to /32, up to 65,536 addresses per device. With `fping` on the device a /16 network takes about a minute, without it a few minutes. Ping has a 7-minute limit; whatever it does not finish is reported in the scan notes. Ports are checked with `bash` (`/dev/tcp`) or `nc`, at most 128 hosts per scan. There will be no MAC addresses (they do not pass through a router), and the device will not find hosts that do not answer ping. On open ports the device also reads the service banner (e.g. the SSH version), the TLS certificate (`openssl`) and the web page (`curl`, or without it `openssl`, `bash` or `nc`), so the name from the certificate, the vendor and the device type are recognized just as in a scan from the portal.
+
+### Connecting through a device (hop)
+
+You can also scan hosts in such a network with a login and open a console to them – through the same device:
+
+1. **Scanning agents** → **Add device**: the address of the host behind the router (e.g. `192.168.10.20`), the type, an SSH, Telnet or SNMP connection, and that host's login and password.
+2. In the **Connect through device (hop)** field, select the intermediate device (here `10.0.0.4`).
+3. Save and click **Update**.
+
+The scanner first logs in to `10.0.0.4` and goes on from there: SSH goes through an SSH tunnel, Telnet through port forwarding, and SNMP through a short Python script that runs on `10.0.0.4` only during the scan (`python3` is required). The host is scanned by the same scanner as the intermediate device (portal, probe or relay agent), so the “Scanned by” field is then ignored. The intermediate device can be a Linux or Proxmox host scanned over SSH that does not itself connect through another device.
+
+The SSH and Telnet console buttons for such a host carry the note “via NAME”. The same applies to hosts found in additional networks. The portal (or the relay agent) logs in to the intermediate device with the credentials saved for that device, and you type the host's login and password in the terminal as usual. The console does not work through a device scanned by a probe. SNMP v3 does not work through a relay agent either.
 
 ## Deep scan
 

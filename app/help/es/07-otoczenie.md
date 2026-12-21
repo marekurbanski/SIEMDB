@@ -37,7 +37,19 @@ Un dispositivo escaneado por SSH (Linux, Proxmox) puede explorar por sí mismo r
 2. En el campo **Redes adicionales que explorar desde este dispositivo** escribe las redes, una por línea, p. ej. `192.168.10.0/24`.
 3. Guarda. En cada escaneo de este dispositivo (desde el portal, una sonda o a través de un agente relay) el propio dispositivo hace ping a cada dirección y después comprueba los puertos TCP habituales de los hosts que respondieron.
 
-Los hosts aparecen en **Hosts descubiertos** y sus puertos tienen el origen «dispositivo NOMBRE». Solo se admiten IPv4 privadas, de /16 a /32, hasta 65 536 direcciones por dispositivo. Con `fping` en el dispositivo, una red /16 tarda alrededor de un minuto; sin él, unos minutos. El ping tiene un límite de 7 minutos; lo que no termine se indica en las observaciones del escaneo. Los puertos los comprueba `bash` (`/dev/tcp`) o `nc`, como máximo 128 hosts por escaneo. No habrá direcciones MAC (no atraviesan un router) y el dispositivo no encontrará los hosts que no responden al ping. SSH y SNMP para los hosts encontrados se añaden como de costumbre, como nuevos dispositivos que escanear.
+Los hosts aparecen en **Hosts descubiertos** y sus puertos tienen el origen «dispositivo NOMBRE». Solo se admiten IPv4 privadas, de /16 a /32, hasta 65 536 direcciones por dispositivo. Con `fping` en el dispositivo, una red /16 tarda alrededor de un minuto; sin él, unos minutos. El ping tiene un límite de 7 minutos; lo que no termine se indica en las observaciones del escaneo. Los puertos los comprueba `bash` (`/dev/tcp`) o `nc`, como máximo 128 hosts por escaneo. No habrá direcciones MAC (no atraviesan un router) y el dispositivo no encontrará los hosts que no responden al ping. En los puertos abiertos el dispositivo lee también el banner del servicio (p. ej. la versión de SSH), el certificado TLS (`openssl`) y la página web (`curl`, o sin él `openssl`, `bash` o `nc`), de modo que el nombre del certificado, el fabricante y el tipo de dispositivo se reconocen igual que en un escaneo desde el portal.
+
+### Conexión a través de un dispositivo (salto)
+
+Los hosts de esa red también se pueden escanear con inicio de sesión y abrir una consola hacia ellos, a través del mismo dispositivo:
+
+1. **Agentes de escaneo** → **Añadir dispositivo**: la dirección del host detrás del router (p. ej. `192.168.10.20`), el tipo, una conexión SSH, Telnet o SNMP y el usuario y la contraseña de ese host.
+2. En el campo **Conexión a través de dispositivo (salto)**, elige el dispositivo intermedio (aquí `10.0.0.4`).
+3. Guarda y pulsa **Actualizar**.
+
+El escáner inicia sesión primero en `10.0.0.4` y desde allí sigue: SSH va por un túnel SSH, Telnet por un reenvío de puerto y SNMP mediante un breve script de Python que se ejecuta en `10.0.0.4` solo durante el escaneo (se necesita `python3`). Lo escanea el mismo escáner que el dispositivo intermedio (portal, sonda o agente relay), así que el campo «Escaneado por» se ignora. Puede hacer de intermediario un Linux o Proxmox escaneado por SSH que no se conecte a su vez a través de otro dispositivo.
+
+Los botones de consola SSH y Telnet de ese host llevan la nota «a través de NOMBRE». Lo mismo ocurre con los hosts encontrados en redes adicionales. En el dispositivo intermedio inicia sesión el portal (o el agente relay) con los datos guardados para ese dispositivo; el usuario y la contraseña del host se escriben en el terminal como siempre. La consola no funciona a través de un dispositivo escaneado por una sonda. A través de un agente relay tampoco funciona SNMP v3.
 
 ## Escaneo profundo
 

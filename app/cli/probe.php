@@ -119,9 +119,21 @@ function probe_run_job(array $job): void
     $message = '';
     try {
         [$ctx['target']['username'], $ctx['secret']] = probe_credentials($job);
+        if (is_array($job['hop'] ?? null)) {
+            // Hop: urządzenie za innym urządzeniem; hasło pośredniczącego z portalu albo z pliku haseł sondy.
+            $hopCfg = $job['hop'];
+            try {
+                [$hopCfg['username'], $hopSecret] = probe_credentials(['target' => ['name' => (string) $hopCfg['name'], 'host' => (string) $hopCfg['host'], 'username' => (string) $hopCfg['username']],
+                    'secret' => $hopCfg['secret'] ?? null, 'secret_on_probe' => !isset($hopCfg['secret'])]);
+            } catch (RuntimeException $e) {
+                throw new RuntimeException('Urządzenie pośredniczące: ' . $e->getMessage());
+            }
+            $hop = scan_hop_from_config($hopCfg, $hopSecret) ?? throw new RuntimeException('Nieprawidłowe dane urządzenia pośredniczącego (hop).');
+            scan_hop_attach($ctx, $hop);
+        }
         scan_log($ctx, 'Start (sonda ' . gethostname() . '): ' . $target['device_type'] . ' / ' . $target['connection_type'] . ' → ' . $target['host'] . ':' . $target['port']);
         $handler = scan_handler_for($target);
-        if ($target['device_type'] === 'mikrotik' && $target['connection_type'] === 'ssh') {
+        if ($target['connection_type'] === 'ssh' && ($target['device_type'] === 'mikrotik' || !empty($ctx['hop']))) {
             scan_ssh_mux_open($ctx);      // jedno logowanie na cały skan
         }
         $handler($ctx);

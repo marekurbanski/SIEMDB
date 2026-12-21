@@ -24,7 +24,11 @@ import json
 import os
 import pty
 import re
+import shutil
 import signal
+import socket
+import subprocess
+import tempfile
 import struct
 import termios
 import threading
@@ -79,6 +83,7 @@ class Session:
         self.buf = bytearray()
         self.base = 0            # numer bajtu, od którego zaczyna się bufor
         self.closed = False
+        self.cleanup = []        # sprzątanie po sesji (katalog hasła hopa)
         self.pid, self.fd = pty.fork()
         if self.pid == 0:        # proces potomny: ssh/telnet z pty jako terminal sterujący
             env = {"TERM": "xterm-256color", "LANG": "C.UTF-8", "HOME": "/tmp", "PATH": os.environ.get("PATH", "")}
@@ -111,6 +116,14 @@ class Session:
         with self.cond:
             self.closed = True
             self.cond.notify_all()
+        self.clean()
+
+    def clean(self):
+        while self.cleanup:
+            try:
+                self.cleanup.pop()()
+            except OSError:
+                pass
 
     def read(self, since, wait):
         with self.cond:
@@ -146,6 +159,7 @@ class Session:
             os.kill(self.pid, signal.SIGKILL)
         except OSError:
             pass
+        self.clean()
         try:
             os.close(self.fd)
         except OSError:
@@ -153,6 +167,83 @@ class Session:
         with self.cond:
             self.closed = True
             self.cond.notify_all()
+
+
+def quote(arg):
+    """Argument dla ProxyCommand: cudzysłowy powłoki i podwojony % (ssh rozwija w nim %h, %p…)."""
+    return "'" + arg.replace("'", "'\\''").replace("%", "%%") + "'"
+
+
+def bridge(cmd):
+    """Telnet nie umie korzystać z ProxyCommand: jednorazowy port lokalny, którego ruch idzie poleceniem cmd (stdin/stdout)."""
+    srv = socket.socket()
+    srv.bind(("127.0.0.1", 0))
+    srv.listen(1)
+    srv.settimeout(15)
+
+    def serve():
+        try:
+            conn, _ = srv.accept()
+        except OSError:
+            return
+        finally:
+            srv.close()
+        with conn:
+            env = {"LANG": "C.UTF-8", "HOME": "/tmp", "PATH": os.environ.get("PATH", "")}
+            p = subprocess.Popen(cmd, stdin=conn.fileno(), stdout=conn.fileno(), stderr=subprocess.DEVNULL, env=env)
+            p.wait()
+            try:
+                conn.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+
+    threading.Thread(target=serve, daemon=True).start()
+    return srv.getsockname()[1]
+
+
+def hop_prepare(jump):
+    """Hop: sprawdza dane urządzenia pośredniczącego i zapisuje jednorazowe hasło dla SSH_ASKPASS (katalog 0700, plik 0600)."""
+    if not isinstance(jump, dict):
+        raise TermError(400, "bad_jump")
+    host, user, password = str(jump.get("host") or "").strip(), str(jump.get("user") or "").strip(), str(jump.get("password") or "")
+    try:
+        port = int(jump.get("port") or 22)
+    except (TypeError, ValueError):
+        raise TermError(400, "bad_jump")
+    if not valid_host(host) or not user or not USER_RE.match(user) or not (1 <= port <= 65535) or not password or "\n" in password:
+        raise TermError(400, "bad_jump")
+    d = tempfile.mkdtemp(prefix="sysmon-hop-")
+    pw = os.path.join(d, "pw")
+    fd = os.open(pw, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "w") as f:
+        f.write(password + "\n")
+    ask = os.path.join(d, "askpass")
+    fd = os.open(ask, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o700)
+    with os.fdopen(fd, "w") as f:
+        f.write("#!/bin/sh\ncat '%s' 2>/dev/null\nrm -f '%s'\n" % (pw, pw))     # hasło czytane raz i od razu usuwane
+    return d, {"host": host, "port": port, "user": user}
+
+
+def hop_command(hop, d, host, port, proxy=None):
+    """ssh -W host:port przez urządzenie pośredniczące; hasło podaje SSH_ASKPASS (bez sshpass). proxy: droga do hopa (agent relay)."""
+    cmd = ["env", "SSH_ASKPASS=" + os.path.join(d, "askpass"), "SSH_ASKPASS_REQUIRE=force", "DISPLAY=:0",
+           "ssh", *SSH_OPTS, "-o", "NumberOfPasswordPrompts=1", "-o", "PreferredAuthentications=password,keyboard-interactive"]
+    if proxy:
+        cmd += ["-o", "ProxyCommand=" + proxy]
+    return cmd + ["-W", "%s:%d" % (host, port), "-p", str(hop["port"]), "-l", hop["user"], "--", hop["host"]]
+
+
+def hop_argv(hop, d, proxy_for=None):
+    """Polecenie sesji przez hopa: SSH z ProxyCommand, Telnet przez lokalny port."""
+    proxy = proxy_for(hop["host"], hop["port"]) if proxy_for else None
+
+    def argv(proto, host, port, user):
+        cmd = hop_command(hop, d, host, port, proxy)
+        if proto == "telnet":
+            return ["telnet", "127.0.0.1", str(bridge(cmd))]
+        base = build_argv(proto, host, port, user)
+        return base[:1] + ["-o", "ProxyCommand=" + " ".join(quote(a) for a in cmd)] + base[1:]
+    return argv
 
 
 def build_argv(proto, host, port, user):
@@ -174,8 +265,9 @@ def valid_host(host):
         return bool(HOST_RE.match(host))
 
 
-def open_session(proto, host, port, user, argv=None):
-    """Sprawdza dane i otwiera sesję. argv(proto, host, port, user) podaje inne polecenie niż połączenie wprost (tunel)."""
+def open_session(proto, host, port, user, argv=None, jump=None, proxy_for=None):
+    """Sprawdza dane i otwiera sesję. argv(proto, host, port, user) podaje inne polecenie niż połączenie wprost (tunel).
+    jump: urządzenie pośredniczące (hop) {host, port, user, password}; proxy_for(host, port): droga do niego (agent relay)."""
     proto, host, user = str(proto or ""), str(host or "").strip(), str(user or "").strip()
     try:
         port = int(port or (22 if proto == "ssh" else 23))
@@ -183,12 +275,23 @@ def open_session(proto, host, port, user, argv=None):
         raise TermError(400, "bad_port")
     if proto not in ("ssh", "telnet") or not valid_host(host) or not (1 <= port <= 65535) or not USER_RE.match(user):
         raise TermError(400, "bad_request")
-    with SESSIONS_LOCK:
-        if len(SESSIONS) >= MAX_SESSIONS:
-            raise TermError(429, "too_many_sessions")
-        s = Session((argv or build_argv)(proto, host, port, user))
-        SESSIONS[s.id] = s
-    print(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] konsola: otwarto {proto} {host}:{port} sesja {s.id}", flush=True)
+    hop_dir = None
+    if jump:
+        hop_dir, hop = hop_prepare(jump)
+        argv = hop_argv(hop, hop_dir, proxy_for)
+    try:
+        with SESSIONS_LOCK:
+            if len(SESSIONS) >= MAX_SESSIONS:
+                raise TermError(429, "too_many_sessions")
+            s = Session((argv or build_argv)(proto, host, port, user))
+            SESSIONS[s.id] = s
+    except Exception:
+        if hop_dir:
+            shutil.rmtree(hop_dir, ignore_errors=True)
+        raise
+    if hop_dir:
+        s.cleanup.append(lambda: shutil.rmtree(hop_dir, ignore_errors=True))
+    print(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] konsola: otwarto {proto} {host}:{port}{' przez ' + str(jump.get('host')) if jump else ''} sesja {s.id}", flush=True)
     return s
 
 
@@ -235,7 +338,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def open(self, body):
-        return open_session(body.get("proto"), body.get("host"), body.get("port"), body.get("user"))
+        return open_session(body.get("proto"), body.get("host"), body.get("port"), body.get("user"), jump=body.get("jump"))
 
     def _authorized(self):
         if not KEY:

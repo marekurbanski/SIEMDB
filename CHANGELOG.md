@@ -1,5 +1,12 @@
 # Zmiany
 
+## 2.4.0
+
+- **Połączenie przez urządzenie (hop)**: w edycji urządzenia w „Agentach skanujących” pole „Połączenie przez urządzenie (hop)” – urządzenie w sieci, do której prowadzi tylko inny Linux / Proxmox (np. sieć za routerem z NAT), jest skanowane przez ten Linux: SSH tunelem SSH, Telnet przez przekierowanie portu, SNMP przez krótki skrypt w Pythonie uruchamiany na urządzeniu pośredniczącym na czas skanu. Skanuje ten sam skaner co urządzenie pośredniczące (portal, sonda albo agent relay). Hasło urządzenia pośredniczącego nie trafia na dysk ani do argumentów procesów.
+- **Konsola przez urządzenie**: przyciski konsoli SSH / Telnet z dopiskiem „przez NAZWA” dla urządzeń z hopem i dla hostów znalezionych w sieciach dodatkowych – z portalu albo przez agenta relay, który skanuje urządzenie pośredniczące.
+- **Sieci dodatkowe: banery, certyfikaty i strony WWW**: urządzenie przeszukujące sieci dodatkowe czyta też baner usługi (np. wersję SSH), certyfikat TLS (`openssl`) i stronę WWW (`curl`, a bez niego `openssl`, `bash` albo `nc`); hosty są rozpoznawane tak jak przy skanie z portalu.
+- Agent relay: skrypty 2.1.5.
+
 ## 2.3.0
 
 - **Rozpoznanie po certyfikacie TLS i stronie WWW**: skan otoczenia (portal, sonda i agent relay) czyta certyfikat z portów 443 / 8443 i nagłówki z 80 / 8080. Organizacja i nazwa CN wskazują producenta, system i rodzaj (np. CN „FGT…” = FortiGate), a host bez nazwy dostaje nazwę z CN. Rozpoznawani m.in. Fortinet, MikroTik, Cisco, Aruba, Huawei, Digi, Palo Alto, TP-Link, VMware, Proxmox i Juniper.

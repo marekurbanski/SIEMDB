@@ -46,7 +46,7 @@ foreach (db()->query('SELECT ip_address, seen_from FROM discovered_ports WHERE s
 }
 layout_add_style('assets/vendor/xterm/xterm.css');
 layout_add_script('assets/vendor/xterm/xterm.js');
-layout_add_script('assets/term.js?v=20261219-lang3');
+layout_add_script('assets/term.js?v=20261221-hop');
 ob_start();
 ?>
 <?php if ($flash): ?>

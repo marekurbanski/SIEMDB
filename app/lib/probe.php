@@ -159,9 +159,16 @@ function probe_jobs(array $probe): array
             'secret_on_probe' => $onProbe,
             // Hasło jedzie do sondy tylko wtedy, gdy jest trzymane w portalu; przy "hasło na sondzie" portal go nie zna.
             'secret' => $onProbe ? null : scan_decrypt($target['secret_enc']),
-        ];
+        ] + probe_hop_field($target);
     }
     return ['probe' => ['id' => (int) $probe['id'], 'name' => $probe['name']], 'poll_seconds' => 30, 'interval_seconds' => $interval, 'jobs' => $jobs];
+}
+
+/** Hop dla sondy: urządzenie pośredniczące z hasłem z portalu (albo null, gdy hasło trzyma sonda w pliku haseł). */
+function probe_hop_field(array $target): array
+{
+    $hop = scan_hop_for_target($target);
+    return $hop ? ['hop' => ['id' => $hop['id'], 'name' => $hop['name'], 'host' => $hop['host'], 'port' => $hop['port'], 'username' => $hop['username'], 'secret' => $hop['secret']]] : [];
 }
 
 /** Zlecenia narzędzi bezpieczeństwa dla celu skanu (sonda i agent relay wykonają je przy skanie SSH). */

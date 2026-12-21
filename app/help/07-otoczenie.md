@@ -37,7 +37,19 @@ Urządzenie skanowane przez SSH (Linux, Proxmox) może samo przeszukać sieci, d
 2. W polu **Sieci dodatkowe do przeszukania z tego urządzenia** wpisz sieci, jedną w wierszu, np. `192.168.10.0/24`.
 3. Zapisz. Przy każdym skanie tego urządzenia (z portalu, z sondy albo przez agenta relay) urządzenie samo pinguje każdy adres, a potem sprawdza typowe porty TCP hostów, które odpowiedziały.
 
-Hosty trafiają do **Wykrytych hostów**, a porty mają źródło „urządzenie NAZWA”. Dozwolone są tylko prywatne IPv4, od /16 do /32, razem do 65 536 adresów na urządzenie. Gdy na urządzeniu jest `fping`, sieć /16 zajmuje około minuty, bez niego kilka minut. Ping ma limit 7 minut; czego nie zdąży, zgłosi w uwagach skanu. Porty sprawdza `bash` (`/dev/tcp`) albo `nc`, najwyżej 128 hostów w jednym skanie. Adresów MAC nie będzie (nie przechodzą przez router), a hostów, które nie odpowiadają na ping, urządzenie nie znajdzie. SSH i SNMP do znalezionych hostów dodajesz jak zwykle jako nowe urządzenia do skanowania.
+Hosty trafiają do **Wykrytych hostów**, a porty mają źródło „urządzenie NAZWA”. Dozwolone są tylko prywatne IPv4, od /16 do /32, razem do 65 536 adresów na urządzenie. Gdy na urządzeniu jest `fping`, sieć /16 zajmuje około minuty, bez niego kilka minut. Ping ma limit 7 minut; czego nie zdąży, zgłosi w uwagach skanu. Porty sprawdza `bash` (`/dev/tcp`) albo `nc`, najwyżej 128 hostów w jednym skanie. Adresów MAC nie będzie (nie przechodzą przez router), a hostów, które nie odpowiadają na ping, urządzenie nie znajdzie. Na otwartych portach urządzenie czyta też baner usługi (np. wersję SSH), certyfikat TLS (`openssl`) i stronę WWW (`curl`, a bez niego `openssl`, `bash` albo `nc`), więc nazwa z certyfikatu, producent i rodzaj urządzenia są rozpoznawane tak jak przy skanie z portalu.
+
+### Połączenie przez urządzenie (hop)
+
+Hosty z takiej sieci możesz też skanować z logowaniem i otwierać do nich konsolę – przez to samo urządzenie:
+
+1. **Agenty skanujące** → **Dodaj urządzenie**: adres hosta za routerem (np. `192.168.10.20`), typ, połączenie SSH, Telnet albo SNMP oraz login i hasło tego hosta.
+2. W polu **Połączenie przez urządzenie (hop)** wybierz urządzenie pośredniczące (tu `10.0.0.4`).
+3. Zapisz i kliknij **Aktualizuj**.
+
+Skaner loguje się najpierw na `10.0.0.4`, a z niego dalej: SSH idzie tunelem SSH, Telnet przez przekierowanie portu, a SNMP przez krótki skrypt w Pythonie, który działa na `10.0.0.4` tylko na czas skanu (potrzebny `python3`). Skanuje ten sam skaner co urządzenie pośredniczące (portal, sonda albo agent relay), więc pole „Kto skanuje” jest wtedy pomijane. Pośredniczyć może Linux albo Proxmox skanowany przez SSH, który sam nie łączy się przez inne urządzenie.
+
+Przyciski konsoli SSH i Telnet przy takim hoście mają dopisek „przez NAZWA”. Tak samo jest przy hostach znalezionych w sieciach dodatkowych. Do urządzenia pośredniczącego loguje się portal (albo agent relay) danymi zapisanymi przy tym urządzeniu, a login i hasło hosta wpisujesz w terminalu jak zwykle. Konsola przez urządzenie skanowane przez sondę nie działa. Przez agenta relay nie działa też SNMP v3.
 
 ## Skan głęboki
 

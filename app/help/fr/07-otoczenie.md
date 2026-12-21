@@ -37,7 +37,19 @@ Un appareil analysé via SSH (Linux, Proxmox) peut parcourir lui-même les rése
 2. Dans le champ **Réseaux supplémentaires à parcourir depuis cet appareil**, saisissez les réseaux, un par ligne, p. ex. `192.168.10.0/24`.
 3. Enregistrez. À chaque analyse de cet appareil (depuis le portail, une sonde ou via un agent relais), l'appareil envoie lui-même un ping à chaque adresse, puis vérifie les ports TCP courants des hôtes qui ont répondu.
 
-Les hôtes arrivent dans **Hôtes découverts** et leurs ports ont pour source « appareil NOM ». Seules les IPv4 privées sont admises, de /16 à /32, jusqu'à 65 536 adresses par appareil. Avec `fping` sur l'appareil, un réseau /16 prend environ une minute, sans lui quelques minutes. Le ping est limité à 7 minutes ; ce qui n'est pas terminé est signalé dans les remarques de l'analyse. Les ports sont vérifiés par `bash` (`/dev/tcp`) ou `nc`, au maximum 128 hôtes par analyse. Il n'y aura pas d'adresses MAC (elles ne traversent pas un routeur), et l'appareil ne trouvera pas les hôtes qui ne répondent pas au ping. Le SSH et le SNMP des hôtes trouvés s'ajoutent comme d'habitude, en tant que nouveaux appareils à analyser.
+Les hôtes arrivent dans **Hôtes découverts** et leurs ports ont pour source « appareil NOM ». Seules les IPv4 privées sont admises, de /16 à /32, jusqu'à 65 536 adresses par appareil. Avec `fping` sur l'appareil, un réseau /16 prend environ une minute, sans lui quelques minutes. Le ping est limité à 7 minutes ; ce qui n'est pas terminé est signalé dans les remarques de l'analyse. Les ports sont vérifiés par `bash` (`/dev/tcp`) ou `nc`, au maximum 128 hôtes par analyse. Il n'y aura pas d'adresses MAC (elles ne traversent pas un routeur), et l'appareil ne trouvera pas les hôtes qui ne répondent pas au ping. Sur les ports ouverts, l'appareil lit aussi la bannière du service (p. ex. la version SSH), le certificat TLS (`openssl`) et la page web (`curl`, ou à défaut `openssl`, `bash` ou `nc`) : le nom issu du certificat, le fabricant et le type d'appareil sont donc reconnus comme lors d'une analyse depuis le portail.
+
+### Connexion via un équipement (rebond)
+
+Les hôtes d'un tel réseau peuvent aussi être analysés avec connexion, et une console peut s'y ouvrir – via le même appareil :
+
+1. **Agents de scan** → **Ajouter un équipement** : l'adresse de l'hôte derrière le routeur (p. ex. `192.168.10.20`), le type, une connexion SSH, Telnet ou SNMP, ainsi que l'identifiant et le mot de passe de cet hôte.
+2. Dans le champ **Connexion via un équipement (rebond)**, choisissez l'appareil intermédiaire (ici `10.0.0.4`).
+3. Enregistrez et cliquez sur **Mettre à jour**.
+
+Le scanner se connecte d'abord à `10.0.0.4`, puis va plus loin depuis celui-ci : SSH passe par un tunnel SSH, Telnet par une redirection de port et SNMP par un court script Python qui ne tourne sur `10.0.0.4` que pendant l'analyse (`python3` requis). L'analyse est faite par le même scanner que l'appareil intermédiaire (portail, sonde ou agent relais) : le champ « Scanné par » est alors ignoré. L'intermédiaire peut être un Linux ou un Proxmox analysé via SSH qui ne passe pas lui-même par un autre appareil.
+
+Les boutons de console SSH et Telnet d'un tel hôte portent la mention « via NOM ». Il en va de même pour les hôtes trouvés dans les réseaux supplémentaires. Sur l'appareil intermédiaire, le portail (ou l'agent relais) se connecte avec les identifiants enregistrés pour cet appareil ; l'identifiant et le mot de passe de l'hôte se saisissent dans le terminal comme d'habitude. La console ne fonctionne pas via un appareil analysé par une sonde. Via un agent relais, SNMP v3 ne fonctionne pas non plus.
 
 ## Scan approfondi
 

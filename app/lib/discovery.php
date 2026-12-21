@@ -1063,6 +1063,9 @@ const DISCOVERY_SWEEP_MAX_ADDRESSES = 65536;      // razem jedna sieć /16 na ur
 const DISCOVERY_SWEEP_PING_SECONDS = 420;         // potem urządzenie przestaje pingować (reszta przy kolejnym skanie)
 const DISCOVERY_SWEEP_TOTAL_SECONDS = 560;        // ping i porty razem
 const DISCOVERY_SWEEP_PORT_HOSTS = 128;           // tyle hostów najwyżej dostaje sprawdzenie portów w jednym skanie
+const DISCOVERY_SWEEP_DETAIL_SECONDS = 50;     // banery, certyfikaty i strony WWW po sprawdzeniu portów
+const DISCOVERY_SWEEP_HTTP_BYTES = 24576;
+const DISCOVERY_SWEEP_BANNER_PORTS = [21, 22, 25, 110, 143, 587, 902];
 const DISCOVERY_SWEEP_TYPES = ['linux', 'proxmox'];
 
 /**
@@ -1136,6 +1139,7 @@ function discovery_sweep_script(array $nets): string
     $pingBudget = DISCOVERY_SWEEP_PING_SECONDS;
     $totalBudget = DISCOVERY_SWEEP_TOTAL_SECONDS;
     $portHosts = DISCOVERY_SWEEP_PORT_HOSTS;
+    $details = discovery_sweep_details_script();
     return <<<SH
 D=/tmp/sysmon-sweep-\$\$; rm -rf "\$D"; mkdir -p "\$D" && cd "\$D" || exit 1
 T0=\$(date +%s); END=\$((T0 + {$pingBudget})); END2=\$((T0 + {$totalBudget})); STOP=0; n=0; : > hits
@@ -1166,12 +1170,72 @@ if [ -n "\$PC" ]; then
   for ip in \$(sed -n 's/.*from \\([^ :]* (\\)\\{0,1\\}\\([0-9][0-9.]*\\)[):].*/\\2/p' hits | sort -u | head -{$portHosts}); do
     [ "\$(date +%s)" -ge "\$END2" ] && break
     echo "@@C \$ip"
-    for p in {$ports}; do ( chk "\$ip" "\$p" && echo "@@O \$ip \$p" ) & done
+    for p in {$ports}; do ( chk "\$ip" "\$p" && echo "\$ip \$p" >> open ) & done
     k=\$((k + 1)); [ \$((k % 4)) -eq 0 ] && wait
   done
   wait
+  sed 's/^/@@O /' open 2>/dev/null
 fi
+{$details}
 cd /; rm -rf "\$D"
+SH;
+}
+
+/**
+ * Druga część skryptu przeszukania: na otwartych portach urządzenie samo czyta baner usługi (SSH, FTP, SMTP…), certyfikat
+ * TLS (openssl) i początek strony WWW (curl, a bez niego openssl / bash). Wyniki idą w base64: @@B (baner), @@X (PEM
+ * certyfikatu), @@W (odpowiedź HTTP). Portal rozpoznaje je tymi samymi regułami co przy skanie z portalu.
+ */
+function discovery_sweep_details_script(): string
+{
+    $banner = implode(' ', DISCOVERY_SWEEP_BANNER_PORTS);
+    $tls = implode(' ', FINGERPRINT_TLS_PORTS);
+    $http = implode(' ', FINGERPRINT_HTTP_PORTS);
+    $all = $banner . ' ' . $tls . ' ' . $http;
+    $budget = DISCOVERY_SWEEP_TOTAL_SECONDS + DISCOVERY_SWEEP_DETAIL_SECONDS;
+    $bytes = DISCOVERY_SWEEP_HTTP_BYTES;
+    return <<<SH
+END3=\$((T0 + {$budget}))
+B64=0; command -v base64 >/dev/null 2>&1 && command -v tr >/dev/null 2>&1 && B64=1
+OS=0; command -v openssl >/dev/null 2>&1 && OS=1
+CU=0; command -v curl >/dev/null 2>&1 && CU=1
+echo "@@D \$B64 \$OS \$CU"
+RQ='GET / HTTP/1.0\\r\\nHost: %s\\r\\nUser-Agent: SIEMDB\\r\\nAccept: text/html\\r\\nConnection: close\\r\\n\\r\\n'; export RQ
+enc() { base64 | tr -d '\\n'; }
+ban() {
+  if [ "\$PC" = bash ]; then timeout 2 bash -c 'exec 3<>/dev/tcp/\$0/\$1 && dd bs=200 count=1 <&3 2>/dev/null' "\$1" "\$2"
+  else nc -w 2 "\$1" "\$2" </dev/null 2>/dev/null | dd bs=200 count=1 2>/dev/null; fi
+}
+web() {
+  if [ \$CU = 1 ]; then
+    u=http; [ "\$3" = 1 ] && u=https
+    curl -sk --http1.1 -m 4 -i -A SIEMDB -H 'Accept: text/html' "\$u://\$1:\$2/" 2>/dev/null | head -c {$bytes}
+  elif [ "\$3" = 1 ]; then
+    [ \$OS = 1 ] && printf "\$RQ" "\$1" | timeout 4 openssl s_client -quiet -connect "\$1:\$2" 2>/dev/null | head -c {$bytes}
+  elif [ "\$PC" = bash ]; then
+    timeout 4 bash -c 'exec 3<>/dev/tcp/\$0/\$1 && printf "\$RQ" "\$0" >&3 && head -c {$bytes} <&3' "\$1" "\$2" 2>/dev/null
+  else
+    printf "\$RQ" "\$1" | nc -w 3 "\$1" "\$2" 2>/dev/null | head -c {$bytes}
+  fi
+}
+det() {
+  case " {$banner} " in *" \$2 "*) b=\$(ban "\$1" "\$2" | enc); [ -n "\$b" ] && echo "@@B \$1 \$2 \$b";; esac
+  case " {$tls} " in *" \$2 "*)
+    if [ \$OS = 1 ]; then x=\$(timeout 4 openssl s_client -connect "\$1:\$2" </dev/null 2>/dev/null | openssl x509 2>/dev/null | enc); [ -n "\$x" ] && echo "@@X \$1 \$2 \$x"; fi
+    w=\$(web "\$1" "\$2" 1 | enc); [ -n "\$w" ] && echo "@@W \$1 \$2 1 \$w";;
+  esac
+  case " {$http} " in *" \$2 "*) w=\$(web "\$1" "\$2" 0 | enc); [ -n "\$w" ] && echo "@@W \$1 \$2 0 \$w";; esac
+}
+if [ \$B64 = 1 ] && [ -n "\$PC" ] && [ -s open ]; then
+  k=0
+  while read ip p; do
+    [ "\$(date +%s)" -ge "\$END3" ] && break
+    case " {$all} " in *" \$p "*) ;; *) continue;; esac
+    det "\$ip" "\$p" > "d.\$ip.\$p" 2>/dev/null &
+    k=\$((k + 1)); [ \$((k % 8)) -eq 0 ] && { wait; cat d.* 2>/dev/null; rm -f d.*; }
+  done < open
+  wait; cat d.* 2>/dev/null; rm -f d.*
+fi
 SH;
 }
 
@@ -1210,10 +1274,14 @@ function discovery_sweep_in_nets(string $ip, array $nets): bool
     return false;
 }
 
-/** Wynik skryptu: ['hosts' => [ip => [ok, ttl, rtt]], 'ports' => [ip => [port => '']], 'fping' => bool, 'stopped' => bool, 'port_tool' => str]. */
+/**
+ * Wynik skryptu: ['hosts' => [ip => [ok, ttl, rtt]], 'ports' => [ip => [port => baner]], 'fping' => bool, 'stopped' => bool,
+ * 'port_tool' => str, 'tools' => [base64, openssl, curl] albo null, 'details' => liczba portów z banerem / certyfikatem / stroną].
+ */
 function discovery_sweep_parse_output(string $out, array $nets): array
 {
-    $res = ['hosts' => [], 'ports' => [], 'fping' => false, 'stopped' => false, 'port_tool' => ''];
+    $res = ['hosts' => [], 'ports' => [], 'fping' => false, 'stopped' => false, 'port_tool' => '', 'tools' => null, 'details' => 0];
+    $detail = [];
     foreach (preg_split('/\R/', $out) as $line) {
         if (preg_match('/^@@H .*?from (?:\S+ \()?(\d+\.\d+\.\d+\.\d+)\)?:?.*?ttl=(\d+)(?:.*?time[=<]\s*([\d.]+))?/i', $line, $m)) {
             if (discovery_sweep_in_nets($m[1], $nets) && !isset($res['hosts'][$m[1]])) {
@@ -1229,9 +1297,40 @@ function discovery_sweep_parse_output(string $out, array $nets): array
             $res['stopped'] = $m[1] === '1';
         } elseif (preg_match('/^@@T (\S*)/', $line, $m)) {
             $res['port_tool'] = $m[1];
+        } elseif (preg_match('/^@@D (\d) (\d) (\d)/', $line, $m)) {
+            $res['tools'] = ['base64' => $m[1] === '1', 'openssl' => $m[2] === '1', 'curl' => $m[3] === '1'];
+        } elseif (preg_match('/^@@([BXW]) (\d+\.\d+\.\d+\.\d+) (\d+) (?:([01]) )?([A-Za-z0-9+\/=]+)\s*$/', $line, $m)) {
+            $raw = base64_decode($m[5], true);
+            if ($raw !== false && $raw !== '') {
+                $detail[$m[2]][(int) $m[3]][$m[1]] = match ($m[1]) {
+                    'B' => mb_substr(trim((string) preg_replace('/[^\x20-\x7E]+/', ' ', $raw)), 0, 200),
+                    'X' => function_exists('fingerprint_tls_text') ? fingerprint_tls_text($raw) : '',
+                    'W' => function_exists('fingerprint_http_text') ? fingerprint_http_text($raw, $m[4] === '1') : '',
+                };
+            }
         }
     }
     $res['ports'] = array_intersect_key($res['ports'], $res['hosts']);
+    // Baner portu: jak przy skanie z portalu - certyfikat, a gdy nic nie mówi, strona po HTTPS.
+    foreach ($detail as $ip => $byPort) {
+        foreach ($byPort as $port => $d) {
+            if (!isset($res['ports'][$ip][$port])) {
+                continue;
+            }
+            $tls = (string) ($d['X'] ?? '');
+            $web = (string) ($d['W'] ?? '');
+            $banner = (string) ($d['B'] ?? '');
+            if ($tls !== '') {
+                $banner = ($web === '' || (function_exists('fingerprint_identify') && fingerprint_identify($tls))) ? $tls : mb_substr($tls . ' | ' . substr($web, 7), 0, 250);
+            } elseif ($web !== '') {
+                $banner = $web;
+            }
+            if ($banner !== '') {
+                $res['ports'][$ip][$port] = $banner;
+                $res['details']++;
+            }
+        }
+    }
     return $res;
 }
 
@@ -1247,12 +1346,19 @@ function discovery_sweep_collect(array &$ctx): ?array
     }
     $started = microtime(true);
     scan_log($ctx, 'Sieci dodatkowe: przeszukuję z urządzenia ' . implode(', ', $nets) . '.');
-    $res = scan_ssh_exec($ctx, 'sh -s', discovery_sweep_script($nets) . "\n", DISCOVERY_SWEEP_TOTAL_SECONDS + 60);
+    $res = scan_ssh_exec($ctx, 'sh -s', discovery_sweep_script($nets) . "\n", DISCOVERY_SWEEP_TOTAL_SECONDS + DISCOVERY_SWEEP_DETAIL_SECONDS + 60);
     $data = discovery_sweep_parse_output((string) $res['stdout'], $nets);
     $open = array_sum(array_map('count', $data['ports']));
     scan_log($ctx, 'Sieci dodatkowe: ping ' . ($data['fping'] ? '(fping)' : '(ping)') . ' – odpowiada ' . count($data['hosts'])
         . ', porty sprawdzone na ' . count($data['ports']) . ($data['port_tool'] === '' ? ' (brak bash i nc na urządzeniu – porty pominięte)' : '')
-        . ', otwartych ' . $open . ' (' . round(microtime(true) - $started, 1) . ' s).');
+        . ', otwartych ' . $open . ', z banerem / certyfikatem / stroną WWW ' . $data['details'] . ' (' . round(microtime(true) - $started, 1) . ' s).');
+    $tools = $data['tools'] ?? null;
+    if ($open > 0 && $tools !== null) {
+        $missing = array_keys(array_filter($tools, fn ($has) => !$has));
+        if ($missing) {
+            scan_log($ctx, 'Sieci dodatkowe: na urządzeniu brak ' . implode(', ', $missing) . ' – ' . (in_array('base64', $missing, true) ? 'banery i certyfikaty pominięte.' : 'część banerów / certyfikatów pominięta.'));
+        }
+    }
     if ($data['stopped']) {
         $ctx['warnings'][] = 'Sieci dodatkowe: nie zdążono spingować wszystkich adresów (limit czasu) – zainstaluj fping na urządzeniu albo zmniejsz sieci.';
     }
@@ -1282,8 +1388,11 @@ function discovery_sweep_store(array &$ctx, array $data): ?array
     $ports = [];
     foreach (is_array($data['ports'] ?? null) ? $data['ports'] : [] as $ip => $open) {
         if (isset($hosts[(string) $ip]) && is_array($open)) {
-            $list = array_filter(array_map('intval', array_keys($open)), fn ($p) => $p > 0 && $p < 65536);
-            $ports[(string) $ip] = array_fill_keys($list, '');
+            foreach ($open as $port => $banner) {
+                if ((int) $port > 0 && (int) $port < 65536) {
+                    $ports[(string) $ip][(int) $port] = mb_substr(trim((string) preg_replace('/[^\P{C}]+/u', ' ', is_scalar($banner) ? (string) $banner : '')), 0, 250);
+                }
+            }
         }
     }
     if (!$candidates) {

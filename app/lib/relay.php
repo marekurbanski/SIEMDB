@@ -499,7 +499,7 @@ function relay_credentials_for_agents(string $agentId): array
             'username' => $row['username'],
             'verify_tls' => (int) $row['verify_tls'],
             'password_enc' => $plain === '' ? '' : relay_pack_secret($plain, $secret),
-        ] + relay_security_fields($agentId, $row);
+        ] + relay_hop_field(relay_security_fields($agentId, $row), $secret);
     }
     return $out;
 }
@@ -528,7 +528,31 @@ function relay_security_fields(string $agentId, array $cred): array
     if (is_array($plan) && !empty($plan['ips'])) {
         $out['discovery_plan'] = $plan;
     }
+    if ($cred['connection_type'] === 'snmp') {
+        $out['snmp_version'] = in_array((string) $target['snmp_version'], ['1', '2c'], true) ? (string) $target['snmp_version'] : '2c';
+    }
+    // Hop: urządzenie pośredniczące skanuje ten sam agent - jego hasło leży w danych dostępowych agenta.
+    $hop = scan_hop_for_target($target);
+    if ($hop) {
+        $pw = db()->prepare('SELECT password_enc FROM relay_credentials WHERE agent_id = ? AND ip = ? LIMIT 1');
+        $pw->execute([$agentId, $hop['host']]);
+        $enc = $pw->fetchColumn();
+        $hop['secret'] = $enc ? scan_decrypt((string) $enc) : '';
+        $out['_hop'] = $hop;
+    }
     return $out;
+}
+
+/** Hop dla agenta: hasło urządzenia pośredniczącego zaszyfrowane kluczem agenta (jak hasła urządzeń). */
+function relay_hop_field(array $fields, string $secret): array
+{
+    $hop = $fields['_hop'] ?? null;
+    unset($fields['_hop']);
+    if (is_array($hop) && (string) $hop['secret'] !== '') {
+        $fields['hop'] = ['id' => (int) $hop['id'], 'name' => (string) $hop['name'], 'host' => (string) $hop['host'], 'port' => (int) $hop['port'],
+            'username' => (string) $hop['username'], 'password_enc' => relay_pack_secret((string) $hop['secret'], $secret)];
+    }
+    return $fields;
 }
 
 /**
@@ -545,10 +569,12 @@ function relay_save_credential(array $in): void
     $type = (string) ($in['device_type'] ?? '');
     $connection = (string) ($in['connection_type'] ?? 'ssh');
     $port = (int) ($in['port'] ?? 0);
-    if (!in_array($type, RELAY_DEVICE_TYPES, true)) {
+    // Urządzenie za hopem (połączenie przez inne urządzenie): dowolny typ, SSH / Telnet / SNMP.
+    $hop = !empty($in['hop']);
+    if (!$hop && !in_array($type, RELAY_DEVICE_TYPES, true)) {
         throw new RuntimeException(t('Nieznany typ urządzenia.'));
     }
-    if (!in_array($connection, ['ssh', 'api'], true)) {
+    if (!in_array($connection, $hop ? SCAN_HOP_CONNECTIONS : ['ssh', 'api'], true)) {
         throw new RuntimeException(t('Połączenie: ssh albo api.'));
     }
     if ($port < 1 || $port > 65535) {

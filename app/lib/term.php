@@ -98,10 +98,21 @@ function term_console_options(string $ip, ?string $element = null): array
     $pdo = db();
     $agents = relay_term_agents();
     $options = [];
-    $add = function (string $proto, int $port, ?string $agent, bool $reachable) use (&$options, $ip, $element): void {
+    $add = function (string $proto, int $port, ?string $agent, bool $reachable, ?array $jump = null) use (&$options, $ip, $element): void {
         // Drogi do innego urządzenia o takim samym adresie (w innej sieci) pomijamy.
-        if (host_net_allows($ip, $element, $agent) && isset(TERM_PROTOCOLS[$proto]) && $port >= 1 && $port <= 65535) {
-            $options[$proto . '|' . $port . '|' . ($reachable ? (string) $agent : '?')] = ['proto' => $proto, 'port' => $port, 'agent' => $agent, 'reachable' => $reachable];
+        if (($jump !== null || host_net_allows($ip, $element, $agent)) && isset(TERM_PROTOCOLS[$proto]) && $port >= 1 && $port <= 65535) {
+            $key = $proto . '|' . $port . '|' . ($reachable ? (string) $agent : '?') . '|' . ($jump['id'] ?? '');
+            $options[$key] = ['proto' => $proto, 'port' => $port, 'agent' => $agent, 'reachable' => $reachable,
+                'via' => $jump !== null ? (int) $jump['id'] : null, 'via_name' => $jump['name'] ?? null];
+        }
+    };
+    // Hop: konsola przez urządzenie pośredniczące (Linux / Proxmox), z portalu albo przez agenta relay, który je skanuje.
+    $jumps = term_hop_jumps();
+    $viaJump = function (int $jumpId, string $proto, int $port) use ($add, $jumps, $agents): void {
+        $jump = $jumps[$jumpId] ?? null;
+        if ($jump) {
+            $reachable = $jump['agent'] !== null ? in_array($jump['agent'], $agents, true) : empty($jump['probe_id']);
+            $add($proto, $port, $jump['agent'], $reachable, $jump);
         }
     };
     $viaAgent = fn (string $agent, string $proto, int $port) => $add($proto, $port, $agent, in_array($agent, $agents, true));
@@ -118,7 +129,7 @@ function term_console_options(string $ip, ?string $element = null): array
         }
     }
     $stmt = $pdo->prepare('SELECT t.connection_type, t.port, t.probe_id, p.relay_agent_id FROM scan_targets t LEFT JOIN scan_probes p ON p.id = t.probe_id
-        WHERE t.host = ? AND t.enabled = 1 AND t.connection_type IN ("ssh", "telnet")');
+        WHERE t.host = ? AND t.enabled = 1 AND t.connection_type IN ("ssh", "telnet") AND t.via_target_id IS NULL');
     $stmt->execute([$ip]);
     foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
         if (!empty($row['relay_agent_id'])) {
@@ -132,6 +143,21 @@ function term_console_options(string $ip, ?string $element = null): array
     foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
         $viaAgent((string) $row['agent_id'], 'ssh', (int) $row['port']);
     }
+    $stmt = $pdo->prepare('SELECT connection_type, port, via_target_id FROM scan_targets WHERE host = ? AND enabled = 1 AND connection_type IN ("ssh", "telnet") AND via_target_id IS NOT NULL');
+    $stmt->execute([$ip]);
+    foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        $viaJump((int) $row['via_target_id'], (string) $row['connection_type'], (int) $row['port']);
+    }
+    // Hosty z sieci dodatkowych: port widziany z Linuksa („urządzenie NAZWA”) - konsola przez ten Linux.
+    $stmt = $pdo->prepare('SELECT DISTINCT port, seen_from FROM discovered_ports WHERE ip_address = ? AND state = "open" AND protocol = "tcp" AND port IN (22, 23) AND seen_from LIKE "urządzenie %"');
+    $stmt->execute([$ip]);
+    $byName = array_column($jumps, 'id', 'name');
+    foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        $jumpId = $byName[substr((string) $row['seen_from'], strlen('urządzenie '))] ?? null;
+        if ($jumpId !== null) {
+            $viaJump((int) $jumpId, (string) array_search((int) $row['port'], TERM_PROTOCOLS, true), (int) $row['port']);
+        }
+    }
 
     $open = [];
     foreach ($options as $o) {
@@ -140,9 +166,48 @@ function term_console_options(string $ip, ?string $element = null): array
         }
     }
     $options = array_values(array_filter($options, fn ($o) => $o['reachable'] || !isset($open[$o['proto'] . $o['port']])));
-    // Najpierw połączenie wprost, potem przez agentów.
-    usort($options, fn ($a, $b) => [$a['proto'], $a['port'], (string) $a['agent']] <=> [$b['proto'], $b['port'], (string) $b['agent']]);
+    // Najpierw połączenie wprost, potem przez agentów, na końcu przez urządzenia pośredniczące.
+    usort($options, fn ($a, $b) => [$a['proto'], $a['port'], $a['via'] !== null, (string) $a['agent']] <=> [$b['proto'], $b['port'], $b['via'] !== null, (string) $b['agent']]);
     return $options;
+}
+
+/** Urządzenia, przez które może iść konsola (hop): [id => ['id', 'name', 'host', 'port', 'probe_id', 'agent' (relay albo null)]]. */
+function term_hop_jumps(): array
+{
+    static $jumps = null;
+    if ($jumps === null) {
+        $jumps = [];
+        $rows = db()->query("SELECT t.id, t.name, t.host, t.port, t.probe_id, p.relay_agent_id FROM scan_targets t LEFT JOIN scan_probes p ON p.id = t.probe_id
+            WHERE t.device_type IN ('linux', 'proxmox') AND t.connection_type = 'ssh' AND t.via_target_id IS NULL ORDER BY t.id")->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($rows as $r) {
+            $jumps[(int) $r['id']] = ['id' => (int) $r['id'], 'name' => (string) ($r['name'] ?: $r['host']), 'host' => (string) $r['host'], 'port' => (int) $r['port'],
+                'probe_id' => $r['probe_id'] !== null ? (int) $r['probe_id'] : null, 'agent' => $r['relay_agent_id'] !== null ? (string) $r['relay_agent_id'] : null];
+        }
+    }
+    return $jumps;
+}
+
+/** Dane logowania urządzenia pośredniczącego dla usługi konsoli (hasło z portalu albo z danych agenta relay). */
+function term_hop_payload(int $jumpId): ?array
+{
+    $jump = term_hop_jumps()[$jumpId] ?? null;
+    $row = $jump ? scan_target_load($jumpId) : null;
+    if (!$row) {
+        return null;
+    }
+    $secret = '';
+    if ($jump['agent'] !== null) {
+        $pw = db()->prepare('SELECT password_enc FROM relay_credentials WHERE agent_id = ? AND ip = ? LIMIT 1');
+        $pw->execute([$jump['agent'], $jump['host']]);
+        $enc = $pw->fetchColumn();
+        $secret = $enc ? scan_decrypt((string) $enc) : '';
+    } elseif (empty($row['secret_on_probe'])) {
+        $secret = scan_decrypt((string) $row['secret_enc']);
+    }
+    if ($secret === '') {
+        return null;
+    }
+    return ['host' => $jump['host'], 'port' => $jump['port'], 'user' => (string) $row['username'], 'password' => $secret, 'name' => $jump['name']];
 }
 
 /** Agenci, przez których da się otworzyć konsolę: aktywni, z tunelem SSH, w trybie serwer z wpisanym adresem. */
@@ -154,22 +219,22 @@ function relay_term_agents(): array
 }
 
 /** Czy ta droga (wprost albo przez wskazanego agenta) jest dozwolona dla adresu i portu. */
-function term_reachable(string $ip, string $proto, int $port, ?string $agent = null, ?string $element = null): bool
+function term_reachable(string $ip, string $proto, int $port, ?string $agent = null, ?string $element = null, ?int $via = null): bool
 {
     foreach (term_console_options($ip, $element) as $o) {
-        if ($o['reachable'] && $o['proto'] === $proto && $o['port'] === $port && $o['agent'] === $agent) {
+        if ($o['reachable'] && $o['proto'] === $proto && $o['port'] === $port && $o['agent'] === $agent && $o['via'] === $via) {
             return true;
         }
     }
     return false;
 }
 
-function term_log_open(string $termId, string $ip, string $proto, int $port, string $login, ?string $agent = null): void
+function term_log_open(string $termId, string $ip, string $proto, int $port, string $login, ?string $agent = null, ?string $viaName = null): void
 {
     $user = (string) (current_user()['name'] ?? '');
     db()->prepare('INSERT INTO term_sessions (term_id, username, ip, port, proto, login, via_agent, opened_at) VALUES (?, ?, ?, ?, ?, ?, ?, NOW())')
         ->execute([$termId, mb_substr($user, 0, 190), $ip, $port, $proto, mb_substr($login, 0, 64), $agent]);
-    log_event('relay', 'console', 'Konsola ' . $proto . ' ' . $ip . ':' . $port . ($agent !== null ? ' przez agenta „' . $agent . '”' : ''));
+    log_event('relay', 'console', 'Konsola ' . $proto . ' ' . $ip . ':' . $port . ($viaName !== null ? ' przez urządzenie „' . $viaName . '”' : '') . ($agent !== null ? ' przez agenta „' . $agent . '”' : ''));
 }
 
 function term_log_close(string $termId): void
@@ -211,16 +276,18 @@ function term_console_html(string $ip, string $csrf, string $handler = 'sysmonTe
     foreach ($options as $opt) {
         $proto = $opt['proto'];
         $agent = (string) $opt['agent'];
-        $label = strtoupper($proto) . ' ' . $opt['port'] . ($agent !== '' && $onlyAgent === null ? ' · ' . (relay_agent_names()[$agent] ?? $agent) : '');
+        $label = strtoupper($proto) . ' ' . $opt['port'] . ($opt['via'] !== null ? ' · ' . t('przez') . ' ' . $opt['via_name']
+            : ($agent !== '' && $onlyAgent === null ? ' · ' . (relay_agent_names()[$agent] ?? $agent) : ''));
+        $viaAttr = $opt['via'] !== null ? ' data-term-via="' . (int) $opt['via'] . '" data-term-via-name="' . e((string) $opt['via_name']) . '"' : '';
         if ($opt['reachable']) {
             $buttons[] = '<button type="button" class="btn btn-sm ' . ($saved && $saved['agent'] === $opt['agent'] ? 'btn-dark' : 'btn-outline-dark') . ' mr-1 mb-1" onclick="' . e($handler) . '(this)"'
                  . ' data-term-proto="' . e($proto) . '" data-term-ip="' . e($ip) . '" data-term-port="' . (int) $opt['port'] . '"'
-                 . ' data-term-agent="' . e($agent) . '" data-term-element="' . e((string) $element) . '"'
-                 . ' data-term-csrf="' . e($csrf) . '" title="' . te('Otwórz konsolę w przeglądarce') . ($agent !== '' ? ' - ' . te('połączy się agent') . ' ' . e(relay_agent_label($agent)) : ' - ' . te('połączy się portal')) . '">'
+                 . ' data-term-agent="' . e($agent) . '" data-term-element="' . e((string) $element) . '"' . $viaAttr
+                 . ' data-term-csrf="' . e($csrf) . '" title="' . te('Otwórz konsolę w przeglądarce') . ($opt['via'] !== null ? ' - ' . te('połączenie przez urządzenie') . ' ' . e((string) $opt['via_name']) : '') . ($agent !== '' ? ' - ' . te('połączy się agent') . ' ' . e(relay_agent_label($agent)) : ' - ' . te('połączy się portal')) . '">'
                  . '<i class="fas fa-terminal mr-1"></i>' . e($label) . '</button>';
         } else {
             $buttons[] = '<button type="button" class="btn btn-sm btn-outline-secondary mr-1 mb-1" disabled'
-                . ' title="' . e($agent !== '' ? t('Agent {agent} jest odcięty, nie ma adresu albo jest starego typu - pobierz jego nową paczkę', ['agent' => $agent]) : t('Port widać tylko z innego urządzenia - ani portal, ani agent relay nie łączy się z tym hostem')) . '">'
+                . ' title="' . e($opt['via'] !== null && $agent === '' ? t('Urządzenie pośredniczące skanuje sonda – konsola przez sondę nie działa') : ($agent !== '' ? t('Agent {agent} jest odcięty, nie ma adresu albo jest starego typu - pobierz jego nową paczkę', ['agent' => $agent]) : t('Port widać tylko z innego urządzenia - ani portal, ani agent relay nie łączy się z tym hostem'))) . '">'
                 . '<i class="fas fa-terminal mr-1"></i>' . e($label) . '</button>';
         }
     }
@@ -286,7 +353,7 @@ function render_device_console(string $type, int $id): string
     }
     layout_add_style('assets/vendor/xterm/xterm.css');
     layout_add_script('assets/vendor/xterm/xterm.js');
-    layout_add_script('assets/term.js?v=20261219-lang3');
+    layout_add_script('assets/term.js?v=20261221-hop');
     $element = $type . ':' . $id;
     $csrf = sysmon_csrf();
     $rows = [];

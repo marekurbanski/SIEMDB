@@ -369,7 +369,11 @@ class Api(term.Handler):
             proxy = " ".join(quote(a) for a in agent.command("connect", host, str(port)))
             return cmd[:1] + ["-o", "ProxyCommand=" + proxy] + cmd[1:]
 
-        return term.open_session(body.get("proto"), body.get("host"), body.get("port"), body.get("user"), argv)
+        def proxy_for(host, port):
+            # Hop za agentem: do urządzenia pośredniczącego też prowadzi agent.
+            return " ".join(quote(a) for a in agent.command("connect", host, str(port)))
+
+        return term.open_session(body.get("proto"), body.get("host"), body.get("port"), body.get("user"), argv, jump=body.get("jump"), proxy_for=proxy_for)
 
     def do_GET(self):
         path = urlparse(self.path).path.strip("/")

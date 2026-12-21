@@ -51,6 +51,7 @@ function relay_scan_target(array $cfg): array
         'extra_networks' => mb_substr((string) ($cfg['extra_networks'] ?? ''), 0, 4000),
         // Plan skanu otoczenia z portalu (kogo pingować z urządzenia, gdzie sprawdzić porty).
         'discovery_plan' => relay_scan_plan($cfg['discovery_plan'] ?? null),
+        'snmp_version' => in_array((string) ($cfg['snmp_version'] ?? ''), ['1', '2c'], true) ? (string) $cfg['snmp_version'] : null,
     ];
     // Hasło przychodzi z portalu zaszyfrowane kluczem agenta (password_enc) - odszyfrowujemy kluczem z SYSMON_RELAY_SECRET.
     $secretPlain = (string) ($cfg['password'] ?? '');
@@ -58,6 +59,13 @@ function relay_scan_target(array $cfg): array
         $secretPlain = (string) relay_unpack_secret((string) $cfg['password_enc'], (string) getenv('SYSMON_RELAY_SECRET'));
     }
     $ctx = ['target' => $target, 'secret' => $secretPlain, 'log' => [], 'warnings' => [], 'collect_only' => true, 'collected' => []];
+    // Hop: urządzenie za innym urządzeniem (Linux / Proxmox), które ten agent też skanuje - hasło jak wyżej, kluczem agenta.
+    $hopCfg = is_array($cfg['hop'] ?? null) ? $cfg['hop'] : null;
+    $hopSecret = $hopCfg ? (string) ($hopCfg['password'] ?? '') : '';
+    if ($hopCfg && $hopSecret === '' && !empty($hopCfg['password_enc'])) {
+        $hopSecret = (string) relay_unpack_secret((string) $hopCfg['password_enc'], (string) getenv('SYSMON_RELAY_SECRET'));
+    }
+    $hop = scan_hop_from_config($hopCfg, $hopSecret);
     $started = microtime(true);
     $status = 'ok';
     $message = '';
@@ -66,8 +74,12 @@ function relay_scan_target(array $cfg): array
             throw new RuntimeException('Brak typu urządzenia albo adresu.');
         }
         scan_log($ctx, 'Start (agent relay ' . gethostname() . '): ' . $target['device_type'] . ' / ' . $target['connection_type'] . ' → ' . $target['host'] . ':' . $target['port']);
+        if ($hopCfg && !$hop) {
+            throw new RuntimeException('Brak danych urządzenia pośredniczącego (hop) - sprawdź jego hasło w portalu.');
+        }
+        scan_hop_attach($ctx, $hop);
         $handler = scan_handler_for($target);
-        if ($target['device_type'] === 'mikrotik' && $target['connection_type'] === 'ssh') {
+        if ($target['connection_type'] === 'ssh' && ($target['device_type'] === 'mikrotik' || $hop)) {
             scan_ssh_mux_open($ctx);
         }
         $handler($ctx);
@@ -110,6 +122,7 @@ function relay_scan_target(array $cfg): array
         $message = $e->getMessage();
         scan_log($ctx, 'BŁĄD: ' . $message);
     }
+    scan_ssh_mux_close($ctx);     // także przekierowania hopa
     return [
         'target' => $target,
         'status' => $status,

@@ -28,7 +28,16 @@ function fingerprint_tls(string $ip, int $port, float $timeout = 3.0): string
     $params = stream_context_get_params($sock);
     fclose($sock);
     $cert = $params['options']['ssl']['peer_certificate'] ?? null;
-    $info = $cert ? @openssl_x509_parse($cert) : false;
+    return $cert ? fingerprint_tls_text($cert) : '';
+}
+
+/** Tekst „TLS: CN=…; O=…; OU=…; issuer=…” z certyfikatu (zasób OpenSSL albo PEM, np. odczytany na urządzeniu). */
+function fingerprint_tls_text(mixed $cert): string
+{
+    if (!function_exists('openssl_x509_parse')) {
+        return '';
+    }
+    $info = @openssl_x509_parse($cert);
     if (!is_array($info)) {
         return '';
     }
@@ -71,10 +80,21 @@ function fingerprint_http(string $ip, int $port, bool $tls = false, float $timeo
         $raw .= $chunk;
     }
     fclose($sock);
+    return fingerprint_http_text($raw, $tls);
+}
+
+/** Tekst „HTTP(S): Server=…; realm=…; title=…; page=…” z surowej odpowiedzi HTTP (nagłówki + początek strony). */
+function fingerprint_http_text(string $raw, bool $tls = false): string
+{
+    $raw = str_replace("\r\n", "\n", $raw);
+    // curl po przekierowaniu albo „100 Continue” zwraca kilka bloków nagłówków - liczy się ostatni.
+    while (preg_match('/^HTTP\/[\d.]+ (?:1\d\d|30[12378])\b[^\n]*\n.*?\n\n(?=HTTP\/)/s', $raw, $m)) {
+        $raw = substr($raw, strlen($m[0]));
+    }
     if (!str_starts_with($raw, 'HTTP/')) {
         return '';
     }
-    [$head, $body] = array_pad(explode("\r\n\r\n", $raw, 2), 2, '');
+    [$head, $body] = array_pad(explode("\n\n", $raw, 2), 2, '');
     $header = fn (string $name): string => preg_match('/^' . preg_quote($name, '/') . ':\s*(.+)$/mi', $head, $m) ? trim($m[1]) : '';
     $parts = [];
     if (($server = $header('Server')) !== '') {

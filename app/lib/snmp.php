@@ -175,13 +175,20 @@ function snmp_priv_key(string $algo, string $password, string $engineId, int $ne
 function snmp_open(string $host, int $port, array $options): array
 {
     $version = (string) ($options['version'] ?? '2c');
-    $sock = @stream_socket_client('udp://' . (str_contains($host, ':') ? '[' . $host . ']' : $host) . ':' . $port, $errno, $errstr, 5);
-    if (!$sock) {
-        throw new RuntimeException('SNMP: nie mogę otworzyć gniazda UDP do ' . $host . ':' . $port . ($errstr !== '' ? ' (' . $errstr . ')' : '') . '.');
+    $relay = null;
+    if (!empty($options['hop'])) {
+        // Hop: datagramy idą przez przekaźnik UDP na urządzeniu pośredniczącym (app/lib/scan_hop.php).
+        $relay = scan_hop_udp_open($options['hop'], $host, $port);
+        $sock = $relay['out'];
+    } else {
+        $sock = @stream_socket_client('udp://' . (str_contains($host, ':') ? '[' . $host . ']' : $host) . ':' . $port, $errno, $errstr, 5);
+        if (!$sock) {
+            throw new RuntimeException('SNMP: nie mogę otworzyć gniazda UDP do ' . $host . ':' . $port . ($errstr !== '' ? ' (' . $errstr . ')' : '') . '.');
+        }
+        stream_set_blocking($sock, false);
     }
-    stream_set_blocking($sock, false);
     $session = [
-        'sock' => $sock, 'host' => $host, 'version' => $version, 'community' => (string) ($options['community'] ?? 'public'),
+        'sock' => $sock, 'relay' => $relay, 'host' => $host, 'version' => $version, 'community' => (string) ($options['community'] ?? 'public'),
         'timeout' => (float) ($options['timeout'] ?? 2.0), 'retries' => (int) ($options['retries'] ?? 2),
         'request_id' => random_int(1, 0x3FFFFFFF), 'requests' => 0,
         'user' => (string) ($options['user'] ?? ''), 'engine_id' => '', 'boots' => 0, 'time' => 0, 'time_at' => time(),
@@ -217,6 +224,12 @@ function snmp_open(string $host, int $port, array $options): array
 
 function snmp_close(array &$session): void
 {
+    if (!empty($session['relay'])) {
+        scan_hop_udp_close($session['relay']);
+        $session['relay'] = null;
+        $session['sock'] = null;
+        return;
+    }
     if (is_resource($session['sock'] ?? null)) {
         fclose($session['sock']);
     }
@@ -226,6 +239,9 @@ function snmp_close(array &$session): void
 /** Wysyła datagram i czeka na odpowiedź pasującą do $accept (z powtórzeniami). Zwraca odpowiedź albo null. */
 function snmp_exchange(array &$session, string $packet, callable $accept): mixed
 {
+    if (!empty($session['relay'])) {
+        return snmp_exchange_relay($session, $packet, $accept);
+    }
     for ($try = 0; $try <= $session['retries']; $try++) {
         if (@fwrite($session['sock'], $packet) === false) {
             return null;
@@ -255,6 +271,42 @@ function snmp_exchange(array &$session, string $packet, callable $accept): mixed
                 return $result;
             }
         }
+    }
+    return null;
+}
+
+/** snmp_exchange przez przekaźnik UDP hopa: te same powtórzenia i ta sama obsługa odpowiedzi. */
+function snmp_exchange_relay(array &$session, string $packet, callable $accept): mixed
+{
+    // Pierwsza odpowiedź czeka też na zalogowanie się do urządzenia pośredniczącego.
+    $extra = empty($session['relay_ready']) ? 15.0 : 0.0;
+    for ($try = 0; $try <= $session['retries']; $try++) {
+        if (!scan_hop_udp_send($session['relay'], $packet)) {
+            throw new RuntimeException('SNMP przez hop: ' . scan_hop_udp_error($session['relay']) . '.');
+        }
+        $deadline = microtime(true) + $session['timeout'] + $extra;
+        while (($left = $deadline - microtime(true)) > 0) {
+            $data = scan_hop_udp_receive($session['relay'], $left);
+            if ($data === null) {
+                throw new RuntimeException('SNMP przez hop: ' . scan_hop_udp_error($session['relay']) . '.');
+            }
+            if ($data === '') {
+                break;
+            }
+            $session['relay_ready'] = true;
+            try {
+                $result = $accept($data);
+            } catch (RuntimeException $e) {
+                if ($e->getCode() === 77) {
+                    throw $e;
+                }
+                $result = null;
+            }
+            if ($result !== null) {
+                return $result;
+            }
+        }
+        $extra = 0.0;
     }
     return null;
 }
@@ -871,6 +923,9 @@ function scan_net_snmp(array &$ctx): array
 {
     $target = $ctx['target'];
     $options = snmp_options_for_target($target, (string) $ctx['secret']);
+    if (!empty($ctx['hop'])) {
+        $options['hop'] = $ctx['hop'];
+    }
     scan_log($ctx, 'SNMP v' . $options['version'] . ($options['version'] === '3'
         ? ', użytkownik ' . $options['user'] . ', uwierzytelnianie ' . ($options['auth_proto'] ?: 'brak') . ', szyfrowanie ' . ($options['auth_proto'] && $options['priv_proto'] ? $options['priv_proto'] : 'brak')
         : ''));

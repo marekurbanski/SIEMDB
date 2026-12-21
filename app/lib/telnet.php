@@ -486,7 +486,12 @@ function scan_telnet_exec(array &$ctx, string $command, ?string $stdin = null, i
 {
     if (empty($ctx['telnet']) || !is_resource($ctx['telnet']['sock'] ?? null)) {
         try {
-            $ctx['telnet'] = telnet_open($ctx['target'], (string) $ctx['secret'], function (string $line) use (&$ctx) {
+            $target = $ctx['target'];
+            if (!empty($ctx['hop'])) {
+                // Hop: Telnet przez lokalny port przekierowany przez urządzenie pośredniczące.
+                [$target['host'], $target['port']] = scan_hop_forward($ctx, (string) $target['host'], (int) $target['port']);
+            }
+            $ctx['telnet'] = telnet_open($target, (string) $ctx['secret'], function (string $line) use (&$ctx) {
                 scan_log($ctx, $line);
             });
         } catch (RuntimeException $e) {

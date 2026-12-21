@@ -37,7 +37,19 @@ Ein per SSH gescanntes Gerät (Linux, Proxmox) kann selbst Netzwerke durchsuchen
 2. Im Feld **Zusätzliche Netzwerke, die von diesem Gerät aus durchsucht werden** die Netzwerke eintragen, eines pro Zeile, z. B. `192.168.10.0/24`.
 3. Speichern. Bei jedem Scan dieses Geräts (vom Portal, von einer Sonde oder über einen Relay-Agenten) pingt das Gerät selbst jede Adresse an und prüft dann gängige TCP-Ports der Hosts, die geantwortet haben.
 
-Die Hosts landen unter **Entdeckte Hosts**, ihre Ports haben die Quelle „Gerät NAME“. Erlaubt sind nur private IPv4-Netze von /16 bis /32, insgesamt bis zu 65.536 Adressen pro Gerät. Mit `fping` auf dem Gerät dauert ein /16-Netz etwa eine Minute, ohne einige Minuten. Der Ping hat ein Limit von 7 Minuten; was nicht fertig wird, steht in den Hinweisen des Scans. Ports prüft `bash` (`/dev/tcp`) oder `nc`, höchstens 128 Hosts pro Scan. MAC-Adressen gibt es nicht (sie gelangen nicht durch einen Router), und Hosts, die nicht auf Ping antworten, findet das Gerät nicht. SSH und SNMP zu den gefundenen Hosts fügst du wie gewohnt als neue zu scannende Geräte hinzu.
+Die Hosts landen unter **Entdeckte Hosts**, ihre Ports haben die Quelle „Gerät NAME“. Erlaubt sind nur private IPv4-Netze von /16 bis /32, insgesamt bis zu 65.536 Adressen pro Gerät. Mit `fping` auf dem Gerät dauert ein /16-Netz etwa eine Minute, ohne einige Minuten. Der Ping hat ein Limit von 7 Minuten; was nicht fertig wird, steht in den Hinweisen des Scans. Ports prüft `bash` (`/dev/tcp`) oder `nc`, höchstens 128 Hosts pro Scan. MAC-Adressen gibt es nicht (sie gelangen nicht durch einen Router), und Hosts, die nicht auf Ping antworten, findet das Gerät nicht. Auf offenen Ports liest das Gerät außerdem das Banner des Dienstes (z. B. die SSH-Version), das TLS-Zertifikat (`openssl`) und die Webseite (`curl`, ohne curl `openssl`, `bash` oder `nc`). So werden der Name aus dem Zertifikat, der Hersteller und die Geräteart genauso erkannt wie beim Scan vom Portal.
+
+### Verbindung über ein Gerät (Hop)
+
+Hosts in einem solchen Netzwerk kannst du auch mit Anmeldung scannen und eine Konsole zu ihnen öffnen – über dasselbe Gerät:
+
+1. **Scan-Agenten** → **Gerät hinzufügen**: die Adresse des Hosts hinter dem Router (z. B. `192.168.10.20`), der Typ, eine SSH-, Telnet- oder SNMP-Verbindung sowie Login und Passwort dieses Hosts.
+2. Wähle im Feld **Verbindung über Gerät (Hop)** das Zwischengerät (hier `10.0.0.4`).
+3. Speichere und klicke auf **Aktualisieren**.
+
+Der Scanner meldet sich zuerst an `10.0.0.4` an und geht von dort weiter: SSH über einen SSH-Tunnel, Telnet über eine Portweiterleitung und SNMP über ein kurzes Python-Skript, das nur während des Scans auf `10.0.0.4` läuft (`python3` erforderlich). Gescannt wird vom selben Scanner wie das Zwischengerät (Portal, Sonde oder Relay-Agent), das Feld „Gescannt von“ wird dann ignoriert. Zwischengerät kann ein per SSH gescannter Linux- oder Proxmox-Host sein, der sich nicht selbst über ein anderes Gerät verbindet.
+
+Die SSH- und Telnet-Konsolenschaltflächen eines solchen Hosts tragen den Zusatz „über NAME“. Dasselbe gilt für Hosts aus zusätzlichen Netzwerken. Am Zwischengerät meldet sich das Portal (oder der Relay-Agent) mit den dort gespeicherten Zugangsdaten an; Login und Passwort des Hosts gibst du wie gewohnt im Terminal ein. Über ein von einer Sonde gescanntes Gerät funktioniert die Konsole nicht. Über einen Relay-Agenten funktioniert außerdem SNMP v3 nicht.
 
 ## Tiefenscan
 
