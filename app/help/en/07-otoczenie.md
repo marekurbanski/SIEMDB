@@ -83,6 +83,14 @@ When a discovered host belongs to an item that has been scanned (SSH, Telnet, AP
 
 The vendor and model are shown under the kind and system in the list and on the host card. The network card vendor (from the MAC address) stays next to the MAC address.
 
+## Host card
+
+Clicking a host opens its card instead of the list (go back with the “Discovered hosts” button). The first tab, **Host**, holds the discovery data: address, MAC, system and type, ports, observations, confirmation, assignment, deep scan and console.
+
+When the host is linked to an inventory item, next to it are **that item's tabs** – the same as on its card: data and editing, projects, tasks, documentation, availability, security, console, RCE, location, people and licences, photos, monitoring. Some data repeats in the “Host” tab – there you see what the scan saw, in the item's tabs what is in the inventory. Saving in the item's tabs takes you to the item's card.
+
+A host without an item has an **Inventory** tab: create an item from this host or link it to an existing one. The item does not need access to the device – after creating it you return to the host card, now with the item's tabs.
+
 ## The same MAC address = the same host
 
 Entries with the same MAC address are one device under several IP addresses: a router or server in several networks, or a host that got a new address from DHCP. The list marks them “same host ×N”, and the host card gives the other addresses.

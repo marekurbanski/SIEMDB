@@ -384,7 +384,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $elementId = discovery_create_element($pdo, $host, $type, $name);
             discovery_attach_element($pdo, $host, $type, $elementId);
             discovery_flash('success', t('Utworzono element „{name}” i powiązano go z hostem', ['name' => $name]) . ' ' . $host['ip'] . '.');
-            redirect(entity_url($type, $elementId));
+            redirect('index.php?page=discovery&status=all&host=' . $hostId . '#host-form');
         }
         if ($action === 'delete') {
             $pdo->prepare('DELETE FROM discovered_host_observations WHERE discovered_host_id = ?')->execute([$hostId]);
@@ -549,12 +549,14 @@ ob_start();
 ?>
 <?= $message ?>
 
+<?php if (!$selected): ?>
 <div class="callout callout-info py-2">
     <p class="mb-0 small"><?= te('Lista powstaje podczas skanu urządzeń z włączoną opcją „Użyj tego urządzenia do skanowania otoczenia”') ?> (<a href="index.php?page=agents"><?= te('Agenty skanujące') ?></a>).
         <?= te('Urządzenie pinguje hosty, które samo widzi (ARP, DHCP), a portal sprawdza typowe porty TCP - najwyżej raz na') ?> <?= DISCOVERY_PORT_INTERVAL_HOURS ?> <?= th('h na host. System i rodzaj to <strong>przypuszczenie</strong> (TTL, porty, nazwa, producent karty), dopóki go nie potwierdzisz albo host nie zostanie przeskanowany agentem.') ?>
 
         <?php if ($canManage): ?><?= th('<strong>Kliknij dwukrotnie</strong> „przypuszczenie” (albo rodzaj / system) w wierszu, żeby je potwierdzić lub poprawić; kilka hostów naraz – zaznacz je i użyj „Zmień hurtem”.') ?><?php endif; ?></p>
 </div>
+<?php endif; ?>
 
 <?php if ($selected): ?>
     <?php
@@ -566,12 +568,10 @@ ob_start();
     $confirmed = $selected['os_confidence'] === 'confirmed';
     $suggestName = $selected['hostname'] ?: ($selected['description'] ?: 'host-' . str_replace('.', '-', $selected['ip']));
     $selAssigned = discovery_assign_map($pdo, [$selected])[(int) $selected['id']];
+    $inventoryFormsHtml = '';
+    ob_start();
     ?>
-    <div class="card card-primary card-outline" id="host-form">
-        <div class="card-header">
-            <h3 class="card-title"><i class="fas fa-search-plus mr-1"></i><?= te('Host') ?> <?= e($selected['ip']) ?><?= $selected['hostname'] ? ' · ' . e($selected['hostname']) : '' ?></h3>
-            <div class="card-tools"><a class="btn btn-tool" href="<?= e($baseUrl) ?>" title="<?= te('Zamknij') ?>"><i class="fas fa-times"></i></a></div>
-        </div>
+    <div class="card card-primary card-outline mb-0">
         <div class="card-body">
             <div class="row">
                 <div class="col-lg-5 mb-3">
@@ -670,6 +670,7 @@ ob_start();
                         <?= render_discovery_scan_form($pdo, $selected, $selAssigned, array_values(array_unique(array_map(fn ($p) => (int) $p['port'], array_filter($selPorts, fn ($p) => $p['state'] !== 'closed')))), $csrf, $status) ?>
 
                         <?php if (!$selected['entity_type']): ?>
+                            <?php ob_start(); ?>
                             <div class="form-row">
                                 <div class="col-md-6 mb-3">
                                     <form method="post" class="border rounded p-3 h-100">
@@ -710,6 +711,8 @@ ob_start();
                                     </form>
                                 </div>
                             </div>
+                            <?php $inventoryFormsHtml = (string) ob_get_clean(); ?>
+                            <div class="alert alert-light border small mb-3"><i class="fas fa-database mr-1"></i><?= te('Host nie jest w ewidencji. Utworzenie elementu albo powiązanie z istniejącym – w zakładce „Ewidencja”.') ?></div>
                         <?php endif; ?>
 
                         <?= render_deepscan_snmp_offer($pdo, $selected, $csrf, $status, $canManage) ?>
@@ -799,8 +802,13 @@ ob_start();
             </div>
         </div>
     </div>
+    <?php
+    $hostTabHtml = (string) ob_get_clean();
+    echo render_discovery_host_page($selected, $hostTabHtml, $inventoryFormsHtml, $baseUrl);
+    ?>
 <?php endif; ?>
 
+<?php if (!$selected): ?>
 <div class="card">
     <div class="card-header">
         <h3 class="card-title"><i class="fas fa-broadcast-tower mr-1"></i><?= te('Wykryte hosty') ?></h3>
@@ -911,6 +919,7 @@ ob_start();
         </table>
     </div>
 </div>
+<?php endif; ?>
 <?= $canManage ? render_discovery_bulk_modal($csrf, $status, $sourceId) . render_discovery_guess_modal($csrf, $status, $sourceId) : '' ?>
 <?php
 render_layout(t('Wykryte hosty'), ob_get_clean(), 'discovery');

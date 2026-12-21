@@ -83,6 +83,14 @@ Gdy wykryty host należy do elementu, który został zeskanowany (SSH, Telnet, A
 
 Producent i model widać pod rodzajem i systemem na liście oraz w karcie hosta. Producent karty sieciowej (z adresu MAC) pozostaje przy adresie MAC.
 
+## Karta hosta
+
+Kliknięcie hosta otwiera jego kartę zamiast listy (powrót przyciskiem „Wykryte hosty”). Pierwsza zakładka **Host** to dane z wykrywania: adres, MAC, system i rodzaj, porty, obserwacje, potwierdzenie, przypisanie, skan głęboki i konsola.
+
+Gdy host jest powiązany z elementem ewidencji, obok są **zakładki tego elementu** – te same co na jego karcie: dane i edycja, projekty, zadania, dokumentacja, dostępność, bezpieczeństwo, konsola, RCE, położenie, osoby i licencje, zdjęcia, monitorowanie. Część danych powtarza się w zakładce „Host” – tam widać, co zobaczył skan, a w zakładkach elementu to, co jest w ewidencji. Zapis w zakładkach elementu przechodzi na kartę elementu.
+
+Host bez elementu ma zakładkę **Ewidencja**: utworzenie elementu z tego hosta albo powiązanie z istniejącym. Element nie wymaga dostępu do urządzenia – po utworzeniu wracasz do karty hosta, już z zakładkami elementu.
+
 ## Ten sam adres MAC = ten sam host
 
 Wpisy z jednakowym adresem MAC to jedno urządzenie pod kilkoma adresami IP: router lub serwer w kilku sieciach albo host, który dostał nowy adres z DHCP. Lista oznacza je „ten sam host ×N”, a karta hosta podaje pozostałe adresy.

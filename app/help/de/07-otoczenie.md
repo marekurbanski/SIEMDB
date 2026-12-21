@@ -83,6 +83,14 @@ Gehört ein entdeckter Host zu einem bereits gescannten Element (SSH, Telnet, AP
 
 Hersteller und Modell stehen unter Art und System in der Liste und auf der Seite des Hosts. Der Hersteller der Netzwerkkarte (aus der MAC-Adresse) bleibt bei der MAC-Adresse.
 
+## Host-Karte
+
+Ein Klick auf einen Host öffnet seine Karte statt der Liste (zurück mit der Schaltfläche „Entdeckte Hosts“). Der erste Tab **Host** enthält die Erkennungsdaten: Adresse, MAC, System und Art, Ports, Beobachtungen, Bestätigung, Zuordnung, Tiefenscan und Konsole.
+
+Ist der Host mit einem Inventarelement verknüpft, folgen **die Tabs dieses Elements** – dieselben wie auf seiner Karte: Daten und Bearbeitung, Projekte, Aufgaben, Dokumentation, Verfügbarkeit, Sicherheit, Konsole, RCE, Standort, Personen und Lizenzen, Fotos, Überwachung. Manche Daten wiederholen sich im Tab „Host“ – dort sehen Sie, was der Scan gesehen hat, in den Tabs des Elements, was im Inventar steht. Speichern in den Tabs des Elements führt zur Karte des Elements.
+
+Ein Host ohne Element hat den Tab **Inventar**: Element aus diesem Host anlegen oder mit einem vorhandenen verknüpfen. Das Element braucht keinen Zugang zum Gerät – nach dem Anlegen kehren Sie zur Host-Karte zurück, nun mit den Tabs des Elements.
+
 ## Gleiche MAC-Adresse = derselbe Host
 
 Einträge mit gleicher MAC-Adresse sind ein Gerät mit mehreren IP-Adressen: ein Router oder Server in mehreren Netzwerken oder ein Host, der von DHCP eine neue Adresse erhalten hat. Die Liste kennzeichnet sie mit „derselbe Host ×N“, und die Seite des Hosts nennt die übrigen Adressen.

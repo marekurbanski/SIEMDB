@@ -83,6 +83,14 @@ Si un host descubierto pertenece a un elemento que se ha escaneado (SSH, Telnet,
 
 El fabricante y el modelo se ven bajo el tipo y el sistema en la lista y en la ficha del host. El fabricante de la tarjeta de red (por la dirección MAC) se mantiene junto a la dirección MAC.
 
+## Ficha del host
+
+Al hacer clic en un host se abre su ficha en lugar de la lista (vuelva con el botón «Hosts descubiertos»). La primera pestaña, **Host**, contiene los datos de la detección: dirección, MAC, sistema y tipo, puertos, observaciones, confirmación, asignación, escaneo profundo y consola.
+
+Cuando el host está vinculado a un elemento del inventario, a su lado aparecen **las pestañas de ese elemento**, las mismas que en su ficha: datos y edición, proyectos, tareas, documentación, disponibilidad, seguridad, consola, RCE, ubicación, personas y licencias, fotos, monitorización. Algunos datos se repiten en la pestaña «Host»: allí se ve lo que vio el escaneo y en las pestañas del elemento lo que hay en el inventario. Al guardar en las pestañas del elemento se pasa a la ficha del elemento.
+
+Un host sin elemento tiene la pestaña **Inventario**: crear un elemento a partir de este host o vincularlo a uno existente. El elemento no necesita acceso al dispositivo; tras crearlo vuelve a la ficha del host, ya con las pestañas del elemento.
+
 ## La misma dirección MAC = el mismo host
 
 Las entradas con la misma dirección MAC son un solo dispositivo con varias direcciones IP: un router o servidor en varias redes, o un host que recibió una dirección nueva por DHCP. La lista las marca con «mismo host ×N», y la ficha del host indica las demás direcciones.

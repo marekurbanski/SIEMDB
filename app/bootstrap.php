@@ -27,6 +27,8 @@ require_once __DIR__ . '/lib/metrics.php';
 require_once __DIR__ . '/lib/esxi_parse.php';
 require_once __DIR__ . '/lib/links.php';
 require_once __DIR__ . '/lib/panels.php';
+require_once __DIR__ . '/lib/entity_panels.php';
+require_once __DIR__ . '/lib/entity_form.php';
 require_once __DIR__ . '/lib/relations.php';
 require_once __DIR__ . '/lib/relations_ui.php';
 require_once __DIR__ . '/lib/netdev.php';

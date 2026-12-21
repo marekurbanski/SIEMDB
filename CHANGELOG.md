@@ -1,5 +1,9 @@
 # Zmiany
 
+## 2.2.9
+
+- **Karta wykrytego hosta**: kliknięcie hosta otwiera jego kartę zamiast listy. Pierwsza zakładka „Host” to dane z wykrywania; host powiązany z elementem ewidencji ma obok wszystkie zakładki tego elementu (dane i edycja, projekty, zadania, dokumentacja, dostępność, bezpieczeństwo, konsola, RCE, położenie, osoby i licencje, zdjęcia, monitorowanie). Host bez elementu ma zakładkę „Ewidencja” z utworzeniem albo powiązaniem elementu – po utworzeniu wraca do karty hosta.
+
 ## 2.2.8
 
 - Agent relay: **Sieci agenta** (przycisk „Sieci” na stronie „Relay”) – dla każdej adresacji agenta strefa sieciowa, firma, projekt i opis. Strefa trafia na sieć w ewidencji; firma, projekt i opis na hosty wykryte przez agenta w tej sieci (i ich elementy) oraz na urządzenia, które agent skanuje – raz, bez nadpisywania późniejszych zmian ręcznych. Puste pola nic nie zmieniają.

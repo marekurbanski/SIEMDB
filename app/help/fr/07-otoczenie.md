@@ -83,6 +83,14 @@ Lorsqu'un hôte découvert appartient à un élément qui a été scanné (SSH, 
 
 Le fabricant et le modèle s'affichent sous le type et le système dans la liste et sur la fiche de l'hôte. Le fabricant de la carte réseau (d'après l'adresse MAC) reste à côté de l'adresse MAC.
 
+## Fiche de l'hôte
+
+Un clic sur un hôte ouvre sa fiche à la place de la liste (retour avec le bouton « Hôtes découverts »). Le premier onglet, **Hôte**, contient les données de la détection : adresse, MAC, système et type, ports, observations, confirmation, attribution, scan approfondi et console.
+
+Lorsque l'hôte est lié à un élément d'inventaire, à côté se trouvent **les onglets de cet élément** – les mêmes que sur sa fiche : données et modification, projets, tâches, documentation, disponibilité, sécurité, console, RCE, emplacement, personnes et licences, photos, surveillance. Certaines données se répètent dans l'onglet « Hôte » : on y voit ce que le scan a vu, et dans les onglets de l'élément ce qui figure dans l'inventaire. Un enregistrement dans les onglets de l'élément mène à la fiche de l'élément.
+
+Un hôte sans élément a un onglet **Inventaire** : créer un élément à partir de cet hôte ou le lier à un élément existant. L'élément ne nécessite pas d'accès à l'équipement – après sa création, vous revenez à la fiche de l'hôte, désormais avec les onglets de l'élément.
+
 ## Même adresse MAC = même hôte
 
 Les entrées ayant la même adresse MAC sont un seul équipement sous plusieurs adresses IP : un routeur ou un serveur présent dans plusieurs réseaux, ou un hôte qui a reçu une nouvelle adresse par DHCP. La liste les signale par « même hôte ×N », et la fiche de l'hôte indique les autres adresses.
