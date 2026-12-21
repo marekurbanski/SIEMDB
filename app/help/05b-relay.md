@@ -8,6 +8,8 @@ Agent relay to kontener Dockera, który stawiasz w sieci niewidocznej z portalu.
 - **sam skanuje** swoją sieć i urządzenia, a wyniki wysyła do portalu po API przez ten tunel,
 - jest **przesiadką (hop)**: konsola SSH/Telnet z portalu idzie tunelem do agenta, a od niego do urządzenia.
 
+Gdy komputer agenta ma kilka kart sieciowych (np. 10.0.0.5 i 192.168.10.5), agent przeszukuje **każdą prywatną sieć, w której ma adres** – najwyżej 8 sieci, każdą do /24. Pomija interfejsy Dockera i wirtualne. Adresy, które agent widzi, są na stronie **Relay** w kolumnie „Adresy IP”. Urządzenia w sieci, w której agent nie ma adresu, też może skanować (cel z „Kto skanuje: agent relay”), o ile ma do nich trasę.
+
 Agenci nie rozmawiają ze sobą - każdy ma połączenie tylko z portalem.
 
 ## Dwa tryby

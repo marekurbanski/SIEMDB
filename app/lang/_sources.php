@@ -1718,6 +1718,7 @@ return [
     'Pokazuję tylko' => ['lib/versions_ui.php'],
     'Pokaż' => ['lib/accesses.php', 'lib/relations_ui.php', 'pages/access.php', 'pages/dashboard.php', 'pages/maps.php', 'public/assets/app.js'],
     'Pokaż cały schemat' => ['lib/diagram.php'],
+    'Pokaż cały tekst' => ['lib/helpers.php'],
     'Pokaż całą mapę' => ['pages/topology.php'],
     'Pokaż tabele' => ['pages/backup.php'],
     'Pokaż wszystkie urządzenia z tym programem' => ['lib/versions_ui.php'],

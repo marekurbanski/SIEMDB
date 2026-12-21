@@ -245,25 +245,54 @@ def arp_table(net):
     return table
 
 
-def discover_network():
-    """Jedno wykrycie: zwraca (sieć, brama, {ip: {mac, ping: {ttl, rtt} | None}}) albo None, gdy nie ma trasy.
-    ping ma ok=True/False: hosty z samej tablicy ARP nie odpowiedziały na ping, ale są w sieci."""
+MAX_SWEEP_NETWORKS = 8      # najwyżej tyle sieci komputera agenta przeszukujemy w jednym wykrywaniu
+
+
+def local_networks():
+    """Sieci do przeszukania: każda prywatna sieć IPv4, w której komputer agenta ma adres (bez interfejsów Dockera
+    i wirtualnych). Pierwsza jest sieć interfejsu z bramą domyślną. W sieci Dockera (Docker Desktop) agent widzi
+    tylko sieć kontenera - wtedy tylko ona. Zwraca [(sieć, adres źródłowy, interfejs)]."""
     gw, dev, src = gateway_to_internet()
-    if not src or not dev:
-        log("Brak trasy do 1.1.1.1 (nie znaleziono interfejsu) - pomijam wykrywanie sieci.")
-        return None
-    if dev.startswith(IGNORED_IFACE_PREFIXES):
-        log(f"Trasa do 1.1.1.1 idzie przez interfejs {dev} (wirtualny) - wykrywanie może być niepełne.")
-    prefix = local_prefix(dev, src)
-    net = sweep_network(src, prefix)
+    found = []
+    if src and dev:
+        found.append((sweep_network(src, local_prefix(dev, src)), src, dev))
+    if os.environ.get("SYSMON_NET") != "bridge":
+        out = run_cmd(["ip", "-4", "-o", "addr", "show", "scope", "global"])
+        for iface, addr, prefix in re.findall(r"^\d+:\s+(\S+)\s+inet (\d+\.\d+\.\d+\.\d+)/(\d+)", out, re.M):
+            if iface.startswith(IGNORED_IFACE_PREFIXES):
+                continue
+            net = sweep_network(addr, int(prefix))
+            if net.is_private and not any(net.overlaps(n) for n, _, _ in found):
+                found.append((net, addr, iface))
+    return gw, found[:MAX_SWEEP_NETWORKS]
+
+
+def sweep_one(net):
+    """Hosty jednej sieci: ping rozgłoszeniowy, ping każdego adresu i tablica ARP.
+    Zwraca {ip: {mac, ping: {ttl, rtt} | None}} - hosty z samej tablicy ARP nie odpowiedziały na ping, ale są w sieci."""
     pings = ping_broadcast(net)
     for ip, info in ping_sweep(net).items():
         pings.setdefault(ip, info)
     macs = arp_table(net)
+    return {ip: {"mac": macs.get(ip, ""), "ping": pings.get(ip)} for ip in set(pings) | set(macs)}
+
+
+def discover_network():
+    """Jedno wykrywanie we wszystkich sieciach komputera agenta. Zwraca (sieci, brama, {ip: {mac, ping}}) albo None,
+    gdy agent nie ma żadnej sieci."""
+    gw, nets = local_networks()
+    if not nets:
+        log("Brak adresu IPv4 na interfejsach - pomijam wykrywanie sieci.")
+        return None
+    if nets[0][2].startswith(IGNORED_IFACE_PREFIXES):
+        log(f"Trasa do 1.1.1.1 idzie przez interfejs {nets[0][2]} (wirtualny) - wykrywanie może być niepełne.")
     found = {}
-    for ip in set(pings) | set(macs):
-        found[ip] = {"mac": macs.get(ip, ""), "ping": pings.get(ip)}
-    return net, gw, found
+    for net, _, iface in nets:
+        hosts = sweep_one(net)
+        log(f"Sieć {net} ({iface}): hostów {len(hosts)}.")
+        for ip, info in hosts.items():
+            found.setdefault(ip, info)
+    return [net for net, _, _ in nets], gw, found
 
 
 class Queue:
@@ -570,7 +599,7 @@ class Agent:
         result = discover_network()
         if result is None:
             return
-        net, gw, found = result
+        nets, gw, found = result
         # Te same dane, które portal zbiera dla swoich hostów: ping (TTL, czas), porty TCP z banerami, nazwa DNS.
         ips = sorted(found, key=ipaddress.ip_address)
         ports = probe_ports(ips)
@@ -586,8 +615,8 @@ class Agent:
                 "ports": {str(port): banner for port, banner in ports.get(ip, {}).items()},
             })
         self.queue.add({"kind": "discovery", "origin": self.agent_id, "path": [self.agent_id], "collected_at": now,
-                        "network": str(net), "gateway": gw, "hosts": hosts})
-        log(f"Wykrywanie {net}: brama {gw or '-'}, hostów {len(hosts)}.")
+                        "network": ", ".join(str(n) for n in nets), "gateway": gw, "hosts": hosts})
+        log(f"Wykrywanie {', '.join(str(n) for n in nets)}: brama {gw or '-'}, hostów {len(hosts)}.")
 
     # --- skan urządzeń ---
     def load_credentials(self):

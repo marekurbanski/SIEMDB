@@ -483,14 +483,14 @@ $schedulerFresh = $scheduler && !empty($scheduler['interval_seconds']) && (time(
                     <td><?= e($t['username']) ?></td>
                     <td>
                         <?php if ($linked): ?>
-                            <a href="<?= e($linked['url']) ?>"><i class="<?= e($linked['icon']) ?> mr-1"></i><?= e($linked['label']) ?></a>
+                            <?= clip_text($linked['label'], 20, '<a href="' . e($linked['url']) . '"><i class="' . e($linked['icon']) . ' mr-1"></i>', '</a>') ?>
                         <?php else: ?><span class="text-muted">-</span><?php endif; ?>
                     </td>
                     <td>
                         <?= e($t['last_scan_at'] ?? '') ?>
                         <?php if ($t['last_duration_ms']): ?><br><small class="text-muted"><?= round((int) $t['last_duration_ms'] / 1000, 1) ?> s</small><?php endif; ?>
                     </td>
-                    <td class="text-wrap" style="max-width: 360px">
+                    <td>
                         <?php if (empty($t['enabled'])): ?>
                             <span class="badge badge-secondary"><i class="fas fa-ban mr-1"></i><?= te('Nieaktywny') ?></span>
                         <?php elseif (!empty($t['scan_requested_at'])): ?>
@@ -501,7 +501,7 @@ $schedulerFresh = $scheduler && !empty($scheduler['interval_seconds']) && (time(
                             <?= badge($badgeText, $badgeClass) ?>
                         <?php endif; ?>
                         <span class="ml-1 align-middle"><?= render_availability_strip('scan_targets', (int) $t['id'], 96, 12) ?></span>
-                        <?php if ($t['last_message']): ?><br><small class="text-muted"><?= e(mb_strimwidth(td((string) $t['last_message']), 0, 220, '…')) ?></small><?php endif; ?>
+                        <?php if ($t['last_message']): ?><br><small class="text-muted"><?= clip_text(td((string) $t['last_message'])) ?></small><?php endif; ?>
                     </td>
                     <td class="text-right">
                         <?php if (user_has('manage_inventory')): ?>

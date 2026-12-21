@@ -2,6 +2,14 @@ $(function () {
     $('[data-toggle="tooltip"]').tooltip();
 });
 
+// Skrócony tekst (clip_text w PHP): „…” rozwija całość na miejscu.
+$(document).on('click', '.clip-more', function (e) {
+    e.preventDefault();
+    var $box = $(this).closest('.clip-text');
+    $box.addClass('open').removeAttr('title').find('.clip-rest').removeClass('d-none');
+    $(this).remove();
+});
+
 
 
 $(function () {

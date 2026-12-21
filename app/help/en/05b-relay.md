@@ -8,6 +8,8 @@ A relay agent is a Docker container that you set up in a network the portal cann
 - **scans** its own network and devices, and sends the results to the portal over the API through this tunnel,
 - is a **hop**: an SSH/Telnet console from the portal goes through the tunnel to the agent, and from it to the device.
 
+When the agent's computer has several network cards (e.g. 10.0.0.5 and 192.168.10.5), the agent sweeps **every private network it has an address in** – up to 8 networks, each up to /24. Docker and virtual interfaces are skipped. The addresses the agent sees are on the **Relay** page in the “IP addresses” column. It can also scan devices in a network where it has no address (a target with “Scanned by: Relay agent”), as long as it has a route to them.
+
 Agents do not talk to each other - each one is connected only to the portal.
 
 ## Two modes

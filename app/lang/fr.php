@@ -1720,6 +1720,7 @@ return [
         'Pokazano {n} najgroźniejszych z' => 'Affichage des {n} plus graves sur',
         'Pokazuję tylko' => 'Affichage limité à',
         'Pokaż cały schemat' => 'Afficher tout le schéma',
+        'Pokaż cały tekst' => 'Afficher le texte complet',
         'Pokaż całą mapę' => 'Afficher toute la carte',
         'Pokaż tabele' => 'Afficher les tables',
         'Pokaż wszystkie urządzenia z tym programem' => 'Afficher tous les équipements avec ce programme',

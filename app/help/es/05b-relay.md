@@ -8,6 +8,8 @@ Un agente relay es un contenedor Docker que se instala en una red que el portal 
 - **escanea** su propia red y sus dispositivos, y envía los resultados al portal por la API a través de este túnel,
 - es un **salto**: la consola SSH/Telnet del portal va por el túnel hasta el agente y, desde él, al dispositivo.
 
+Cuando el equipo del agente tiene varias tarjetas de red (p. ej. 10.0.0.5 y 192.168.10.5), el agente recorre **cada red privada en la que tiene una dirección**: como máximo 8 redes, cada una hasta /24. Omite las interfaces de Docker y las virtuales. Las direcciones que ve el agente aparecen en la página **Relay**, en la columna «Direcciones IP». También puede escanear dispositivos de una red en la que no tiene dirección (un destino con «Escaneado por: Agente relay»), siempre que tenga ruta hasta ellos.
+
 Los agentes no se comunican entre sí: cada uno está conectado solo al portal.
 
 ## Dos modos

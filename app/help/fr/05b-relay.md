@@ -8,6 +8,8 @@ Un agent relais est un conteneur Docker que vous installez dans un réseau que l
 - **scanne** son propre réseau et ses équipements, et envoie les résultats au portail par l'API à travers ce tunnel,
 - sert de **saut** : une console SSH/Telnet depuis le portail passe par le tunnel jusqu'à l'agent, puis de l'agent à l'équipement.
 
+Quand l'ordinateur de l'agent a plusieurs cartes réseau (p. ex. 10.0.0.5 et 192.168.10.5), l'agent parcourt **chaque réseau privé où il a une adresse** – au plus 8 réseaux, chacun jusqu'à /24. Les interfaces Docker et virtuelles sont ignorées. Les adresses que voit l'agent figurent sur la page **Relay**, dans la colonne « Adresses IP ». Il peut aussi scanner des équipements d'un réseau où il n'a pas d'adresse (une cible avec « Scanné par : Agent relais »), s'il a une route vers eux.
+
 Les agents ne communiquent pas entre eux - chacun n'est connecté qu'au portail.
 
 ## Deux modes

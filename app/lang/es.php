@@ -1720,6 +1720,7 @@ return [
         'Pokazano {n} najgroźniejszych z' => 'Se muestran las {n} más graves de',
         'Pokazuję tylko' => 'Mostrando solo',
         'Pokaż cały schemat' => 'Mostrar el diagrama completo',
+        'Pokaż cały tekst' => 'Mostrar el texto completo',
         'Pokaż całą mapę' => 'Mostrar todo el mapa',
         'Pokaż tabele' => 'Mostrar tablas',
         'Pokaż wszystkie urządzenia z tym programem' => 'Mostrar todos los dispositivos con este programa',

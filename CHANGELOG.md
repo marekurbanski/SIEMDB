@@ -1,5 +1,10 @@
 # Zmiany
 
+## 2.2.7
+
+- Agent relay (skrypty 2.1.1): wykrywanie hostów przeszukuje każdą prywatną sieć, w której komputer agenta ma adres (najwyżej 8 sieci, każdą do /24), a nie tylko sieć z bramą domyślną. Interfejsy Dockera i wirtualne są pomijane. Agenty z automatyczną aktualizacją dostaną to same.
+- Lista „Urządzenia skanowane zdalnie”: „Powiązanie” i opis w „Status” są skrócone do 20 znaków z „…” – pełny tekst w dymku po najechaniu, kliknięcie „…” rozwija go na miejscu. Filtry i wyszukiwanie dalej widzą cały tekst.
+
 ## 2.2.6
 
 - Agent relay: na stronie „Relay” nowa kolumna „Adresy IP” – wszystkie adresy IPv4 komputera agenta, tak jak je zgłasza (z oznaczeniem interfejsu z bramą domyślną). Widać od razu, czy agent ma dostęp do sieci, którą ma skanować.

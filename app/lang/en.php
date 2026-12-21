@@ -5,6 +5,7 @@ return [
     'name' => 'English',
     'flag' => '<rect width="16" height="11" fill="#012169"/><path d="M0 0l16 11M16 0L0 11" stroke="#fff" stroke-width="2.2"/><path d="M0 0l16 11M16 0L0 11" stroke="#c8102e" stroke-width=".9"/><path d="M8 0v11M0 5.5h16" stroke="#fff" stroke-width="3.6"/><path d="M8 0v11M0 5.5h16" stroke="#c8102e" stroke-width="2.1"/>',
     'phrases' => [
+        'Pokaż cały tekst' => 'Show the full text',
         'jeszcze nie zgłosił' => 'not reported yet',
         'klient (agent → portal)' => 'client (agent → portal)',
         'interfejs z bramą domyślną' => 'interface with the default gateway',

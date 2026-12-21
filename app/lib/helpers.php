@@ -117,3 +117,19 @@ function page_action(string $back, callable $run): never
     }
     redirect($back);
 }
+
+/**
+ * Tekst skrócony do $max znaków z „…”. Pełny tekst jest w dymku (title) i w ukrytym fragmencie strony, więc
+ * wyszukiwanie i filtry tabel widzą całość; kliknięcie „…” rozwija go na miejscu (app.js).
+ * $before/$after: HTML wokół tekstu (np. link) - „…” stoi poza nim, żeby kliknięcie nie otwierało linku.
+ */
+function clip_text(string $text, int $max = 20, string $before = '', string $after = ''): string
+{
+    $text = trim(preg_replace('/\s+/u', ' ', $text));
+    if (mb_strlen($text) <= $max + 1) {
+        return $before . e($text) . $after;
+    }
+    return '<span class="clip-text" title="' . e($text) . '">' . $before . e(rtrim(mb_substr($text, 0, $max)))
+        . '<span class="clip-rest d-none">' . e(mb_substr($text, $max)) . '</span>' . $after
+        . '<a href="#" class="clip-more" role="button" aria-label="' . te('Pokaż cały tekst') . '">…</a></span>';
+}

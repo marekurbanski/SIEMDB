@@ -178,7 +178,7 @@ function render_layout(string $title, string $content, ?string $active = null): 
         <title><?= e(app_name()) ?> | <?= e($title) ?></title>
         <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/admin-lte@3.2/dist/css/adminlte.min.css">
         <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@5.15.4/css/all.min.css">
-        <link rel="stylesheet" href="assets/app.css?v=20261220-foot2">
+        <link rel="stylesheet" href="assets/app.css?v=20261221-clip">
         <link rel="stylesheet" href="assets/faceplate.css?v=20261203-fp26">
         <link rel="stylesheet" href="assets/cve.css?v=20261202-2">
         <link rel="stylesheet" href="assets/lang.css?v=2">
@@ -293,7 +293,7 @@ function render_layout(string $title, string $content, ?string $active = null): 
             return window.T(source, params).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; });
         };
     </script>
-    <script src="assets/app.js?v=20261220-foot3"></script>
+    <script src="assets/app.js?v=20261221-clip"></script>
     <script src="assets/records.js?v=20261220-foot2"></script>
     <script src="assets/tables.js?v=20261220-foot2"></script>
     <?php foreach ($GLOBALS['sysmon_extra_scripts'] ?? [] as $src): ?><script src="<?= e($src) ?>"></script>

@@ -8,6 +8,8 @@ Ein Relay-Agent ist ein Docker-Container, den Sie in einem Netzwerk aufstellen, 
 - **scannt** sein eigenes Netzwerk und dessen Geräte und sendet die Ergebnisse durch diesen Tunnel über die API an das Portal,
 - ist ein **Hop**: Eine SSH-/Telnet-Konsole aus dem Portal geht durch den Tunnel zum Agenten und von dort zum Gerät.
 
+Hat der Rechner des Agenten mehrere Netzwerkkarten (z. B. 10.0.0.5 und 192.168.10.5), durchsucht der Agent **jedes private Netz, in dem er eine Adresse hat** – höchstens 8 Netze, jedes bis /24. Docker- und virtuelle Schnittstellen werden übersprungen. Die Adressen, die der Agent sieht, stehen auf der Seite **Relay** in der Spalte „IP-Adressen“. Geräte in einem Netz, in dem er keine Adresse hat, kann er ebenfalls scannen (Ziel mit „Gescannt von: Relay-Agent“), sofern er eine Route dorthin hat.
+
 Die Agenten kommunizieren nicht miteinander – jeder ist nur mit dem Portal verbunden.
 
 ## Zwei Modi

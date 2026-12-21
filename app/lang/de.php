@@ -1720,6 +1720,7 @@ return [
         'Pokazano {n} najgroźniejszych z' => 'Angezeigt: die {n} schwerwiegendsten von',
         'Pokazuję tylko' => 'Angezeigt werden nur',
         'Pokaż cały schemat' => 'Gesamtes Diagramm anzeigen',
+        'Pokaż cały tekst' => 'Ganzen Text anzeigen',
         'Pokaż całą mapę' => 'Gesamte Karte anzeigen',
         'Pokaż tabele' => 'Tabellen anzeigen',
         'Pokaż wszystkie urządzenia z tym programem' => 'Alle Geräte mit diesem Programm anzeigen',
