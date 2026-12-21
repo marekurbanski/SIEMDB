@@ -360,9 +360,29 @@ function relay_link_create(array $agent, string $user): array
     chmod($dir . '/' . $id . '.zip', 0600);
     chmod($dir . '/' . $id . '.tgz', 0600);
     $expires = time() + RELAY_LINK_TTL;
-    file_put_contents($dir . '/' . $id . '.json', json_encode(['agent_id' => $agent['agent_id'], 'name' => relay_kit_name($agent), 'expires' => $expires, 'by' => $user]));
+    file_put_contents($dir . '/' . $id . '.json', json_encode(['agent_id' => $agent['agent_id'], 'name' => relay_kit_name($agent), 'expires' => $expires, 'by' => $user,
+        'mode' => $agent['mode'], 'port' => (int) ($agent['port'] ?? 0)]));
     log_event('relay', 'link', 'Link do instalacji agenta ' . $agent['agent_id'] . ' (jednorazowy, ważny do ' . date('H:i', $expires) . ')');
     return ['token' => $token, 'expires' => $expires, 'dir' => relay_kit_name($agent)];
+}
+
+/**
+ * Tryb serwer bez wpisanego adresu: przyjmujemy adres hosta, który pobrał paczkę z linku (polecenie uruchamia się na
+ * hoście agenta). Wpisany ręcznie adres zostaje. Zwraca zapisany adres albo null.
+ */
+function relay_link_guess_address(array $info, string $ip): ?string
+{
+    if (($info['mode'] ?? '') !== 'listen' || (int) ($info['port'] ?? 0) < 1 || !filter_var($ip, FILTER_VALIDATE_IP)) {
+        return null;
+    }
+    $address = (str_contains($ip, ':') ? '[' . $ip . ']' : $ip) . ':' . (int) $info['port'];
+    $stmt = db()->prepare("UPDATE relay_agents SET address = ? WHERE agent_id = ? AND mode = 'listen' AND (address IS NULL OR address = '')");
+    $stmt->execute([$address, (string) $info['agent_id']]);
+    if ($stmt->rowCount() < 1) {
+        return null;
+    }
+    relay_tunnel_push_soft();
+    return $address;
 }
 
 /** Zwraca [ścieżka pliku, metadane] i od razu unieważnia link (jedno pobranie). Null, gdy link nie istnieje albo wygasł. */

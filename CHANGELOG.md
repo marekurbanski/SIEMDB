@@ -1,5 +1,9 @@
 # Zmiany
 
+## 2.2.4
+
+- Agent relay: formularz domyślnie wybiera tryb klient (agent łączy się z portalem – nie trzeba wpisywać jego adresu). W trybie serwer bez wpisanego adresu portal przyjmuje adres hosta, który pobrał paczkę z linku.
+
 ## 2.2.3
 
 - Agent relay na Linuksie: obraz buduje się w sieci hosta, więc instalacja działa też tam, gdzie Docker nie ma sieci `bridge` (błąd „network bridge not found”, np. `"bridge": "none"` w `/etc/docker/daemon.json`).

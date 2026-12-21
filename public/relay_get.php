@@ -20,7 +20,8 @@ if ($file === null) {
     exit("Link wygasł albo został już użyty. Wygeneruj nowy w portalu (Agent relay).\n");
 }
 [$path, $info] = $file;
-log_event('relay', 'link_used', 'Pobrano paczkę agenta ' . $info['agent_id'] . ' z linku (adres ' . $ip . ')');
+$guessed = relay_link_guess_address($info, $ip);
+log_event('relay', 'link_used', 'Pobrano paczkę agenta ' . $info['agent_id'] . ' z linku (adres ' . $ip . ')' . ($guessed ? '; adres agenta ustawiony na ' . $guessed : ''));
 header('Content-Type: ' . ($format === 'tgz' ? 'application/gzip' : 'application/zip'));
 header('Content-Disposition: attachment; filename="' . $info['name'] . ($format === 'tgz' ? '.tar.gz' : '.zip') . '"');
 header('Content-Length: ' . filesize($path));

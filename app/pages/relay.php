@@ -211,23 +211,23 @@ ob_start();
                 <div class="form-group col-md-3">
                     <label class="small mb-0"><?= te('Tryb') ?></label>
                     <select class="form-control js-relay-mode" name="mode">
+                        <option value="uplink" selected><?= te('Klient - agent łączy się z portalem') ?></option>
                         <option value="listen"><?= te('Serwer - portal łączy się z agentem') ?></option>
-                        <option value="uplink"><?= te('Klient - agent łączy się z portalem') ?></option>
                     </select>
                 </div>
-                <div class="form-group col-md-3 js-relay-listen">
+                <div class="form-group col-md-3 js-relay-listen" hidden>
                     <label class="small mb-0"><?= te('Adres IP agenta (można wpisać później)') ?></label>
                     <input class="form-control" name="host" maxlength="253" placeholder="<?= te('np. 192.168.0.50') ?>">
                 </div>
-                <div class="form-group col-md-2 js-relay-listen">
+                <div class="form-group col-md-2 js-relay-listen" hidden>
                     <label class="small mb-0"><?= te('Port SSH agenta') ?></label>
                     <input class="form-control" type="number" name="port" min="1" max="65535" value="9443">
                 </div>
-                <div class="form-group col-md-3 js-relay-uplink" hidden>
+                <div class="form-group col-md-3 js-relay-uplink">
                     <label class="small mb-0"><?= te('Adres portalu widziany przez agenta') ?></label>
                     <input class="form-control" name="portal_host" maxlength="253" value="<?= e($portalHost) ?>">
                 </div>
-                <div class="form-group col-md-2 js-relay-uplink" hidden>
+                <div class="form-group col-md-2 js-relay-uplink">
                     <label class="small mb-0"><?= te('Port tunelu portalu') ?></label>
                     <input class="form-control" type="number" name="portal_port" min="1" max="65535" value="<?= $tunnelPort ?>">
                 </div>
