@@ -677,3 +677,6 @@ th.sysmon-sort-desc::after { content: "\25BC"; opacity: .9; }
 /* Skrócony tekst (clip_text): „…” do kliknięcia, po rozwinięciu tekst się zawija */
 .clip-more { padding: 0 2px; text-decoration: none; font-weight: bold; }
 .clip-text.open { white-space: normal; display: inline-block; max-width: 420px; vertical-align: top; }
+/* Dostępy: kafelki rodzajów są filtrem tabeli - mniejsza ikona, żeby nie zasłaniała nazwy. */
+.small-box.access-summary-box .icon > i.fas { font-size: 42px; top: 12px; right: 12px; opacity: .5; }
+.access-summary-box:hover { filter: brightness(.96); }

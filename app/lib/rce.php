@@ -69,6 +69,54 @@ function migrate_rce(PDO $pdo): void
         INDEX idx_rce_runs_script (script_id),
         INDEX idx_rce_runs_agent (via_agent, status)
     ) {$charset}");
+    // Zestawy danych logowania (RCE → Credentials): wybrane przy uruchomieniu zastępują dane przypisane do urządzenia.
+    $pdo->exec("CREATE TABLE IF NOT EXISTS rce_credentials (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        name VARCHAR(190) NOT NULL,
+        description VARCHAR(500) NULL,
+        username VARCHAR(190) NOT NULL,
+        secret_enc TEXT NULL,
+        port INT NULL,
+        created_by VARCHAR(190) NULL,
+        created_at DATETIME NULL,
+        updated_by VARCHAR(190) NULL,
+        updated_at DATETIME NULL
+    ) {$charset}");
+    if (!$pdo->query("SHOW COLUMNS FROM rce_runs LIKE 'credential_id'")->fetch()) {
+        try { $pdo->exec('ALTER TABLE rce_runs ADD COLUMN credential_id INT NULL'); }
+        catch (PDOException $e) { if ((int) ($e->errorInfo[1] ?? 0) !== 1060) { throw $e; } }
+    }
+}
+
+/* ====================== Zestawy danych logowania ====================== */
+
+const RCE_DEFAULT_PORTS = ['ssh' => 22, 'telnet' => 23, 'api' => 443];
+const RCE_AGENT_CREDENTIALS_VERSION = '2.1.7';   // agent relay od tej wersji przyjmuje dane logowania w zleceniu
+
+function rce_credentials(): array
+{
+    return db()->query('SELECT c.*, (SELECT COUNT(*) FROM rce_runs r WHERE r.credential_id = c.id) AS runs FROM rce_credentials c ORDER BY c.name, c.id')->fetchAll(PDO::FETCH_ASSOC);
+}
+
+function rce_credential(int $id): ?array
+{
+    if ($id <= 0) {
+        return null;
+    }
+    $stmt = db()->prepare('SELECT * FROM rce_credentials WHERE id = ?');
+    $stmt->execute([$id]);
+    return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+}
+
+/** Cel połączenia z nadpisanymi danymi logowania (login, hasło, port, jeśli zestaw go podaje). */
+function rce_apply_credential(array $target, ?string &$secret, array $cred): array
+{
+    $target['username'] = (string) $cred['username'];
+    $secret = scan_decrypt($cred['secret_enc'] ?? null);
+    if ((int) ($cred['port'] ?? 0) > 0) {
+        $target['port'] = (int) $cred['port'];
+    }
+    return $target;
 }
 
 /* ====================== Rodzaj, wersja, adres elementu ====================== */
@@ -181,15 +229,44 @@ function rce_route(string $ip, string $connection, ?string $element = null): arr
     return device_route_pick($options, $ip, $element);
 }
 
+/**
+ * Droga z wybranym zestawem danych logowania: zwykła droga urządzenia (cel skanu albo agent), a gdy jej nie ma -
+ * połączenie wprost z portalu. Agent relay musi znać dane logowania w zleceniu (wersja RCE_AGENT_CREDENTIALS_VERSION).
+ */
+function rce_route_with_credential(string $ip, string $connection, ?string $element, ?array $cred): array|string
+{
+    $route = rce_route($ip, $connection, $element);
+    if (!$cred) {
+        return $route;
+    }
+    if (is_string($route)) {
+        $route = ['route' => 'direct', 'target_id' => null, 'port' => RCE_DEFAULT_PORTS[$connection] ?? 22, 'via_agent' => null, 'agent' => null];
+    }
+    if ($route['route'] === 'agent') {
+        $version = (string) (relay_agent_row((string) $route['via_agent'])['version'] ?? '');
+        if ($version === '' || version_compare($version, RCE_AGENT_CREDENTIALS_VERSION, '<')) {
+            return t('agent „{agent}” ma wersję {version} – własne dane logowania przyjmuje od {need}', ['agent' => $route['via_agent'], 'version' => $version ?: '?', 'need' => RCE_AGENT_CREDENTIALS_VERSION]);
+        }
+    }
+    if ((int) ($cred['port'] ?? 0) > 0) {
+        $route['port'] = (int) $cred['port'];
+    }
+    return $route;
+}
+
 /* ====================== Kolejkowanie ====================== */
 
 /**
  * Ustawia w kolejce skrypty na wybranych elementach. Zwraca liczby i powody pominięć (do komunikatu dla użytkownika).
  * $elements: lista [type, id]. Niepasujące (rodzaj, wersja, brak drogi) są pomijane z powodem.
  */
-function rce_queue(array $scriptIds, array $elements, string $user): array
+function rce_queue(array $scriptIds, array $elements, string $user, int $credentialId = 0): array
 {
     $pdo = db();
+    $cred = rce_credential($credentialId);
+    if ($credentialId > 0 && !$cred) {
+        throw new RuntimeException(t('Wybrany zestaw danych logowania nie istnieje.'));
+    }
     $batch = bin2hex(random_bytes(8));
     $summary = ['queued' => 0, 'skipped' => [], 'queued_by_route' => ['direct' => 0, 'agent' => 0]];
     $scripts = [];
@@ -203,8 +280,8 @@ function rce_queue(array $scriptIds, array $elements, string $user): array
     if (!$scripts) {
         throw new RuntimeException(t('Nie wybrano żadnego włączonego skryptu.'));
     }
-    $insert = $pdo->prepare('INSERT INTO rce_runs (script_id, script_name, script_body, script_connection, device_kind, element_type, element_id, element_name, ip, device_version, route, via_agent, target_id, port, variables_row_id, status, requested_by, requested_at, batch)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "queued", ?, NOW(), ?)');
+    $insert = $pdo->prepare('INSERT INTO rce_runs (script_id, script_name, script_body, script_connection, device_kind, element_type, element_id, element_name, ip, device_version, route, via_agent, target_id, port, variables_row_id, credential_id, status, requested_by, requested_at, batch)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "queued", ?, NOW(), ?)');
     $dupe = $pdo->prepare('SELECT 1 FROM rce_runs WHERE script_id = ? AND element_type = ? AND element_id = ? AND status IN ("queued", "sent", "running") LIMIT 1');
     foreach ($elements as [$type, $id]) {
         $type = (string) $type;
@@ -232,7 +309,7 @@ function rce_queue(array $scriptIds, array $elements, string $user): array
                 $summary['skipped'][] = [$label, t('wersja „{version}” nie pasuje do „{version_pattern}”', ['version' => ($version ?: t('nieznana')), 'version_pattern' => $script['version_pattern']])];
                 continue;
             }
-            $route = rce_route($ip, (string) $script['connection'], $type . ':' . $id);
+            $route = rce_route_with_credential($ip, (string) $script['connection'], $type . ':' . $id, $cred);
             if (is_string($route)) {
                 $summary['skipped'][] = [$label, RCE_CONNECTIONS[$script['connection']] . ': ' . $route];
                 continue;
@@ -248,7 +325,7 @@ function rce_queue(array $scriptIds, array $elements, string $user): array
                 continue;
             }
             $insert->execute([(int) $script['id'], $script['name'], $script['body'], $script['connection'], $kind, $type, $id, $label, $ip, $version ?: null,
-                $route['route'], $route['via_agent'], $route['target_id'], $route['port'], $vars['row'], $user, $batch]);
+                $route['route'], $route['via_agent'], $route['target_id'], $route['port'], $vars['row'], $cred ? (int) $cred['id'] : null, $user, $batch]);
             $summary['queued']++;
             $summary['queued_by_route'][$route['route']]++;
         }
@@ -327,14 +404,29 @@ function rce_run_direct(array $run): void
 {
     $pdo = db();
     $pdo->prepare('UPDATE rce_runs SET status = "running", started_at = NOW() WHERE id = ?')->execute([(int) $run['id']]);
-    $stmt = $pdo->prepare('SELECT * FROM scan_targets WHERE id = ?');
-    $stmt->execute([(int) $run['target_id']]);
-    $target = $stmt->fetch(PDO::FETCH_ASSOC);
-    if (!$target) {
+    $cred = !empty($run['credential_id']) ? rce_credential((int) $run['credential_id']) : null;
+    if (!empty($run['credential_id']) && !$cred) {
+        rce_finish((int) $run['id'], 'error', '', 'Zestaw danych logowania wybrany przy zleceniu został usunięty.');
+        return;
+    }
+    $target = null;
+    if (!empty($run['target_id'])) {
+        $stmt = $pdo->prepare('SELECT * FROM scan_targets WHERE id = ?');
+        $stmt->execute([(int) $run['target_id']]);
+        $target = $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
+    if (!$target && !$cred) {
         rce_finish((int) $run['id'], 'error', '', 'Cel skanu, z którego wzięto dane dostępowe, został usunięty.');
         return;
     }
-    $ctx = ['target' => $target, 'secret' => scan_decrypt($target['secret_enc'] ?? null), 'log' => [], 'warnings' => []];
+    // Bez celu skanu (tylko zestaw danych logowania): połączenie wprost z portalu na adres elementu.
+    $target ??= ['id' => 0, 'host' => (string) $run['ip'], 'port' => (int) $run['port'], 'connection_type' => (string) $run['script_connection'],
+        'device_type' => (string) $run['device_kind'], 'username' => '', 'verify_tls' => 0, 'via_target_id' => null];
+    $secret = scan_decrypt($target['secret_enc'] ?? null);
+    if ($cred) {
+        $target = rce_apply_credential($target, $secret, $cred);
+    }
+    $ctx = ['target' => $target, 'secret' => $secret, 'log' => [], 'warnings' => []];
     try {
         $rowId = (int) ($run['variables_row_id'] ?? 0) ?: null;
         $body = rce_var_render((string) $run['script_body'], $rowId);
@@ -380,7 +472,7 @@ function rce_jobs_for_agents(string $agentId = ''): array
     $pdo = db();
     // Bez oznaczania „wysłane”: pośredni agent pobiera listę także dla swoich potomków, więc zlecenie zostaje
     // w kolejce, aż wróci wynik. Agent sam pamięta, które zlecenia już wykonał.
-    $sql = 'SELECT id, via_agent, ip, port, script_connection, device_kind, script_body, variables_row_id FROM rce_runs
+    $sql = 'SELECT id, via_agent, ip, port, script_connection, device_kind, script_body, variables_row_id, credential_id FROM rce_runs
         WHERE route = "agent" AND status = "queued"' . ($agentId !== '' ? ' AND via_agent = ?' : '') . ' ORDER BY id LIMIT 200';
     $stmt = $pdo->prepare($sql);
     $stmt->execute($agentId !== '' ? [$agentId] : []);
@@ -395,7 +487,7 @@ function rce_jobs_for_agents(string $agentId = ''): array
                 ->execute([mb_substr($e->getMessage(), 0, 500), (int) $r['id']]);
             continue;
         }
-        $jobs[] = [
+        $job = [
             'id' => (int) $r['id'],
             'agent' => (string) $r['via_agent'],
             'ip' => (string) $r['ip'],
@@ -404,6 +496,20 @@ function rce_jobs_for_agents(string $agentId = ''): array
             'device_kind' => (string) $r['device_kind'],
             'body' => $body,
         ];
+        if (!empty($r['credential_id'])) {
+            // Zestaw danych logowania: hasło zaszyfrowane kluczem agenta, który wykona zlecenie.
+            $cred = rce_credential((int) $r['credential_id']);
+            $agentSecret = relay_agent_secret(relay_agent_row((string) $r['via_agent']));
+            if (!$cred || $agentSecret === null) {
+                $pdo->prepare('UPDATE rce_runs SET status = "error", message = ?, finished_at = NOW() WHERE id = ?')
+                    ->execute([$cred ? 'Brak klucza agenta do zaszyfrowania hasła.' : 'Zestaw danych logowania wybrany przy zleceniu został usunięty.', (int) $r['id']]);
+                continue;
+            }
+            $plain = scan_decrypt($cred['secret_enc'] ?? null);
+            $job['username'] = (string) $cred['username'];
+            $job['password_enc'] = $plain === '' ? '' : relay_pack_secret($plain, $agentSecret);
+        }
+        $jobs[] = $job;
     }
     return $jobs;
 }

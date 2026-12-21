@@ -1,5 +1,13 @@
 # Zmiany
 
+## 2.5.2
+
+- **Wykres Gantta**: oś czasu ma co najmniej 3 szerokości ekranu i nie jest już rozciągana do szerokości okna – da się ją przesuwać w lewo i w prawo (dwa palce na touchpadzie, Shift + kółko, pasek przewijania), a przy brzegu dochodzi kolejny odcinek czasu. Przesunięcie w lewo nie cofa już strony w przeglądarce.
+- **RCE jako osobne menu** z podstronami: Skrypty, Historia uruchomień, Dodaj skrypt, Variables, Credentials. Skrypty i historia to zwykłe tabele z wyszukiwaniem, filtrami i eksportem; wynik w historii rozwija się jak wcześniej.
+- **Uruchamianie z listy skryptów**: zaznaczone skrypty, wybór urządzeń (wirtualizatory, VM, urządzenia sieciowe, serwery fizyczne, wykryte hosty – wiele naraz, z polem szukania) i ekran sprawdzenia przed kolejką.
+- **RCE → Credentials**: zestawy loginu, hasła (szyfrowane) i opcjonalnie portu. Zestaw wybrany przy uruchomieniu zastępuje dane urządzenia; urządzenie bez danych dostępowych dostaje połączenie wprost z portalu. Agent relay 2.1.7 przyjmuje zestaw w zleceniu (starszy agent jest pomijany z powodem).
+- **Dostępy zasobów**: jedna tabela ze wszystkimi dostępami i kolumną „Rodzaj” zamiast osobnych sekcji i listy według osoby; pole „Szukaj” przeszukuje wszystkie kolumny naraz, kafelki nad tabelą filtrują rodzaj, zasób i login prowadzą do edycji.
+
 ## 2.5.1
 
 - Poprawka: aktualizacja do 2.5.0 mogła się zatrzymać na migracji bazy („Duplicate column name 'detail'”) i wycofać do poprzedniej wersji. Migracja tabeli asystenta AI jest teraz odporna na ponowne uruchomienie.

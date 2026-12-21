@@ -56,7 +56,7 @@ L'onglet **Participants** de la fiche du projet réunit dans un même tableau le
 
 `Projets → Diagramme de Gantt` montre les tâches de tous les projets sur un axe de temps ; le diagramme d'un seul projet se trouve dans son onglet « Tâches ».
 
-- L'échelle se change avec les boutons **Heures / Jours / Semaines / Mois**. L'échelle en heures est divisée en demi-heures et montre une semaine à la fois ; vous choisissez le jour avec les flèches ou dans un calendrier. La ligne verticale rouge indique le moment présent.
+- L'échelle se change avec les boutons **Heures / Jours / Semaines / Mois**. L'échelle en heures est divisée en demi-heures et montre une semaine à la fois ; vous choisissez le jour avec les flèches ou dans un calendrier. La ligne verticale rouge indique le moment présent. L'axe du temps est plusieurs fois plus large que l'écran : déplacez-le à gauche et à droite avec deux doigts sur le pavé tactile, Maj + molette de la souris ou la barre de défilement ; du temps s'ajoute quand vous atteignez le bord.
 - **Déplacer une tâche** : saisissez la barre et faites-la glisser à gauche ou à droite. **L'allonger ou la raccourcir** : saisissez le bord gauche ou droit de la barre. À l'échelle des heures, la modification se fait par demi-heures, aux autres par journées entières. Elle est enregistrée aussitôt, et le bouton **Annuler l'action** sous le diagramme rétablit les dates précédentes. `Esc` interrompt le glissement.
 - **Ordre** : saisissez les points à gauche d'une tâche et faites glisser vers le haut ou le bas (ou utilisez les touches fléchées). L'ordre est propre à chaque projet, et une nouvelle tâche se place à la fin.
 - Le texte « sans dates » peut être glissé à l'endroit voulu – la tâche reçoit alors ses dates.

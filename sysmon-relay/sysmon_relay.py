@@ -832,9 +832,13 @@ class Agent:
             if self.stopping or self.queue.was_done(job_id):
                 continue
             cred = self.job_credentials(job)
-            if cred is None:          # dane mogły zostać wpisane przed chwilą
+            if cred is None and "username" not in job:          # dane mogły zostać wpisane przed chwilą
                 self.load_credentials()
                 cred = self.job_credentials(job)
+            if "username" in job:     # zestaw danych logowania wybrany w portalu (RCE → Credentials) zastępuje dane agenta
+                cred = {"device_type": job.get("device_kind", ""), "host": job.get("ip", ""), "port": int(job.get("port") or 0),
+                        "connection_type": job.get("connection", "ssh"), "username": str(job.get("username") or ""),
+                        "password_enc": str(job.get("password_enc") or ""), "verify_tls": (cred or {}).get("verify_tls", 0)}
             if cred is None:
                 res = {"status": "error", "message": "Brak danych dostępowych na agencie dla tego adresu i portu."}
             else:

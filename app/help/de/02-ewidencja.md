@@ -56,7 +56,7 @@ Die Registerkarte **Beteiligte** auf der Projektseite fasst in einer Tabelle die
 
 `Projekte → Gantt-Diagramm` zeigt die Aufgaben aller Projekte auf einer Zeitachse; das Diagramm eines einzelnen Projekts finden Sie auf dessen Registerkarte „Aufgaben“.
 
-- Den Maßstab ändern Sie mit den Schaltflächen **Stunden / Tage / Wochen / Monate**. Der Stundenmaßstab ist in halbe Stunden unterteilt und zeigt jeweils eine Woche; den Tag wählen Sie mit den Pfeilen oder im Kalender. Die rote senkrechte Linie ist der aktuelle Zeitpunkt.
+- Den Maßstab ändern Sie mit den Schaltflächen **Stunden / Tage / Wochen / Monate**. Der Stundenmaßstab ist in halbe Stunden unterteilt und zeigt jeweils eine Woche; den Tag wählen Sie mit den Pfeilen oder im Kalender. Die rote senkrechte Linie ist der aktuelle Zeitpunkt. Die Zeitachse ist mehrfach breiter als der Bildschirm: Verschieben Sie sie mit zwei Fingern auf dem Touchpad, Umschalt + Mausrad oder der Bildlaufleiste nach links und rechts; am Rand kommt weitere Zeit hinzu.
 - **Aufgabe verschieben**: Greifen Sie den Balken und ziehen Sie ihn nach links oder rechts. **Verlängern oder verkürzen**: Greifen Sie den linken oder rechten Rand des Balkens. Im Stundenmaßstab erfolgt die Änderung in Halbstundenschritten, sonst in ganzen Tagen. Sie wird sofort gespeichert, und die Schaltfläche **Rückgängig** unter dem Diagramm stellt die vorherigen Termine wieder her. `Esc` bricht das Ziehen ab.
 - **Reihenfolge**: Greifen Sie die Punkte links neben der Aufgabe und ziehen Sie sie nach oben oder unten (oder verwenden Sie die Pfeiltasten). Jedes Projekt hat seine eigene Reihenfolge, eine neue Aufgabe kommt ans Ende.
 - Den Text „ohne Datum“ können Sie an die gewünschte Stelle ziehen – die Aufgabe erhält dann ihre Termine.

@@ -48,7 +48,7 @@ Les vues transversales (cartes, chemins d'accès, accès aux ressources, agents 
 - Les mots de passe des comptes, des accès d'administration, des équipements scannés et des réseaux WiFi, ainsi que le PIN, le PUK et le mot de passe APN des cartes SIM, sont chiffrés dans la base.
 - **Accès d'administration** (onglet « Données » d'un serveur, hyperviseur, équipement ou VM) : adresse de l'interface (iDRAC, iLO, web), protocole, identifiant et mot de passe – un élément peut en avoir plusieurs.
 - **Comptes et accès** (onglet de la fiche) : comptes utilisateurs existant sur l'élément. L'agent importe les comptes locaux Linux et Windows sans mots de passe.
-- `Accès aux ressources` dans le menu est un tableau transversal : qui a un compte sur quoi.
+- `Accès aux ressources` dans le menu est un tableau transversal : qui a un compte sur quoi. Tous les accès sont dans un tableau avec une colonne **Type** (switches, routeurs, hyperviseurs, serveurs, VM, applications, projets). Le champ **Rechercher** cherche dans toutes les colonnes à la fois (par ex. « marek » trouve l'identifiant, la personne et la ressource), les champs sous les en-têtes filtrent une colonne et les tuiles au-dessus du tableau n'affichent qu'un type.
 
 ## Jetons API et comptes
 

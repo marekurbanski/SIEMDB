@@ -4,7 +4,7 @@
 .gantt-toolbar .form-control { width: auto; max-width: 100%; }
 .gantt-toolbar .js-gantt-search { width: 260px; }
 .gantt-toolbar .js-gantt-project { max-width: 260px; }
-.gantt-scroll { position: relative; overflow: auto; max-height: 72vh; border: 1px solid #dee2e6; border-radius: .25rem; background: #fff; }
+.gantt-scroll { position: relative; overflow: auto; overscroll-behavior-x: contain; max-height: 72vh; border: 1px solid #dee2e6; border-radius: .25rem; background: #fff; }
 .gantt-grid { position: relative; }
 .gantt-row, .gantt-head { display: flex; }
 .gantt-row { min-height: 46px; border-top: 1px solid var(--gantt-line); }

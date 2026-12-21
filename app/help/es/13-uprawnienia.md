@@ -48,7 +48,7 @@ Las vistas transversales (mapas, rutas de acceso, acceso a recursos, agentes de 
 - Las contraseñas de las cuentas, del acceso de administración, de los dispositivos escaneados y de las redes WiFi, así como el PIN, el PUK y la contraseña APN de las tarjetas SIM, están cifrados en la base de datos.
 - **Acceso de administración** (pestaña «Datos» de un servidor, hipervisor, dispositivo o VM): dirección del panel (iDRAC, iLO, web), protocolo, usuario y contraseña; un elemento puede tener varios.
 - **Cuentas y accesos** (pestaña de la ficha): cuentas de usuario que existen en el elemento. El agente importa las cuentas locales de Linux y Windows sin contraseñas.
-- `Acceso a recursos` en el menú es una tabla transversal: quién tiene cuenta en qué.
+- `Acceso a recursos` en el menú es una tabla transversal: quién tiene cuenta en qué. Todos los accesos están en una tabla con la columna **Tipo** (switches, routers, hipervisores, servidores, VM, aplicaciones, proyectos). El campo **Buscar** busca en todas las columnas a la vez (p. ej., «marek» encuentra el login, la persona y el recurso), los campos bajo los encabezados filtran una columna y los mosaicos sobre la tabla muestran solo un tipo.
 
 ## Tokens de API y cuentas
 

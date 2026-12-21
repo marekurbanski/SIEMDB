@@ -25,10 +25,12 @@ function render_rce_runs_table(array $runs, bool $showElement = true): string
     if (!$runs) {
         return '<div class="p-3 text-muted">' . te('Brak zleceń.') . '</div>';
     }
+    static $credNames = null;
+    $credNames ??= db()->query('SELECT id, name FROM rce_credentials')->fetchAll(PDO::FETCH_KEY_PAIR);
     ob_start();
     ?>
     <div class="table-responsive">
-        <table class="table table-sm table-hover mb-0">
+        <table class="table table-sm table-striped mb-0 sysmon-data-table" data-page-size="50" data-view="rce:runs<?= $showElement ? '' : ':element' ?>">
             <thead><tr>
                 <th><?= te('Kiedy') ?></th><th><?= te('Skrypt') ?></th>
                 <?php if ($showElement): ?><th><?= te('Element') ?></th><?php endif; ?>
@@ -40,14 +42,15 @@ function render_rce_runs_table(array $runs, bool $showElement = true): string
                     <td class="text-nowrap small"><?= e((string) $run['requested_at']) ?>
                         <?php if (!empty($run['finished_at'])): ?><div class="text-muted"><?= te('koniec') ?> <?= e((string) $run['finished_at']) ?></div><?php endif; ?></td>
                     <td>
-                        <a href="index.php?page=rce&script=<?= (int) $run['script_id'] ?>"><?= e((string) $run['script_name']) ?></a>
+                        <a href="index.php?page=rce&view=runs&script=<?= (int) $run['script_id'] ?>"><?= e((string) $run['script_name']) ?></a>
                         <div class="small text-muted"><?= e(RCE_KINDS[$run['device_kind']] ?? (string) $run['device_kind']) ?> · <?= e(RCE_CONNECTIONS[$run['script_connection']] ?? (string) $run['script_connection']) ?></div>
                     </td>
                     <?php if ($showElement): ?>
                     <td><?= rce_element_link((string) $run['element_type'], (int) $run['element_id'], (string) $run['element_name']) ?>
                         <div class="small text-muted"><?= e((string) $run['ip']) ?><?= $run['device_version'] ? ' · ' . e((string) $run['device_version']) : '' ?></div></td>
                     <?php endif; ?>
-                    <td class="small"><?= rce_route_label($run) ?><?= $run['port'] ? '<div class="text-muted">port ' . (int) $run['port'] . '</div>' : '' ?></td>
+                    <td class="small"><?= rce_route_label($run) ?><?= $run['port'] ? '<div class="text-muted">port ' . (int) $run['port'] . '</div>' : '' ?>
+                        <?php if (!empty($run['credential_id'])): ?><div class="text-muted"><i class="fas fa-key mr-1"></i><?= e((string) ($credNames[(int) $run['credential_id']] ?? t('usunięty zestaw'))) ?></div><?php endif; ?></td>
                     <td><?= rce_status_badge((string) $run['status']) ?>
                         <?php if (!empty($run['message'])): ?><div class="small text-muted"><?= e(td((string) $run['message'])) ?></div><?php endif; ?></td>
                     <td style="min-width:220px">

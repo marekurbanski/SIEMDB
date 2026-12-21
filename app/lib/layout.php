@@ -49,8 +49,6 @@ function menu_items_all(): array
             ['netsec', 'Bezpieczeństwo sieci', 'fas fa-user-shield', 'index.php?page=netsec'],
             ['discovery', 'Wykryte hosty', 'fas fa-search-location', 'index.php?page=discovery'],
             ['hostmerge', 'Scalanie hostów', 'fas fa-object-group', 'index.php?page=hostmerge'],
-            ['rce', 'RCE (skrypty)', 'fas fa-code', 'index.php?page=rce'],
-            ['rce_variables', 'Variables', 'fas fa-table', 'index.php?page=rce_variables'],
         ]],
         [null, 'Aplikacje', 'fas fa-cubes', [
             ['applications', 'Aplikacje', 'fas fa-cubes', $e('applications')],
@@ -60,6 +58,13 @@ function menu_items_all(): array
         [null, 'Mapy', 'fas fa-map', [
             ['topology', 'Mapa warstwowa', 'fas fa-layer-group', 'index.php?page=topology'],
             ['maps', 'Schematy klasyczne', 'fas fa-map', 'index.php?page=maps'],
+        ]],
+        [null, 'RCE', 'fas fa-terminal', [
+            ['rce', 'Skrypty', 'fas fa-code', 'index.php?page=rce'],
+            ['rce_runs', 'Historia uruchomień', 'fas fa-history', 'index.php?page=rce&view=runs'],
+            ['rce_add', 'Dodaj skrypt', 'fas fa-plus-circle', 'index.php?page=rce&view=edit'],
+            ['rce_variables', 'Variables', 'fas fa-table', 'index.php?page=rce_variables'],
+            ['rce_credentials', 'Credentials', 'fas fa-key', 'index.php?page=rce&view=credentials'],
         ]],
         ['access_matrix', 'Dostępy zasobów', 'fas fa-user-lock', 'index.php?page=access'],
         [null, 'Ustawienia', 'fas fa-cog', [
@@ -179,7 +184,7 @@ function render_layout(string $title, string $content, ?string $active = null): 
         <title><?= e(app_name()) ?> | <?= e($title) ?></title>
         <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/admin-lte@3.2/dist/css/adminlte.min.css">
         <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@5.15.4/css/all.min.css">
-        <link rel="stylesheet" href="assets/app.css?v=20261221-clip">
+        <link rel="stylesheet" href="assets/app.css?v=20261221-access2">
         <link rel="stylesheet" href="assets/faceplate.css?v=20261203-fp26">
         <link rel="stylesheet" href="assets/cve.css?v=20261202-2">
         <link rel="stylesheet" href="assets/lang.css?v=2">
@@ -296,7 +301,7 @@ function render_layout(string $title, string $content, ?string $active = null): 
     </script>
     <script src="assets/app.js?v=20261221-access"></script>
     <script src="assets/records.js?v=20261220-foot2"></script>
-    <script src="assets/tables.js?v=20261220-foot2"></script>
+    <script src="assets/tables.js?v=20261221-search"></script>
     <?php foreach ($GLOBALS['sysmon_extra_scripts'] ?? [] as $src): ?><script src="<?= e($src) ?>"></script>
     <?php endforeach; ?>
     <?php if (!empty($GLOBALS['sysmon_i18n_collect'])): ?>

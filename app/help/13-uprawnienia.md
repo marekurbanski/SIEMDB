@@ -48,7 +48,7 @@ Widoki przekrojowe (mapy, ścieżki dostępu, dostępy zasobów, agenty skanują
 - Hasła kont, dostępów do zarządzania, urządzeń skanowanych i sieci WiFi oraz PIN, PUK i hasło APN kart SIM są szyfrowane w bazie.
 - **Dostępy do zarządzania** (zakładka „Dane” serwera, wirtualizatora, urządzenia, maszyny): adres panelu (iDRAC, iLO, WWW), protokół, login i hasło – można mieć kilka na element.
 - **Konta i dostępy** (zakładka karty): konta użytkowników istniejące na elemencie. Agent importuje konta lokalne Linuksa i Windows bez haseł.
-- `Dostępy zasobów` w menu to przekrojowa tabela: kto ma konto na czym.
+- `Dostępy zasobów` w menu to przekrojowa tabela: kto ma konto na czym. Wszystkie dostępy są w jednej tabeli z kolumną **Rodzaj** (switche, routery, wirtualizatory, serwery, VM, aplikacje, projekty). Pole **Szukaj** przeszukuje wszystkie kolumny naraz (np. „marek” znajdzie login, osobę i zasób), pola pod nagłówkami filtrują jedną kolumnę, a kafelki nad tabelą pokazują tylko jeden rodzaj.
 
 ## Tokeny API a konta
 

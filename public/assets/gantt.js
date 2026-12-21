@@ -48,6 +48,9 @@ $(function () {
         var to = 1;
         var px = 1;
         var hourStart = null;       // pierwszy dzień widoczny w skali godzin
+        var extraLeft = 0;          // dni dosunięte przy przewijaniu do lewego / prawego brzegu
+        var extraRight = 0;
+        var extending = false;
         var lastWidth = 0;
         var drag = null;
 
@@ -288,6 +291,16 @@ $(function () {
                 });
                 from = Math.max(first, today - LIMIT) - MARGIN[scale];
                 to = Math.min(last, today + LIMIT) + MARGIN[scale] + 1;
+                // Oś ma co najmniej 3 szerokości ekranu: krótki projekt nie jest rozciągany na całą szerokość,
+                // tylko da się go przesuwać w lewo i w prawo (dwa palce na touchpadzie, Shift + kółko, pasek przewijania).
+                var screenDays = Math.max(1, (available - nameWidth()) / SCALES[scale]);
+                var missing = Math.ceil(screenDays * 3 - (to - from));
+                if (missing > 0) {
+                    from -= Math.ceil(missing / 2);
+                    to += Math.ceil(missing / 2);
+                }
+                from -= extraLeft;
+                to += extraRight;
             }
             px = Math.max(SCALES[scale], (available - nameWidth()) / (to - from));
             var width = (to - from) * px;
@@ -510,6 +523,7 @@ $(function () {
             var offset = (now() - from) * px - $scroll.scrollLeft();
             var at = offset >= 0 && offset < $scroll.innerWidth() - nameWidth() ? now() : timeInView();
             scale = $(this).data('gantt-scale');
+            extraLeft = extraRight = 0;
             try { localStorage.setItem('sysmon-gantt-scale', scale); } catch (e) { /* tryb prywatny */ }
             hourStart = Math.floor(at) - 2;
             render(at);
@@ -520,6 +534,22 @@ $(function () {
         $root.on('click', '.gantt-jump', function () { goTo(+this.getAttribute('data-time')); });
         $root.on('input change', '.js-gantt-search, .js-gantt-project, .js-gantt-status', function () { render(true); });
         $scroll.on('scroll', showDate);
+        // Przy brzegu osi dochodzi kolejny ekran czasu, więc przesuwanie nie kończy się na pierwszym zadaniu.
+        $scroll.on('scroll', function () {
+            if (scale === 'hour' || drag || extending) { return; }
+            var view = $scroll.innerWidth() - nameWidth();
+            var screenDays = Math.ceil(view / px);
+            var atLeft = $scroll.scrollLeft() < view / 2 && extraLeft < LIMIT;
+            var atRight = $scroll.scrollLeft() + $scroll.innerWidth() > $scroll[0].scrollWidth - view / 2 && extraRight < LIMIT;
+            if (!atLeft && !atRight) { return; }
+            extending = true;
+            window.setTimeout(function () {
+                if (atLeft) { extraLeft += screenDays; }
+                if (atRight) { extraRight += screenDays; }
+                render(true);
+                extending = false;
+            }, 0);
+        });
 
         new ResizeObserver(function () {
             var width = $scroll.innerWidth();

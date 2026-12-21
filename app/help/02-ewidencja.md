@@ -56,7 +56,7 @@ Zakładka **Uczestnicy** w karcie projektu zbiera w jednej tabeli ludzi z kont n
 
 `Projekty → Wykres Gantta` pokazuje zadania wszystkich projektów na osi czasu; wykres jednego projektu jest w jego zakładce „Zadania”.
 
-- Skalę zmieniają przyciski **Godziny / Dni / Tygodnie / Miesiące**. Skala godzin ma podziałkę co pół godziny i pokazuje tydzień naraz; dzień wybiera się strzałkami albo z kalendarza. Czerwona pionowa linia to teraz.
+- Skalę zmieniają przyciski **Godziny / Dni / Tygodnie / Miesiące**. Skala godzin ma podziałkę co pół godziny i pokazuje tydzień naraz; dzień wybiera się strzałkami albo z kalendarza. Czerwona pionowa linia to teraz. Oś czasu jest kilka razy szersza niż ekran: przesuwa się ją w lewo i w prawo dwoma palcami na touchpadzie, Shift + kółkiem myszy albo paskiem przewijania, a przy brzegu dochodzi kolejny odcinek czasu.
 - **Przesunięcie zadania**: złap pasek i przeciągnij w lewo lub w prawo. **Wydłużenie albo skrócenie**: złap lewy lub prawy brzeg paska. W skali godzin zmiana idzie co pół godziny, w pozostałych co cały dzień. Zapis jest od razu, a przycisk **Cofnij** pod wykresem przywraca poprzedni termin. `Esc` przerywa przeciąganie.
 - **Kolejność**: złap kropki z lewej strony zadania i przeciągnij w górę lub w dół (albo użyj strzałek na klawiaturze). Kolejność jest osobna w każdym projekcie, a nowe zadanie staje na końcu.
 - Napis „bez dat” można przeciągnąć w wybrane miejsce – zadanie dostanie wtedy termin.

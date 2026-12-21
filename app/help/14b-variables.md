@@ -1,6 +1,6 @@
 # RCE – Variables
 
-<!-- grupa: Skrypty | strony: rce_variables, rce | opis: Zestawy wartości per urządzenie (CSV/XLSX) i podstawianie [VALUEn] w skryptach RCE, np. okresowa zmiana haseł. -->
+<!-- grupa: Skrypty | strony: rce_variables | opis: Zestawy wartości per urządzenie (CSV/XLSX) i podstawianie [VALUEn] w skryptach RCE, np. okresowa zmiana haseł. -->
 
 Menu **RCE → Variables** przechowuje zestawy wartości dla urządzeń. Skrypt RCE może z nich korzystać.
 

@@ -25,7 +25,8 @@ const PROFILE_ADMIN_MENUS = ['settings', 'messaging', 'profiles', 'backup', 'api
 const PROFILE_OPT_IN_MENUS = ['logs', 'notifications', 'schedules', 'incidents', 'ai'];
 
 /** Pozycje, które poza zaznaczeniem w menu wymagają uprawnienia globalnego. */
-const PROFILE_FLAG_MENUS = ['agent_add' => 'manage_inventory', 'users' => 'manage_users', 'translations' => 'translate'];
+const PROFILE_FLAG_MENUS = ['agent_add' => 'manage_inventory', 'rce' => 'manage_inventory', 'rce_runs' => 'manage_inventory', 'rce_add' => 'manage_inventory',
+    'rce_variables' => 'manage_inventory', 'rce_credentials' => 'manage_inventory', 'users' => 'manage_users', 'translations' => 'translate'];
 
 function migrate_profiles(PDO $pdo): void
 {
@@ -183,6 +184,11 @@ function menu_key_for_page(string $page, array $get): ?string
     }
     if ($page === 'agents' && isset($get['add'])) {
         return 'agent_add';
+    }
+    if ($page === 'rce') {
+        return match ((string) ($get['view'] ?? '')) {
+            'runs' => 'rce_runs', 'edit' => !empty($get['id']) ? 'rce' : 'rce_add', 'credentials' => 'rce_credentials', default => 'rce',
+        };
     }
     return [
         'dashboard' => 'dashboard', 'noc' => 'noc', 'gantt' => 'gantt', 'paths' => 'paths', 'components' => 'server_components',

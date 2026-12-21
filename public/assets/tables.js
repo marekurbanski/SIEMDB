@@ -220,7 +220,16 @@
         }
 
         // ---- Filtrowanie i strony
+        // Opcjonalne pole szukania we wszystkich kolumnach: data-search="#id-pola" przy tabeli.
+        var $globalSearch = $table.attr('data-search') ? $($table.attr('data-search')) : $();
         function rowMatches($row) {
+            var words = $.trim($globalSearch.val() || '').toLowerCase().split(/\s+/).filter(Boolean);
+            if (words.length) {
+                var all = $row.text().toLowerCase();
+                for (var w = 0; w < words.length; w++) {
+                    if (all.indexOf(words[w]) === -1) { return false; }
+                }
+            }
             var match = true;
             $filterRow.find('input').each(function () {
                 var query = $.trim($(this).val()).toLowerCase();
@@ -277,6 +286,7 @@
         }
 
         $filterRow.on('input', 'input', function () { currentPage = 1; applyTableState(); });
+        $globalSearch.on('input', function () { currentPage = 1; applyTableState(); });
 
         // ---- Sortowanie: kliknięcie nagłówka (rosnąco → malejąco → kolejność pierwotna)
         var sortKey = null, sortDir = 0;

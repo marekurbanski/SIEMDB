@@ -48,7 +48,7 @@ Cross-cutting views (maps, access paths, resource access, scanning agents, disco
 - Passwords of accounts, management access, scanned devices and WiFi networks, as well as the PIN, PUK and APN password of SIM cards, are encrypted in the database.
 - **Management access** (the “Data” tab of a server, hypervisor, device, VM): panel address (iDRAC, iLO, web), protocol, login and password – an item can have several.
 - **Accounts and access** (card tab): user accounts existing on the item. The agent imports local Linux and Windows accounts without passwords.
-- `Resource access` in the menu is a cross-cutting table: who has an account on what.
+- `Resource access` in the menu is a cross-cutting table: who has an account on what. All access entries are in one table with a **Type** column (switches, routers, hypervisors, servers, VMs, applications, projects). The **Search** field searches all columns at once (e.g. “marek” finds the login, the person and the resource), the fields below the headers filter one column, and the tiles above the table show only one type.
 
 ## API tokens and accounts
 

@@ -56,7 +56,7 @@ The **Participants** tab on the project card gathers in one table the people fro
 
 `Projects → Gantt chart` shows the tasks of all projects on a timeline; the chart of one project is in its “Tasks” tab.
 
-- The scale is changed with the buttons **Hours / Days / Weeks / Months**. The hour scale is divided into half hours and shows one week at a time; you choose the day with arrows or from a calendar. The red vertical line is now.
+- The scale is changed with the buttons **Hours / Days / Weeks / Months**. The hour scale is divided into half hours and shows one week at a time; you choose the day with arrows or from a calendar. The red vertical line is now. The time axis is several times wider than the screen: move it left and right with two fingers on the touchpad, Shift + mouse wheel or the scroll bar; more time is added when you reach the edge.
 - **Moving a task**: grab the bar and drag it left or right. **Making it longer or shorter**: grab the left or right edge of the bar. On the hour scale the change goes in half-hour steps, on the others in whole days. It is saved at once, and the **Undo** button under the chart restores the previous dates. `Esc` cancels dragging.
 - **Order**: grab the dots on the left of a task and drag up or down (or use the arrow keys). The order is separate in each project, and a new task goes to the end.
 - The text “no dates” can be dragged to a chosen place – the task then gets its dates.

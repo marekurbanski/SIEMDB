@@ -48,7 +48,7 @@ Ein als eingeschränkt gekennzeichnetes Konto sieht nur Elemente aus den freigeg
 - Passwörter von Konten, Verwaltungszugängen, gescannten Geräten und WLAN-Netzwerken sowie PIN, PUK und APN-Passwort von SIM-Karten sind in der Datenbank verschlüsselt.
 - **Verwaltungszugang** (Registerkarte „Daten“ eines Servers, Hypervisors, Geräts, einer VM): Adresse der Verwaltungsoberfläche (iDRAC, iLO, Web), Protokoll, Benutzername und Passwort – ein Element kann mehrere haben.
 - **Konten und Zugänge** (Registerkarte auf der Seite): auf dem Element vorhandene Benutzerkonten. Der Agent importiert lokale Linux- und Windows-Konten ohne Passwörter.
-- `Ressourcenzugriff` im Menü ist eine übergreifende Tabelle: wer wo ein Konto hat.
+- `Ressourcenzugriff` im Menü ist eine übergreifende Tabelle: wer wo ein Konto hat. Alle Zugriffe stehen in einer Tabelle mit der Spalte **Art** (Switches, Router, Hypervisoren, Server, VMs, Anwendungen, Projekte). Das Feld **Suchen** durchsucht alle Spalten auf einmal (z. B. findet „marek“ Login, Person und Ressource), die Felder unter den Überschriften filtern eine Spalte, und die Kacheln über der Tabelle zeigen nur eine Art.
 
 ## API-Tokens und Konten
 

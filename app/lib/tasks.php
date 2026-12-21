@@ -661,8 +661,8 @@ function task_gantt_post(array $post): array
 /** Wykres; $grouped = podział na projekty i filtr projektu (strona zbiorcza). */
 function render_gantt(array $tasks, bool $grouped): string
 {
-    layout_add_style('assets/gantt.css?v=5');
-    layout_add_script('assets/gantt.js?v=20261219-lang3');
+    layout_add_style('assets/gantt.css?v=6');
+    layout_add_script('assets/gantt.js?v=20261221-pan3');
     $projects = [];
     if ($grouped) {
         foreach (array_unique(array_map(fn ($task) => (int) $task['project_id'], $tasks)) as $projectId) {

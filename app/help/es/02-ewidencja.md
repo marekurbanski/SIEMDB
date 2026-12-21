@@ -56,7 +56,7 @@ La pestaña **Participantes** de la ficha del proyecto reúne en una tabla a las
 
 `Proyectos → Diagrama de Gantt` muestra las tareas de todos los proyectos en una línea de tiempo; el diagrama de un proyecto está en su pestaña «Tareas».
 
-- La escala se cambia con los botones **Horas / Días / Semanas / Meses**. La escala de horas está dividida en medias horas y muestra una semana cada vez; el día se elige con flechas o en un calendario. La línea vertical roja es el momento actual.
+- La escala se cambia con los botones **Horas / Días / Semanas / Meses**. La escala de horas está dividida en medias horas y muestra una semana cada vez; el día se elige con flechas o en un calendario. La línea vertical roja es el momento actual. El eje de tiempo es varias veces más ancho que la pantalla: se desplaza a izquierda y derecha con dos dedos en el touchpad, Mayús + rueda del ratón o la barra de desplazamiento; al llegar al borde se añade más tiempo.
 - **Mover una tarea**: agarre la barra y arrástrela a la izquierda o a la derecha. **Alargarla o acortarla**: agarre el borde izquierdo o derecho de la barra. En la escala de horas el cambio va en pasos de media hora; en las demás, en días completos. Se guarda al instante, y el botón **Deshacer** bajo el diagrama restaura las fechas anteriores. `Esc` cancela el arrastre.
 - **Orden**: agarre los puntos a la izquierda de una tarea y arrastre hacia arriba o hacia abajo (o use las teclas de flecha). El orden es independiente en cada proyecto, y una tarea nueva va al final.
 - El texto «sin fechas» se puede arrastrar al lugar elegido; la tarea recibe entonces sus fechas.
