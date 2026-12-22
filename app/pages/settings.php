@@ -109,10 +109,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($minInterval < 0 || $minInterval > SCAN_MIN_INTERVAL_MAX) {
                 throw new RuntimeException(t('Minimalny odstęp między skanami: od 0 do {n} minut.', ['n' => SCAN_MIN_INTERVAL_MAX]));
             }
+            $limits = [];
+            foreach ([['scan_full_interval_minutes', 5, 1440], ['relay_scan_workers', 1, RELAY_WORKERS_MAX], ['relay_scan_interval_minutes', 5, 1440],
+                      ['sweep_workers', 1, SWEEP_WORKERS_MAX], ['sweep_interval_minutes', 0, INTERVAL_MAX_MINUTES], ['agent_report_interval_minutes', 0, INTERVAL_MAX_MINUTES]] as [$key, $min, $max]) {
+                $v = (int) ($_POST[$key] ?? $min);
+                if ($v < $min || $v > $max) {
+                    throw new RuntimeException(t('Wartość poza zakresem {a}–{b}.', ['a' => $min, 'b' => $max]));
+                }
+                $limits[$key] = $v;
+            }
             setting_set('scan_parallel_workers', (string) $workers);
             setting_set('scan_min_interval_minutes', (string) $minInterval);
-            log_event('settings', 'update', 'Skanów urządzeń naraz: ' . $workers . ', minimalny odstęp: ' . $minInterval . ' min');
-            $_SESSION['settings_notice'] = t('Zapisano. Od najbliższego przebiegu portal skanuje do {n} urządzeń naraz.', ['n' => $workers]);
+            foreach ($limits as $key => $v) {
+                setting_set($key, (string) $v);
+            }
+            scan_full_interval_write();
+            log_event('settings', 'update', 'Skanowanie – portal: ' . $workers . ' naraz, odstęp ' . $minInterval . ' min, pełny przebieg co ' . $limits['scan_full_interval_minutes']
+                . ' min; relay: ' . $limits['relay_scan_workers'] . ' naraz, co ' . $limits['relay_scan_interval_minutes'] . ' min; sieci dodatkowe: ' . $limits['sweep_workers']
+                . ' procesy, co ' . $limits['sweep_interval_minutes'] . ' min; agenty na hostach: co ' . $limits['agent_report_interval_minutes'] . ' min');
+            $_SESSION['settings_notice'] = t('Zapisano. Portal stosuje nowe wartości od najbliższego przebiegu, agenty relay przy najbliższym kontakcie z portalem.');
         } elseif ($action === 'save_ai' || $action === 'test_ai') {
             $key = trim((string) ($_POST['ai_api_key'] ?? ''));
             if ($key !== '') {
@@ -335,6 +350,7 @@ $deepDue = deepscan_due_count(db(), $deepConfig);
         <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
         <input type="hidden" name="action" value="save_scan_parallel">
         <div class="card-body">
+            <h6 class="text-muted text-uppercase small font-weight-bold"><i class="fas fa-server mr-1"></i><?= te('Portal (skanuje sam)') ?></h6>
             <div class="form-row">
                 <div class="form-group col-sm-4 col-lg-3 mb-2">
                     <label for="scan-parallel"><?= te('Skanów naraz') ?></label>
@@ -345,9 +361,51 @@ $deepDue = deepscan_due_count(db(), $deepConfig);
                     <label for="scan-min-interval"><?= te('Minimalny odstęp między skanami (min)') ?></label>
                     <input type="number" class="form-control" id="scan-min-interval" name="scan_min_interval_minutes" min="0" max="<?= SCAN_MIN_INTERVAL_MAX ?>" value="<?= scan_min_interval_minutes() ?>" required>
                 </div>
+                <div class="form-group col-sm-4 col-lg-3 mb-2">
+                    <label for="scan-full-interval"><?= te('Pełny przebieg co (min)') ?></label>
+                    <input type="number" class="form-control" id="scan-full-interval" name="scan_full_interval_minutes" min="5" max="1440" value="<?= scan_full_interval_minutes() ?>" required>
+                </div>
             </div>
             <p class="small text-muted mb-1"><?= te('Minimalny odstęp: automatyczny skan pomija urządzenie, które zeskanowano wcześniej niż tyle minut temu (0 = bez ograniczenia, domyślnie 10). Ręczne „Aktualizuj” skanuje zawsze od razu.') ?></p>
-            <p class="small text-muted mb-0"><?= te('Ile urządzeń z „Agentów skanujących” portal skanuje jednocześnie – w harmonogramie i po „Aktualizuj”. Każde urządzenie to osobny proces z własnym połączeniem z bazą (około 30 MB pamięci). Dotyczy skanów wykonywanych przez portal; sondy i agenty relay mają własny rytm. Skan głęboki ma osobne ustawienie poniżej.') ?> <?= te('Najwyżej {max}. Naraz ruszy też najwyżej tyle procesów, ile pozwala baza danych: teraz {n} (max_connections minus 40 połączeń zapasu dla panelu), i tylko przy wolnej pamięci serwera (co najmniej 10% i 512 MB).', ['max' => SCAN_PARALLEL_MAX, 'n' => scan_parallel_db_cap()]) ?></p>
+            <p class="small text-muted mb-0"><?= te('Ile urządzeń z „Agentów skanujących” portal skanuje jednocześnie – w harmonogramie i po „Aktualizuj”. Każde urządzenie to osobny proces z własnym połączeniem z bazą (około 30 MB pamięci). Dotyczy tylko skanów wykonywanych przez sam portal – agenty relay mają własne wartości poniżej. Skan głęboki ma osobne ustawienie niżej na tej stronie.') ?> <?= te('Najwyżej {max}. Naraz ruszy też najwyżej tyle procesów, ile pozwala baza danych: teraz {n} (max_connections minus 40 połączeń zapasu dla panelu), i tylko przy wolnej pamięci serwera (co najmniej 10% i 512 MB).', ['max' => SCAN_PARALLEL_MAX, 'n' => scan_parallel_db_cap()]) ?></p>
+
+            <hr>
+            <h6 class="text-muted text-uppercase small font-weight-bold"><i class="fas fa-route mr-1"></i><?= te('Agenty relay (domyślnie)') ?></h6>
+            <div class="form-row">
+                <div class="form-group col-sm-4 col-lg-3 mb-2">
+                    <label for="relay-workers"><?= te('Urządzeń naraz') ?></label>
+                    <input type="number" class="form-control" id="relay-workers" name="relay_scan_workers" min="1" max="<?= RELAY_WORKERS_MAX ?>" value="<?= relay_default_workers() ?>" required>
+                </div>
+                <div class="form-group col-sm-4 col-lg-3 mb-2">
+                    <label for="relay-interval"><?= te('Pełny skan co (min)') ?></label>
+                    <input type="number" class="form-control" id="relay-interval" name="relay_scan_interval_minutes" min="5" max="1440" value="<?= relay_default_interval() ?>" required>
+                </div>
+            </div>
+            <p class="small text-muted mb-0"><?= te('Każde urządzenie agent skanuje raz na pełny skan, więc „pełny skan co” to też najczęstszy skan jednego urządzenia. Agent pobiera te wartości przy każdym kontakcie z portalem (od wersji 2.1.8), bez restartu. Słabszemu albo mocniejszemu agentowi można je zmienić na stronie Relay → Sieci.') ?></p>
+
+            <hr>
+            <h6 class="text-muted text-uppercase small font-weight-bold"><i class="fas fa-terminal mr-1"></i><?= te('Linux / Proxmox – przeszukanie sieci dodatkowych (domyślnie)') ?></h6>
+            <div class="form-row">
+                <div class="form-group col-sm-4 col-lg-3 mb-2">
+                    <label for="sweep-workers"><?= te('Procesów naraz na urządzeniu') ?></label>
+                    <input type="number" class="form-control" id="sweep-workers" name="sweep_workers" min="1" max="<?= SWEEP_WORKERS_MAX ?>" value="<?= sweep_default_workers() ?>" required>
+                </div>
+                <div class="form-group col-sm-4 col-lg-3 mb-2">
+                    <label for="sweep-interval"><?= te('Najczęściej co (min)') ?></label>
+                    <input type="number" class="form-control" id="sweep-interval" name="sweep_interval_minutes" min="0" max="<?= INTERVAL_MAX_MINUTES ?>" value="<?= sweep_default_interval() ?>" required>
+                </div>
+            </div>
+            <p class="small text-muted mb-0"><?= te('Urządzenie z wpisanymi sieciami dodatkowymi samo je pinguje i sprawdza porty. Przy kilku procesach każdy dostaje inne adresy (nikt nie sprawdza tego samego hosta dwa razy) – wszystkie idą w jednym połączeniu SSH. 0 minut = przy każdym skanie urządzenia. Każde urządzenie może mieć własne wartości (Agenty skanujące → edycja urządzenia).') ?></p>
+
+            <hr>
+            <h6 class="text-muted text-uppercase small font-weight-bold"><i class="fas fa-desktop mr-1"></i><?= te('Agenty na hostach – cron (domyślnie)') ?></h6>
+            <div class="form-row">
+                <div class="form-group col-sm-4 col-lg-3 mb-2">
+                    <label for="agent-report-interval"><?= te('Raport najczęściej co (min)') ?></label>
+                    <input type="number" class="form-control" id="agent-report-interval" name="agent_report_interval_minutes" min="0" max="<?= INTERVAL_MAX_MINUTES ?>" value="<?= agent_default_report_interval() ?>" required>
+                </div>
+            </div>
+            <p class="small text-muted mb-0"><?= te('Agent uruchamiany z crona pyta portal, czy już jego kolej, i pomija przebieg, gdy od ostatniego raportu minęło mniej (0 = tak często, jak uruchamia go cron). Na jednym hoście działa zawsze najwyżej jeden przebieg naraz. Wymaga agenta pobranego z tej wersji portalu; starsze działają jak dotąd. Wartość dla jednego hosta: Raporty z hostów → kolumna „Raport co”.') ?></p>
         </div>
         <div class="card-footer"><button type="submit" class="btn btn-primary"><i class="fas fa-save mr-1"></i><?= te('Zapisz') ?></button></div>
     </form>

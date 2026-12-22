@@ -39,7 +39,7 @@ Vor dem Löschen erscheint eine Vorschau: was zusammen mit dem Eintrag verschwin
 
 ## Gerätescan
 
-**Gleichzeitige Scans** – wie viele Geräte aus „Scan-Agenten“ das Portal gleichzeitig scannt (1–500, Standard 4; gleichzeitig starten höchstens so viele, wie die Datenbank zulässt: `max_connections` minus 40, und nur bei freiem Arbeitsspeicher des Servers: mindestens 10 % und 512 MB). Jedes ist ein eigener Prozess mit eigener Datenbankverbindung, etwa 30 MB Speicher. Sonden und Relay-Agenten scannen in ihrem eigenen Rhythmus.
+**Gleichzeitige Scans** – wie viele Geräte aus „Scan-Agenten“ das Portal gleichzeitig scannt (1–500, Standard 4; gleichzeitig starten höchstens so viele, wie die Datenbank zulässt: `max_connections` minus 40, und nur bei freiem Arbeitsspeicher des Servers: mindestens 10 % und 512 MB). Jedes ist ein eigener Prozess mit eigener Datenbankverbindung, etwa 30 MB Speicher. Sonden und Relay-Agenten scannen in ihrem eigenen Rhythmus. In derselben Karte: **Vollständiger Durchlauf alle** (Portal, Standard 15 Min.), Standardwerte für **Relay-Agenten** (Geräte gleichzeitig, vollständiger Scan alle – der Agent holt sie beim Kontakt mit dem Portal; für einen Agenten auf der Seite Relay → Netze änderbar), für die **Durchsuchung zusätzlicher Netze** von Linux und Proxmox (Prozesse gleichzeitig, höchstens alle – jedes Gerät kann eigene Werte haben) und für **Agenten auf Hosts** (Bericht höchstens alle).
 
 **Mindestabstand zwischen Scans** – der automatische Scan überspringt ein Gerät, das vor weniger als so vielen Minuten gescannt wurde (0–1440, Standard 10, 0 = ohne Begrenzung). Ein manuelles „Aktualisieren“ scannt immer sofort.
 

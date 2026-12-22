@@ -39,7 +39,7 @@ Before deletion a preview is shown: what will disappear together with the entry,
 
 ## Device scanning
 
-**Scans at once** – how many devices from “Scanning agents” the portal scans at the same time (1–500, default 4; at most as many start at once as the database allows: `max_connections` minus 40, and only while the server has free memory: at least 10% and 512 MB). Each is a separate process with its own database connection, about 30 MB of memory. Probes and relay agents scan at their own pace.
+**Scans at once** – how many devices from “Scanning agents” the portal scans at the same time (1–500, default 4; at most as many start at once as the database allows: `max_connections` minus 40, and only while the server has free memory: at least 10% and 512 MB). Each is a separate process with its own database connection, about 30 MB of memory. Probes and relay agents scan at their own pace. In the same card: **Full run every** (portal, default 15 min), defaults for **relay agents** (devices at once, full scan every – the agent fetches them when it contacts the portal; for one agent change them on the Relay page → Networks), for the **sweep of additional networks** from Linux and Proxmox (processes at once, at most every – each device can have its own) and for **agents on hosts** (report at most every).
 
 **Minimum interval between scans** – the automatic scan skips a device scanned less than this many minutes ago (0–1440, default 10, 0 = no limit). A manual “Update” always scans right away.
 

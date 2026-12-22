@@ -16,6 +16,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['download'])) {
 
 header('Content-Type: application/json; charset=utf-8');
 
+// Agent z crona pyta przed zbieraniem danych, czy już jego kolej (Ustawienia → Skanowanie urządzeń → Agenty na hostach).
+if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['due'])) {
+    if (api_agent_token_required()) {
+        try {
+            api_authenticate('ingest', null);
+        } catch (ApiError $e) {
+            http_response_code($e->status);
+            echo json_encode(['ok' => false, 'error' => $e->errorCode]);
+            exit;
+        }
+    }
+    $due = agent_report_due(mb_substr(trim((string) $_GET['due']), 0, 128), mb_substr(trim((string) ($_GET['host'] ?? '')), 0, 190));
+    echo json_encode(['ok' => true, 'run' => $due['run'], 'wait' => $due['wait']]);
+    exit;
+}
+
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(405);
     echo json_encode(['ok' => false, 'error' => 'method_not_allowed']);

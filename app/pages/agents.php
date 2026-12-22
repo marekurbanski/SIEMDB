@@ -155,6 +155,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             redirect('index.php?page=agents#scan-targets');
         }
 
+        if ($action === 'agent_interval') {
+            $value = scan_limit_post($_POST, 'report_interval_minutes', 0, INTERVAL_MAX_MINUTES);
+            db()->prepare('UPDATE agent_hosts SET report_interval_minutes = ? WHERE id = ?')->execute([$value, (int) ($_POST['agent_id'] ?? 0)]);
+            log_event('agents', 'update', 'Agent #' . (int) ($_POST['agent_id'] ?? 0) . ': raport najczęściej co ' . ($value === null ? 'domyślnie' : $value . ' min'));
+            agents_flash('success', t('Zapisano odstęp raportów. Agent zastosuje go przy najbliższym uruchomieniu z crona.'));
+            redirect('index.php?page=agents#agent-reports');
+        }
         if ($action === 'delete_agent') {
             $notes = agent_remove(db(), (int) ($_POST['agent_id'] ?? 0), 'usunięto ręcznie');
             agents_flash($notes ? 'warning' : 'danger', $notes ? implode(' ', $notes) : t('Nie znaleziono takiego agenta.'));
@@ -412,6 +419,17 @@ if ($formPage) {
                 <label class="mb-1" for="scan-extra-networks"><?= te('Sieci dodatkowe do przeszukania z tego urządzenia') ?></label>
                 <textarea class="form-control form-control-sm text-monospace" id="scan-extra-networks" name="extra_networks" rows="<?= max(2, min(10, substr_count((string) ($form['extra_networks'] ?? ''), "\n") + 2)) ?>" style="max-width:320px" placeholder="192.168.10.0/24&#10;10.20.0.0/16"><?= e((string) ($form['extra_networks'] ?? '')) ?></textarea>
                 <div class="form-help"><?= te('Sieci, do których to urządzenie ma trasę, a portal i agent relay jej nie mają – np. sieć za routerem z NAT. Jedna w wierszu, IPv4 (także publiczne adresy używane wewnątrz sieci), od /{a} do /32, razem do {n} adresów. Przy każdym skanie urządzenie samo pinguje każdy adres i sprawdza typowe porty TCP hostów, które odpowiedziały. Tylko Linux i Proxmox przez SSH. Z fping na urządzeniu sieć /16 zajmuje około minuty, bez niego kilka minut. Adresów MAC nie będzie, a hosty, które nie odpowiadają na ping, zostaną pominięte.', ['a' => DISCOVERY_SWEEP_MIN_PREFIX, 'n' => DISCOVERY_SWEEP_MAX_ADDRESSES]) ?></div>
+                <div class="d-flex flex-wrap mt-2">
+                    <div class="mr-2">
+                        <label class="small mb-0" for="scan-sweep-workers"><?= te('Procesów naraz') ?></label>
+                        <input type="number" class="form-control form-control-sm" style="width:130px" id="scan-sweep-workers" name="sweep_workers" min="1" max="<?= SWEEP_WORKERS_MAX ?>" value="<?= e((string) ($form['sweep_workers'] ?? '')) ?>" placeholder="<?= te('domyślnie {n}', ['n' => sweep_default_workers()]) ?>">
+                    </div>
+                    <div class="mr-2">
+                        <label class="small mb-0" for="scan-sweep-interval"><?= te('Najczęściej co (min)') ?></label>
+                        <input type="number" class="form-control form-control-sm" style="width:130px" id="scan-sweep-interval" name="sweep_interval_minutes" min="0" max="<?= INTERVAL_MAX_MINUTES ?>" value="<?= e((string) ($form['sweep_interval_minutes'] ?? '')) ?>" placeholder="<?= te('domyślnie {n}', ['n' => sweep_default_interval()]) ?>">
+                    </div>
+                </div>
+                <div class="form-help"><?= te('Kilka procesów naraz: każdy pinguje i sprawdza porty na innych adresach, w jednym połączeniu SSH – szybciej na mocnym urządzeniu. Najczęściej co: przy krótszym odstępie od ostatniego przeszukania skan urządzenia je pomija (0 = przy każdym skanie). Puste pole = wartość domyślna z Ustawień.') ?><?= !empty($form['sweep_last_at']) ? ' ' . te('Ostatnie przeszukanie: {at}.', ['at' => (string) $form['sweep_last_at']]) : '' ?></div>
             </div>
             <div class="custom-control custom-checkbox" id="scan-verify-tls-wrap">
                 <input class="custom-control-input" type="checkbox" id="scan-verify-tls" name="verify_tls" value="1" <?= !empty($form['verify_tls']) ? 'checked' : '' ?>>
@@ -579,7 +597,7 @@ $schedulerFresh = $scheduler && !empty($scheduler['interval_seconds']) && (time(
     <p class="px-3 pt-3 mb-2 text-muted"><?= te('Wynik, nie ustawienia: który host przysłał dane i kiedy – ze skanu z listy powyżej albo od agenta uruchomionego na hoście. Routery i przełączniki nie mają tu wpisu.') ?></p>
     <div class="card-body p-0 table-responsive">
         <table class="table table-hover sysmon-data-table" data-view="agent-reports" data-title="<?= te('Agenty') ?>">
-            <thead><tr><th><?= te('Host') ?></th><th>IP</th><th><?= te('Powiązanie') ?></th><th>OS</th><th>RAM</th><th><?= te('Usługi') ?></th><th><?= te('Pakiety') ?></th><th><?= te('Ostatnio') ?></th><th><?= te('Źródło') ?></th><th title="<?= te('Stały identyfikator agenta – po nim panel rozpoznaje host i blokuje usuniętych agentów') ?>"><?= te('ID agenta') ?></th><th class="text-right" data-col="actions"><?= te('Akcje') ?></th></tr></thead>
+            <thead><tr><th><?= te('Host') ?></th><th>IP</th><th><?= te('Powiązanie') ?></th><th>OS</th><th>RAM</th><th><?= te('Usługi') ?></th><th><?= te('Pakiety') ?></th><th><?= te('Ostatnio') ?></th><th><?= te('Źródło') ?></th><th title="<?= te('Najmniejszy odstęp między raportami agenta z crona – puste: wartość domyślna z Ustawień') ?>"><?= te('Raport co') ?></th><th title="<?= te('Stały identyfikator agenta – po nim panel rozpoznaje host i blokuje usuniętych agentów') ?>"><?= te('ID agenta') ?></th><th class="text-right" data-col="actions"><?= te('Akcje') ?></th></tr></thead>
             <tbody>
             <?php foreach ($agents as $agent): ?>
                 <tr>
@@ -592,6 +610,20 @@ $schedulerFresh = $scheduler && !empty($scheduler['interval_seconds']) && (time(
                     <td><?= $agent['packages_summary'] ? substr_count((string) $agent['packages_summary'], "\n") + 1 : 0 ?></td>
                     <td><?= e($agent['last_seen_at']) ?></td>
                     <td><?= $agent['scan_target_id'] ? te('skan z portalu') : te('agent na hoście') ?><?= !empty($agent['security_at']) ? ' <span class="badge badge-success" title="' . e((string) $agent['security_at']) . '"><i class="fas fa-shield-alt"></i> ' . te('bezpieczeństwo') . '</span>' : '' ?></td>
+                    <td class="text-nowrap">
+                        <?php if (!$agent['scan_target_id'] && user_has('manage_inventory')): ?>
+                            <form method="post" action="index.php?page=agents" class="form-inline flex-nowrap">
+                                <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
+                                <input type="hidden" name="action" value="agent_interval">
+                                <input type="hidden" name="agent_id" value="<?= (int) $agent['id'] ?>">
+                                <input type="number" class="form-control form-control-sm" style="width:90px" name="report_interval_minutes" min="0" max="<?= INTERVAL_MAX_MINUTES ?>" value="<?= e((string) ($agent['report_interval_minutes'] ?? '')) ?>" placeholder="<?= e((string) agent_default_report_interval()) ?>" aria-label="<?= te('Raport co (min)') ?>">
+                                <span class="small text-muted ml-1">min</span>
+                                <button class="btn btn-xs btn-outline-primary ml-1" title="<?= te('Zapisz') ?>"><i class="fas fa-check"></i></button>
+                            </form>
+                        <?php elseif ($agent['scan_target_id']): ?>
+                            <span class="text-muted small" title="<?= te('Skan z portalu – rytm ustawia portal') ?>">–</span>
+                        <?php endif; ?>
+                    </td>
                     <td><?= !empty($agent['agent_uid']) ? '<code title="' . e((string) $agent['agent_uid']) . '">' . e(agent_uid_short($agent['agent_uid'])) . '</code>' : '<span class="text-muted small" title="' . te('Starsza wersja agenta albo skan bez identyfikatora – rozpoznawany po nazwie hosta') . '">' . te('brak') . '</span>' ?></td>
                     <td class="text-right">
                         <?php if (user_has('manage_inventory')): ?>
@@ -605,7 +637,7 @@ $schedulerFresh = $scheduler && !empty($scheduler['interval_seconds']) && (time(
                     </td>
                 </tr>
             <?php endforeach; ?>
-            <?php if (!$agents): ?><tr><td colspan="11" class="text-muted"><?= te('Brak agentów.') ?></td></tr><?php endif; ?>
+            <?php if (!$agents): ?><tr><td colspan="12" class="text-muted"><?= te('Brak agentów.') ?></td></tr><?php endif; ?>
             </tbody>
         </table>
     </div>

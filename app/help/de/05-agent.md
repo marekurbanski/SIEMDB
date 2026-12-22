@@ -15,7 +15,7 @@ Der Agent ist ein Skript, das auf einem Host läuft: `sysmon-agent.sh` für Linu
 SYS_MON_URL="https://portal-address/agent.php" SYS_MON_TOKEN="smk_..." sh sysmon-agent.sh
 ```
 
-Beim manuellen Start fragt der Agent, ob der Host ein Hypervisor ist und ob er sich in cron eintragen soll. In cron stellt er keine Fragen.
+Beim manuellen Start fragt der Agent, ob der Host ein Hypervisor ist und ob er sich in cron eintragen soll. In cron stellt er keine Fragen. Per Cron gestartet fragt der Agent zuerst das Portal, ob er an der Reihe ist (Einstellungen → Gerätescan → Agenten auf Hosts, für einen Host die Spalte „Bericht alle“ in Berichte von Hosts), und überspringt den Lauf, wenn es zu früh ist. Auf einem Host läuft höchstens ein Durchlauf gleichzeitig. Erzwingen: `SYS_MON_FORCE=1`.
 
 ## Variablen
 

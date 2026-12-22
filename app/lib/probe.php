@@ -155,7 +155,9 @@ function probe_jobs(array $probe): array
         $onProbe = !empty($target['secret_on_probe']);
         $jobs[] = [
             'reason' => $target['scan_requested_at'] !== null ? 'queued' : 'scheduled',
-            'target' => array_diff_key($target, ['secret_enc' => 1, 'notes' => 1, 'last_message' => 1, 'discover_summary' => 1]) + probe_security_fields($target),
+            // Sieci dodatkowe tylko, gdy pora (odstęp z ustawień), i z liczbą procesów naraz.
+            'target' => array_replace(array_diff_key($target, ['secret_enc' => 1, 'notes' => 1, 'last_message' => 1, 'discover_summary' => 1]) + probe_security_fields($target),
+                sweep_due($target) ? [] : ['extra_networks' => ''], ['sweep_workers_run' => sweep_effective($target)[0]]),
             'secret_on_probe' => $onProbe,
             // Hasło jedzie do sondy tylko wtedy, gdy jest trzymane w portalu; przy "hasło na sondzie" portal go nie zna.
             'secret' => $onProbe ? null : scan_decrypt($target['secret_enc']),

@@ -1,5 +1,15 @@
 # Zmiany
 
+## 2.5.6
+
+- **Monitor: wykres „Skany w toku (instancje)”** – ile skanów działa naraz: skany urządzeń portalu, skan głęboki portalu oraz skany i zlecenia RCE w agentach relay; bieżące liczby także w nagłówku karty. Karta obciążenia portalu ma teraz cztery wykresy (2×2).
+- **Agent relay 2.1.8** zgłasza portalowi liczbę skanów i zleceń w toku oraz swój limit równoległych skanów (aktualizuje się sam). Agent starszy niż 2.1.8: liczba szacowana z odebranych wyników (czas skanów z ostatnich 5 minut), z opóźnieniem.
+- **Skanowanie w trzech grupach ustawień** (Ustawienia → Skanowanie urządzeń):
+  - **portal:** skanów naraz, minimalny odstęp i nowe **„Pełny przebieg co”** (wcześniej tylko zmienna `SCAN_INTERVAL_SECONDS`);
+  - **agenty relay:** domyślnie urządzeń naraz i co ile pełny skan, z nadpisaniem dla jednego agenta na stronie Relay → Sieci. Agent 2.1.8 pobiera je przy każdym kontakcie z portalem i zmienia bez restartu; zmienne kontenera liczą się tylko do pierwszego kontaktu;
+  - **Linux / Proxmox – sieci dodatkowe:** przeszukanie w kilku procesach naraz, każdy na innych adresach (jedno połączenie SSH, żaden host nie jest sprawdzany dwa razy), i najczęściej co ile minut – domyślnie i dla każdego urządzenia;
+  - **agenty na hostach (cron):** raport najczęściej co ile minut – domyślnie i dla jednego hosta (kolumna „Raport co”). Agent z tej wersji pyta portal przed zbieraniem danych (`agent.php?due=`), a na hoście działa najwyżej jeden jego przebieg naraz (Linux: blokada w katalogu agenta, Windows: mutex). `SYS_MON_FORCE=1` wymusza przebieg.
+
 ## 2.5.5
 
 - **Skanów naraz: najwyżej 500.** Nowy proces skanu rusza tylko przy wolnej pamięci serwera (co najmniej 10% i 512 MB), dalej też najwyżej tyle, ile przyjmie baza (`max_connections` minus 40).

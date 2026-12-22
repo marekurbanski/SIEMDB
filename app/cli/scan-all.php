@@ -23,6 +23,7 @@ $queued = in_array('--queued', $argv, true);    // tylko skany zlecone z panelu 
 $child = in_array('--child', $argv, true);
 if (!$child) {
     // Próbki obciążenia portalu: pełny skan wstrzymuje pętlę harmonogramu, więc proces próbek budzimy także tu (sam pilnuje, żeby nie działały dwa).
+    // Tylko tutaj, przed założeniem blokady skanu: proces w tle dziedziczy otwarte pliki i nie może jej trzymać.
     exec('php ' . escapeshellarg(__DIR__ . '/portal-metrics.php') . ' >> /proc/1/fd/1 2>&1 &');
 }
 foreach ($argv as $arg) {

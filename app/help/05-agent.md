@@ -15,7 +15,7 @@ Agent to skrypt uruchamiany na hoście: `sysmon-agent.sh` dla Linuksa, ESXi i Pr
 SYS_MON_URL="https://adres-portalu/agent.php" SYS_MON_TOKEN="smk_..." sh sysmon-agent.sh
 ```
 
-Przy ręcznym uruchomieniu agent zapyta, czy host jest wirtualizatorem i czy dopisać się do crona. W cronie nie zadaje pytań.
+Przy ręcznym uruchomieniu agent zapyta, czy host jest wirtualizatorem i czy dopisać się do crona. W cronie nie zadaje pytań. Uruchomiony z crona agent najpierw pyta portal, czy już jego kolej (Ustawienia → Skanowanie urządzeń → Agenty na hostach, a dla jednego hosta kolumna „Raport co” w Raportach z hostów), i pomija przebieg, gdy jest za wcześnie. Na hoście działa najwyżej jeden przebieg naraz. Wymuszenie: `SYS_MON_FORCE=1`.
 
 ## Zmienne
 

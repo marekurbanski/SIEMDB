@@ -19,6 +19,17 @@ if (PHP_SAPI !== 'cli') {
 
 date_default_timezone_set(getenv('APP_TZ') ?: 'UTC');     // czasy w logu jak w panelu
 $interval = max(60, (int) (getenv('SCAN_INTERVAL_SECONDS') ?: 900));
+// Odstęp pełnego przebiegu z Ustawień (panel zapisuje go do pliku, bo harmonogram nie łączy się z bazą); zmienna środowiska to wartość zapasowa.
+$intervalFile = dirname(__DIR__) . '/storage/scan-interval';
+$readInterval = function () use (&$interval, $intervalFile): void {
+    clearstatcache(true, $intervalFile);
+    $v = is_file($intervalFile) ? (int) trim((string) @file_get_contents($intervalFile)) : 0;
+    if ($v >= 300 && $v <= 86400 && $v !== $interval) {
+        $interval = $v;
+        printf("[%s] harmonogram: pełny skan co %d min (z Ustawień)\n", date('Y-m-d H:i:s'), intdiv($v, 60));
+    }
+};
+$readInterval();
 $tick = max(2, (int) (getenv('SCAN_QUEUE_TICK_SECONDS') ?: 5));
 $storageDir = dirname(__DIR__) . '/storage';
 if (!is_dir($storageDir)) {
@@ -56,6 +67,7 @@ while (true) {
         // Portal jako urządzenie skanujące (gdy włączone): w tle, obok skanu urządzeń.
         exec('php ' . $portalScan . ' >> /proc/1/fd/1 2>&1 &');
         passthru('php ' . $scanAll);
+        $readInterval();
         $nextFull = time() - time() % $interval + $interval;
     }
     clearstatcache(true, $cveFlag);

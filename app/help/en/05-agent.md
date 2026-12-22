@@ -15,7 +15,7 @@ The agent is a script run on a host: `sysmon-agent.sh` for Linux, ESXi and Proxm
 SYS_MON_URL="https://portal-address/agent.php" SYS_MON_TOKEN="smk_..." sh sysmon-agent.sh
 ```
 
-When run manually, the agent asks whether the host is a hypervisor and whether to add itself to cron. In cron it asks no questions.
+When run manually, the agent asks whether the host is a hypervisor and whether to add itself to cron. In cron it asks no questions. Started from cron, the agent first asks the portal whether it is its turn (Settings → Device scanning → Agents on hosts, and for a single host the “Report every” column in Reports from hosts) and skips the run when it is too early. At most one run works at a time on a host. To force a run: `SYS_MON_FORCE=1`.
 
 ## Variables
 

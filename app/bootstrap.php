@@ -89,6 +89,7 @@ require_once __DIR__ . '/lib/rce.php';
 require_once __DIR__ . '/lib/rce_variables.php';
 require_once __DIR__ . '/lib/rce_ui.php';
 require_once __DIR__ . '/lib/portal_metrics.php';
+require_once __DIR__ . '/lib/scan_limits.php';
 require_once __DIR__ . '/lib/geo.php';
 require_once __DIR__ . '/lib/ipam.php';
 require_once __DIR__ . '/lib/apidocs.php';

@@ -15,7 +15,7 @@ El agente es un script que se ejecuta en el host: `sysmon-agent.sh` para Linux, 
 SYS_MON_URL="https://portal-address/agent.php" SYS_MON_TOKEN="smk_..." sh sysmon-agent.sh
 ```
 
-Si se ejecuta manualmente, el agente pregunta si el host es un hipervisor y si debe añadirse a cron. En cron no hace preguntas.
+Si se ejecuta manualmente, el agente pregunta si el host es un hipervisor y si debe añadirse a cron. En cron no hace preguntas. Lanzado desde cron, el agente pregunta primero al portal si ya le toca (Ajustes → Escaneo de dispositivos → Agentes en hosts y, para un host, la columna «Informe cada» en Informes de hosts) y se salta la ejecución si es demasiado pronto. En un host funciona como máximo una ejecución a la vez. Para forzarla: `SYS_MON_FORCE=1`.
 
 ## Variables
 

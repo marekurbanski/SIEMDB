@@ -39,7 +39,7 @@ Antes de eliminar se muestra una vista previa: qué desaparecerá junto con la e
 
 ## Escaneo de dispositivos
 
-**Escaneos a la vez**: cuántos dispositivos de «Agentes de escaneo» escanea el portal a la vez (1–500, 4 por defecto; a la vez arrancan como máximo los que permite la base de datos: `max_connections` menos 40, y solo con memoria libre en el servidor: al menos un 10 % y 512 MB). Cada uno es un proceso aparte con su propia conexión a la base de datos, unos 30 MB de memoria. Las sondas y los agentes relay escanean a su propio ritmo.
+**Escaneos a la vez**: cuántos dispositivos de «Agentes de escaneo» escanea el portal a la vez (1–500, 4 por defecto; a la vez arrancan como máximo los que permite la base de datos: `max_connections` menos 40, y solo con memoria libre en el servidor: al menos un 10 % y 512 MB). Cada uno es un proceso aparte con su propia conexión a la base de datos, unos 30 MB de memoria. Las sondas y los agentes relay escanean a su propio ritmo. En la misma tarjeta: **Pasada completa cada** (portal, 15 min por defecto), valores por defecto para **agentes relay** (dispositivos a la vez, escaneo completo cada; el agente los obtiene al contactar con el portal; para un agente se cambian en la página Relay → Redes), para el **barrido de redes adicionales** desde Linux y Proxmox (procesos a la vez, como máximo cada; cada dispositivo puede tener los suyos) y para **agentes en hosts** (informe como máximo cada).
 
 **Intervalo mínimo entre escaneos**: el escaneo automático omite un dispositivo escaneado hace menos de esos minutos (0–1440, 10 por defecto, 0 = sin límite). «Actualizar» manual escanea siempre al instante.
 

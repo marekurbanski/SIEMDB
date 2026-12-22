@@ -26,10 +26,14 @@ function migrate_portal_metrics(PDO $pdo): void
         net_tx_kbps DECIMAL(12,1) NULL,
         db_conn INT NULL,
         agents_local INT NULL,
-        agents_remote INT NULL
+        agents_remote INT NULL,
+        scans_portal INT NULL,
+        scans_deep INT NULL,
+        scans_relay INT NULL,
+        jobs_relay INT NULL
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
     $cols = $pdo->query('SHOW COLUMNS FROM portal_metrics')->fetchAll(PDO::FETCH_COLUMN);
-    foreach (['agents_local', 'agents_remote'] as $col) {
+    foreach (['agents_local', 'agents_remote', 'scans_portal', 'scans_deep', 'scans_relay', 'jobs_relay'] as $col) {
         if (!in_array($col, $cols, true)) {
             try {
                 $pdo->exec("ALTER TABLE portal_metrics ADD COLUMN {$col} INT NULL");
@@ -40,6 +44,59 @@ function migrate_portal_metrics(PDO $pdo): void
             }
         }
     }
+    // Instancje w toku zgłaszane przez agenty relay (od 2.1.8) w nagłówku X-Sysmon-Version.
+    $has = $pdo->query('SHOW COLUMNS FROM relay_agents')->fetchAll(PDO::FETCH_COLUMN);
+    foreach (['scans_running' => 'INT NULL', 'jobs_running' => 'INT NULL', 'scan_workers' => 'INT NULL', 'running_at' => 'DATETIME NULL'] as $col => $type) {
+        if (!in_array($col, $has, true)) {
+            try {
+                $pdo->exec("ALTER TABLE relay_agents ADD COLUMN {$col} {$type}");
+            } catch (PDOException $e) {
+                if (($e->errorInfo[1] ?? 0) !== 1060) {
+                    throw $e;
+                }
+            }
+        }
+    }
+}
+
+/** Zapisuje instancje w toku zgłoszone przez agenta relay (najwyżej raz na 20 s, chyba że liczba się zmieniła). */
+function portal_metrics_relay_running(string $agentId, ?array $info): void
+{
+    $r = is_array($info['running'] ?? null) ? $info['running'] : null;
+    if ($r === null) {
+        return;
+    }
+    try {
+        db()->prepare('UPDATE relay_agents SET scans_running = ?, jobs_running = ?, scan_workers = ?, running_at = NOW()
+                WHERE agent_id = ? AND (running_at IS NULL OR running_at < NOW() - INTERVAL 20 SECOND OR scans_running <> ? OR jobs_running <> ?)')
+            ->execute([max(0, (int) ($r['scans'] ?? 0)), max(0, (int) ($r['jobs'] ?? 0)), max(0, (int) ($r['workers'] ?? 0)), $agentId,
+                max(0, (int) ($r['scans'] ?? 0)), max(0, (int) ($r['jobs'] ?? 0))]);
+    } catch (Throwable) {
+        // kolumny jeszcze nie ma (portal przed migracją)
+    }
+}
+
+/**
+ * Skany uruchomione teraz przez portal: procesy skanu urządzeń (scan-all.php; przy kilku naraz - procesy --child)
+ * i skanu głębokiego (deep-scan.php --slot). Liczone z /proc kontenera harmonogramu, w którym działa proces próbek.
+ */
+function portal_metrics_portal_scans(): array
+{
+    $children = $parents = $deep = 0;
+    foreach (glob('/proc/[0-9]*/cmdline') ?: [] as $f) {
+        $cmd = (string) @file_get_contents($f);
+        if ($cmd === '' || !str_contains($cmd, '.php')) {
+            continue;
+        }
+        if (str_contains($cmd, "scan-all.php\0--child")) {
+            $children++;
+        } elseif (preg_match('~scan-all\.php(\0|$)~', $cmd) && !str_starts_with($cmd, 'sh')) {
+            $parents++;
+        } elseif (str_contains($cmd, "deep-scan.php\0--slot")) {
+            $deep++;
+        }
+    }
+    return ['scans_portal' => $children ?: min(1, $parents), 'scans_deep' => $deep];
 }
 
 /**
@@ -58,7 +115,19 @@ function portal_metrics_agents(): array
     $local = $one('SELECT COUNT(*) FROM agent_hosts WHERE scan_target_id IS NULL AND last_seen_at >= NOW() - INTERVAL 1 HOUR');
     $relays = $one('SELECT COUNT(*) FROM relay_agents WHERE GREATEST(COALESCE(last_seen_at, 0), COALESCE(last_pull_at, 0)) >= NOW() - INTERVAL 10 MINUTE');
     $probes = $one('SELECT COUNT(*) FROM scan_probes WHERE relay_agent_id IS NULL AND last_seen_at >= NOW() - INTERVAL 10 MINUTE');
-    return ['agents_local' => $local, 'agents_remote' => $relays === null && $probes === null ? null : (int) $relays + (int) $probes];
+    // Instancje w agentach relay: tylko od agentów, które zgłosiły się w ostatnich 2 minutach (starsze liczby są nieaktualne).
+    $relayScans = $one('SELECT COALESCE(SUM(scans_running), 0) FROM relay_agents WHERE running_at >= NOW() - INTERVAL 2 MINUTE');
+    // Agent, który nie zgłasza skanów w toku (starszy niż 2.1.8): szacunek z odebranych wyników - suma czasów skanów
+    // z ostatnich 5 minut podzielona przez 5 minut = średnio tyle skanów szło naraz (z opóźnieniem o czas wysyłki wyników).
+    $relayEst = $one('SELECT COALESCE(ROUND(SUM(t.last_duration_ms) / 300000), 0) FROM scan_targets t JOIN scan_probes p ON p.id = t.probe_id
+        JOIN relay_agents r ON r.agent_id = p.relay_agent_id
+        WHERE t.last_scan_at >= NOW() - INTERVAL 5 MINUTE AND (r.running_at IS NULL OR r.running_at < NOW() - INTERVAL 2 MINUTE)');
+    if ($relayEst !== null) {
+        $relayScans = (int) $relayScans + $relayEst;
+    }
+    $relayJobs = $one('SELECT COALESCE(SUM(jobs_running), 0) FROM relay_agents WHERE running_at >= NOW() - INTERVAL 2 MINUTE');
+    return ['agents_local' => $local, 'agents_remote' => $relays === null && $probes === null ? null : (int) $relays + (int) $probes,
+        'scans_relay' => $relayScans, 'jobs_relay' => $relayJobs] + portal_metrics_portal_scans();
 }
 
 /** Liczniki CPU z /proc/stat: [czas bezczynny, czas razem] albo null. */
@@ -152,15 +221,15 @@ function portal_metrics_store(?float $cpu, ?array $net): void
 
 /**
  * Dane do wykresu na Monitorze: średnie w przedziałach (24 h → co 5 min) i ostatnia próbka.
- * Zwraca ['labels', 'cpu', 'mem', 'disk', 'rx', 'tx', 'load', 'agl' (agenty lokalne), 'agr' (zdalne) => [...], 'last' => wiersz|null].
+ * Zwraca ['labels', 'cpu', 'mem', 'disk', 'rx', 'tx', 'load', 'agl' (agenty lokalne), 'agr' (zdalne), 'scp'/'scd'/'scr' (skany w toku: portal, głęboki, relay) => [...], 'last' => wiersz|null].
  */
 function portal_metrics_series(int $hours = 24, int $bucketMinutes = 5): array
 {
-    $out = ['labels' => [], 'cpu' => [], 'mem' => [], 'disk' => [], 'rx' => [], 'tx' => [], 'load' => [], 'agl' => [], 'agr' => [], 'last' => null];
+    $out = ['labels' => [], 'cpu' => [], 'mem' => [], 'disk' => [], 'rx' => [], 'tx' => [], 'load' => [], 'agl' => [], 'agr' => [], 'scp' => [], 'scd' => [], 'scr' => [], 'last' => null];
     try {
         $sec = max(60, $bucketMinutes * 60);
         $stmt = db()->prepare("SELECT FROM_UNIXTIME(FLOOR(UNIX_TIMESTAMP(ts) / {$sec}) * {$sec}) AS b, AVG(cpu_pct) cpu, AVG(mem_pct) mem, AVG(disk_pct) disk,
-                AVG(net_rx_kbps) rx, AVG(net_tx_kbps) tx, AVG(load1) load1, MAX(agents_local) agl, MAX(agents_remote) agr
+                AVG(net_rx_kbps) rx, AVG(net_tx_kbps) tx, AVG(load1) load1, MAX(agents_local) agl, MAX(agents_remote) agr, MAX(scans_portal) scp, MAX(scans_deep) scd, MAX(COALESCE(scans_relay, 0) + COALESCE(jobs_relay, 0)) scr
             FROM portal_metrics WHERE ts >= NOW() - INTERVAL ? HOUR GROUP BY b ORDER BY b");
         $stmt->execute([$hours]);
         foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $r) {
@@ -171,6 +240,9 @@ function portal_metrics_series(int $hours = 24, int $bucketMinutes = 5): array
             $out['load'][] = $r['load1'] === null ? null : round((float) $r['load1'], 2);
             $out['agl'][] = $r['agl'] === null ? null : (int) $r['agl'];
             $out['agr'][] = $r['agr'] === null ? null : (int) $r['agr'];
+            foreach (['scp', 'scd', 'scr'] as $k) {
+                $out[$k][] = $r[$k] === null ? null : (int) $r[$k];
+            }
         }
         $out['last'] = db()->query('SELECT * FROM portal_metrics ORDER BY ts DESC LIMIT 1')->fetch(PDO::FETCH_ASSOC) ?: null;
     } catch (Throwable) {

@@ -129,8 +129,8 @@ Wer das Portal übernimmt, gelangt auch in die Netzwerke hinter den Agenten. Beg
 | Variable | Bedeutung |
 |---|---|
 | `SYSMON_ALLOW_NETS` | Netzwerke für die Konsole, z. B. `192.168.1.0/24,10.0.0.0/8`; leer = alle |
-| `SCAN_INTERVAL_SECONDS` | Scan-Intervall in Sekunden (900 = 15 Minuten) |
-| `SYSMON_SCAN_WORKERS` | wie viele Geräte gleichzeitig gescannt werden (10) |
+| `SCAN_INTERVAL_SECONDS` | Scan-Intervall in Sekunden bis zum ersten Kontakt mit dem Portal (danach gilt der Wert aus dem Portal) |
+| `SYSMON_SCAN_WORKERS` | wie viele Geräte gleichzeitig gescannt werden, bis zum ersten Kontakt mit dem Portal (10; danach Einstellungen oder Relay → Netze) |
 | `SYSMON_PORTAL_HOST`, `SYSMON_PORTAL_PORT` | Adresse und Tunnelport des Portals (Modus Client) |
 | `SYSMON_SSH_PORT` | Port des Agenten (Modus Server); bei Docker Desktop auch in `docker-compose.desktop.yml` ändern |
 

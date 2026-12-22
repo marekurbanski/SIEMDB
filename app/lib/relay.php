@@ -172,7 +172,7 @@ function relay_api_route(string $method, array $segments, array $query, array &$
         $list = relay_credentials_for_agents($sender);
         $ctx['summary'] = 'dane dostępowe dla agenta „' . $sender . '”: ' . count($list);
         // Sieci dodatkowe (routowane) do przeszukania - agent bierze je razem z danymi dostępowymi.
-        return [200, ['status' => 'ok', 'credentials' => $list, 'networks' => relay_extra_networks($sender), 'time' => date('c')]];
+        return [200, ['status' => 'ok', 'credentials' => $list, 'networks' => relay_extra_networks($sender), 'settings' => relay_effective_settings($sender), 'time' => date('c')]];
     }
     if (($segments[1] ?? '') === 'jobs' && count($segments) === 2) {
         if ($method !== 'GET') {
@@ -520,8 +520,9 @@ function relay_security_fields(string $agentId, array $cred): array
     if ($cred['connection_type'] === 'ssh' && in_array($cred['device_type'], ['linux', 'proxmox'], true)) {
         $out += probe_security_fields($target);
         $nets = discovery_sweep_networks($target);
-        if ($nets) {
+        if ($nets && sweep_due($target)) {      // odstęp między przeszukaniami z ustawień (domyślny albo urządzenia)
             $out['extra_networks'] = implode("\n", $nets);
+            $out['sweep_workers'] = sweep_effective($target)[0];
         }
     }
     $plan = !empty($target['discover_enabled']) ? json_decode((string) ($target['discovery_plan'] ?? ''), true) : null;

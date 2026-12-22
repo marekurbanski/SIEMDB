@@ -129,8 +129,8 @@ Whoever takes over the portal also gets to the networks behind the agents. Limit
 | Variable | Meaning |
 |---|---|
 | `SYSMON_ALLOW_NETS` | networks for the console, e.g. `192.168.1.0/24,10.0.0.0/8`; empty = all |
-| `SCAN_INTERVAL_SECONDS` | how often to scan, in seconds (900 = 15 minutes) |
-| `SYSMON_SCAN_WORKERS` | how many devices to scan at once (10) |
+| `SCAN_INTERVAL_SECONDS` | how often to scan, in seconds, before the first contact with the portal (then the portal value applies) |
+| `SYSMON_SCAN_WORKERS` | how many devices to scan at once before the first contact with the portal (10; then Settings or Relay → Networks) |
 | `SYSMON_PORTAL_HOST`, `SYSMON_PORTAL_PORT` | address and tunnel port of the portal (client mode) |
 | `SYSMON_SSH_PORT` | agent port (server mode); in Docker Desktop also change it in `docker-compose.desktop.yml` |
 

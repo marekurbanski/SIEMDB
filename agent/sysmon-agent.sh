@@ -609,6 +609,45 @@ case "${1:-}" in
     ;;
 esac
 
+# ==================== Jeden przebieg naraz i rytm z portalu (agent z crona) ====================
+# Na hoście działa najwyżej jeden przebieg agenta; uruchomiony z crona najpierw pyta portal, czy już jego kolej
+# (Ustawienia → Skanowanie urządzeń → Agenty na hostach). Bez odpowiedzi portalu (starszy portal, brak sieci) działa jak dotąd.
+if [ "${SYS_MON_OUTPUT:-}" != "stdout" ]; then
+  run_lock="${SYS_MON_OUT_DIR}/run.lock"
+  if ! mkdir "$run_lock" 2>/dev/null; then
+    old_pid="$(cat "$run_lock/pid" 2>/dev/null || true)"
+    if [ -n "$old_pid" ] && kill -0 "$old_pid" 2>/dev/null; then
+      printf 'SIEMDB: poprzedni przebieg agenta (PID %s) jeszcze trwa - pomijam ten.\n' "$old_pid" >&2
+      exit 0
+    fi
+    rm -rf "$run_lock"
+    mkdir "$run_lock" 2>/dev/null || true
+  fi
+  printf '%s\n' "$$" > "$run_lock/pid" 2>/dev/null || true
+  trap 'rm -rf "$run_lock"' EXIT
+  trap 'exit 130' INT TERM
+  if [ "${SYS_MON_NONINTERACTIVE:-}" = "1" ] && [ "${SYS_MON_FORCE:-}" != "1" ]; then
+    due_q="due=$(printf '%s' "$agent_uid" | sed 's/[^A-Za-z0-9._:-]//g')&host=$(printf '%s' "$hostname_value" | sed 's/[^A-Za-z0-9._-]//g')"
+    case "$SYS_MON_URL" in
+      *\?*) due_url="${SYS_MON_URL}&${due_q}" ;;
+      *) due_url="${SYS_MON_URL}?${due_q}" ;;
+    esac
+    due_reply=""
+    if have curl; then
+      due_reply="$(curl -k -s --connect-timeout 10 --max-time 15 -H "Authorization: Bearer ${SYS_MON_TOKEN}" "$due_url" 2>/dev/null || true)"
+    elif have wget; then
+      due_reply="$(wget --no-check-certificate -q -T 15 -O - --header="Authorization: Bearer ${SYS_MON_TOKEN}" "$due_url" 2>/dev/null || true)"
+    fi
+    case "$due_reply" in
+      *'"run":false'*)
+        due_wait="$(printf '%s' "$due_reply" | sed -n 's/.*"wait":\([0-9]*\).*/\1/p')"
+        printf 'SIEMDB: za wcześnie na raport (portal: następny za %s s) - pomijam. Wymuszenie: SYS_MON_FORCE=1\n' "${due_wait:-?}"
+        exit 0
+        ;;
+    esac
+  fi
+fi
+
 detect_hypervisor_type() {
   if have pveversion || [ -d /etc/pve ]; then
     printf 'proxmox'

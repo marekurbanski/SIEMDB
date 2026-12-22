@@ -3,7 +3,7 @@
 SysMon - skrypty agenta relay. Tę część portal wymienia sam przez tunel; stała część to launcher.py i gate.py.
 
   - co SCAN_INTERVAL_SECONDS wykrywa swoją sieć (ping, ARP, porty, nazwy DNS) i skanuje urządzenia, do których ma dane
-    dostępowe - tym samym kodem PHP co portal, kilka naraz (SYSMON_SCAN_WORKERS),
+    dostępowe - tym samym kodem PHP co portal, kilka naraz (z portalu; SYSMON_SCAN_WORKERS tylko do pierwszego kontaktu),
   - wykonuje zlecenia (skrypty RCE) z portalu,
   - wyniki zapisuje w kolejce na dysku i wysyła po API portalu przez tunel. Bez tunelu skanuje dalej, a wyniki czekają,
   - odbiera logi (syslog, UDP i TCP) od urządzeń ze swojej sieci i oddaje je portalowi tą samą drogą,
@@ -611,6 +611,9 @@ class Agent:
         self.lock = threading.Lock()
         self.send_errors = 0          # kolejne odmowy portalu dla paczki wyników
         self.working = 0              # trwające skany i zlecenia
+        self.running = {"scan": 0, "job": 0}   # instancje w toku (wykres na Monitorze portalu)
+        # Ile urządzeń naraz i co ile pełny skan: z portalu (Ustawienia → Skanowanie albo strona Relay), zmienne środowiska tylko na start.
+        self.scan_workers, self.scan_interval = SCAN_WORKERS, SCAN_INTERVAL
         self.stopping = False
         self.logs = SyslogQueue(os.path.join(DATA, "syslog.db")) if SYSLOG_PORT > 0 else None
         self.logs_error = ""
@@ -618,7 +621,12 @@ class Agent:
     # --- API portalu przez tunel ---
     def info(self):
         return {"version": self.version, "build": self.build, "image": read_json("/app/package.json").get("image", 0),
-                "failed": read_json(STATE).get("failed") or {}, "queue": self.queue.size(), "syslog": self.syslog_info()}
+                "failed": read_json(STATE).get("failed") or {}, "queue": self.queue.size(), "syslog": self.syslog_info(),
+                "running": {"scans": self.running["scan"], "jobs": self.running["job"], "workers": self.scan_workers, "interval": self.scan_interval}}
+
+    def count(self, kind, delta):
+        with self.lock:
+            self.running[kind] = max(0, self.running[kind] + delta)
 
     def call(self, method, path, body=None, timeout=60):
         stamp = datetime.now(timezone.utc).strftime("%Y%m%d%H")
@@ -780,6 +788,7 @@ class Agent:
             creds = reply.get("credentials")
             self.credentials = [c for c in creds if isinstance(c, dict)] if isinstance(creds, list) else []
             self.extra_networks = extra_networks_from(reply.get("networks"))
+            self.apply_settings(reply.get("settings"))
         except PortalError as exc:
             if self.credentials is None:
                 log(f"Nie mam jeszcze danych dostępowych: {exc}")
@@ -787,11 +796,30 @@ class Agent:
                 log(f"{exc} - skanuję z ostatnią listą urządzeń.")
         return self.credentials or []
 
+    def apply_settings(self, cfg):
+        if not isinstance(cfg, dict):
+            return
+        try:
+            workers = max(1, min(100, int(cfg.get("scan_workers") or self.scan_workers)))
+            interval = max(300, min(86400, int(cfg.get("scan_interval") or self.scan_interval)))
+        except (TypeError, ValueError):
+            return
+        if (workers, interval) != (self.scan_workers, self.scan_interval):
+            log(f"Ustawienia z portalu: {workers} urządzeń naraz, pełny skan co {interval // 60} min.")
+            self.scan_workers, self.scan_interval = workers, interval
+
     def php(self, script, data, timeout):
         env = dict(os.environ, SYSMON_RELAY_SECRET=self.secret)
         return subprocess.run(["php", os.path.join(HERE, "app/cli", script)], input=json.dumps(data), capture_output=True, text=True, errors="replace", env=env, timeout=timeout)
 
     def scan_one(self, cred):
+        self.count("scan", 1)
+        try:
+            return self.scan_one_counted(cred)
+        finally:
+            self.count("scan", -1)
+
+    def scan_one_counted(self, cred):
         host = str(cred.get("host", ""))
         target = {"id": f"{host}:{cred.get('port', 22)}", "name": host, "device_type": str(cred.get("device_type", "")), "host": host,
                   "port": int(cred.get("port") or 22), "connection_type": str(cred.get("connection_type", "ssh")),
@@ -803,7 +831,8 @@ class Agent:
                    "extra_networks": str(cred.get("extra_networks", "")),   # sieci, które urządzenie samo przeszukuje
                    "discovery_plan": cred.get("discovery_plan") if isinstance(cred.get("discovery_plan"), dict) else None,   # sąsiedzi do sprawdzenia
                    "hop": cred.get("hop") if isinstance(cred.get("hop"), dict) else None,   # urządzenie pośredniczące (hasło zaszyfrowane)
-                   "snmp_version": str(cred.get("snmp_version", ""))}
+                   "snmp_version": str(cred.get("snmp_version", "")),
+                   "sweep_workers": int(cred.get("sweep_workers") or 1)}   # procesy naraz przy przeszukaniu sieci dodatkowych
             proc = self.php("relay_scan.php", {"targets": [dict(target, password_enc=str(cred.get("password_enc", "")), **sec)]}, SCAN_TIMEOUT)
             results = json.loads(proc.stdout).get("results") or []
             if not results:
@@ -820,7 +849,7 @@ class Agent:
         if not creds:
             return
         started = time.time()
-        with ThreadPoolExecutor(max_workers=SCAN_WORKERS) as pool:
+        with ThreadPoolExecutor(max_workers=self.scan_workers) as pool:
             ok = sum(pool.map(self.scan_one, creds))
         log(f"Skan urządzeń: {ok} z {len(creds)} w {time.time() - started:.0f} s.")
 
@@ -852,6 +881,13 @@ class Agent:
                      and c.get("connection_type") == job.get("connection")), None)
 
     def run_job(self, cred, job):
+        self.count("job", 1)
+        try:
+            return self.run_job_counted(cred, job)
+        finally:
+            self.count("job", -1)
+
+    def run_job_counted(self, cred, job):
         payload = {
             "target": {k: cred.get(k, "") for k in ("device_type", "host", "port", "connection_type", "username", "password_enc", "verify_tls")},
             "script": {"connection": job.get("connection", "ssh"), "device_kind": job.get("device_kind", ""), "body": job.get("body", "")},
@@ -948,7 +984,9 @@ class Agent:
 
 
 def every(seconds, job, what, work=None, offset=0):
-    """Powtarza zadanie w tle. work = agent, gdy w trakcie nie wolno przełączyć wersji skryptów."""
+    """Powtarza zadanie w tle. work = agent, gdy w trakcie nie wolno przełączyć wersji skryptów.
+    seconds może być funkcją (odstęp zmieniany z portalu); wtedy offset to ułamek odstępu (0-1)."""
+    dynamic = callable(seconds)
     def loop():
         failed = ""
         while True:
@@ -967,14 +1005,16 @@ def every(seconds, job, what, work=None, offset=0):
                     if work is not None:
                         work.end()
             # Równa siatka czasu z przesunięciem własnym dla agenta - tysiąc agentów nie rusza w tej samej sekundzie.
-            time.sleep(max(1.0, seconds - (time.time() - offset) % seconds if seconds >= 60 else seconds - (time.time() - started)))
+            sec = seconds() if dynamic else seconds
+            off = offset * sec if dynamic else offset
+            time.sleep(max(1.0, sec - (time.time() - off) % sec if sec >= 60 else sec - (time.time() - started)))
     threading.Thread(target=loop, daemon=True).start()
 
 
 def main():
     agent = Agent()
     log(f"Skrypty w wersji {agent.version or '?'} ({agent.build}), w kolejce {agent.queue.size()}.")
-    offset = int(hashlib.sha256(agent.agent_id.encode()).hexdigest(), 16) % SCAN_INTERVAL
+    offset = int(hashlib.sha256(agent.agent_id.encode()).hexdigest(), 16) % 10000 / 10000     # ułamek odstępu skanu
     threading.Thread(target=agent.watch_updates, daemon=True).start()
     every(30, agent.run_jobs, "Zlecenia", agent)
     every(10, agent.send, "Wysyłka")
@@ -982,8 +1022,8 @@ def main():
         threading.Thread(target=agent.listen_logs, daemon=True).start()
         every(1, agent.logs.flush, "Zapis logów")
         every(3, agent.send_logs, "Wysyłka logów")
-    every(SCAN_INTERVAL, agent.discover, "Wykrywanie sieci", agent, offset)
-    every(SCAN_INTERVAL, agent.scan_devices, "Skan urządzeń", agent, offset)
+    every(lambda: agent.scan_interval, agent.discover, "Wykrywanie sieci", agent, offset)
+    every(lambda: agent.scan_interval, agent.scan_devices, "Skan urządzeń", agent, offset)
     while True:
         time.sleep(3600)
 

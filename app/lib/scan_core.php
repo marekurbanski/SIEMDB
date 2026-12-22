@@ -669,7 +669,10 @@ function scan_run_target(int $id): array
         }
 
         // Sieci dodatkowe: urządzenie samo przeszukuje sieci, do których ma trasę (np. za routerem z NAT).
-        if (function_exists('discovery_sweep_collect') && discovery_sweep_networks($target)) {
+        if (function_exists('discovery_sweep_collect') && discovery_sweep_networks($target) && !sweep_due($target)) {
+            scan_log($ctx, 'Sieci dodatkowe: pominięte – ostatnie przeszukanie ' . $target['sweep_last_at'] . ', odstęp ' . sweep_effective($target)[1] . ' min.');
+        } elseif (function_exists('discovery_sweep_collect') && discovery_sweep_networks($target)) {
+            $ctx['target']['sweep_workers_run'] = sweep_effective($target)[0];
             try {
                 $ctx['target']['linked_type'] = $result['linked_type'] ?? ($target['linked_type'] ?? null);
                 $ctx['target']['linked_id'] = $result['linked_id'] ?? ($target['linked_id'] ?? null);
@@ -1085,6 +1088,8 @@ function agents_save_target(array $post, array $types): int
         'verify_tls' => !empty($post['verify_tls']) ? 1 : 0,
         'discover_enabled' => !empty($post['discover_enabled']) ? 1 : 0,
         'extra_networks' => scan_target_extra_networks($post, $deviceType, $connection),
+        'sweep_workers' => scan_limit_post($post, 'sweep_workers', 1, SWEEP_WORKERS_MAX),
+        'sweep_interval_minutes' => scan_limit_post($post, 'sweep_interval_minutes', 0, INTERVAL_MAX_MINUTES),
         'via_target_id' => $via !== null ? (int) $via['id'] : null,
         'notes' => trim((string) ($post['notes'] ?? '')) ?: null,
         'probe_id' => $probeId > 0 ? $probeId : null,

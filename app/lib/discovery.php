@@ -1125,9 +1125,13 @@ function discovery_sweep_networks(array $target): array
     }
 }
 
-/** Skrypt sh dla urządzenia: ping (fping albo równoległe ping), potem porty TCP hostów, które odpowiedziały. */
-function discovery_sweep_script(array $nets): string
+/**
+ * Skrypt sh dla urządzenia: ping (fping albo równoległe ping), potem porty TCP hostów, które odpowiedziały.
+ * $workers > 1: tyle procesów naraz, każdy na innych adresach (adres modulo liczba procesów) i innych hostach przy portach.
+ */
+function discovery_sweep_script(array $nets, int $workers = 1): string
 {
+    $workers = max(1, min(16, $workers));
     $ranges = [];
     foreach ($nets as $cidr) {
         [$addr, $prefix] = explode('/', $cidr);
@@ -1143,42 +1147,56 @@ function discovery_sweep_script(array $nets): string
     $ports = implode(' ', array_keys(discovery_tcp_ports()));
     $pingBudget = DISCOVERY_SWEEP_PING_SECONDS;
     $totalBudget = DISCOVERY_SWEEP_TOTAL_SECONDS;
-    $portHosts = DISCOVERY_SWEEP_PORT_HOSTS;
+    $portHosts = DISCOVERY_SWEEP_PORT_HOSTS * $workers;
     $details = discovery_sweep_details_script();
     return <<<SH
 D=/tmp/sysmon-sweep-\$\$; rm -rf "\$D"; mkdir -p "\$D" && cd "\$D" || exit 1
-T0=\$(date +%s); END=\$((T0 + {$pingBudget})); END2=\$((T0 + {$totalBudget})); STOP=0; n=0; : > hits
-batch() { wait; cat p.* 2>/dev/null | grep -i "ttl=" >> hits; rm -f p.*; n=0; [ "\$(date +%s)" -ge "\$END" ] && STOP=1; }
-one() { ping -c 1 -W 1 "\$1" > "p.\$1" 2>&1 & n=\$((n + 1)); [ \$n -ge 256 ] && batch; }
+T0=\$(date +%s); END=\$((T0 + {$pingBudget})); END2=\$((T0 + {$totalBudget})); W={$workers}
 FP=0
 if command -v fping >/dev/null 2>&1; then
   FP=1; : > alive
   for c in {$cidrs}; do fping -a -r 1 -t 500 -i 1 -g "\$c" >> alive 2>/dev/null; [ \$? -ge 3 ] && FP=0; done
 fi
 echo "@@M \$FP"
-if [ \$FP = 1 ]; then
-  while read ip; do [ \$STOP = 1 ] && break; one "\$ip"; done < alive
-else
-  for r in {$ranges}; do
-    i=\${r%:*}; e=\${r#*:}
-    while [ \$i -le \$e ] && [ \$STOP = 0 ]; do one "\$((i >> 24 & 255)).\$((i >> 16 & 255)).\$((i >> 8 & 255)).\$((i & 255))"; i=\$((i + 1)); done
-  done
-fi
-batch
+echo "@@P \$W"
+sweep() {
+  k=\$1; mkdir -p "\$D/w\$k" && cd "\$D/w\$k" || return; STOP=0; n=0; : > hits
+  batch() { wait; cat p.* 2>/dev/null | grep -i "ttl=" >> hits; rm -f p.*; n=0; [ "\$(date +%s)" -ge "\$END" ] && STOP=1; }
+  one() { ping -c 1 -W 1 "\$1" > "p.\$1" 2>&1 & n=\$((n + 1)); [ \$n -ge 256 ] && batch; }
+  if [ \$FP = 1 ]; then
+    j=0
+    while read ip; do [ \$STOP = 1 ] && break; [ \$((j % W)) -eq \$k ] && one "\$ip"; j=\$((j + 1)); done < "\$D/alive"
+  else
+    for r in {$ranges}; do
+      i=\${r%:*}; e=\${r#*:}
+      while [ \$i -le \$e ] && [ \$STOP = 0 ]; do [ \$((i % W)) -eq \$k ] && one "\$((i >> 24 & 255)).\$((i >> 16 & 255)).\$((i >> 8 & 255)).\$((i & 255))"; i=\$((i + 1)); done
+    done
+  fi
+  batch
+  echo \$STOP > stop
+}
+k=0; while [ \$k -lt \$W ]; do ( sweep \$k ) & k=\$((k + 1)); done; wait
+cd "\$D"; cat w*/hits > hits 2>/dev/null; STOP=0; grep -q 1 w*/stop 2>/dev/null && STOP=1
 echo "@@S \$STOP"
 sed 's/^/@@H /' hits
 if command -v bash >/dev/null 2>&1 && command -v timeout >/dev/null 2>&1; then PC=bash; elif command -v nc >/dev/null 2>&1; then PC=nc; else PC=; fi
 echo "@@T \$PC"
 chk() { if [ "\$PC" = bash ]; then timeout 2 bash -c ": </dev/tcp/\$1/\$2" >/dev/null 2>&1; else nc -z -w 1 "\$1" "\$2" >/dev/null 2>&1; fi; }
 if [ -n "\$PC" ]; then
-  k=0
-  for ip in \$(sed -n 's/.*from \\([^ :]* (\\)\\{0,1\\}\\([0-9][0-9.]*\\)[):].*/\\2/p' hits | sort -u | head -{$portHosts}); do
-    [ "\$(date +%s)" -ge "\$END2" ] && break
-    echo "@@C \$ip"
-    for p in {$ports}; do ( chk "\$ip" "\$p" && echo "\$ip \$p" >> open ) & done
-    k=\$((k + 1)); [ \$((k % 4)) -eq 0 ] && wait
-  done
-  wait
+  sed -n 's/.*from \\([^ :]* (\\)\\{0,1\\}\\([0-9][0-9.]*\\)[):].*/\\2/p' hits | sort -u | head -{$portHosts} > targets
+  ports() {
+    k=\$1; j=0; m=0
+    while read ip; do
+      [ "\$(date +%s)" -ge "\$END2" ] && break
+      [ \$((j % W)) -eq \$k ] || { j=\$((j + 1)); continue; }
+      j=\$((j + 1)); echo "@@C \$ip"
+      for p in {$ports}; do ( chk "\$ip" "\$p" && echo "\$ip \$p" >> "\$D/open" ) & done
+      m=\$((m + 1)); [ \$((m % 4)) -eq 0 ] && wait
+    done < "\$D/targets"
+    wait
+  }
+  k=0; while [ \$k -lt \$W ]; do ports \$k > "c.\$k" & k=\$((k + 1)); done; wait
+  cat c.* 2>/dev/null
   sed 's/^/@@O /' open 2>/dev/null
 fi
 {$details}
@@ -1351,7 +1369,11 @@ function discovery_sweep_collect(array &$ctx): ?array
     }
     $started = microtime(true);
     scan_log($ctx, 'Sieci dodatkowe: przeszukuję z urządzenia ' . implode(', ', $nets) . '.');
-    $res = scan_ssh_exec($ctx, 'sh -s', discovery_sweep_script($nets) . "\n", DISCOVERY_SWEEP_TOTAL_SECONDS + DISCOVERY_SWEEP_DETAIL_SECONDS + 60);
+    $workers = max(1, min(16, (int) ($ctx['target']['sweep_workers_run'] ?? 1)));
+    if ($workers > 1) {
+        scan_log($ctx, 'Sieci dodatkowe: ' . $workers . ' procesy naraz, każdy na innych adresach.');
+    }
+    $res = scan_ssh_exec($ctx, 'sh -s', discovery_sweep_script($nets, $workers) . "\n", DISCOVERY_SWEEP_TOTAL_SECONDS + DISCOVERY_SWEEP_DETAIL_SECONDS + 60);
     $data = discovery_sweep_parse_output((string) $res['stdout'], $nets);
     $open = array_sum(array_map('count', $data['ports']));
     scan_log($ctx, 'Sieci dodatkowe: ping ' . ($data['fping'] ? '(fping)' : '(ping)') . ' – odpowiada ' . count($data['hosts'])
@@ -1376,6 +1398,9 @@ function discovery_sweep_store(array &$ctx, array $data): ?array
     $nets = discovery_sweep_networks($ctx['target']);
     if (!$nets) {
         return null;
+    }
+    if (function_exists('sweep_mark_done') && !empty($data)) {
+        sweep_mark_done((int) ($ctx['target']['id'] ?? 0));
     }
     $hosts = [];
     $candidates = [];

@@ -129,8 +129,8 @@ Quien tome el control del portal llegará también a las redes que hay detrás d
 | Variable | Significado |
 |---|---|
 | `SYSMON_ALLOW_NETS` | redes para la consola, p. ej. `192.168.1.0/24,10.0.0.0/8`; vacío = todas |
-| `SCAN_INTERVAL_SECONDS` | cada cuánto escanear, en segundos (900 = 15 minutos) |
-| `SYSMON_SCAN_WORKERS` | cuántos dispositivos escanear a la vez (10) |
+| `SCAN_INTERVAL_SECONDS` | cada cuánto escanear, en segundos, antes del primer contacto con el portal (después vale el valor del portal) |
+| `SYSMON_SCAN_WORKERS` | cuántos dispositivos escanear a la vez antes del primer contacto con el portal (10; después Ajustes o Relay → Redes) |
 | `SYSMON_PORTAL_HOST`, `SYSMON_PORTAL_PORT` | dirección y puerto del túnel del portal (modo cliente) |
 | `SYSMON_SSH_PORT` | puerto del agente (modo servidor); en Docker Desktop cámbielo también en `docker-compose.desktop.yml` |
 

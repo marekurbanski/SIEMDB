@@ -39,7 +39,7 @@ Przed usunięciem pokazuje się podgląd: co zniknie razem z wpisem, a co zostan
 
 ## Skanowanie urządzeń
 
-**Skanów naraz** – ile urządzeń z „Agenty skanujące” portal skanuje jednocześnie (1–500, domyślnie 4; naraz ruszy najwyżej tyle, ile pozwala baza: `max_connections` minus 40, i tylko przy wolnej pamięci serwera: co najmniej 10% i 512 MB). Każde to osobny proces z własnym połączeniem z bazą, około 30 MB pamięci. Sondy i agenty relay skanują w swoim rytmie.
+**Skanów naraz** – ile urządzeń z „Agenty skanujące” portal skanuje jednocześnie (1–500, domyślnie 4; naraz ruszy najwyżej tyle, ile pozwala baza: `max_connections` minus 40, i tylko przy wolnej pamięci serwera: co najmniej 10% i 512 MB). Każde to osobny proces z własnym połączeniem z bazą, około 30 MB pamięci. Sondy i agenty relay skanują w swoim rytmie. W tej samej karcie: **Pełny przebieg co** (portal, domyślnie 15 min), domyślne wartości dla **agentów relay** (urządzeń naraz, pełny skan co – agent pobiera je przy kontakcie z portalem; jednemu agentowi zmienisz je na stronie Relay → Sieci), dla **przeszukania sieci dodatkowych** z Linuksa i Proxmoksa (procesów naraz, najczęściej co – każde urządzenie może mieć własne) oraz dla **agentów na hostach** (raport najczęściej co).
 
 **Minimalny odstęp między skanami** – automatyczny skan pomija urządzenie zeskanowane wcześniej niż tyle minut temu (0–1440, domyślnie 10, 0 = bez ograniczenia). Ręczne „Aktualizuj” skanuje zawsze od razu.
 

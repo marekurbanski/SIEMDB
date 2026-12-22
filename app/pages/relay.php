@@ -83,6 +83,16 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $_SESSION['relay_flash'] = ['class' => 'danger', 'text' => td($e->getMessage())];
             $_SESSION['relay_extra_draft'] = [$agentId, (string) ($_POST['extra_networks'] ?? '')];
         }
+    } elseif ($action === 'set_scan_limits') {
+        $back = 'index.php?page=relay&nets=' . rawurlencode($agentId) . '#relay-scan-limits';
+        try {
+            relay_settings_save($agentId, $_POST);
+            $eff = relay_effective_settings($agentId);
+            $_SESSION['relay_flash'] = ['class' => 'success', 'text' => t('Agent „{id}”', ['id' => $agentId]) . ': '
+                . t('{n} urządzeń naraz, pełny skan co {m} min. Agent przyjmie to przy najbliższym kontakcie z portalem.', ['n' => $eff['scan_workers'], 'm' => intdiv($eff['scan_interval'], 60)])];
+        } catch (Throwable $e) {
+            $_SESSION['relay_flash'] = ['class' => 'danger', 'text' => td($e->getMessage())];
+        }
     } elseif ($action === 'delete_agent') {
         db()->prepare('DELETE FROM relay_credentials WHERE agent_id = ?')->execute([$agentId]);
         db()->prepare('DELETE FROM device_routes WHERE agent_id = ?')->execute([$agentId]);
@@ -260,6 +270,36 @@ ob_start();
         <a class="float-right small font-weight-normal" href="index.php?page=relay"><?= te('Zamknij') ?></a></div>
     <div class="card-body pb-0">
         <p class="small text-muted mb-2"><?= te('Strefa jest ustawiana na sieci w ewidencji – dostaje ją wszystko z tej adresacji. Firma, projekt i opis trafiają na hosty wykryte przez tego agenta w tej sieci (i ich elementy w ewidencji) oraz na urządzenia, które agent skanuje. Nadawane raz: to, co potem zmienisz ręcznie, nie wraca. Puste pola niczego nie zmieniają.') ?></p>
+    </div>
+    <?php
+    $limRow = db()->prepare('SELECT scan_workers_set, scan_interval_set, scans_running, jobs_running, scan_workers, running_at, version FROM relay_agents WHERE agent_id = ?');
+    $limRow->execute([$netsId]);
+    $limRow = $limRow->fetch() ?: [];
+    ?>
+    <div class="card-body pt-0" id="relay-scan-limits">
+        <form method="post" action="index.php?page=relay" class="mb-0">
+            <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
+            <input type="hidden" name="action" value="set_scan_limits">
+            <input type="hidden" name="agent_id" value="<?= e($netsId) ?>">
+            <div class="font-weight-bold mb-1"><?= te('Skanowanie przez tego agenta') ?></div>
+            <div class="d-flex flex-wrap align-items-end">
+                <div class="mr-2 mb-1">
+                    <label class="small mb-0" for="relay-lim-workers"><?= te('Urządzeń naraz') ?></label>
+                    <input type="number" class="form-control form-control-sm" style="width:130px" id="relay-lim-workers" name="scan_workers_set" min="1" max="<?= RELAY_WORKERS_MAX ?>" value="<?= e((string) ($limRow['scan_workers_set'] ?? '')) ?>" placeholder="<?= te('domyślnie {n}', ['n' => relay_default_workers()]) ?>"<?= $canManage ? '' : ' readonly' ?>>
+                </div>
+                <div class="mr-2 mb-1">
+                    <label class="small mb-0" for="relay-lim-interval"><?= te('Pełny skan co (min)') ?></label>
+                    <input type="number" class="form-control form-control-sm" style="width:130px" id="relay-lim-interval" name="scan_interval_set" min="5" max="1440" value="<?= e((string) ($limRow['scan_interval_set'] ?? '')) ?>" placeholder="<?= te('domyślnie {n}', ['n' => relay_default_interval()]) ?>"<?= $canManage ? '' : ' readonly' ?>>
+                </div>
+                <?php if ($canManage): ?><button class="btn btn-sm btn-primary mb-1" type="submit"><?= te('Zapisz') ?></button><?php endif; ?>
+            </div>
+            <small class="form-text text-muted"><?= te('Puste pole = wartość domyślna z Ustawień → Skanowanie urządzeń.') ?>
+                <?php if (!empty($limRow['running_at'])): ?>
+                    <?= te('Teraz (zgłoszone {at}): skanów w toku {s} z {w}, zleceń {j}.', ['at' => (string) $limRow['running_at'], 's' => (int) $limRow['scans_running'], 'w' => (int) $limRow['scan_workers'], 'j' => (int) $limRow['jobs_running']]) ?>
+                <?php else: ?>
+                    <?= te('Agent jeszcze nie zgłosił skanów w toku (wymaga wersji 2.1.8).') ?>
+                <?php endif; ?></small>
+        </form>
     </div>
     <div class="card-body pt-0" id="relay-extra-nets">
         <form method="post" action="index.php?page=relay">

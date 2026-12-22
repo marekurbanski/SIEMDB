@@ -225,6 +225,42 @@ if ($Install) {
     Write-SysMon ('Installed: {0}, scheduled task "{1}" every {2} h as SYSTEM.' -f $SysMonScript, $SysMonTaskName, $IntervalHours)
 }
 
+# One run at a time on this host; a run started by the scheduled task first asks the portal whether it is its turn
+# (Settings -> Device scanning -> Agents on hosts). No answer (older portal, no network) = run as before.
+$runMutex = New-Object Threading.Mutex($false, 'Global\SysMonAgentRun')
+$haveMutex = $false
+try { $haveMutex = $runMutex.WaitOne(0) } catch [Threading.AbandonedMutexException] { $haveMutex = $true }
+if (-not $haveMutex) { Write-SysMon 'Previous agent run is still working - skipping this one.'; exit 0 }
+if (-not $Install -and -not $NoUpload -and $Url -and $Token -and $env:SYS_MON_FORCE -ne '1' -and ([Environment]::GetCommandLineArgs() -contains '-NonInteractive')) {
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    } catch { }
+    try {
+        $dueUid = ("$((Get-CimInstance Win32_ComputerSystemProduct).UUID)" -replace '[^A-Za-z0-9._:-]', '')
+        $dueHost = ("$env:COMPUTERNAME" -replace '[^A-Za-z0-9._-]', '')
+        $dueUrl = $Url + $(if ($Url.Contains('?')) { '&' } else { '?' }) + 'due=' + $dueUid + '&host=' + $dueHost
+        $dueReq = [Net.HttpWebRequest]::Create($dueUrl)
+        $dueReq.Method = 'GET'
+        $dueReq.Timeout = 15000
+        $dueReq.UserAgent = 'sysmon-agent-windows'
+        $dueReq.Headers.Add('Authorization', 'Bearer ' + $Token)
+        if ($skipCert) {
+            if (-not ('SysMonTls' -as [type])) {
+                Add-Type -TypeDefinition 'using System.Net.Security; using System.Security.Cryptography.X509Certificates; public static class SysMonTls { public static bool Accept(object sender, X509Certificate certificate, X509Chain chain, SslPolicyErrors errors) { return true; } public static RemoteCertificateValidationCallback Callback = new RemoteCertificateValidationCallback(Accept); }'
+            }
+            $dueReq.ServerCertificateValidationCallback = [SysMonTls]::Callback
+        }
+        $dueResp = $dueReq.GetResponse()
+        $dueBody = (New-Object IO.StreamReader($dueResp.GetResponseStream())).ReadToEnd()
+        $dueResp.Close()
+        if ($dueBody -match '"run"\s*:\s*false') {
+            $dueWait = if ($dueBody -match '"wait"\s*:\s*(\d+)') { $Matches[1] } else { '?' }
+            Write-SysMon ('Too early for a report (portal: next in {0} s) - skipping. Force: SYS_MON_FORCE=1' -f $dueWait)
+            exit 0
+        }
+    } catch { }
+}
+
 Write-SysMon 'Collecting host data...'
 $json = [string](Get-SysMonReport | Select-Object -Last 1)
 if (-not $json -or -not $json.TrimStart().StartsWith('{')) {

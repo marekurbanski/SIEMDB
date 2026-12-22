@@ -2,7 +2,7 @@
 
 /**
  * Próbki obciążenia portalu co minutę (app/lib/portal_metrics.php). Długi proces z blokadą pliku - budzi go co kilka sekund
- * rce-worker.php oraz start każdego przebiegu scan-all.php; raz uruchomiony działa dalej także w czasie długiego pełnego skanu.
+ * rce-worker.php oraz start każdego przebiegu scan-all.php (przed jego blokadą); raz uruchomiony działa także w czasie długiego pełnego skanu.
  * Po kilku godzinach kończy się sam, żeby następne uruchomienie wczytało świeży kod.
  */
 

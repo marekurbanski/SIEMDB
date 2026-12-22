@@ -49,6 +49,7 @@ function relay_scan_target(array $cfg): array
         'sec_collect' => !empty($cfg['sec_collect']) ? 1 : 0,
         // Sieci dodatkowe do przeszukania z tego urządzenia (sprawdza discovery_sweep_networks).
         'extra_networks' => mb_substr((string) ($cfg['extra_networks'] ?? ''), 0, 4000),
+        'sweep_workers_run' => max(1, min(16, (int) ($cfg['sweep_workers'] ?? 1))),     // procesy naraz przy przeszukaniu
         // Plan skanu otoczenia z portalu (kogo pingować z urządzenia, gdzie sprawdzić porty).
         'discovery_plan' => relay_scan_plan($cfg['discovery_plan'] ?? null),
         'snmp_version' => in_array((string) ($cfg['snmp_version'] ?? ''), ['1', '2c'], true) ? (string) $cfg['snmp_version'] : null,
