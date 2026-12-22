@@ -251,8 +251,9 @@ function mikrotik_hw_components(array $raw): array
     }
 
     // LTE info: karta SIM (ICCID / IMSI / operator), jeśli modem LTE jest w urządzeniu.
-    // RouterOS 6: "lte info", RouterOS 7: tylko "lte monitor" (te same pola: imsi, uicc, current-operator).
-    $lte = (string) ($raw['lte'] ?? '') . "\n" . (string) ($raw['lte_mon'] ?? '');
+    // "lte info number=0 once" (pierwszy modem), "lte info [find] once" (RouterOS 6) i "lte monitor" (RouterOS 7).
+    // Te same pola w kilku wyjściach: wygrywa pierwsze niepuste.
+    $lte = (string) ($raw['lte_info0'] ?? '') . "\n" . (string) ($raw['lte'] ?? '') . "\n" . (string) ($raw['lte_mon'] ?? '');
     if (trim($lte) !== '') {
         $fields = [];
         foreach (preg_split('/\R/', $lte) as $line) {
@@ -263,15 +264,31 @@ function mikrotik_hw_components(array $raw): array
         $iccid = $fields['iccid'] ?? $fields['sim-iccid'] ?? $fields['uicc'] ?? '';     // RouterOS 7: ICCID w polu "uicc"
         $imsi = $fields['imsi'] ?? '';
         $operator = $fields['operator'] ?? $fields['current-operator'] ?? $fields['provider'] ?? '';
+        if (preg_match('/^\d{5,6}$/', $operator) && function_exists('sim_operator_from_imsi')) {
+            $operator = sim_operator_from_imsi($operator) ?? $operator;     // kod sieci MCC+MNC, np. 26003 → Orange
+        }
         if ($iccid !== '' || $imsi !== '') {
+            // Parametry: technologia, pasmo i sygnał (to, co widać w "lte info"), np. "LTE B3, RSRP -95dBm, SINR 12dB".
+            $signal = [];
+            foreach (['rssi' => 'RSSI', 'rsrp' => 'RSRP', 'rsrq' => 'RSRQ', 'sinr' => 'SINR'] as $key => $label) {
+                if (($fields[$key] ?? '') !== '') {
+                    $signal[] = $label . ' ' . $fields[$key];
+                }
+            }
+            $band = preg_replace('/@.*$/', '', (string) ($fields['primary-band'] ?? ''));
+            $tech = trim(($fields['access-technology'] ?? '') . ' ' . trim($band));
+            $modem = trim(($fields['manufacturer'] ?? '') . ' ' . ($fields['model'] ?? ''));
             $items[] = [
                 'type' => 'sim',
                 'name' => trim('SIM ' . $operator),
                 'vendor' => $operator !== '' ? $operator : null,
+                'model' => $modem !== '' ? $modem : null,
+                'description' => $modem !== '' ? trim('Modem ' . $modem . (($fields['revision'] ?? '') !== '' ? ', firmware ' . $fields['revision'] : '') . (($fields['imei'] ?? '') !== '' ? ', IMEI ' . $fields['imei'] : '')) : null,
                 'serial' => $iccid !== '' ? $iccid : $imsi,
                 'slot' => $fields['sim-slot'] ?? $fields['name'] ?? 'lte',
-                'capacity' => $fields['sim-state'] ?? null,
-                'extra' => array_intersect_key($fields, array_flip(['imsi', 'imei', 'iccid', 'uicc', 'msisdn', 'operator', 'current-operator', 'sim-state', 'modem-state', 'registration-status'])),
+                'capacity' => implode(', ', array_filter([$tech, implode(', ', $signal)])) ?: ($fields['sim-state'] ?? null),
+                'status' => $fields['registration-status'] ?? $fields['status'] ?? $fields['pin-status'] ?? $fields['sim-state'] ?? null,
+                'extra' => $fields,     // wszystkie pola z lte info / monitor (modem, komórka, pasma, sygnał)
             ];
         }
     }
@@ -285,6 +302,7 @@ function mikrotik_hw_commands(): array
     return [
         'health' => '/system health print terse without-paging',
         'ethmon' => '/interface ethernet monitor [find] once',
+        'lte_info0' => '/interface lte info number=0 once',
         'lte' => '/interface lte info [find] once',
         'lte_mon' => '/interface lte monitor [find] once',
     ];

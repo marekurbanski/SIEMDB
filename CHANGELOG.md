@@ -1,5 +1,11 @@
 # Zmiany
 
+## 2.5.13
+
+- **Pełne dane modemu LTE przy karcie SIM (MikroTik)** – skan pyta też `/interface lte info number=0 once`. Komponent SIM ma teraz wszystkie pola z modemu: model i firmware modemu, IMEI, technologia i pasmo, sygnał (RSSI, RSRP, RSRQ, SINR), komórka, czas sesji, stan rejestracji. Technologia z sygnałem są w kolumnie „Parametry”, stan rejestracji w „Stan”, a całość w szczegółach komponentu.
+- Nazwa operatora w komponencie (np. „SIM Orange” zamiast „SIM 26003”).
+- Agent relay 2.1.11 (nowy skrypt skanu pobiera sam).
+
 ## 2.5.12
 
 - **Karta SIM z MikroTika z RouterOS 7** – RouterOS 7 nie ma już polecenia `/interface lte info`, więc skan takiego urządzenia nie widział karty. Skan pyta teraz także `/interface lte monitor` (RouterOS 6 i 7), a karta trafia do Komponentów i do Sieć → Karty SIM.
