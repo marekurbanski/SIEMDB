@@ -1,5 +1,9 @@
 # Zmiany
 
+## 2.5.7
+
+- **Monitor na pełnym ekranie:** bez tytułu strony u góry, a cała zawartość sama zmniejsza się do wysokości ekranu, więc dolne raporty nie są ucinane (dopasowanie także po każdym odświeżeniu i zmianie rozmiaru okna).
+
 ## 2.5.6
 
 - **Monitor: wykres „Skany w toku (instancje)”** – ile skanów działa naraz: skany urządzeń portalu, skan głęboki portalu oraz skany i zlecenia RCE w agentach relay; bieżące liczby także w nagłówku karty. Karta obciążenia portalu ma teraz cztery wykresy (2×2).

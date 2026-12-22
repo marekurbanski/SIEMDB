@@ -150,7 +150,9 @@ $html = '
 .noc-list li { padding: 3px 0; border-bottom: 1px solid #eef0f2; }
 .noc-incidents { max-height: 240px; } .noc-inc { padding: 5px 0 !important; }
 .noc-fs .main-header, .noc-fs .main-sidebar, .noc-fs .main-footer { display: none !important; }
-.noc-fs .content-wrapper { margin-left: 0 !important; }
+.noc-fs .content-wrapper { margin-left: 0 !important; min-height: 0 !important; }
+.noc-fs .content-header { display: none !important; }
+.noc-fs .content > .container-fluid { padding-top: 8px; padding-bottom: 0 !important; }
 @media (max-width: 991px) { .noc-span-3, .noc-span-4, .noc-span-5, .noc-span-8 { grid-column: span 12; } }
 </style>
 ' . $wrap . '
@@ -215,6 +217,23 @@ window.NOC = ' . json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | J
       })
       .catch(function () { /* zostaje poprzedni stan; następna próba za minutę */ });
   }
+  // Pełny ekran: całość ma się zmieścić na wysokość ekranu (bez przewijania), więc w razie potrzeby zmniejszamy widok.
+  function fit() {
+    var wrap = document.querySelector(".noc-wrap");
+    if (!wrap) { return; }
+    wrap.style.zoom = "";
+    if (!document.body.classList.contains("noc-fs")) { return; }
+    var top = wrap.getBoundingClientRect().top + window.scrollY;
+    var h = wrap.scrollHeight, avail = window.innerHeight - top - 8;
+    if (h > avail && h > 0) { wrap.style.zoom = String(Math.max(0.5, avail / h)); }
+  }
+  var fitTimer = null;
+  function fitSoon() { clearTimeout(fitTimer); fitTimer = setTimeout(fit, 150); }
+  var draw0 = draw;
+  draw = function () { draw0(); fitSoon(); };
+  window.addEventListener("resize", fitSoon);
+  document.addEventListener("fullscreenchange", fitSoon);
+  document.addEventListener("webkitfullscreenchange", fitSoon);
   window.addEventListener("load", draw);
   setInterval(refresh, 30 * 1000);
 })();
