@@ -291,6 +291,7 @@ function run_migration_steps(PDO $pdo): void
     migrate_remedy_id($pdo);
     migrate_seed_state_table($pdo);
     migrate_projects_merge($pdo);
+    migrate_scan_accounts($pdo);
     migrate_job_functions($pdo);
     migrate_sim_cards($pdo);
     migrate_tasks($pdo);

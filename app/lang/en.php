@@ -5,6 +5,8 @@ return [
     'name' => 'English',
     'flag' => '<rect width="16" height="11" fill="#012169"/><path d="M0 0l16 11M16 0L0 11" stroke="#fff" stroke-width="2.2"/><path d="M0 0l16 11M16 0L0 11" stroke="#c8102e" stroke-width=".9"/><path d="M8 0v11M0 5.5h16" stroke="#fff" stroke-width="3.6"/><path d="M8 0v11M0 5.5h16" stroke="#c8102e" stroke-width="2.1"/>',
     'phrases' => [
+        'NIEDOSTĘPNE' => 'UNAVAILABLE',
+        'Konto odczytane ze skanu - hasła nie da się odczytać z urządzenia' => 'Account read by the scan - the password cannot be read from the device',
         'Agent jeszcze nie przysłał szybkiego sprawdzenia (wymaga wersji 2.1.9).' => 'The agent has not sent a quick check yet (requires version 2.1.9).',
         'Ostatnio: {at}, {n} urządzeń w {s} s, nie odpowiada {d}.' => 'Last run: {at}, {n} devices in {s} s, not responding {d}.',
         'SNMP odpowiada, czas działania {uptime}' => 'SNMP responds, uptime {uptime}',

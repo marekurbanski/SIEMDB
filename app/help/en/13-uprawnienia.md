@@ -47,7 +47,7 @@ Cross-cutting views (maps, access paths, resource access, scanning agents, disco
 - In the page code passwords are always replaced with asterisks. The **Show** button fetches the password with a separate request and requires the right to the passwords of that item.
 - Passwords of accounts, management access, scanned devices and WiFi networks, as well as the PIN, PUK and APN password of SIM cards, are encrypted in the database.
 - **Management access** (the “Data” tab of a server, hypervisor, device, VM): panel address (iDRAC, iLO, web), protocol, login and password – an item can have several.
-- **Accounts and access** (card tab): user accounts existing on the item. The agent imports local Linux and Windows accounts without passwords.
+- **Accounts and access** (card tab): user accounts existing on the item. The agent imports local Linux and Windows accounts without passwords. Scans of routers, switches and firewalls add administrator accounts (MikroTik, FortiGate, FortiManager, FortiAnalyzer, Cisco) with their role, trusted addresses and 2FA. The password cannot be read, so the password column shows “UNAVAILABLE”. An account that the next scan no longer finds is disabled, not deleted.
 - `Resource access` in the menu is a cross-cutting table: who has an account on what. All access entries are in one table with a **Type** column (switches, routers, hypervisors, servers, VMs, applications, projects). The **Search** field searches all columns at once (e.g. “marek” finds the login, the person and the resource), the fields below the headers filter one column, and the tiles above the table show only one type.
 
 ## API tokens and accounts

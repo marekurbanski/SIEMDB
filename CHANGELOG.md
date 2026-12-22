@@ -1,5 +1,10 @@
 # Zmiany
 
+## 2.5.9
+
+- **Konta ze skanu w zakładce „Konta i dostępy”** – skan urządzeń sieciowych dopisuje konta administratorów: MikroTik (`/user`: grupa, dozwolone adresy, ostatnie logowanie, wyłączone), FortiGate (`config system admin`), FortiManager i FortiAnalyzer (`config system admin user`: profil, zaufane adresy, ADOM, logowanie zdalne, 2FA) oraz Cisco IOS / NX-OS (`username … privilege` / `role`). Konta z `/etc/passwd` trafiają teraz także do serwerów fizycznych i wirtualizatorów, nie tylko do maszyn VM.
+- Hasła nie da się odczytać z urządzenia, więc przy takim koncie w kolumnie hasła widać „NIEDOSTĘPNE”. Ręcznie wpisane hasło i osoba zostają; konto, którego kolejny skan nie znajduje, jest wyłączane (nie usuwane). Nieudany odczyt listy kont niczego nie zmienia.
+
 ## 2.5.8
 
 - **Szybkie sprawdzanie urządzeń (jak w Nagiosie)** – osobno od pełnego skanu, domyślnie co 5 minut: ping wszystkich adresów naraz (nmap, bez zmian w obrazie), połączenie z portem zarządzania bez logowania (setki naraz) i przy SNMP odczyt czasu działania (spadek = ponowne uruchomienie). Port zamknięty też znaczy, że host żyje. 2000 nieodpowiadających adresów to około 9 s, więc 20 tys. urządzeń mieści się w kilku minutach. Wynik trafia do historii dostępności powiązanego elementu, na Monitor (nagłówek) i do powiadomień; przy urządzeniu w „Agentach skanujących” ikona serca z czasem odpowiedzi.

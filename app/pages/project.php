@@ -107,18 +107,18 @@ $pathsStmt->execute([$id]);
 $paths = $pathsStmt->fetchAll();
 
 $accessStmt = db()->prepare('
-    SELECT "Projekt" AS resource_group, bs.name AS resource_name, bsu.login, "project_users" AS acc_table, bsu.id AS acc_id, (bsu.password_secret IS NOT NULL AND bsu.password_secret <> "") AS has_secret, bsu.first_name, bsu.last_name, bsu.email, bsu.protocol, bsu.port, bsu.role, bsu.access_level, bsu.is_root, bsu.is_technical, bsu.active, bsu.creation_date
+    SELECT "Projekt" AS resource_group, bs.name AS resource_name, bsu.login, "project_users" AS acc_table, bsu.id AS acc_id, (bsu.password_secret IS NOT NULL AND bsu.password_secret <> "") AS has_secret, NULL AS scan_seen_at, bsu.first_name, bsu.last_name, bsu.email, bsu.protocol, bsu.port, bsu.role, bsu.access_level, bsu.is_root, bsu.is_technical, bsu.active, bsu.creation_date
     FROM project_users bsu
     JOIN projects bs ON bs.id = bsu.project_id
     WHERE bsu.project_id = ?
     UNION ALL
-    SELECT "Aplikacja" AS resource_group, a.name AS resource_name, au.login, "application_users" AS acc_table, au.id AS acc_id, (au.password_secret IS NOT NULL AND au.password_secret <> "") AS has_secret, au.first_name, au.last_name, au.email, au.protocol, au.port, au.role, au.access_level, au.is_root, au.is_technical, au.active, au.creation_date
+    SELECT "Aplikacja" AS resource_group, a.name AS resource_name, au.login, "application_users" AS acc_table, au.id AS acc_id, (au.password_secret IS NOT NULL AND au.password_secret <> "") AS has_secret, NULL AS scan_seen_at, au.first_name, au.last_name, au.email, au.protocol, au.port, au.role, au.access_level, au.is_root, au.is_technical, au.active, au.creation_date
     FROM application_users au
     JOIN applications a ON a.id = au.application_id
     JOIN project_links sa ON sa.entity_type = "applications" AND sa.entity_id = a.id
     WHERE sa.project_id = ?
     UNION ALL
-    SELECT "VM" AS resource_group, vm.name AS resource_name, vmu.login, "virtual_machine_users" AS acc_table, vmu.id AS acc_id, (vmu.password_secret IS NOT NULL AND vmu.password_secret <> "") AS has_secret, vmu.first_name, vmu.last_name, vmu.email, vmu.protocol, vmu.port, vmu.role, vmu.access_level, vmu.is_root, vmu.is_technical, vmu.active, vmu.creation_date
+    SELECT "VM" AS resource_group, vm.name AS resource_name, vmu.login, "virtual_machine_users" AS acc_table, vmu.id AS acc_id, (vmu.password_secret IS NOT NULL AND vmu.password_secret <> "") AS has_secret, vmu.scan_seen_at, vmu.first_name, vmu.last_name, vmu.email, vmu.protocol, vmu.port, vmu.role, vmu.access_level, vmu.is_root, vmu.is_technical, vmu.active, vmu.creation_date
     FROM virtual_machine_users vmu
     JOIN virtual_machines vm ON vm.id = vmu.virtual_machine_id
     WHERE vm.id IN (
@@ -386,7 +386,7 @@ ob_start();
                             <td><?= e(trim(($access['first_name'] ?? '') . ' ' . ($access['last_name'] ?? ''))) ?><br><small><?= e($access['email']) ?></small></td>
                             <td><?= e($access['protocol']) ?><?= $access['port'] ? ':' . (int) $access['port'] : '' ?></td>
                             <td><code><?= e($access['login']) ?></code></td>
-                            <td><?= secret_mask(!empty($access['has_secret']), 'index.php?page=secret&kind=account&table=' . rawurlencode((string) $access['acc_table']) . '&id=' . (int) $access['acc_id'], user_can('secrets', (string) $access['acc_table'], (int) $access['acc_id'])) ?></td>
+                            <td><?= empty($access['has_secret']) && !empty($access['scan_seen_at']) ? account_secret_mask('', ['scan_seen_at' => $access['scan_seen_at']]) : secret_mask(!empty($access['has_secret']), 'index.php?page=secret&kind=account&table=' . rawurlencode((string) $access['acc_table']) . '&id=' . (int) $access['acc_id'], user_can('secrets', (string) $access['acc_table'], (int) $access['acc_id'])) ?></td>
                             <td><?= badge($access['access_level'] ?? 'user', ($access['access_level'] ?? 'user') === 'admin' ? 'danger' : 'secondary') ?></td>
                             <td><?= !empty($access['is_root']) ? badge('root', 'danger') : '' ?> <?= !empty($access['is_technical']) ? badge(t('techniczny'), 'warning') : '' ?></td>
                             <td><?= e(td($access['role'])) ?></td>

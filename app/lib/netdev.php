@@ -382,7 +382,8 @@ function netdev_mikrotik_extras(array &$dev, array $d): void
 
     foreach ($d['user'] ?? [] as $row) {
         if (!empty($row['name'])) {
-            $dev['admin_users'][] = ['name' => (string) $row['name'], 'disabled' => mikrotik_bool($row['disabled'] ?? false)];
+            $dev['admin_users'][] = ['name' => (string) $row['name'], 'disabled' => mikrotik_bool($row['disabled'] ?? false), 'group' => (string) ($row['group'] ?? ''),
+                'address' => (string) ($row['address'] ?? ''), 'last_login' => (string) ($row['last-logged-in'] ?? ''), 'comment' => (string) ($row['comment'] ?? '')];
         }
     }
     if (!empty($d['export']) && is_string($d['export'])) {
@@ -894,6 +895,12 @@ function netdev_store_extras(PDO $pdo, int $deviceId, array $dev): array
         }
 
         $result['metrics'] = metric_record($pdo, 'network_device', $deviceId, $metrics, $now);
+
+        // Konta administratorów (bez haseł) → zakładka Dostępy.
+        $accounts = netdev_scan_accounts($dev);
+        if ($accounts) {
+            $result['accounts'] = scan_accounts_sync($pdo, 'network_devices', $deviceId, $accounts, 'Odczytane ze skanu urządzenia');
+        }
     } catch (Throwable $e) {
         $result['error'] = $e->getMessage();
     }

@@ -1182,6 +1182,9 @@ function import_network_device_scan(array &$ctx, array $dev): array
     if (!empty($extras['error'])) {
         $ctx['warnings'][] = 'Dane rozszerzone zapisane częściowo: ' . $extras['error'];
     }
+    if (!empty($extras['accounts'])) {
+        scan_log($ctx, 'Konta na urządzeniu: ' . (int) $extras['accounts']);
+    }
     try {
         if (($security = netsec_scan($pdo, $deviceId, $dev)) !== '') {
             scan_log($ctx, $security);

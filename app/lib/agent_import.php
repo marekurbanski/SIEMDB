@@ -1167,68 +1167,6 @@ function import_agent_partitions(PDO $pdo, ?int $vmId, ?int $physicalId, array $
     return $count;
 }
 
-function import_vm_local_users(PDO $pdo, ?int $vmId, array $localUsers, string $hostname): int
-{
-    if (!$vmId || !$localUsers) {
-        return 0;
-    }
-
-    $select = $pdo->prepare('SELECT id, password_secret FROM virtual_machine_users WHERE virtual_machine_id = ? AND login = ? LIMIT 1');
-    $insert = $pdo->prepare('INSERT INTO virtual_machine_users (virtual_machine_id, login, password_secret, first_name, last_name, email, protocol, port, role, access_level, is_root, is_technical, active, creation_date, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURDATE(), ?)');
-    $update = $pdo->prepare('UPDATE virtual_machine_users SET role = ?, access_level = ?, is_root = ?, is_technical = ?, active = ?, protocol = COALESCE(NULLIF(protocol, ""), "SSH"), port = COALESCE(port, 22), notes = ? WHERE id = ?');
-
-    $count = 0;
-    foreach ($localUsers as $user) {
-        $login = trim((string) ($user['login'] ?? ''));
-        if ($login === '') {
-            continue;
-        }
-
-        $isRoot = !empty($user['is_root']) || $login === 'root' || (string) ($user['uid'] ?? '') === '0';
-        $isTechnical = !empty($user['is_technical']) || $isRoot;
-        $accessLevel = ($isRoot || ($user['access_level'] ?? '') === 'admin') ? 'admin' : 'user';
-        $active = !array_key_exists('active', $user) || !empty($user['active']);
-        $role = $isRoot ? 'root' : ($isTechnical ? 'konto techniczne' : 'konto lokalne');
-        $gecos = trim((string) ($user['gecos'] ?? ''));
-        $notes = trim(sprintf(
-            'Import z /etc/passwd przez agenta %s. UID=%s GID=%s HOME=%s SHELL=%s',
-            $hostname,
-            (string) ($user['uid'] ?? ''),
-            (string) ($user['gid'] ?? ''),
-            (string) ($user['home'] ?? ''),
-            (string) ($user['shell'] ?? '')
-        ));
-
-        $select->execute([$vmId, $login]);
-        $existing = $select->fetch();
-        if ($existing) {
-            $update->execute([$role, $accessLevel, $isRoot ? 1 : 0, $isTechnical ? 1 : 0, $active ? 1 : 0, $notes, (int) $existing['id']]);
-            $count++;
-            continue;
-        }
-
-        $insert->execute([
-            $vmId,
-            $login,
-            '',
-            $gecos,
-            '',
-            '',
-            'SSH',
-            22,
-            $role,
-            $accessLevel,
-            $isRoot ? 1 : 0,
-            $isTechnical ? 1 : 0,
-            $active ? 1 : 0,
-            $notes,
-        ]);
-        $count++;
-    }
-
-    return $count;
-}
-
 function import_agent_payload(array $payload, ?int $scanTargetId = null): array
 {
     $token = trim((string) ($payload['token'] ?? 'manual-import')) ?: 'manual-import';
@@ -1430,7 +1368,18 @@ function import_agent_payload(array $payload, ?int $scanTargetId = null): array
     $networkLinkCount = import_agent_network_links($pdo, $vmId ? (int) $vmId : null, $physicalId ? (int) $physicalId : null, $payload, $hostname);
     $partitionCount = import_agent_partitions($pdo, $vmId ? (int) $vmId : null, $physicalId ? (int) $physicalId : null, $payload, $hostname);
 
-    $localUserCount = import_vm_local_users($pdo, $vmId ? (int) $vmId : null, $payload['local_users'] ?? [], $hostname);
+    // Konta z /etc/passwd (bez haseł) → zakładka Dostępy maszyny VM, serwera fizycznego albo wirtualizatora.
+    $localUserCount = 0;
+    $hostAccounts = host_scan_accounts($payload['local_users'] ?? [], (string) $hostname);
+    // Jedno miejsce: system VM, potem system wirtualizatora (ESXi / Proxmox), na końcu serwer fizyczny.
+    [$accType, $accId] = $vmId ? ['virtual_machines', $vmId] : ($hypervisorId ? ['hypervisors', $hypervisorId] : ['physical_servers', $physicalId]);
+    if ($accId && $hostAccounts) {
+        try {
+            $localUserCount = scan_accounts_sync($pdo, $accType, (int) $accId, $hostAccounts, 'Odczytane z /etc/passwd (' . $hostname . ')');
+        } catch (Throwable $e) {
+            error_log('SIEMDB scan_accounts_sync: ' . $e->getMessage());
+        }
+    }
 
     agent_record_host_usage($pdo, $vmId ? (int) $vmId : null, $physicalId ? (int) $physicalId : null, $payload);
 

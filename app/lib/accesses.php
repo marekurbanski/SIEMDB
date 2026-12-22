@@ -102,6 +102,9 @@ function secret_mask(bool $hasSecret, string $url, bool $allowed): string
 
 function account_secret_mask(string $table, array $row): string
 {
+    if (function_exists('scan_account_password_unavailable') && scan_account_password_unavailable($row)) {
+        return '<span class="text-muted text-nowrap" title="' . te('Konto odczytane ze skanu - hasła nie da się odczytać z urządzenia') . '"><i class="fas fa-ban mr-1"></i>' . te('NIEDOSTĘPNE') . '</span>';
+    }
     return secret_mask(
         !empty($row['password_secret']),
         'index.php?page=secret&kind=account&table=' . rawurlencode($table) . '&id=' . (int) $row['id'],
