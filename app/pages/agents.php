@@ -540,6 +540,7 @@ $schedulerFresh = $scheduler && !empty($scheduler['interval_seconds']) && (time(
                             <?= badge($badgeText, $badgeClass) ?>
                         <?php endif; ?>
                         <span class="ml-1 align-middle"><?= render_availability_strip('scan_targets', (int) $t['id'], 96, 12) ?></span>
+                        <?php if (!empty($t['enabled']) && ($hb = render_health_badge($t)) !== ''): ?><br><?= $hb ?><?php endif; ?>
                         <?php if ($t['last_message']): ?><br><small class="text-muted"><?= clip_text(td((string) $t['last_message'])) ?></small><?php endif; ?>
                     </td>
                     <td class="text-right">

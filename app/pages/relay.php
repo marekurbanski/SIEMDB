@@ -89,7 +89,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             relay_settings_save($agentId, $_POST);
             $eff = relay_effective_settings($agentId);
             $_SESSION['relay_flash'] = ['class' => 'success', 'text' => t('Agent „{id}”', ['id' => $agentId]) . ': '
-                . t('{n} urządzeń naraz, pełny skan co {m} min. Agent przyjmie to przy najbliższym kontakcie z portalem.', ['n' => $eff['scan_workers'], 'm' => intdiv($eff['scan_interval'], 60)])];
+                . t('{n} urządzeń naraz, pełny skan co {m} min. Agent przyjmie to przy najbliższym kontakcie z portalem.', ['n' => $eff['scan_workers'], 'm' => intdiv($eff['scan_interval'], 60)])
+                . ' ' . ($eff['health_interval'] > 0 ? t('Szybkie sprawdzanie co {n} min.', ['n' => intdiv($eff['health_interval'], 60)]) : t('Szybkie sprawdzanie wyłączone.'))];
         } catch (Throwable $e) {
             $_SESSION['relay_flash'] = ['class' => 'danger', 'text' => td($e->getMessage())];
         }
@@ -272,9 +273,14 @@ ob_start();
         <p class="small text-muted mb-2"><?= te('Strefa jest ustawiana na sieci w ewidencji – dostaje ją wszystko z tej adresacji. Firma, projekt i opis trafiają na hosty wykryte przez tego agenta w tej sieci (i ich elementy w ewidencji) oraz na urządzenia, które agent skanuje. Nadawane raz: to, co potem zmienisz ręcznie, nie wraca. Puste pola niczego nie zmieniają.') ?></p>
     </div>
     <?php
-    $limRow = db()->prepare('SELECT scan_workers_set, scan_interval_set, scans_running, jobs_running, scan_workers, running_at, version FROM relay_agents WHERE agent_id = ?');
+    $limRow = db()->prepare('SELECT scan_workers_set, scan_interval_set, health_interval_set, scans_running, jobs_running, scan_workers, running_at, version FROM relay_agents WHERE agent_id = ?');
     $limRow->execute([$netsId]);
     $limRow = $limRow->fetch() ?: [];
+    // Szybkie sprawdzanie przez tego agenta: wynik ostatniego przebiegu na jego urządzeniach.
+    $hRow = db()->prepare("SELECT COUNT(*) n, SUM(t.health_state = 'down') down, MAX(t.health_at) at FROM scan_targets t JOIN scan_probes p ON p.id = t.probe_id
+        WHERE p.relay_agent_id = ? AND t.enabled = 1 AND t.health_at IS NOT NULL");
+    $hRow->execute([$netsId]);
+    $hRow = $hRow->fetch() ?: [];
     ?>
     <div class="card-body pt-0" id="relay-scan-limits">
         <form method="post" action="index.php?page=relay" class="mb-0">
@@ -291,9 +297,18 @@ ob_start();
                     <label class="small mb-0" for="relay-lim-interval"><?= te('Pełny skan co (min)') ?></label>
                     <input type="number" class="form-control form-control-sm" style="width:130px" id="relay-lim-interval" name="scan_interval_set" min="5" max="1440" value="<?= e((string) ($limRow['scan_interval_set'] ?? '')) ?>" placeholder="<?= te('domyślnie {n}', ['n' => relay_default_interval()]) ?>"<?= $canManage ? '' : ' readonly' ?>>
                 </div>
+                <div class="mr-2 mb-1">
+                    <label class="small mb-0" for="relay-lim-health"><?= te('Szybkie sprawdzanie co (min)') ?></label>
+                    <input type="number" class="form-control form-control-sm" style="width:130px" id="relay-lim-health" name="health_interval_set" min="0" max="<?= HEALTH_INTERVAL_MAX ?>" value="<?= e((string) ($limRow['health_interval_set'] ?? '')) ?>" placeholder="<?= te('domyślnie {n}', ['n' => relay_default_health_interval()]) ?>"<?= $canManage ? '' : ' readonly' ?>>
+                </div>
                 <?php if ($canManage): ?><button class="btn btn-sm btn-primary mb-1" type="submit"><?= te('Zapisz') ?></button><?php endif; ?>
             </div>
             <small class="form-text text-muted"><?= te('Puste pole = wartość domyślna z Ustawień → Skanowanie urządzeń.') ?>
+                <?php if (!empty($hRow['at'])): ?>
+                    <?= te('Szybkie sprawdzenie {at}: {n} urządzeń, nie odpowiada {d}.', ['at' => substr((string) $hRow['at'], 0, 16), 'n' => (int) $hRow['n'], 'd' => (int) $hRow['down']]) ?>
+                <?php else: ?>
+                    <?= te('Agent jeszcze nie przysłał szybkiego sprawdzenia (wymaga wersji 2.1.9).') ?>
+                <?php endif; ?>
                 <?php if (!empty($limRow['running_at'])): ?>
                     <?= te('Teraz (zgłoszone {at}): skanów w toku {s} z {w}, zleceń {j}.', ['at' => (string) $limRow['running_at'], 's' => (int) $limRow['scans_running'], 'w' => (int) $limRow['scan_workers'], 'j' => (int) $limRow['jobs_running']]) ?>
                 <?php else: ?>

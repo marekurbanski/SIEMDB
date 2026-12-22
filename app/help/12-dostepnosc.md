@@ -13,11 +13,16 @@ Każdy skan zapisuje, czy element w tej chwili odpowiadał:
 | maszyna VM | według stanu zasilania podanego przez wirtualizator |
 | interfejs | według stanu łącza |
 | wykryty host | według pingu |
+| szybkie sprawdzenie (co kilka minut) | ping albo port zarządzania odpowiada – działa; nic nie odpowiada – nie odpowiada |
 
 - Na listach pole **Stan** pokazuje bieżący stan i pasek ostatnich 24 godzin: zielony – działał, czerwony – nie odpowiadał, szary – brak sprawdzenia, z procentem dostępności.
 - Karta elementu ma zakładkę **Dostępność**: zakres 24 h / 7 dni / 30 dni, oś czasu, lista przerw (od–do, czas trwania, powód).
 
 > Nieudany skan wirtualizatora nie oznacza awarii jego maszyn – w ich historii zostaje szara przerwa „brak sprawdzenia”.
+
+## Szybkie sprawdzanie
+
+Osobno od pełnego skanu portal co kilka minut (domyślnie 5) sprawdza tylko, czy urządzenia z „Agentów skanujących” żyją: pinguje wszystkie adresy naraz, łączy się z portem zarządzania (SSH, WinRM, API, Telnet – bez logowania), a przy SNMP odczytuje czas działania (spadek = ponowne uruchomienie). Port zamknięty też znaczy, że host żyje. Tysiące urządzeń trwają kilkadziesiąt sekund, więc stan na Monitorze i w powiadomieniach jest świeży, nawet gdy pełny skan jest rzadki. Urządzenia za agentem relay sprawdza sam agent (od wersji 2.1.9), urządzenia za sondą albo przez hop – tylko pełny skan. Wynik widać przy urządzeniu w „Agentach skanujących” (ikona serca) i w nagłówku Monitora; odstęp ustawisz w [Ustawieniach](help:ustawienia) (0 = wyłączone).
 
 ## Zużycie i wykresy
 

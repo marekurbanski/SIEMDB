@@ -275,6 +275,10 @@ function relay_store_record_data(string $origin, array $path, array $record): vo
         relay_net_apply_soft($origin);
         return;
     }
+    if (($record['kind'] ?? '') === 'health') {
+        health_store_relay($origin, $record);     // szybkie sprawdzanie (agent 2.1.9+)
+        return;
+    }
     if (($record['kind'] ?? '') === 'rce_result') {
         rce_store_agent_result($origin, $record);
         return;

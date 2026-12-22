@@ -131,6 +131,7 @@ Kto przejmie portal, dostanie się też do sieci za agentami. Ogranicz to polem 
 | `SYSMON_ALLOW_NETS` | sieci dla konsoli, np. `192.168.1.0/24,10.0.0.0/8`; puste = wszystkie |
 | `SCAN_INTERVAL_SECONDS` | co ile sekund skanować przed pierwszym kontaktem z portalem (potem obowiązuje wartość z portalu) |
 | `SYSMON_SCAN_WORKERS` | ile urządzeń skanować naraz przed pierwszym kontaktem z portalem (10; potem Ustawienia albo Relay → Sieci) |
+| `SYSMON_HEALTH_INTERVAL` | co ile sekund szybkie sprawdzanie (ping i port) przed pierwszym kontaktem z portalem (300, 0 = wyłączone; potem Ustawienia albo Relay → Sieci) |
 | `SYSMON_PORTAL_HOST`, `SYSMON_PORTAL_PORT` | adres i port tunelu portalu (tryb klient) |
 | `SYSMON_SSH_PORT` | port agenta (tryb serwer); w Docker Desktop zmień go też w `docker-compose.desktop.yml` |
 

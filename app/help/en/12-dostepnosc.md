@@ -13,11 +13,16 @@ Every scan records whether the item responded at that moment:
 | VM | by the power state given by the hypervisor |
 | interface | by the link state |
 | discovered host | by ping |
+| quick check (every few minutes) | ping or management port responds – up; nothing responds – not responding |
 
 - In lists the **Status** field shows the current state and a bar of the last 24 hours: green – up, red – not responding, gray – not checked, with the availability percentage.
 - The item card has the **Availability** tab: range 24 h / 7 days / 30 days, a timeline, a list of outages (from–to, duration, reason).
 
 > A failed hypervisor scan does not mean its VMs are down – their history gets a gray gap “not checked”.
+
+## Quick check
+
+Separately from the full scan, every few minutes (5 by default) the portal only checks whether the devices in “Scanning agents” are alive: it pings all addresses at once, connects to the management port (SSH, WinRM, API, Telnet – without logging in) and for SNMP reads the uptime (a drop = restart). A closed port also means the host is alive. Thousands of devices take a few dozen seconds, so the state on the Monitor and in notifications is fresh even when the full scan is rare. Devices behind a relay agent are checked by the agent itself (from version 2.1.9), devices behind a probe or through a hop – only by the full scan. The result is shown next to the device in “Scanning agents” (heart icon) and in the Monitor header; set the interval in [Settings](help:ustawienia) (0 = disabled).
 
 ## Usage and charts
 

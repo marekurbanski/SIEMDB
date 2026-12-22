@@ -131,6 +131,7 @@ Quiconque prend le contrôle du portail accède aussi aux réseaux situés derri
 | `SYSMON_ALLOW_NETS` | réseaux pour la console, p. ex. `192.168.1.0/24,10.0.0.0/8` ; vide = tous |
 | `SCAN_INTERVAL_SECONDS` | intervalle entre les scans, en secondes, avant le premier contact avec le portail (ensuite la valeur du portail s'applique) |
 | `SYSMON_SCAN_WORKERS` | nombre d'équipements scannés simultanément avant le premier contact avec le portail (10 ; ensuite Paramètres ou Relais → Réseaux) |
+| `SYSMON_HEALTH_INTERVAL` | toutes les combien de secondes faire la vérification rapide (ping et port) avant le premier contact avec le portail (300, 0 = désactivée ; ensuite Paramètres ou Relay → Réseaux) |
 | `SYSMON_PORTAL_HOST`, `SYSMON_PORTAL_PORT` | adresse et port du tunnel du portail (mode client) |
 | `SYSMON_SSH_PORT` | port de l'agent (mode serveur) ; avec Docker Desktop, modifiez-le aussi dans `docker-compose.desktop.yml` |
 

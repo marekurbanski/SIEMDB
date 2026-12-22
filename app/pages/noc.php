@@ -89,9 +89,13 @@ $portalHead = $pl
       . ' · ' . substr((string) $pl['ts'], 11, 5)
     : t('Brak próbek – pierwsza pojawi się w ciągu minuty od uruchomienia harmonogramu.');
 
+// Szybkie sprawdzanie (portal i agenty relay): urządzenia sprawdzone w ostatnich 30 minutach.
+$health = db()->query("SELECT COUNT(*) n, SUM(health_state = 'down') down, MAX(health_at) at FROM scan_targets WHERE enabled = 1 AND health_at >= NOW() - INTERVAL 30 MINUTE")->fetch() ?: [];
+$healthText = !empty($health['at']) ? ' · <i class="fas fa-heartbeat mr-1"></i>' . te('Szybkie sprawdzenie {at}: {n} urządzeń, nie odpowiada {d}.', ['at' => substr((string) $health['at'], 11, 5), 'n' => (int) $health['n'], 'd' => (int) $health['down']]) : '';
+
 $wrap = '<div class="noc-wrap">
   <div class="d-flex justify-content-between align-items-center mb-2">
-    <div class="small text-muted">' . te('Stan na') . ': ' . e($d['generated']) . ' · ' . te('odświeżanie co 30 sekund w tle') . '</div>
+    <div class="small text-muted">' . te('Stan na') . ': ' . e($d['generated']) . ' · ' . te('odświeżanie co 30 sekund w tle') . $healthText . '</div>
     <div class="small text-muted"><i class="fas fa-sync-alt mr-1"></i>' . te('automatycznie') . '</div>
   </div>
   <div class="noc-tiles">'

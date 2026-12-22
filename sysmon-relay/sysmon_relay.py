@@ -14,6 +14,7 @@ Token: HMAC-SHA256(klucz agenta, "ID|RRRRMMDDGG" w UTC).
 """
 
 import base64
+import errno
 import gzip
 import hashlib
 import hmac
@@ -23,6 +24,7 @@ import json
 import os
 import random
 import re
+import selectors
 import shutil
 import socket
 import socketserver
@@ -53,6 +55,11 @@ CONFIRM_SECONDS = int(os.environ.get("SYSMON_CONFIRM_SECONDS") or 300)   # tyle 
 SCAN_INTERVAL = max(60, int(os.environ.get("SCAN_INTERVAL_SECONDS") or 900))
 SCAN_WORKERS = max(1, min(100, int(os.environ.get("SYSMON_SCAN_WORKERS") or 10)))
 SCAN_TIMEOUT = 900         # jedno urządzenie
+# Szybkie sprawdzanie (ping + port zarządzania) co kilka minut, osobno od pełnego skanu; odstęp z portalu (0 = wyłączone).
+HEALTH_INTERVAL = max(0, min(3600, int(os.environ.get("SYSMON_HEALTH_INTERVAL") or 300)))
+HEALTH_TCP_TIMEOUT = 3.0
+HEALTH_TCP_BATCH = 2000    # połączeń otwartych naraz
+HEALTH_CHUNK = 5000        # wyników w jednym rekordzie dla portalu
 SYSLOG_PORT = int(os.environ.get("SYSMON_SYSLOG_PORT") or 514)     # 0 = agent nie odbiera logów
 SYSLOG_MAX_LINE = 16 * 1024
 SYSLOG_MAX_QUEUE = 500000  # linii na dysku; potem znikają najstarsze
@@ -226,6 +233,11 @@ def _icmp_packet(ident, seq):
 def icmp_sweep(net, rate=ICMP_RATE, wait=2.0):
     """Szybki ping całej sieci jednym gniazdem ICMP (bez procesu ping na adres) - na duże sieci, np. /16.
     Zwraca {ip: {ttl, rtt}} albo None, gdy system nie pozwala na surowe gniazdo (brak roota / CAP_NET_RAW)."""
+    return icmp_ping((str(h) for h in (net.hosts() if net.prefixlen < 31 else iter(net))), rate, wait)
+
+
+def icmp_ping(ips, rate=ICMP_RATE, wait=2.0):
+    """Ping listy adresów IPv4 jednym gniazdem ICMP. Zwraca {ip: {ttl, rtt}} dla odpowiadających albo None (brak surowego gniazda)."""
     try:
         sock = socket.socket(socket.AF_INET, socket.SOCK_RAW, socket.IPPROTO_ICMP)
     except OSError:
@@ -257,9 +269,7 @@ def icmp_sweep(net, rate=ICMP_RATE, wait=2.0):
 
     try:
         started = time.monotonic()
-        hosts = net.hosts() if net.prefixlen < 31 else iter(net)
-        for count, host in enumerate(hosts):
-            ip = str(host)
+        for count, ip in enumerate(ips):
             try:
                 sock.sendto(_icmp_packet(ident, count & 0xFFFF), (ip, 0))
                 sent[ip] = time.monotonic()
@@ -320,6 +330,60 @@ def probe_ports(ips):
             if banner is not None:
                 result[ip][port] = banner
     return result
+
+
+def _tcp_state(err):
+    if err == 0:
+        return "open"
+    if err == errno.ECONNREFUSED:
+        return "refused"        # host żyje, port zamknięty
+    if err in (errno.EHOSTUNREACH, errno.ENETUNREACH):
+        return "unreachable"
+    if err == errno.ETIMEDOUT:
+        return "timeout"
+    return "error"
+
+
+def tcp_check_many(pairs, timeout=HEALTH_TCP_TIMEOUT, batch=HEALTH_TCP_BATCH):
+    """Połączenia TCP z wieloma (ip, port) naraz, nieblokująco i bez logowania.
+    Zwraca {(ip, port): (stan, ms)}: open, refused (host żyje), unreachable, timeout, error."""
+    out = {}
+    pairs = list(dict.fromkeys(pairs))
+    for start in range(0, len(pairs), batch):
+        sel = selectors.DefaultSelector()
+        began = time.monotonic()
+        pending = 0
+        for ip, port in pairs[start:start + batch]:
+            try:
+                sock = socket.socket(socket.AF_INET6 if ":" in ip else socket.AF_INET, socket.SOCK_STREAM)
+                sock.setblocking(False)
+                err = sock.connect_ex((ip, port))
+            except OSError as exc:
+                out[(ip, port)] = (_tcp_state(exc.errno or -1), None)
+                continue
+            if err in (errno.EINPROGRESS, errno.EWOULDBLOCK, errno.EAGAIN, errno.EALREADY):
+                sel.register(sock, selectors.EVENT_WRITE, (ip, port))
+                pending += 1
+            else:
+                out[(ip, port)] = (_tcp_state(err), 0)
+                sock.close()
+        while pending:
+            left = timeout - (time.monotonic() - began)
+            if left <= 0:
+                break
+            for key, _ in sel.select(left):
+                sock = key.fileobj
+                err = sock.getsockopt(socket.SOL_SOCKET, socket.SO_ERROR)
+                out[key.data] = (_tcp_state(err), int((time.monotonic() - began) * 1000))
+                sel.unregister(sock)
+                sock.close()
+                pending -= 1
+        for key in list(sel.get_map().values()):
+            out[key.data] = ("timeout", None)
+            sel.unregister(key.fileobj)
+            key.fileobj.close()
+        sel.close()
+    return out
 
 
 def reverse_name(ip):
@@ -614,6 +678,7 @@ class Agent:
         self.running = {"scan": 0, "job": 0}   # instancje w toku (wykres na Monitorze portalu)
         # Ile urządzeń naraz i co ile pełny skan: z portalu (Ustawienia → Skanowanie albo strona Relay), zmienne środowiska tylko na start.
         self.scan_workers, self.scan_interval = SCAN_WORKERS, SCAN_INTERVAL
+        self.health_interval = HEALTH_INTERVAL      # szybkie sprawdzanie (sekundy, 0 = wyłączone) - też z portalu
         self.stopping = False
         self.logs = SyslogQueue(os.path.join(DATA, "syslog.db")) if SYSLOG_PORT > 0 else None
         self.logs_error = ""
@@ -622,7 +687,8 @@ class Agent:
     def info(self):
         return {"version": self.version, "build": self.build, "image": read_json("/app/package.json").get("image", 0),
                 "failed": read_json(STATE).get("failed") or {}, "queue": self.queue.size(), "syslog": self.syslog_info(),
-                "running": {"scans": self.running["scan"], "jobs": self.running["job"], "workers": self.scan_workers, "interval": self.scan_interval}}
+                "running": {"scans": self.running["scan"], "jobs": self.running["job"], "workers": self.scan_workers, "interval": self.scan_interval,
+                            "health": self.health_interval}}
 
     def count(self, kind, delta):
         with self.lock:
@@ -802,11 +868,14 @@ class Agent:
         try:
             workers = max(1, min(100, int(cfg.get("scan_workers") or self.scan_workers)))
             interval = max(300, min(86400, int(cfg.get("scan_interval") or self.scan_interval)))
+            health = self.health_interval if cfg.get("health_interval") is None else int(cfg.get("health_interval"))
+            health = 0 if health <= 0 else max(60, min(3600, health))
         except (TypeError, ValueError):
             return
-        if (workers, interval) != (self.scan_workers, self.scan_interval):
-            log(f"Ustawienia z portalu: {workers} urządzeń naraz, pełny skan co {interval // 60} min.")
-            self.scan_workers, self.scan_interval = workers, interval
+        if (workers, interval, health) != (self.scan_workers, self.scan_interval, self.health_interval):
+            log(f"Ustawienia z portalu: {workers} urządzeń naraz, pełny skan co {interval // 60} min, "
+                + (f"szybkie sprawdzanie co {health // 60} min." if health else "szybkie sprawdzanie wyłączone."))
+            self.scan_workers, self.scan_interval, self.health_interval = workers, interval, health
 
     def php(self, script, data, timeout):
         env = dict(os.environ, SYSMON_RELAY_SECRET=self.secret)
@@ -852,6 +921,50 @@ class Agent:
         with ThreadPoolExecutor(max_workers=self.scan_workers) as pool:
             ok = sum(pool.map(self.scan_one, creds))
         log(f"Skan urządzeń: {ok} z {len(creds)} w {time.time() - started:.0f} s.")
+
+    # --- szybkie sprawdzanie: ping i port zarządzania ---
+    def health(self):
+        if self.health_interval <= 0:
+            return
+        creds = self.credentials if self.credentials is not None else self.load_credentials()
+        targets = {}
+        for c in creds or []:
+            host, port = str(c.get("host", "")).strip(), int(c.get("port") or 0)
+            if host and not isinstance(c.get("hop"), dict):        # przez hop sprawdza tylko pełny skan
+                targets[(host, port)] = str(c.get("connection_type", "ssh"))
+        if not targets:
+            return
+        started, now = time.time(), utc_now()
+        ips = {}
+        for host, _ in targets:
+            if host not in ips:
+                try:
+                    ips[host] = socket.getaddrinfo(host, None)[0][4][0]
+                except (OSError, UnicodeError, IndexError):
+                    ips[host] = None
+        v4 = [ip for ip in set(ips.values()) if ip and ":" not in ip]
+        holder = {}
+        pinger = threading.Thread(target=lambda: holder.update(r=icmp_ping(v4)), daemon=True)   # ping w tle, w tym czasie porty
+        pinger.start()
+        tcp = tcp_check_many([(ips[h], p) for (h, p), kind in targets.items() if ips.get(h) and kind != "snmp" and p > 0])
+        pinger.join()
+        pings = holder.get("r")
+        checks = []
+        for (host, port), kind in targets.items():
+            ip = ips.get(host)
+            if not ip:
+                checks.append({"host": host, "port": port, "resolve": False})
+                continue
+            state, ms = tcp.get((ip, port), (None, None)) if kind != "snmp" else (None, None)
+            info = (pings or {}).get(ip)
+            checks.append({"host": host, "port": port, "ping": info["rtt"] if info else None, "tcp": state, "tcp_ms": ms})
+        records = [{"kind": "health", "origin": self.agent_id, "path": [self.agent_id], "collected_at": now, "ping_available": pings is not None,
+                    "checks": checks[i:i + HEALTH_CHUNK]} for i in range(0, len(checks), HEALTH_CHUNK)]
+        # Od razu do portalu (nie przez kolejkę): stary wynik szybkiego sprawdzenia nie jest nic wart.
+        self.call("POST", "/v1/relay/ingest", {"sent_by": self.agent_id, "sent_at": utc_now(), "records": records}, timeout=300)
+        down = sum(1 for c in checks if c.get("resolve") is False or (c.get("ping") is None and c.get("tcp") not in ("open", "refused")))
+        log(f"Szybkie sprawdzenie: {len(checks)} urządzeń, bez odpowiedzi {down}, {time.time() - started:.1f} s"
+            + ("" if pings is not None else " (bez pingu: brak surowego gniazda ICMP)") + ".")
 
     # --- zlecenia z portalu ---
     def run_jobs(self):
@@ -1024,6 +1137,7 @@ def main():
         every(3, agent.send_logs, "Wysyłka logów")
     every(lambda: agent.scan_interval, agent.discover, "Wykrywanie sieci", agent, offset)
     every(lambda: agent.scan_interval, agent.scan_devices, "Skan urządzeń", agent, offset)
+    every(lambda: agent.health_interval or 60, agent.health, "Szybkie sprawdzanie", None, offset)
     while True:
         time.sleep(3600)
 

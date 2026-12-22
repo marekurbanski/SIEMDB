@@ -15,6 +15,8 @@ if (PHP_SAPI !== 'cli') {
 exec('php ' . escapeshellarg(__DIR__ . '/notify.php') . ' >> /proc/1/fd/1 2>&1 &');
 // Próbki obciążenia portalu (wykres na Monitorze): długi proces, tu tylko budzony, gdy nie działa.
 exec('php ' . escapeshellarg(__DIR__ . '/portal-metrics.php') . ' >> /proc/1/fd/1 2>&1 &');
+// Szybkie sprawdzanie urządzeń (co kilka minut ping i port): też długi proces, tu tylko budzony.
+exec('php ' . escapeshellarg(__DIR__ . '/health-check.php') . ' >> /proc/1/fd/1 2>&1 &');
 
 require_once __DIR__ . '/../bootstrap.php';
 

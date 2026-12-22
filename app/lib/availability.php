@@ -123,6 +123,13 @@ function availability_backfill(PDO $pdo): void
 /** Odstęp między skanami harmonogramu (sekundy) - od niego zależy, jak długo "obowiązuje" jedno sprawdzenie. */
 function availability_interval(): int
 {
+    // Odstęp pełnego przebiegu z Ustawień (zmienna środowiska to tylko wartość zapasowa, gdy ustawień nie da się odczytać).
+    try {
+        if (function_exists('scan_full_interval_minutes')) {
+            return max(300, min(86400, scan_full_interval_minutes() * 60));
+        }
+    } catch (Throwable) {
+    }
     $env = (int) (getenv('SCAN_INTERVAL_SECONDS') ?: 900);
     return max(300, min(86400, $env ?: 900));
 }

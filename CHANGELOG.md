@@ -1,5 +1,12 @@
 # Zmiany
 
+## 2.5.8
+
+- **Szybkie sprawdzanie urządzeń (jak w Nagiosie)** – osobno od pełnego skanu, domyślnie co 5 minut: ping wszystkich adresów naraz (nmap, bez zmian w obrazie), połączenie z portem zarządzania bez logowania (setki naraz) i przy SNMP odczyt czasu działania (spadek = ponowne uruchomienie). Port zamknięty też znaczy, że host żyje. 2000 nieodpowiadających adresów to około 9 s, więc 20 tys. urządzeń mieści się w kilku minutach. Wynik trafia do historii dostępności powiązanego elementu, na Monitor (nagłówek) i do powiadomień; przy urządzeniu w „Agentach skanujących” ikona serca z czasem odpowiedzi.
+- **Agent relay 2.1.9** robi to samo u siebie (ping jednym gniazdem ICMP, porty nieblokująco) i od razu odsyła wynik do portalu. Odstęp: Ustawienia → Skanowanie urządzeń (portal i domyślnie agenty relay, 0–60 min, 0 = wyłączone) oraz dla jednego agenta Relay → Sieci; zmienna `SYSMON_HEALTH_INTERVAL` tylko do pierwszego kontaktu. Urządzenia za sondą albo przez hop sprawdza nadal tylko pełny skan.
+- Przy dużej sieci pełny skan można teraz robić rzadziej (np. co kilka godzin) – stan „działa / nie odpowiada” daje szybkie sprawdzanie.
+- Poprawka: historia dostępności liczyła ważność sprawdzenia ze zmiennej `SCAN_INTERVAL_SECONDS` zamiast z ustawienia „Pełny przebieg co”.
+
 ## 2.5.7
 
 - **Monitor na pełnym ekranie:** bez tytułu strony u góry, a cała zawartość sama zmniejsza się do wysokości ekranu, więc dolne raporty nie są ucinane (dopasowanie także po każdym odświeżeniu i zmianie rozmiaru okna).

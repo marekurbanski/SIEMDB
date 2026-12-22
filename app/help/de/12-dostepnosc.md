@@ -13,11 +13,16 @@ Jeder Scan speichert, ob das Element in diesem Moment geantwortet hat:
 | VM | nach dem vom Hypervisor gemeldeten Betriebszustand |
 | Schnittstelle | nach dem Linkstatus |
 | entdeckter Host | per Ping |
+| Schnellprüfung (alle paar Minuten) | Ping oder Verwaltungsport antwortet – läuft; nichts antwortet – antwortet nicht |
 
 - In Listen zeigt das Feld **Status** den aktuellen Zustand und einen Balken der letzten 24 Stunden: grün – erreichbar, rot – antwortet nicht, grau – nicht geprüft, dazu die Verfügbarkeit in Prozent.
 - Die Seite des Elements hat die Registerkarte **Verfügbarkeit**: Zeitraum 24 h / 7 Tage / 30 Tage, Zeitachse, Liste der Ausfälle (von–bis, Dauer, Grund).
 
 > Ein fehlgeschlagener Scan des Hypervisors bedeutet nicht, dass seine VMs ausgefallen sind – ihr Verlauf erhält eine graue Lücke „nicht geprüft“.
+
+## Schnellprüfung
+
+Getrennt vom vollständigen Scan prüft das Portal alle paar Minuten (standardmäßig 5) nur, ob die Geräte aus „Scan-Agenten“ leben: Es pingt alle Adressen auf einmal, verbindet sich mit dem Verwaltungsport (SSH, WinRM, API, Telnet – ohne Anmeldung) und liest bei SNMP die Laufzeit (ein Rückgang = Neustart). Ein geschlossener Port bedeutet ebenfalls, dass der Host lebt. Tausende Geräte dauern einige Dutzend Sekunden, daher ist der Zustand auf dem Monitor und in Benachrichtigungen aktuell, auch wenn der vollständige Scan selten läuft. Geräte hinter einem Relay-Agenten prüft der Agent selbst (ab Version 2.1.9), Geräte hinter einer Sonde oder über einen Hop – nur der vollständige Scan. Das Ergebnis steht beim Gerät in „Scan-Agenten“ (Herzsymbol) und in der Kopfzeile des Monitors; den Abstand stellst du in den [Einstellungen](help:ustawienia) ein (0 = deaktiviert).
 
 ## Auslastung und Diagramme
 

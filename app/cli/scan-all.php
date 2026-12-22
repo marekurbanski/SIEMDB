@@ -25,6 +25,7 @@ if (!$child) {
     // Próbki obciążenia portalu: pełny skan wstrzymuje pętlę harmonogramu, więc proces próbek budzimy także tu (sam pilnuje, żeby nie działały dwa).
     // Tylko tutaj, przed założeniem blokady skanu: proces w tle dziedziczy otwarte pliki i nie może jej trzymać.
     exec('php ' . escapeshellarg(__DIR__ . '/portal-metrics.php') . ' >> /proc/1/fd/1 2>&1 &');
+    exec('php ' . escapeshellarg(__DIR__ . '/health-check.php') . ' >> /proc/1/fd/1 2>&1 &');     // szybkie sprawdzanie - tak samo
 }
 foreach ($argv as $arg) {
     if (preg_match('/^--id=(\d+)$/', $arg, $m)) {

@@ -111,7 +111,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             $limits = [];
             foreach ([['scan_full_interval_minutes', 5, 1440], ['relay_scan_workers', 1, RELAY_WORKERS_MAX], ['relay_scan_interval_minutes', 5, 1440],
-                      ['sweep_workers', 1, SWEEP_WORKERS_MAX], ['sweep_interval_minutes', 0, INTERVAL_MAX_MINUTES], ['agent_report_interval_minutes', 0, INTERVAL_MAX_MINUTES]] as [$key, $min, $max]) {
+                      ['sweep_workers', 1, SWEEP_WORKERS_MAX], ['health_interval_minutes', 0, HEALTH_INTERVAL_MAX], ['relay_health_interval_minutes', 0, HEALTH_INTERVAL_MAX], ['sweep_interval_minutes', 0, INTERVAL_MAX_MINUTES], ['agent_report_interval_minutes', 0, INTERVAL_MAX_MINUTES]] as [$key, $min, $max]) {
                 $v = (int) ($_POST[$key] ?? $min);
                 if ($v < $min || $v > $max) {
                     throw new RuntimeException(t('Wartość poza zakresem {a}–{b}.', ['a' => $min, 'b' => $max]));
@@ -125,7 +125,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             scan_full_interval_write();
             log_event('settings', 'update', 'Skanowanie – portal: ' . $workers . ' naraz, odstęp ' . $minInterval . ' min, pełny przebieg co ' . $limits['scan_full_interval_minutes']
-                . ' min; relay: ' . $limits['relay_scan_workers'] . ' naraz, co ' . $limits['relay_scan_interval_minutes'] . ' min; sieci dodatkowe: ' . $limits['sweep_workers']
+                . ' min, szybkie sprawdzanie co ' . $limits['health_interval_minutes'] . ' min; relay: ' . $limits['relay_scan_workers'] . ' naraz, co ' . $limits['relay_scan_interval_minutes']
+                . ' min, szybkie sprawdzanie co ' . $limits['relay_health_interval_minutes'] . ' min; sieci dodatkowe: ' . $limits['sweep_workers']
                 . ' procesy, co ' . $limits['sweep_interval_minutes'] . ' min; agenty na hostach: co ' . $limits['agent_report_interval_minutes'] . ' min');
             $_SESSION['settings_notice'] = t('Zapisano. Portal stosuje nowe wartości od najbliższego przebiegu, agenty relay przy najbliższym kontakcie z portalem.');
         } elseif ($action === 'save_ai' || $action === 'test_ai') {
@@ -365,7 +366,12 @@ $deepDue = deepscan_due_count(db(), $deepConfig);
                     <label for="scan-full-interval"><?= te('Pełny przebieg co (min)') ?></label>
                     <input type="number" class="form-control" id="scan-full-interval" name="scan_full_interval_minutes" min="5" max="1440" value="<?= scan_full_interval_minutes() ?>" required>
                 </div>
+                <div class="form-group col-sm-4 col-lg-3 mb-2">
+                    <label for="health-interval"><?= te('Szybkie sprawdzanie co (min)') ?></label>
+                    <input type="number" class="form-control" id="health-interval" name="health_interval_minutes" min="0" max="<?= HEALTH_INTERVAL_MAX ?>" value="<?= health_portal_interval() ?>" required>
+                </div>
             </div>
+            <p class="small text-muted mb-1"><i class="fas fa-heartbeat mr-1"></i><?= te('Szybkie sprawdzanie: osobno od pełnego skanu, co kilka minut, sprawdza tylko, czy urządzenie żyje – ping wszystkich adresów naraz, połączenie z portem zarządzania (bez logowania), przy SNMP odczyt czasu działania. Tysiące urządzeń w kilkadziesiąt sekund. Wynik trafia do historii dostępności, na Monitor i do powiadomień. 0 = wyłączone. Przy dużej sieci pełny przebieg można wtedy robić rzadziej, np. co kilka godzin.') ?><?php $hl = json_decode((string) setting_get('health_last', ''), true); if (is_array($hl)): ?> <?= te('Ostatnio: {at}, {n} urządzeń w {s} s, nie odpowiada {d}.', ['at' => substr((string) $hl['at'], 0, 16), 'n' => (int) $hl['devices'], 's' => (string) $hl['seconds'], 'd' => (int) $hl['down']]) ?><?php endif; ?></p>
             <p class="small text-muted mb-1"><?= te('Minimalny odstęp: automatyczny skan pomija urządzenie, które zeskanowano wcześniej niż tyle minut temu (0 = bez ograniczenia, domyślnie 10). Ręczne „Aktualizuj” skanuje zawsze od razu.') ?></p>
             <p class="small text-muted mb-0"><?= te('Ile urządzeń z „Agentów skanujących” portal skanuje jednocześnie – w harmonogramie i po „Aktualizuj”. Każde urządzenie to osobny proces z własnym połączeniem z bazą (około 30 MB pamięci). Dotyczy tylko skanów wykonywanych przez sam portal – agenty relay mają własne wartości poniżej. Skan głęboki ma osobne ustawienie niżej na tej stronie.') ?> <?= te('Najwyżej {max}. Naraz ruszy też najwyżej tyle procesów, ile pozwala baza danych: teraz {n} (max_connections minus 40 połączeń zapasu dla panelu), i tylko przy wolnej pamięci serwera (co najmniej 10% i 512 MB).', ['max' => SCAN_PARALLEL_MAX, 'n' => scan_parallel_db_cap()]) ?></p>
 
@@ -380,8 +386,12 @@ $deepDue = deepscan_due_count(db(), $deepConfig);
                     <label for="relay-interval"><?= te('Pełny skan co (min)') ?></label>
                     <input type="number" class="form-control" id="relay-interval" name="relay_scan_interval_minutes" min="5" max="1440" value="<?= relay_default_interval() ?>" required>
                 </div>
+                <div class="form-group col-sm-4 col-lg-3 mb-2">
+                    <label for="relay-health-interval"><?= te('Szybkie sprawdzanie co (min)') ?></label>
+                    <input type="number" class="form-control" id="relay-health-interval" name="relay_health_interval_minutes" min="0" max="<?= HEALTH_INTERVAL_MAX ?>" value="<?= relay_default_health_interval() ?>" required>
+                </div>
             </div>
-            <p class="small text-muted mb-0"><?= te('Każde urządzenie agent skanuje raz na pełny skan, więc „pełny skan co” to też najczęstszy skan jednego urządzenia. Agent pobiera te wartości przy każdym kontakcie z portalem (od wersji 2.1.8), bez restartu. Słabszemu albo mocniejszemu agentowi można je zmienić na stronie Relay → Sieci.') ?></p>
+            <p class="small text-muted mb-0"><?= te('Każde urządzenie agent skanuje raz na pełny skan, więc „pełny skan co” to też najczęstszy skan jednego urządzenia. Agent pobiera te wartości przy każdym kontakcie z portalem (od wersji 2.1.8), bez restartu. Słabszemu albo mocniejszemu agentowi można je zmienić na stronie Relay → Sieci.') ?> <?= te('Szybkie sprawdzanie robi agent od wersji 2.1.9 (aktualizuje się sam).') ?></p>
 
             <hr>
             <h6 class="text-muted text-uppercase small font-weight-bold"><i class="fas fa-terminal mr-1"></i><?= te('Linux / Proxmox – przeszukanie sieci dodatkowych (domyślnie)') ?></h6>

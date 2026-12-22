@@ -100,22 +100,25 @@ function relay_effective_settings(string $agentId): array
 {
     $row = null;
     try {
-        $stmt = db()->prepare('SELECT scan_workers_set, scan_interval_set FROM relay_agents WHERE agent_id = ?');
+        $stmt = db()->prepare('SELECT scan_workers_set, scan_interval_set, health_interval_set FROM relay_agents WHERE agent_id = ?');
         $stmt->execute([$agentId]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
     } catch (Throwable) {
     }
     $workers = $row && $row['scan_workers_set'] !== null ? (int) $row['scan_workers_set'] : relay_default_workers();
     $interval = $row && $row['scan_interval_set'] !== null ? (int) $row['scan_interval_set'] : relay_default_interval();
-    return ['scan_workers' => max(1, min(RELAY_WORKERS_MAX, $workers)), 'scan_interval' => max(5, min(1440, $interval)) * 60];
+    $health = $row && isset($row['health_interval_set']) && $row['health_interval_set'] !== null ? (int) $row['health_interval_set'] : relay_default_health_interval();
+    return ['scan_workers' => max(1, min(RELAY_WORKERS_MAX, $workers)), 'scan_interval' => max(5, min(1440, $interval)) * 60,
+        'health_interval' => max(0, min(HEALTH_INTERVAL_MAX, $health)) * 60];     // 0 = szybkie sprawdzanie wyłączone
 }
 
 function relay_settings_save(string $agentId, array $post): void
 {
     $workers = scan_limit_post($post, 'scan_workers_set', 1, RELAY_WORKERS_MAX);
     $interval = scan_limit_post($post, 'scan_interval_set', 5, 1440);
-    db()->prepare('UPDATE relay_agents SET scan_workers_set = ?, scan_interval_set = ? WHERE agent_id = ?')->execute([$workers, $interval, $agentId]);
-    log_event('relay', 'settings', 'Agent „' . $agentId . '”: skanów naraz ' . ($workers ?? 'domyślnie') . ', pełny skan co ' . ($interval ?? 'domyślnie') . ' min');
+    $health = scan_limit_post($post, 'health_interval_set', 0, HEALTH_INTERVAL_MAX);
+    db()->prepare('UPDATE relay_agents SET scan_workers_set = ?, scan_interval_set = ?, health_interval_set = ? WHERE agent_id = ?')->execute([$workers, $interval, $health, $agentId]);
+    log_event('relay', 'settings', 'Agent „' . $agentId . '”: skanów naraz ' . ($workers ?? 'domyślnie') . ', pełny skan co ' . ($interval ?? 'domyślnie') . ' min, szybkie sprawdzanie co ' . ($health ?? 'domyślnie') . ' min');
 }
 
 /** Przeszukanie sieci dodatkowych z urządzenia: [procesy naraz, co ile minut (0 = przy każdym skanie)]. */
