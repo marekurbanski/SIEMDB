@@ -80,6 +80,7 @@ Die Registerkarte **Beteiligte** auf der Projektseite fasst in einer Tabelle die
 `Netzwerk → SIM-Karten` ist ein Verzeichnis der Karten: ID-Nummer (ICCID), Telefonnummer, IMSI, Betreiber, APN, statische IP-Adresse, Tarif, Eigentümer, Daten und Kommentar.
 
 - Eine Karte steckt in **einem** Gerät, und ein Gerät hat höchstens eine Karte aus dem Verzeichnis.
+- Eine per Scan gefundene Karte (LTE-Modem im Gerät, z. B. MikroTik) wird automatisch eingetragen: mit ID-Nummer, IMSI und Betreiber, diesem Gerät zugeordnet. Bei einer von Hand eingetragenen Karte ergänzt der Scan nur fehlende Nummern; Status, Telefonnummer und PINs bleiben. Hat das Gerät im Verzeichnis eine andere Karte, ersetzt der Scan sie nicht.
 - Eine Karte in einem Gerät übernimmt dessen Projekte. Bei einer Karte ohne Gerät geben Sie die Projekte gesondert an.
 - PIN, PUK und APN-Passwort sind verschlüsselt. Die Schaltfläche **Anzeigen** macht sie sichtbar, wofür das Recht zum Sehen von Passwörtern nötig ist. In der Suche und in den Protokollen kommen sie nicht vor.
 

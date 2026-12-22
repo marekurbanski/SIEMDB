@@ -1,5 +1,10 @@
 # Zmiany
 
+## 2.5.11
+
+- **Karty SIM ze skanu w Sieć → Karty SIM** – karta wykryta w modemie LTE urządzenia (do tej pory widoczna tylko w Komponentach urządzeń) dopisuje się sama do ewidencji kart: numer ID, IMSI, operator (dla polskich sieci także z numeru IMSI), przypisana do urządzenia. Ręcznie wpisanej karcie skan uzupełnia tylko brakujące numery, nic nie nadpisuje i niczego nie usuwa. Karty z wcześniejszych skanów trafiają do ewidencji przy aktualizacji.
+- MikroTik RouterOS 7: numer ID karty odczytywany z pola `uicc`, operator z `current-operator`.
+
 ## 2.5.10
 
 - **Historia konfiguracji urządzeń sieciowych w zakładce Konfiguracja** – tabela wersji (wersja, od, do, zmiana) z przyciskiem „Pokaż” i „Porównaj” (aktywny, gdy zaznaczone są dokładnie dwie wersje). Porównanie pokazuje obie wersje obok siebie jak w PhpStorm: bloki usunięte, dodane i zmienione połączone łącznikami, zaznaczony zmieniony fragment wiersza, wspólne przewijanie, zwinięte niezmienione fragmenty. Od tej wersji historia zapisuje też oryginalny zrzut (z zasłoniętymi hasłami); starsze wersje mają tylko postać do porównań.

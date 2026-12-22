@@ -294,6 +294,7 @@ function run_migration_steps(PDO $pdo): void
     migrate_scan_accounts($pdo);
     migrate_job_functions($pdo);
     migrate_sim_cards($pdo);
+    sim_cards_backfill_from_components($pdo);     // karty SIM z komponentów zapisanych przed 2.5.11
     migrate_tasks($pdo);
     migrate_siem($pdo);
     migrate_netsec($pdo);

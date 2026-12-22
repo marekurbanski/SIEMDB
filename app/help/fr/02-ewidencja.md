@@ -80,6 +80,7 @@ L'onglet **Participants** de la fiche du projet réunit dans un même tableau le
 `Réseau → Cartes SIM` est un registre des cartes : numéro de la carte (ICCID), numéro de téléphone, IMSI, opérateur, APN, adresse IP fixe, forfait, propriétaire, dates et commentaire.
 
 - Une carte se trouve dans **un seul** équipement, et un équipement a au plus une carte du registre.
+- Une carte détectée par un scan (modem LTE dans l'équipement, p. ex. MikroTik) s'ajoute automatiquement : avec son numéro d'ID, son IMSI et son opérateur, rattachée à cet équipement. Pour une carte saisie à la main, le scan ne complète que les numéros manquants ; le statut, le numéro de téléphone et les PIN restent. Si l'équipement a déjà une autre carte dans le registre, le scan ne la remplace pas.
 - Une carte placée dans un équipement reprend ses projets. Pour une carte sans équipement, les projets se saisissent séparément.
 - Le PIN, le PUK et le mot de passe APN sont chiffrés. Le bouton **Afficher** les révèle, ce qui exige le droit de voir les mots de passe. Ils n'apparaissent ni dans la recherche ni dans les journaux.
 

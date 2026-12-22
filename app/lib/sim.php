@@ -280,3 +280,113 @@ function sim_cell(string $column, mixed $value, array $row): ?string
     }
     return null;
 }
+
+/* ---------- Karty SIM ze skanu (komponent "sim" urządzenia → ewidencja Sieć → Karty SIM) ---------- */
+
+/** Operator z kodu MCC+MNC w IMSI (tylko pewne kody polskich sieci). */
+function sim_operator_from_imsi(string $imsi): ?string
+{
+    $map = ['26001' => 'Plus', '26002' => 'T-Mobile', '26003' => 'Orange', '26006' => 'Play'];
+    return $map[substr($imsi, 0, 5)] ?? null;
+}
+
+/**
+ * Karty SIM wykryte przez skan (server_components typu "sim") dopisuje do ewidencji kart.
+ * Karta znana po ICCID / IMSI dostaje brakujące dane i to urządzenie; ręcznie wpisanej karcie urządzenia
+ * bez numerów uzupełnia numery. Nic nie nadpisuje (status, numer, PIN-y zostają), niczego nie usuwa.
+ */
+function sim_cards_sync_from_components(PDO $pdo, string $ownerCol, int $ownerId): int
+{
+    $deviceType = ['network_device_id' => 'network_devices', 'physical_server_id' => 'physical_servers'][$ownerCol] ?? null;
+    if ($deviceType === null || $ownerId <= 0) {
+        return 0;
+    }
+    $stmt = $pdo->prepare("SELECT vendor, serial_number, extra_json FROM server_components WHERE {$ownerCol} = ? AND component_type = 'sim' ORDER BY id");
+    $stmt->execute([$ownerId]);
+    $components = $stmt->fetchAll();
+    if (!$components) {
+        return 0;
+    }
+    $nameStmt = $pdo->prepare($deviceType === 'network_devices' ? 'SELECT COALESCE(NULLIF(name, ""), hostname) FROM network_devices WHERE id = ?' : 'SELECT name FROM physical_servers WHERE id = ?');
+    $nameStmt->execute([$ownerId]);
+    $deviceName = (string) ($nameStmt->fetchColumn() ?: '#' . $ownerId);
+    $find = function (string $sql, array $args) use ($pdo): ?array {
+        $s = $pdo->prepare($sql);
+        $s->execute($args);
+        return $s->fetch() ?: null;
+    };
+    $changed = 0;
+    foreach ($components as $component) {
+        $extra = json_decode((string) $component['extra_json'], true) ?: [];
+        $serial = preg_replace('/\D/', '', (string) $component['serial_number']);
+        $iccid = preg_replace('/\D/', '', (string) ($extra['iccid'] ?? $extra['uicc'] ?? ''));
+        $imsi = preg_replace('/\D/', '', (string) ($extra['imsi'] ?? ''));
+        if ($iccid === '' && preg_match('/^89\d{16,20}$/', $serial)) {
+            $iccid = $serial;
+        } elseif ($imsi === '' && preg_match('/^\d{14,15}$/', $serial)) {
+            $imsi = $serial;
+        }
+        if ($iccid === '' && $imsi === '') {
+            continue;
+        }
+        $operator = trim((string) ($component['vendor'] ?? '')) ?: ($imsi !== '' ? sim_operator_from_imsi($imsi) : null);
+        $phone = trim((string) ($extra['msisdn'] ?? $extra['phone-number'] ?? ''));
+
+        $card = $iccid !== '' ? $find('SELECT * FROM sim_cards WHERE iccid = ?', [$iccid]) : null;
+        if (!$card && $imsi !== '') {
+            $card = $find('SELECT * FROM sim_cards WHERE imsi = ? AND (iccid IS NULL OR iccid = "" OR ? = "")', [$imsi, $iccid]);
+        }
+        $onDevice = $find('SELECT * FROM sim_cards WHERE device_type = ? AND device_id = ?', [$deviceType, $ownerId]);
+        if (!$card && $onDevice) {
+            // Karta wpisana ręcznie przy tym urządzeniu: ta sama, jeśli nie ma sprzecznych numerów.
+            $sameIccid = (string) $onDevice['iccid'] === '' || $iccid === '' || $onDevice['iccid'] === $iccid;
+            $sameImsi = (string) $onDevice['imsi'] === '' || $imsi === '' || $onDevice['imsi'] === $imsi;
+            if (!$sameIccid || !$sameImsi) {
+                continue;     // w ewidencji jest inna karta tego urządzenia - zostaje, skan jej nie podmienia
+            }
+            $card = $onDevice;
+        }
+        if ($card) {
+            $set = [];
+            $args = [];
+            foreach (['iccid' => $iccid, 'imsi' => $imsi, 'operator' => $operator, 'phone_number' => $phone] as $column => $value) {
+                if ((string) $value !== '' && (string) ($card[$column] ?? '') === '') {
+                    $set[] = "{$column} = ?";
+                    $args[] = $value;
+                }
+            }
+            if (($card['device_type'] !== $deviceType || (int) $card['device_id'] !== $ownerId) && !$onDevice) {
+                $set[] = 'device_type = ?, device_id = ?';     // karta przełożona do tego urządzenia
+                array_push($args, $deviceType, $ownerId);
+            }
+            if ($set) {
+                $args[] = (int) $card['id'];
+                $pdo->prepare('UPDATE sim_cards SET ' . implode(', ', $set) . ' WHERE id = ?')->execute($args);
+                $changed++;
+            }
+            continue;
+        }
+        $label = mb_substr(trim('SIM ' . ($operator ?? '') . ' · ' . $deviceName), 0, 190);
+        $pdo->prepare('INSERT INTO sim_cards (label, iccid, imsi, operator, phone_number, status, device_type, device_id, comment) VALUES (?, ?, ?, ?, ?, "active", ?, ?, ?)')
+            ->execute([$label, $iccid ?: null, $imsi ?: null, $operator, $phone ?: null, $deviceType, $ownerId, 'Dodana automatycznie ze skanu urządzenia.']);
+        $changed++;
+    }
+    return $changed;
+}
+
+/** Jednorazowo przy aktualizacji: karty SIM z komponentów zapisanych wcześniejszymi skanami. */
+function sim_cards_backfill_from_components(PDO $pdo): void
+{
+    $rows = $pdo->query("SELECT DISTINCT network_device_id, physical_server_id FROM server_components WHERE component_type = 'sim'")->fetchAll();
+    foreach ($rows as $row) {
+        try {
+            if ($row['network_device_id']) {
+                sim_cards_sync_from_components($pdo, 'network_device_id', (int) $row['network_device_id']);
+            } elseif ($row['physical_server_id']) {
+                sim_cards_sync_from_components($pdo, 'physical_server_id', (int) $row['physical_server_id']);
+            }
+        } catch (Throwable $e) {
+            error_log('sysmon: karta SIM ze skanu nie zapisana: ' . $e->getMessage());
+        }
+    }
+}

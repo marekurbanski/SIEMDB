@@ -80,6 +80,7 @@ Zakładka **Uczestnicy** w karcie projektu zbiera w jednej tabeli ludzi z kont n
 `Sieć → Karty SIM` to ewidencja kart: numer ID (ICCID), numer telefonu, IMSI, operator, APN, stały adres IP, plan, właściciel, daty i komentarz.
 
 - Karta siedzi w **jednym** urządzeniu, a urządzenie ma najwyżej jedną kartę z ewidencji.
+- Karta wykryta skanem (modem LTE w urządzeniu, np. MikroTik) dopisuje się sama: z numerem ID, IMSI i operatorem, przypisana do tego urządzenia. Karcie wpisanej ręcznie skan uzupełnia tylko brakujące numery; status, numer telefonu i PIN-y zostają. Jeśli urządzenie ma w ewidencji inną kartę, skan jej nie podmienia.
 - Karta w urządzeniu przejmuje jego projekty. Karcie bez urządzenia projekty wpisuje się osobno.
 - PIN, PUK i hasło APN są szyfrowane. Pokazuje je przycisk **Pokaż**, do którego trzeba mieć prawo do haseł. Nie ma ich w wyszukiwarce ani w logach.
 

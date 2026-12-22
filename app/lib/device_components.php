@@ -136,6 +136,12 @@ function device_components_sync(PDO $pdo, string $ownerCol, int $ownerId, array 
     if ($items) {
         $pdo->prepare('DELETE FROM server_components WHERE owner_key = ? AND source = "scan" AND (last_seen_at IS NULL OR last_seen_at < ?)')->execute([$ownerKey, $since]);
     }
+    // Karta SIM z modemu trafia też do ewidencji Sieć → Karty SIM.
+    try {
+        sim_cards_sync_from_components($pdo, $ownerCol, $ownerId);
+    } catch (Throwable $e) {
+        error_log('sysmon: karta SIM ze skanu nie zapisana: ' . $e->getMessage());
+    }
     return $seen;
 }
 
@@ -253,17 +259,18 @@ function mikrotik_hw_components(array $raw): array
                 $fields[strtolower($m[1])] = $m[2];
             }
         }
-        $iccid = $fields['iccid'] ?? $fields['sim-iccid'] ?? '';
+        $iccid = $fields['iccid'] ?? $fields['sim-iccid'] ?? $fields['uicc'] ?? '';     // RouterOS 7: ICCID w polu "uicc"
         $imsi = $fields['imsi'] ?? '';
+        $operator = $fields['operator'] ?? $fields['current-operator'] ?? $fields['provider'] ?? '';
         if ($iccid !== '' || $imsi !== '') {
             $items[] = [
                 'type' => 'sim',
-                'name' => 'SIM ' . ($fields['operator'] ?? $fields['provider'] ?? ''),
-                'vendor' => $fields['operator'] ?? $fields['provider'] ?? null,
+                'name' => trim('SIM ' . $operator),
+                'vendor' => $operator !== '' ? $operator : null,
                 'serial' => $iccid !== '' ? $iccid : $imsi,
                 'slot' => $fields['sim-slot'] ?? $fields['name'] ?? 'lte',
                 'capacity' => $fields['sim-state'] ?? null,
-                'extra' => array_intersect_key($fields, array_flip(['imsi', 'imei', 'iccid', 'operator', 'sim-state', 'modem-state'])),
+                'extra' => array_intersect_key($fields, array_flip(['imsi', 'imei', 'iccid', 'uicc', 'msisdn', 'operator', 'current-operator', 'sim-state', 'modem-state', 'registration-status'])),
             ];
         }
     }

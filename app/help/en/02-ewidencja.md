@@ -80,6 +80,7 @@ The **Participants** tab on the project card gathers in one table the people fro
 `Network → SIM cards` is a register of cards: ID number (ICCID), phone number, IMSI, operator, APN, static IP address, plan, owner, dates and a comment.
 
 - A card sits in **one** device, and a device has at most one card from the register.
+- A card found by a scan (an LTE modem in the device, e.g. MikroTik) is added automatically: with its ID number, IMSI and operator, assigned to that device. For a card entered by hand the scan only fills in missing numbers; status, phone number and PINs stay. If the device already has a different card in the register, the scan does not replace it.
 - A card in a device takes over its projects. For a card without a device you enter projects separately.
 - PIN, PUK and the APN password are encrypted. The **Show** button reveals them, which requires the right to see passwords. They are not in search or in logs.
 

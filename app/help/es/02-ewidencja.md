@@ -80,6 +80,7 @@ La pestaña **Participantes** de la ficha del proyecto reúne en una tabla a las
 `Red → Tarjetas SIM` es un registro de tarjetas: número ID (ICCID), número de teléfono, IMSI, operador, APN, dirección IP fija, plan, propietario, fechas y comentario.
 
 - Una tarjeta está en **un** solo dispositivo, y un dispositivo tiene como máximo una tarjeta del registro.
+- Una tarjeta detectada por un escaneo (módem LTE en el dispositivo, p. ej. MikroTik) se añade sola: con su número de ID, IMSI y operador, asignada a ese dispositivo. En una tarjeta introducida a mano, el escaneo solo completa los números que faltan; el estado, el número de teléfono y los PIN se mantienen. Si el dispositivo ya tiene otra tarjeta en el registro, el escaneo no la sustituye.
 - Una tarjeta en un dispositivo hereda sus proyectos. En una tarjeta sin dispositivo, los proyectos se indican aparte.
 - El PIN, el PUK y la contraseña del APN están cifrados. El botón **Mostrar** los revela, para lo que se necesita el permiso de ver contraseñas. No aparecen en la búsqueda ni en los registros.
 
