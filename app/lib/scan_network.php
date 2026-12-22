@@ -481,7 +481,7 @@ function scan_net_mikrotik_ssh(array &$ctx): array
 
     $dev = mikrotik_build($data);
     netdev_mikrotik_extras($dev, $data);
-    $dev["components"] = mikrotik_hw_components(["health" => (string) ($raw["health"] ?? ""), "ethmon" => (string) ($raw["ethmon"] ?? ""), "lte" => (string) ($raw["lte"] ?? "")]);
+    $dev["components"] = mikrotik_hw_components(["health" => (string) ($raw["health"] ?? ""), "ethmon" => (string) ($raw["ethmon"] ?? ""), "lte" => (string) ($raw["lte"] ?? ""), "lte_mon" => (string) ($raw["lte_mon"] ?? "")]);
     if (trim((string) $data['export']) !== '') {
         // Sieci WiFi z konfiguracji; bez zrzutu nie zgadujemy (żeby nie skasować sieci znanych z poprzedniego skanu).
         $dev['wifi'] = wifi_from_mikrotik(mikrotik_export_sections((string) $data['export']), wifi_mikrotik_live($data));

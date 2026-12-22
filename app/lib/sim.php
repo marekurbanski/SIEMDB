@@ -329,7 +329,11 @@ function sim_cards_sync_from_components(PDO $pdo, string $ownerCol, int $ownerId
         if ($iccid === '' && $imsi === '') {
             continue;
         }
-        $operator = trim((string) ($component['vendor'] ?? '')) ?: ($imsi !== '' ? sim_operator_from_imsi($imsi) : null);
+        $operator = trim((string) ($component['vendor'] ?? ''));
+        if (preg_match('/^\d{5,6}$/', $operator)) {
+            $operator = sim_operator_from_imsi($operator) ?? $operator;     // RouterOS podaje operatora jako kod MCC+MNC, np. 26003
+        }
+        $operator = $operator ?: ($imsi !== '' ? sim_operator_from_imsi($imsi) : null);
         $phone = trim((string) ($extra['msisdn'] ?? $extra['phone-number'] ?? ''));
 
         $card = $iccid !== '' ? $find('SELECT * FROM sim_cards WHERE iccid = ?', [$iccid]) : null;

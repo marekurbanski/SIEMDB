@@ -251,11 +251,12 @@ function mikrotik_hw_components(array $raw): array
     }
 
     // LTE info: karta SIM (ICCID / IMSI / operator), jeśli modem LTE jest w urządzeniu.
-    $lte = (string) ($raw['lte'] ?? '');
+    // RouterOS 6: "lte info", RouterOS 7: tylko "lte monitor" (te same pola: imsi, uicc, current-operator).
+    $lte = (string) ($raw['lte'] ?? '') . "\n" . (string) ($raw['lte_mon'] ?? '');
     if (trim($lte) !== '') {
         $fields = [];
         foreach (preg_split('/\R/', $lte) as $line) {
-            if (preg_match('/^\s*([a-z][a-z0-9-]*)\s*:\s*(.*?)\s*$/i', $line, $m)) {
+            if (preg_match('/^\s*([a-z][a-z0-9-]*)\s*:\s*(.*?)\s*$/i', $line, $m) && trim($m[2]) !== '' && !isset($fields[strtolower($m[1])])) {
                 $fields[strtolower($m[1])] = $m[2];
             }
         }
@@ -285,6 +286,7 @@ function mikrotik_hw_commands(): array
         'health' => '/system health print terse without-paging',
         'ethmon' => '/interface ethernet monitor [find] once',
         'lte' => '/interface lte info [find] once',
+        'lte_mon' => '/interface lte monitor [find] once',
     ];
 }
 

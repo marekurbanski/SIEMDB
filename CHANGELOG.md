@@ -1,5 +1,11 @@
 # Zmiany
 
+## 2.5.12
+
+- **Karta SIM z MikroTika z RouterOS 7** – RouterOS 7 nie ma już polecenia `/interface lte info`, więc skan takiego urządzenia nie widział karty. Skan pyta teraz także `/interface lte monitor` (RouterOS 6 i 7), a karta trafia do Komponentów i do Sieć → Karty SIM.
+- Operator podany przez modem jako kod sieci (np. `26003`) zapisuje się nazwą (Orange, Plus, T-Mobile, Play).
+- Agent relay 2.1.10 (nowy skrypt skanu pobiera sam).
+
 ## 2.5.11
 
 - **Karty SIM ze skanu w Sieć → Karty SIM** – karta wykryta w modemie LTE urządzenia (do tej pory widoczna tylko w Komponentach urządzeń) dopisuje się sama do ewidencji kart: numer ID, IMSI, operator (dla polskich sieci także z numeru IMSI), przypisana do urządzenia. Ręcznie wpisanej karcie skan uzupełnia tylko brakujące numery, nic nie nadpisuje i niczego nie usuwa. Karty z wcześniejszych skanów trafiają do ewidencji przy aktualizacji.
