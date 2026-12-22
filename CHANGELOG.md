@@ -1,5 +1,9 @@
 # Zmiany
 
+## 2.5.14
+
+- Karta SIM (MikroTik): producent i model modemu bez cudzysłowów z RouterOS (było `"MikroTik" "R11e-LTE6"`). Agent relay 2.1.12.
+
 ## 2.5.13
 
 - **Pełne dane modemu LTE przy karcie SIM (MikroTik)** – skan pyta też `/interface lte info number=0 once`. Komponent SIM ma teraz wszystkie pola z modemu: model i firmware modemu, IMEI, technologia i pasmo, sygnał (RSSI, RSRP, RSRQ, SINR), komórka, czas sesji, stan rejestracji. Technologia z sygnałem są w kolumnie „Parametry”, stan rejestracji w „Stan”, a całość w szczegółach komponentu.

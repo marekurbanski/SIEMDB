@@ -257,8 +257,8 @@ function mikrotik_hw_components(array $raw): array
     if (trim($lte) !== '') {
         $fields = [];
         foreach (preg_split('/\R/', $lte) as $line) {
-            if (preg_match('/^\s*([a-z][a-z0-9-]*)\s*:\s*(.*?)\s*$/i', $line, $m) && trim($m[2]) !== '' && !isset($fields[strtolower($m[1])])) {
-                $fields[strtolower($m[1])] = $m[2];
+            if (preg_match('/^\s*([a-z][a-z0-9-]*)\s*:\s*(.*?)\s*$/i', $line, $m) && trim($m[2], " \"") !== '' && !isset($fields[strtolower($m[1])])) {
+                $fields[strtolower($m[1])] = preg_match('/^"([^"]*)"$/', $m[2], $q) ? $q[1] : $m[2];     // RouterOS: manufacturer: "MikroTik"
             }
         }
         $iccid = $fields['iccid'] ?? $fields['sim-iccid'] ?? $fields['uicc'] ?? '';     // RouterOS 7: ICCID w polu "uicc"
