@@ -21,7 +21,7 @@ Na hoście z agentem z crona zbieranie trzeba raz włączyć poleceniem pokazany
 
 Na tych urządzeniach nic się nie instaluje. Portal pilnuje ich na trzy sposoby, a wynik pokazuje w menu `Sieć → Bezpieczeństwo sieci` i w zakładce **Bezpieczeństwo** urządzenia.
 
-- **Zmiany konfiguracji.** Każdy skan porównuje konfigurację z poprzednią. Zmiana tworzy incydent z listą dodanych i usuniętych wierszy. Zmiany w listach adresów, dzierżawach DHCP i statycznym DNS trafiają tylko do historii, chyba że lista adresów wpuszcza przez zaporę.
+- **Zmiany konfiguracji.** Każdy skan porównuje konfigurację z poprzednią. Zmiana tworzy incydent z listą dodanych i usuniętych wierszy. Zmiany w listach adresów, dzierżawach DHCP i statycznym DNS trafiają tylko do historii, chyba że lista adresów wpuszcza przez zaporę. Historia trzyma 100 ostatnich wersji na urządzenie. W zakładce Konfiguracja karty urządzenia tabela wersji ma przycisk „Pokaż” (cała wersja), a po zaznaczeniu dokładnie dwóch wersji przycisk „Porównaj” pokazuje je obok siebie: usunięte, dodane i zmienione bloki są połączone łącznikami, a oba panele przewijają się razem.
 - **Niebezpieczne ustawienia.** Na przykład panel zarządzania lub DNS dostępny z internetu, Telnet, SNMP z community `public`, brak zapory. Przycisk **Akceptuję** oznacza, że tak ma zostać. Incydent zamyka się sam, gdy wszystko jest poprawione albo zaakceptowane.
 - **Logi.** Urządzenie wysyła je do portalu albo do agenta relay, zależnie od tego, kto je widzi. Incydent tworzą: 8 nieudanych logowań z jednego adresu w 5 minut, udane logowanie po takiej serii, zmiana kont, restart, atak wykryty przez FortiGate i logowanie z nowego adresu. Przez pierwszy tydzień portal uczy się adresów i zgłasza tylko te z internetu.
 

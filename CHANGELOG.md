@@ -1,5 +1,10 @@
 # Zmiany
 
+## 2.5.10
+
+- **Historia konfiguracji urządzeń sieciowych w zakładce Konfiguracja** – tabela wersji (wersja, od, do, zmiana) z przyciskiem „Pokaż” i „Porównaj” (aktywny, gdy zaznaczone są dokładnie dwie wersje). Porównanie pokazuje obie wersje obok siebie jak w PhpStorm: bloki usunięte, dodane i zmienione połączone łącznikami, zaznaczony zmieniony fragment wiersza, wspólne przewijanie, zwinięte niezmienione fragmenty. Od tej wersji historia zapisuje też oryginalny zrzut (z zasłoniętymi hasłami); starsze wersje mają tylko postać do porównań.
+- **Monitor: „Skany w toku” jako wykres piłowy** – próbki co minutę z ostatnich 6 godzin połączone prostymi liniami (zamiast schodków z 5-minutowych maksimów), więc każdy przebieg skanowania widać jako osobny ząb: narastanie przy starcie i spadek po zakończeniu.
+
 ## 2.5.9
 
 - **Konta ze skanu w zakładce „Konta i dostępy”** – skan urządzeń sieciowych dopisuje konta administratorów: MikroTik (`/user`: grupa, dozwolone adresy, ostatnie logowanie, wyłączone), FortiGate (`config system admin`), FortiManager i FortiAnalyzer (`config system admin user`: profil, zaufane adresy, ADOM, logowanie zdalne, 2FA) oraz Cisco IOS / NX-OS (`username … privilege` / `role`). Konta z `/etc/passwd` trafiają teraz także do serwerów fizycznych i wirtualizatorów, nie tylko do maszyn VM.

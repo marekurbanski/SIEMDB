@@ -73,6 +73,7 @@ $payload = [
     'sevLabels' => array_map('t', array_keys($sev)),
     'sevValues' => array_values($sev),
     'portal' => array_diff_key($pm = portal_metrics_series(24, 5), ['last' => 1]),
+    'scans' => portal_metrics_scan_series(6),
 ];
 // Obciążenie portalu: ostatnia próbka w nagłówku karty.
 $pl = $pm['last'];
@@ -201,13 +202,16 @@ window.NOC = ' . json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | J
       options: { maintainAspectRatio: false, animation: false, interaction: { mode: "index", intersect: false },
         scales: { y: { min: 0, grid: grid, ticks: { precision: 0 } }, x: { grid: { display: false }, ticks: { maxTicksLimit: 6, autoSkip: true } } },
         plugins: { legend: legend, title: { display: true, text: ' . json_encode(t('Działające agenty'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . ', font: { size: 11 } } } } });
-    bar("noc-portal-scans", { type: "line", data: { labels: P.labels || [], datasets: [
-        Object.assign(line(' . json_encode(t('portal – urządzenia'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . ', P.scp || [], "#0d6efd"), { stepped: true, tension: 0 }),
-        Object.assign(line(' . json_encode(t('portal – skan głęboki'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . ', P.scd || [], "#fd7e14"), { stepped: true, tension: 0 }),
-        Object.assign(line(' . json_encode(t('agenty relay'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . ', P.scr || [], "#20c997"), { stepped: true, tension: 0 })] },
+    var SC = N.scans || {}, saw = function (label, data, color, fill) {
+      return { label: label, data: data, borderColor: color, backgroundColor: color + "33", fill: fill ? "origin" : false, borderWidth: 1.5, pointRadius: 0, tension: 0, spanGaps: false };
+    };
+    bar("noc-portal-scans", { type: "line", data: { labels: SC.labels || [], datasets: [
+        saw(' . json_encode(t('portal – urządzenia'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . ', SC.scp || [], "#0d6efd", true),
+        saw(' . json_encode(t('portal – skan głęboki'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . ', SC.scd || [], "#fd7e14", false),
+        saw(' . json_encode(t('agenty relay'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . ', SC.scr || [], "#20c997", true)] },
       options: { maintainAspectRatio: false, animation: false, interaction: { mode: "index", intersect: false },
-        scales: { y: { min: 0, grid: grid, ticks: { precision: 0 } }, x: { grid: { display: false }, ticks: { maxTicksLimit: 6, autoSkip: true } } },
-        plugins: { legend: legend, title: { display: true, text: ' . json_encode(t('Skany w toku (instancje)'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . ', font: { size: 11 } } } } });
+        scales: { y: { min: 0, grid: grid, ticks: { precision: 0 } }, x: { grid: { display: false }, ticks: { maxTicksLimit: 7, autoSkip: true, maxRotation: 0 } } },
+        plugins: { legend: legend, title: { display: true, text: ' . json_encode(t('Skany w toku (ostatnie 6 h, co minutę)'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . ', font: { size: 11 } } } } });
   }
   function refresh() {
     fetch("index.php?page=noc&partial=1", { credentials: "same-origin", cache: "no-store" })

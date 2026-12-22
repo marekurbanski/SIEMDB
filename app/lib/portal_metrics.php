@@ -223,6 +223,29 @@ function portal_metrics_store(?float $cpu, ?array $net): void
  * Dane do wykresu na Monitorze: średnie w przedziałach (24 h → co 5 min) i ostatnia próbka.
  * Zwraca ['labels', 'cpu', 'mem', 'disk', 'rx', 'tx', 'load', 'agl' (agenty lokalne), 'agr' (zdalne), 'scp'/'scd'/'scr' (skany w toku: portal, głęboki, relay) => [...], 'last' => wiersz|null].
  */
+/**
+ * Skany w toku co minutę (bez uśredniania), żeby na wykresie widać było każdy przebieg jako „ząb piły”:
+ * narastanie przy starcie i spadek do zera po zakończeniu.
+ */
+function portal_metrics_scan_series(int $hours = 6): array
+{
+    $out = ['labels' => [], 'scp' => [], 'scd' => [], 'scr' => []];
+    try {
+        $stmt = db()->prepare("SELECT FROM_UNIXTIME(FLOOR(UNIX_TIMESTAMP(ts) / 60) * 60) AS b, MAX(scans_portal) scp, MAX(scans_deep) scd, MAX(COALESCE(scans_relay, 0) + COALESCE(jobs_relay, 0)) scr
+            FROM portal_metrics WHERE ts >= NOW() - INTERVAL ? HOUR GROUP BY b ORDER BY b");
+        $stmt->execute([$hours]);
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            $out['labels'][] = substr((string) $r['b'], 11, 5);
+            foreach (['scp', 'scd', 'scr'] as $k) {
+                $out[$k][] = $r[$k] === null ? null : (int) $r[$k];
+            }
+        }
+    } catch (Throwable) {
+        // tabela jeszcze nie istnieje - pusty wykres
+    }
+    return $out;
+}
+
 function portal_metrics_series(int $hours = 24, int $bucketMinutes = 5): array
 {
     $out = ['labels' => [], 'cpu' => [], 'mem' => [], 'disk' => [], 'rx' => [], 'tx' => [], 'load' => [], 'agl' => [], 'agr' => [], 'scp' => [], 'scd' => [], 'scr' => [], 'last' => null];

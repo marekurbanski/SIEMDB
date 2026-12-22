@@ -1777,16 +1777,65 @@ function netdev_render_services(array $device): string
 function netdev_render_config(array $device): string
 {
     $dump = (string) ($device['config_dump'] ?? '');
-    if (trim($dump) === '') {
+    $deviceId = (int) ($device['id'] ?? 0);
+    $versions = [];
+    try {
+        $stmt = db()->prepare('SELECT id, created_at, seen_at, added, removed, level, changed_by, diff IS NOT NULL AS changed FROM netsec_configs WHERE network_device_id = ? ORDER BY id DESC');
+        $stmt->execute([$deviceId]);
+        $versions = $stmt->fetchAll();
+    } catch (Throwable $e) {
+        // historia jeszcze niedostępna (migracja)
+    }
+    if (trim($dump) === '' && !$versions) {
         return '';
     }
+    layout_add_script('assets/config-diff.js?v=4');
+    $i18n = [
+        'version' => t('Wersja'), 'from' => t('od'), 'to' => t('do'), 'now' => t('obecna'), 'close' => t('Zamknij'),
+        'loading' => t('Wczytywanie…'), 'error' => t('Nie udało się wczytać wersji.'), 'flat' => t('Wersja zapisana przed wersją 2.5.10 - tylko postać do porównań (ścieżka › ustawienie), bez oryginalnego układu.'),
+        'same' => t('Konfiguracje są identyczne.'), 'added' => t('dodane'), 'removed' => t('usunięte'), 'changed' => t('zmienione'),
+        'unchanged' => t('{n} niezmienionych linii'), 'showAll' => t('pokaż niezmienione linie'), 'lines' => t('linii'), 'tooBig' => t('Za dużo różnic do dokładnego dopasowania - pokazano przybliżenie.'),
+    ];
     ob_start();
     ?>
+    <div class="nd-config" data-i18n="<?= e(json_encode($i18n, JSON_UNESCAPED_UNICODE)) ?>">
     <div class="d-flex flex-wrap justify-content-between align-items-center mb-2">
-        <div class="text-muted small"><i class="far fa-clock mr-1"></i><?= te('Zrzut konfiguracji z:') ?> <strong><?= e((string) $device['config_dump_at']) ?></strong> · <?= e(format_bytes_short(strlen($dump)) ?: strlen($dump) . ' B') ?> · <?= substr_count($dump, "\n") + 1 ?> <?= te('linii') ?></div>
-        <div class="text-muted small"><?= te('Hasła i klucze są zasłonięte, zanim portal zapisze konfigurację.') ?></div>
+        <div class="text-muted small">
+            <?php if (trim($dump) !== ''): ?><i class="far fa-clock mr-1"></i><?= te('Zrzut konfiguracji z:') ?> <strong><?= e((string) $device['config_dump_at']) ?></strong> · <?= e(format_bytes_short(strlen($dump)) ?: strlen($dump) . ' B') ?> · <?= substr_count($dump, "\n") + 1 ?> <?= te('linii') ?><?php endif; ?>
+            <div><?= te('Hasła i klucze są zasłonięte, zanim portal zapisze konfigurację.') ?></div>
+        </div>
+        <?php if (count($versions) > 1): ?>
+        <div class="text-right">
+            <button type="button" class="btn btn-sm btn-secondary js-cfg-compare" disabled title="<?= te('Zaznacz w historii dokładnie dwie wersje') ?>"><i class="fas fa-columns mr-1"></i><?= te('Porównaj') ?></button>
+            <div class="small text-muted mt-1 js-cfg-hint"><?= te('Zaznacz w historii dokładnie dwie wersje') ?></div>
+        </div>
+        <?php endif; ?>
     </div>
+    <div class="js-cfg-view mb-3" hidden></div>
+    <?php if (trim($dump) !== ''): ?>
     <pre class="code-box mb-0" style="max-height: 640px; overflow: auto; white-space: pre; font-size: .8rem"><?= e($dump) ?></pre>
+    <?php endif; ?>
+    <?php if ($versions): ?>
+    <h6 class="mt-4"><i class="fas fa-history mr-1"></i><?= te('Historia konfiguracji') ?> <small class="text-muted">(<?= te('ostatnie {n} wersji, nowa wersja powstaje tylko przy zmianie', ['n' => NETSEC_KEEP_CONFIGS]) ?>)</small></h6>
+    <div class="table-responsive">
+    <table class="table table-sm table-hover mb-0 nd-cfg-history">
+        <thead><tr><th style="width: 32px"></th><th><?= te('Wersja') ?></th><th><?= te('Od') ?></th><th><?= te('Do') ?></th><th><?= te('Zmiana') ?></th><th></th></tr></thead>
+        <tbody>
+        <?php $newer = null; foreach ($versions as $v): ?>
+            <tr>
+                <td><input type="checkbox" class="js-cfg-pick" value="<?= (int) $v['id'] ?>" aria-label="<?= te('Wersja') ?> #<?= (int) $v['id'] ?>"></td>
+                <td><code>#<?= (int) $v['id'] ?></code></td>
+                <td class="text-nowrap"><?= e(substr((string) $v['created_at'], 0, 16)) ?></td>
+                <td class="text-nowrap"><?= $newer === null ? badge(t('obecna'), 'success') . ' <small class="text-muted">' . te('sprawdzona') . ' ' . e(substr((string) $v['seen_at'], 0, 16)) . '</small>' : e(substr((string) $newer, 0, 16)) ?></td>
+                <td class="small"><?php if ($v['changed']): ?><?= siem_level_badge((string) $v['level']) ?> <span class="text-success">+<?= (int) $v['added'] ?></span> <span class="text-danger">−<?= (int) $v['removed'] ?></span><?= $v['changed_by'] ? ' · ' . e((string) $v['changed_by']) : '' ?><?php else: ?><span class="text-muted"><?= te('pierwsza zapisana') ?></span><?php endif; ?></td>
+                <td class="text-right"><button type="button" class="btn btn-xs btn-default js-cfg-show" data-id="<?= (int) $v['id'] ?>"><i class="fas fa-eye mr-1"></i><?= te('Pokaż') ?></button></td>
+            </tr>
+        <?php $newer = $v['created_at']; endforeach; ?>
+        </tbody>
+    </table>
+    </div>
+    <?php endif; ?>
+    </div>
     <?php
     return (string) ob_get_clean();
 }

@@ -72,6 +72,7 @@ $routes = [
     'incidents' => __DIR__ . '/../app/pages/incidents.php',
     'ai' => __DIR__ . '/../app/pages/ai.php',
     'netsec' => __DIR__ . '/../app/pages/netsec.php',
+    'netconfig' => __DIR__ . '/../app/pages/netconfig.php',
     'zones' => __DIR__ . '/../app/pages/zones.php',
     'siem' => __DIR__ . '/../app/pages/siem.php',
     'alerts' => __DIR__ . '/../app/pages/alerts.php',

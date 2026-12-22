@@ -30,6 +30,14 @@ function migrate_netsec(PDO $pdo): void
         KEY idx_netsec_configs (network_device_id, id),
         {$fk}
     ) {$charset}");
+    // Oryginalny zrzut (z zasłoniętymi hasłami) do podglądu i porównania wersji; content to postać spłaszczona do wykrywania zmian.
+    if (!table_has_column($pdo, 'netsec_configs', 'raw')) {
+        try {
+            $pdo->exec('ALTER TABLE netsec_configs ADD COLUMN raw MEDIUMTEXT NULL AFTER content');
+        } catch (Throwable $e) {
+            // kolumna już jest
+        }
+    }
     $pdo->exec("CREATE TABLE IF NOT EXISTS netsec_risks (
         network_device_id INT NOT NULL,
         risk VARCHAR(40) NOT NULL,
@@ -277,17 +285,19 @@ function netsec_config_save(PDO $pdo, int $deviceId, string $config, string $ven
 {
     $lines = netsec_lines($config, $vendor);
     $os = preg_match('/by RouterOS (\S+)|^version (\S+)|^#config-version=([^:\s]+)/m', $config, $m) ? (string) end($m) : null;
-    $stmt = $pdo->prepare('SELECT id, content, os_version, seen_at FROM netsec_configs WHERE network_device_id = ? ORDER BY id DESC LIMIT 1');
+    $stmt = $pdo->prepare('SELECT id, content, os_version, seen_at, raw IS NULL AS no_raw FROM netsec_configs WHERE network_device_id = ? ORDER BY id DESC LIMIT 1');
     $stmt->execute([$deviceId]);
     $last = $stmt->fetch();
     $content = implode("\n", $lines);
-    $insert = $pdo->prepare('INSERT INTO netsec_configs (network_device_id, content, os_version, level, added, removed, diff, changed_by, created_at, seen_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())');
+    $raw = mb_convert_encoding($config, 'UTF-8', 'UTF-8');
+    $insert = $pdo->prepare('INSERT INTO netsec_configs (network_device_id, content, raw, os_version, level, added, removed, diff, changed_by, created_at, seen_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())');
     if (!$last) {
-        $insert->execute([$deviceId, $content, $os, null, 0, 0, null, null]);
+        $insert->execute([$deviceId, $content, $raw, $os, null, 0, 0, null, null]);
         return null;
     }
     if ($last['content'] === $content) {
-        $pdo->prepare('UPDATE netsec_configs SET seen_at = NOW() WHERE id = ?')->execute([(int) $last['id']]);
+        // Wersje sprzed zapisu oryginału dostają go przy pierwszym skanie, który potwierdzi tę samą konfigurację.
+        $pdo->prepare('UPDATE netsec_configs SET seen_at = NOW()' . ($last['no_raw'] ? ', raw = ?' : '') . ' WHERE id = ?')->execute($last['no_raw'] ? [$raw, (int) $last['id']] : [(int) $last['id']]);
         return null;
     }
     $diff = netsec_diff(explode("\n", (string) $last['content']), $lines);
@@ -298,7 +308,7 @@ function netsec_config_save(PDO $pdo, int $deviceId, string $config, string $ven
         $level = 'medium';      // nowa wersja systemu sama przestawia zapis wielu ustawień
     }
     $who = netsec_who($deviceId, (string) $last['seen_at']);
-    $insert->execute([$deviceId, $content, $os, $level, $added, $removed, implode("\n", array_slice($diff, 0, 2000)), $who ?: null]);
+    $insert->execute([$deviceId, $content, $raw, $os, $level, $added, $removed, implode("\n", array_slice($diff, 0, 2000)), $who ?: null]);
     $pdo->prepare('DELETE FROM netsec_configs WHERE network_device_id = ? AND id <= (SELECT id FROM (SELECT id FROM netsec_configs WHERE network_device_id = ? ORDER BY id DESC LIMIT 1 OFFSET ' . NETSEC_KEEP_CONFIGS . ') old)')->execute([$deviceId, $deviceId]);
     netsec_incident($deviceId, 'config', 'SIEMDB: zmiana konfiguracji urządzenia sieciowego', $level, array_filter([
         'changed_by' => $who, 'added' => $added, 'removed' => $removed, 'os_version' => $os, 'previous_os_version' => $os !== $last['os_version'] ? $last['os_version'] : null, 'changes' => array_slice($diff, 0, 100),
