@@ -55,12 +55,18 @@ export_backup() {
         rm -f "$work/tunnel-keys.tar"
         echo "UWAGA: kontener ${P}_tunnel nie działa - w kopii nie ma kluczy tunelu agentów relay." >&2
     fi
+    # Konfiguracja SIEM (hasła, certyfikaty OpenSearch). Same logi zostają w OpenSearch - kopia ich nie obejmuje.
+    if [ -f siem/opensearch/.env ]; then
+        docker run --rm -v "$(pwd)/siem:/siem:ro" "${P}-app" sh -c \
+            'cd /siem && set -- && for f in opensearch/.env opensearch/secrets logstash/.env logstash/ca.crt rsyslog/.env rsyslog/docker-compose.override.yml; do [ ! -e "$f" ] || set -- "$@" "$f"; done; tar -cf - "$@"' \
+            > "$work/siem-config.tar" || { rm -f "$work/siem-config.tar"; echo "UWAGA: nie udało się dołączyć konfiguracji SIEM." >&2; }
+    fi
     mkdir -p backups
     out="$(pwd)/backups/sysmon-backup-$stamp.tar.gz"
     (cd "$work" && tar -czf "$out" .)
     chmod 600 "$out" 2>/dev/null || true
     echo "Gotowe: $out"
-    echo "Zawiera bazę, klucz szyfrujący, załączniki i .env (sekrety). Nie wrzucaj do repozytorium."
+    echo "Zawiera bazę, klucz szyfrujący, załączniki, .env i konfigurację SIEM (sekrety). Nie wrzucaj do repozytorium."
 }
 
 import_backup() {

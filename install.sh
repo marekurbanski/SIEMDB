@@ -3,7 +3,7 @@
 #
 #   git clone https://github.com/marekurbanski/SIEMDB.git siemdb && cd siemdb && ./install.sh
 #
-#   ./install.sh [--port 8080] [--https-port 8443] [--ports] [--network host|bridge] [--admin-email ktos@firma.pl] [--db-host 192.168.1.11] [--db-port 3306]
+#   ./install.sh [--port 8080] [--https-port 8443] [--ports] [--siem|--no-siem] [--network host|bridge] [--admin-email ktos@firma.pl] [--db-host 192.168.1.11] [--db-port 3306]
 #
 # --db-host: baza na innym serwerze, postawiona przez ./install-sql.sh. Hasło podaj w zmiennej DB_PASSWORD albo na pytanie skryptu.
 # Jeśli na hoście nie ma Dockera, skrypt go instaluje (Linux: pakiety Dockera, macOS: Docker Desktop przez Homebrew).
@@ -11,6 +11,8 @@
 # Pierwsza instalacja pyta o porty HTTP i HTTPS (Enter = 8080 i pierwszy wolny od 8443) i zapisuje je w .env -
 # kolejne uruchomienia i aktualizacje używają zapisanych. Zmiana: ./install.sh --ports (zapyta ponownie)
 # albo ./install.sh --port 9090 --https-port 9443. Zajętych portów nie przyjmuje.
+# Pyta też, czy zainstalować SIEM (OpenSearch, Logstash, rsyslog) i sam podłącza do niego portal. Enter = tak.
+# Bez terminala SIEM instaluje się tylko z --siem. Później: ./install.sh --siem (instaluje albo konfiguruje ponownie).
 # HTTPS ma własny certyfikat. Pod domeną: ./install.sh --https-port 443 i Ustawienia → HTTPS i domena.
 #
 # Można uruchamiać wielokrotnie: istniejących haseł, bazy ani kont nie zmienia, tylko doprowadza instalację do porządku.
@@ -19,6 +21,7 @@ set -eu
 cd "$(dirname "$0")"
 . scripts/lib.sh
 . scripts/docker-install.sh
+. scripts/siem.sh
 
 port="${INSTALL_PORT:-}"
 https_port="${INSTALL_HTTPS_PORT:-}"
@@ -27,16 +30,19 @@ network="${INSTALL_NETWORK:-}"
 db_host="${INSTALL_DB_HOST:-}"
 db_port="${INSTALL_DB_PORT:-}"
 ask_ports="${INSTALL_ASK_PORTS:-0}"
+siem_choice="${INSTALL_SIEM:-}"
 while [ $# -gt 0 ]; do
     case "$1" in
         --port) port="${2:?podaj numer portu}"; shift 2 ;;
         --https-port) https_port="${2:?podaj numer portu}"; shift 2 ;;
         --ports|--change-ports) ask_ports=1; shift ;;
+        --siem) siem_choice=yes; shift ;;
+        --no-siem) siem_choice=no; shift ;;
         --network) network="${2:?podaj host albo bridge}"; shift 2 ;;
         --admin-email) admin_email="${2:?podaj adres e-mail}"; shift 2 ;;
         --db-host) db_host="${2:?podaj adres bazy}"; shift 2 ;;
         --db-port) db_port="${2:?podaj port bazy}"; shift 2 ;;
-        *) echo "Użycie: ./install.sh [--port 8080] [--https-port 8443] [--ports] [--network host|bridge] [--admin-email ktos@firma.pl] [--db-host adres] [--db-port 3306]" >&2; exit 2 ;;
+        *) echo "Użycie: ./install.sh [--port 8080] [--https-port 8443] [--ports] [--siem|--no-siem] [--network host|bridge] [--admin-email ktos@firma.pl] [--db-host adres] [--db-port 3306]" >&2; exit 2 ;;
     esac
 done
 [ -z "$port" ] || valid_port "$port" || { echo "Port musi być liczbą od 1 do 65535." >&2; exit 2; }
@@ -215,6 +221,7 @@ fi
 
 tunnel_ports
 https_port
+siem_ask
 
 P=$(prefix)
 mkdir -p app/storage update/in update/out backups
@@ -265,6 +272,8 @@ else
     created=0
 fi
 
+siem_install
+
 echo ""
 if [ "$ports_changed" = 1 ]; then
     echo ""
@@ -273,6 +282,7 @@ if [ "$ports_changed" = 1 ]; then
 fi
 echo "Portal działa: http://$(host_address):$(env_get SYSMON_HTTP_PORT)  (na tym komputerze także http://localhost:$(env_get SYSMON_HTTP_PORT))"
 echo "HTTPS: https://$(host_address):$(env_get SYSMON_HTTPS_PORT) (własny certyfikat - przeglądarka ostrzeże; certyfikat domeny wgrasz w Ustawieniach)"
+[ -z "${siem_summary:-}" ] || echo "$siem_summary"
 if [ "$created" = 1 ]; then
     echo ""
     echo "  Login:  ${admin_email:-admin@example.com}"

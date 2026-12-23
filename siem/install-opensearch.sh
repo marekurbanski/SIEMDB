@@ -108,6 +108,11 @@ api PUT "_plugins/_ism/policies/siem-retention$query" "$policy" | grep -q '"_id"
 
 echo
 echo "OpenSearch działa: https://$OPENSEARCH_HOST:$OPENSEARCH_PORT"
+# Z ./install.sh portal dostaje hasło i certyfikat sam - nie ma czego przepisywać.
+if [ "${SIEMDB_FROM_INSTALLER:-}" = 1 ]; then
+    echo "Hasła są w siem/opensearch/.env i siem/opensearch/secrets - ./run.sh export dołącza je do kopii."
+    exit 0
+fi
 echo
 echo "  Logstash   użytkownik: siemdb_logstash   hasło: $(env_get LOGSTASH_PASSWORD)"
 echo "  Portal     użytkownik: siemdb_portal     hasło: $(env_get PORTAL_PASSWORD)"

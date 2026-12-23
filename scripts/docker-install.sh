@@ -106,7 +106,7 @@ ensure_docker_linux() {
         getent group docker >/dev/null 2>&1 || as_root groupadd docker
         as_root usermod -aG docker "$user" || exit 1
         # Nowa grupa działa w bieżącej sesji dopiero przez sg; parametry przechodzą przez środowisko.
-        export SYSMON_IN_GROUP=1 INSTALL_PORT="${port:-}" INSTALL_HTTPS_PORT="${https_port:-}" INSTALL_EMAIL="${admin_email:-}" INSTALL_NETWORK="${network:-}" INSTALL_ASK_PORTS="${ask_ports:-0}"
+        export SYSMON_IN_GROUP=1 INSTALL_PORT="${port:-}" INSTALL_HTTPS_PORT="${https_port:-}" INSTALL_EMAIL="${admin_email:-}" INSTALL_NETWORK="${network:-}" INSTALL_ASK_PORTS="${ask_ports:-0}" INSTALL_SIEM="${siem_choice:-}"
         exec sg docker -c "$SYSMON_INSTALLER"
     fi
     echo "Użytkownik $user nie ma dostępu do Dockera. Uruchom skrypt przez sudo." >&2

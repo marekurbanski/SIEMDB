@@ -1,5 +1,13 @@
 # Zmiany
 
+## 2.7.0
+
+- **SIEM instalowany i konfigurowany razem z portalem.** `./install.sh` pyta, czy zainstalować SIEM (OpenSearch z Security Analytics, Logstash, rsyslog) na tym samym serwerze – Enter = tak; przy mniej niż 3 GB wolnej pamięci RAM albo 10 GB dysku domyślnie nie. Wszystkie pytania padają na początku, potem instalacja idzie sama.
+- Wolne porty dobierane automatycznie: OpenSearch od 9200, syslog 514 albo – gdy zajęty w TCP lub UDP, np. przez Wazuha – od 5514. Logstash słucha tylko lokalnie. Pamięć OpenSearch zależy od wolnej pamięci RAM.
+- Po instalacji portal sam się podłącza: połączenie z OpenSearch (hasło zaszyfrowane w bazie, certyfikat CA), wysyłanie logów portalu do rsysloga, adres i port odbioru logów dla urządzeń, czas trzymania logów i uruchomienie detekcji. Ręcznie wpisanych ustawień nie nadpisuje.
+- `./install.sh --siem` instaluje SIEM później albo konfiguruje go ponownie, `--no-siem` pomija pytanie. Kolejne `./run.sh` tylko pilnują, żeby kontenery SIEM działały.
+- `./run.sh export` dołącza konfigurację SIEM (hasła i certyfikaty OpenSearch); samych logów kopia nie obejmuje.
+
 ## 2.6.2
 
 - **Limit logów kontenerów.** Każdy kontener SIEMDB (portal, harmonogram, terminal, tunel, aktualizator i baza) trzyma najwyżej 3 pliki logu po 10 MB, więc logi Dockera nie zapełnią dysku hosta. Kontenery portalu dostają limit przy aktualizacji (`./run.sh update` albo przycisk w Ustawieniach); baza – przy najbliższym `./run.sh start`, bo aktualizacja jej nie restartuje.

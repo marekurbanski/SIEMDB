@@ -50,17 +50,18 @@ cd siemdb
 1. Skrypt sprawdza Dockera. Gdy go nie ma, instaluje i uruchamia: na Linuksie z pakietów Dockera lub systemu, na macOS jako Docker Desktop (wymaga Homebrew). W Windows zainstaluj Docker Desktop samodzielnie. Na Linuksie w razie potrzeby dodaje też użytkownika do grupy `docker`, co daje mu pełną kontrolę nad hostem.
 2. Pyta o **porty strony: HTTP i HTTPS** (Enter = 8080 i 8443, a gdy są zajęte – pierwszy wolny). Zajęty port odrzuca, podpowiada wolny i pyta ponownie. Wybrane porty zapisuje w `.env`; kolejne uruchomienia i aktualizacje ich nie zmieniają.
 3. Na Linuksie pyta, czy portal ma działać **w sieci hosta** (Enter = tak, najlepsze do skanowania).
-4. Tworzy `.env` z losowymi hasłami, pustą bazę i kontenery. Za pierwszym razem trwa to kilka minut.
-5. Na końcu pokazuje adres, login i hasło administratora. **Hasło widać tylko raz.**
-6. Otwórz adres w przeglądarce. Przy pierwszym logowaniu zeskanuj kod QR aplikacją, np. Microsoft Authenticator (logowanie dwuetapowe).
+4. Pyta, czy zainstalować **SIEM** (OpenSearch, Logstash, rsyslog) na tym serwerze – Enter = tak, chyba że brakuje pamięci (3 GB) albo dysku (10 GB). Wybiera wolne porty, pyta, ile dni trzymać logi, i po instalacji sam podłącza do niego portal: połączenie, logi portalu, adres dla urządzeń i detekcję. Wszystkie pytania padają na początku, więc wystarczy kilka razy nacisnąć Enter.
+5. Tworzy `.env` z losowymi hasłami, pustą bazę i kontenery. Za pierwszym razem trwa to kilka minut.
+6. Na końcu pokazuje adres, login i hasło administratora oraz adres i port, na który urządzenia mają wysyłać logi. **Hasło widać tylko raz.**
+7. Otwórz adres w przeglądarce. Przy pierwszym logowaniu zeskanuj kod QR aplikacją, np. Microsoft Authenticator (logowanie dwuetapowe).
 
 Bez pytań, np. w skrypcie:
 
 ```bash
-./install.sh --port 9090 --https-port 9443 --network host --admin-email ktos@firma.pl
+./install.sh --port 9090 --https-port 9443 --network host --siem --admin-email ktos@firma.pl
 ```
 
-Bez terminala i bez `--port` instalator bierze 8080, a gdy jest zajęty – pierwszy wolny port za nim.
+Bez terminala i bez `--port` instalator bierze 8080, a gdy jest zajęty – pierwszy wolny port za nim. Bez terminala SIEM instaluje się tylko z `--siem`.
 
 ### HTTPS i domena
 
@@ -82,7 +83,9 @@ Kopie (`./run.sh export`, `import`) i aktualizacje działają wtedy tak samo, z 
 
 ### SIEM: OpenSearch, Logstash i rsyslog
 
-Trzy osobne instalatory w katalogu `siem/`, na jednym serwerze albo na kilku. Każdy sam instaluje Dockera i pyta o adresy pozostałych. Kolejność:
+Na jednym serwerze z portalem wystarczy `./install.sh` (pytanie o SIEM) albo później `./install.sh --siem` – instaluje całość i sam konfiguruje portal.
+
+Na osobnych serwerach służą trzy instalatory w katalogu `siem/`. Każdy sam instaluje Dockera i pyta o adresy pozostałych. Kolejność:
 
 1. `siem/install-opensearch.sh` – magazyn logów i detekcja. Pokazuje hasła i odcisk certyfikatu.
 2. `siem/install-logstash.sh` – na innym serwerze potrzebuje pliku `ca.crt` skopiowanego z serwera OpenSearch i tego odcisku.
@@ -117,7 +120,8 @@ Polecenia wydawaj w katalogu, do którego sklonowano repozytorium. Po restarcie 
 | `./run.sh status` | stan kontenerów |
 | `./run.sh logs` | logi na żywo (wyjście: Ctrl+C) |
 | `./run.sh update` | aktualizacja, to samo co przycisk w `Ustawienia → Ogólne → Aktualizacja` |
-| `./run.sh export` | kopia zapasowa do `backups/` (zawiera hasła i klucz – trzymaj ją bezpiecznie) |
+| `./run.sh export` | kopia zapasowa do `backups/` (zawiera hasła, klucz i konfigurację SIEM – trzymaj ją bezpiecznie; logów z OpenSearch nie obejmuje) |
+| `./install.sh --siem` | instaluje SIEM i podłącza do niego portal (albo konfiguruje ponownie) |
 | `./run.sh import <plik>` | przywraca kopię; nadpisuje obecną bazę |
 | `./install.sh --ports` | pyta ponownie o porty HTTP i HTTPS i zapisuje nowe |
 | `./install.sh --port 9090 --https-port 9443` | zmienia porty bez pytań |

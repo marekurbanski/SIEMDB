@@ -5,6 +5,8 @@
 
 Every 5 minutes the agent on a Linux host sends new log entries to the portal. The portal passes them to rsyslog, rsyslog to Logstash, and Logstash stores them in OpenSearch. The Security Analytics module compares them with rules; every minute the portal fetches what it found and turns it into **incidents**.
 
+**Installation.** `./install.sh` asks whether to install the SIEM (Enter = yes; with less than 3 GB of free RAM or 10 GB of disk space the default is no). It then installs OpenSearch, Logstash and rsyslog on the same server, picks free ports (if 514 is taken, it suggests another one) and connects the portal by itself: the OpenSearch connection, sending the portal logs, the address for devices, log retention and detection. Later: `./install.sh --siem`. For separate servers use the installers in the `siem/` directory.
+
 ## Tools on the host
 
 The **Security** tab of a server or virtual machine shows what is on the host. An administrator selects the tools there.

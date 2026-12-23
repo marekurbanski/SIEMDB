@@ -5,6 +5,8 @@
 
 Toutes les 5 minutes, l’agent d’un hôte Linux envoie au portail les nouvelles entrées des journaux. Le portail les transmet à rsyslog, rsyslog à Logstash, et Logstash les enregistre dans OpenSearch. Le module Security Analytics les compare à des règles ; chaque minute, le portail récupère ce qu’il a trouvé et en fait des **incidents**.
 
+**Installation.** `./install.sh` demande s’il faut installer le SIEM (Entrée = oui ; avec moins de 3 Go de RAM libre ou 10 Go d’espace disque, la réponse par défaut est non). Il installe alors OpenSearch, Logstash et rsyslog sur le même serveur, choisit des ports libres (si le 514 est occupé, il en propose un autre) et connecte lui-même le portail : connexion à OpenSearch, envoi des logs du portail, adresse pour les équipements, durée de conservation des logs et détection. Plus tard : `./install.sh --siem`. Pour des serveurs séparés, utilisez les installateurs du répertoire `siem/`.
+
 ## Outils sur l’hôte
 
 L’onglet **Sécurité** d’un serveur ou d’une machine virtuelle montre ce qui est présent sur l’hôte. Un administrateur y coche les outils.
