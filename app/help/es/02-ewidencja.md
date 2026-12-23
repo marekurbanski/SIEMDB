@@ -7,7 +7,8 @@ Cada entrada del menú es una lista de un tipo de elementos. Los elementos apunt
 
 | Menú | Elementos | Para qué sirven |
 |---|---|---|
-| Organización | Empresas, Contactos, Licencias | quién es el propietario y a quién llamar |
+| Organización | Empresas (con tipo: Proveedor, Cliente…), Contactos | quién es el propietario y a quién llamar |
+| Licencias | Licencias, Por renovar | licencias, claves, fechas de validez y avisos antes del vencimiento |
 | Ubicaciones | Centros de datos, Racks | dónde está físicamente el hardware |
 | Servidores físicos | Servidores, Interfaces (IP), Particiones | hardware de servidores |
 | Componentes de dispositivos | Tarjetas, controladoras RAID, RAM, fuentes de alimentación, ventiladores, módulos SFP, tarjetas SIM, sensores (temperatura) - de servidores y dispositivos de red | piezas extraíbles y añadidas, con sus números de serie |
@@ -26,6 +27,7 @@ Cada entrada del menú es una lista de un tipo de elementos. Los elementos apunt
 ## Empresa y proyecto
 
 - **Empresa** – el propietario. Los elementos no tienen un campo «empresa» propio: pertenecen a una empresa a través de un proyecto.
+- El **Tipo de empresa** se elige en los datos de la empresa. Proveedor y Cliente son fijos; los demás tipos se añaden en `Configuración → Diccionarios → Tipos de empresa`.
 - **Proyecto** – aquello para lo que trabajan los elementos (p. ej. ERP, Helpdesk, una implantación para un cliente). Abarca los dispositivos, servidores, VM y aplicaciones asignados, junto con la infraestructura en la que funcionan.
 - Un elemento puede pertenecer a **muchos proyectos**.
 
@@ -72,7 +74,7 @@ La pestaña **Participantes** de la ficha del proyecto reúne en una tabla a las
 
 - El **Contenido** se escribe en un editor con encabezados, listas, tablas, enlaces y fotos. Una foto se puede insertar con un botón o pegar desde el portapapeles.
 - Los **Adjuntos** son archivos de cualquier tipo de hasta 100 MB cada uno. Las fotos tienen miniaturas y vista previa al hacer clic; los demás archivos se descargan.
-- El **Tipo de documento** se elige de una lista que se gestiona en `Configuración → Diccionarios → Tipos de documentos`.
+- El **Tipo de documento** se elige de una lista que se gestiona en `Configuración → Diccionarios → Tipos de documentos`. También se puede escribir un tipo nuevo directamente en el formulario del documento: se añade al diccionario.
 - Un documento se puede asignar a proyectos, a dispositivos concretos o a **todos los dispositivos de un tipo y modelo determinados**; p. ej., el manual de un modelo de switch aparece en la pestaña «Documentación» de cada uno de esos switches. Un servidor físico y el hipervisor que funciona en él muestran los mismos documentos.
 
 ## Tarjetas SIM
@@ -84,11 +86,25 @@ La pestaña **Participantes** de la ficha del proyecto reúne en una tabla a las
 - Una tarjeta en un dispositivo hereda sus proyectos. En una tarjeta sin dispositivo, los proyectos se indican aparte.
 - El PIN, el PUK y la contraseña del APN están cifrados. El botón **Mostrar** los revela, para lo que se necesita el permiso de ver contraseñas. No aparecen en la búsqueda ni en los registros.
 
-## Personas, licencias, etiquetas
+## Personas, etiquetas
 
 - Los **Contactos** se asignan a los elementos con un rol (propietario de negocio, administrador técnico, soporte…). Aparte está el campo **Responsable** para el mantenimiento del dispositivo; véase [Versiones y software](help:wersje).
-- Las **Licencias** tienen fecha de caducidad y contacto de soporte; la lista muestra cuáles caducan pronto.
+- Las **Licencias** tienen su propio módulo; véase [Licencias](help:ewidencja#licencias) más abajo. En la ficha de un dispositivo, empresa o proyecto están en la pestaña «Licencias».
 - Las **Etiquetas** se definen en `Configuración → Diccionarios → Etiquetas` y se asignan en la parte superior de la pestaña «Datos» o de forma masiva. Sirven para filtrar, para los permisos y para las excepciones de conservación del historial.
+
+## Licencias
+
+`Licencias → Licencias` es el registro de licencias: nombre, descripción, nombre y versión de la aplicación, número de serie, número de licencia, serial / clave o usuario y contraseña, periodo de validez (activa desde / hasta, en formato AAAA-MM-DD) y si la licencia está activa.
+
+- **El serial / clave y la contraseña** se cifran. En la ficha de la licencia los muestra el botón **Mostrar**, que requiere el permiso de ver contraseñas.
+- **Vínculos (varios en cada campo):** empresas, proyectos y dispositivos concretos de cualquier tipo. La licencia aparece en la pestaña «Licencias» de cada uno de ellos, y desde allí también se puede asignar o desvincular.
+- **Proveedor** es una empresa (mejor del tipo Proveedor); al lado se puede guardar la dirección del portal del proveedor.
+- **Documentos:** en el formulario de la licencia se pueden añadir archivos directamente con un tipo de documento de la lista (o escribir un tipo nuevo). Se guardan como documento en Documentación vinculado a la licencia; todos están en la pestaña «Documentación».
+- **Aviso:** «Iniciar el aviso X días antes del vencimiento» más los avisos elegidos en `Configuración → Notificaciones`. El mensaje se envía una vez X días antes del final y otra vez el día del vencimiento, dentro del horario de la notificación. Cambiar la fecha «activa hasta» lo inicia de nuevo.
+- **Usuarios y sus roles:** los usuarios del portal elegidos reciben este aviso **además** de los destinatarios configurados en la notificación (por correo o SMS, según el modo de envío). Sin una notificación elegida no se envía nada.
+- El **Historial de renovaciones** guarda cada cambio del periodo de validez: cuándo, quién, antes y después.
+- `Licencias → Por renovar` muestra las licencias activas vencidas o dentro de la ventana del aviso (sin aviso configurado: 30 días). Las mismas licencias aparecen en el Dashboard y en un mosaico del Monitor.
+- Los campos anteriores (fabricante, tipo, número de puestos, soporte, contacto de soporte, coste, notas) están en la sección plegable **Adicional**.
 
 ## Racks y centros de datos
 

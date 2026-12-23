@@ -7,7 +7,8 @@ Chaque entrée du menu est une liste d'éléments d'un même type. Les élément
 
 | Menu | Éléments | À quoi ils servent |
 |---|---|---|
-| Organisation | Entreprises, Contacts, Licences | qui est le propriétaire et qui appeler |
+| Organisation | Entreprises (avec un type : Fournisseur, Client…), Contacts | qui est le propriétaire et qui appeler |
+| Licences | Licences, À renouveler | licences, clés, dates de validité et notifications avant l'échéance |
 | Emplacements | Centres de données, Baies | où se trouve physiquement le matériel |
 | Serveurs physiques | Serveurs, Interfaces (IP), Partitions | matériel serveur |
 | Composants des équipements | Cartes, contrôleurs RAID, RAM, alimentations, ventilateurs, modules SFP, cartes SIM, capteurs (température) - pour les serveurs et les équipements réseau | pièces amovibles et ajoutées, avec leurs numéros de série |
@@ -26,6 +27,7 @@ Chaque entrée du menu est une liste d'éléments d'un même type. Les élément
 ## Entreprise et projet
 
 - **Entreprise** – le propriétaire. Les éléments n'ont pas de champ « entreprise » propre : ils appartiennent à une entreprise par l'intermédiaire d'un projet.
+- Le **Type d'entreprise** se choisit dans les données de l'entreprise. Fournisseur et Client sont fixes ; les autres types s'ajoutent dans `Paramètres → Dictionnaires → Types d'entreprise`.
 - **Projet** – ce à quoi servent les éléments (p. ex. ERP, Helpdesk, déploiement chez un client). Il couvre les équipements, serveurs, VM et applications affectés, ainsi que l'infrastructure sur laquelle ils tournent.
 - Un même élément peut appartenir à **plusieurs projets**.
 
@@ -72,7 +74,7 @@ L'onglet **Participants** de la fiche du projet réunit dans un même tableau le
 
 - Vous rédigez le **Contenu** dans un éditeur avec titres, listes, tableaux, liens et photos. Une photo s'insère avec un bouton ou se colle depuis le presse-papiers.
 - Les **Pièces jointes** sont des fichiers de tout type, jusqu'à 100 Mo chacun. Les photos ont des miniatures et un aperçu au clic, les autres fichiers se téléchargent.
-- Le **Type de document** se choisit dans une liste gérée dans `Paramètres → Dictionnaires → Types de documents`.
+- Le **Type de document** se choisit dans une liste gérée dans `Paramètres → Dictionnaires → Types de documents`. Un nouveau type peut aussi être saisi directement dans le formulaire du document : il est ajouté au dictionnaire.
 - Un document peut être affecté à des projets, à des équipements précis ou à **tous les équipements d'un type et d'un modèle donnés** – p. ex. le manuel d'un modèle de switch apparaît dans l'onglet « Documentation » de chaque switch de ce modèle. Un serveur physique et l'hyperviseur qui y tourne affichent les mêmes documents.
 
 ## Cartes SIM
@@ -84,11 +86,25 @@ L'onglet **Participants** de la fiche du projet réunit dans un même tableau le
 - Une carte placée dans un équipement reprend ses projets. Pour une carte sans équipement, les projets se saisissent séparément.
 - Le PIN, le PUK et le mot de passe APN sont chiffrés. Le bouton **Afficher** les révèle, ce qui exige le droit de voir les mots de passe. Ils n'apparaissent ni dans la recherche ni dans les journaux.
 
-## Personnes, licences, étiquettes
+## Personnes, étiquettes
 
 - Les **Contacts** sont affectés aux éléments avec une fonction (propriétaire métier, administrateur technique, support…). Il existe en plus un champ **Responsable** pour la maintenance de l'équipement – voir [Versions et logiciels](help:wersje).
-- Les **Licences** ont une date d'expiration et un contact de support ; la liste montre celles qui expirent bientôt.
+- Les **Licences** ont leur propre module – voir [Licences](help:ewidencja#licences) plus bas. Sur la fiche d'un équipement, d'une entreprise ou d'un projet, elles sont dans l'onglet « Licences ».
 - Les **Étiquettes** se définissent dans `Paramètres → Dictionnaires → Étiquettes` et s'attribuent en haut de l'onglet « Données » ou en masse. Elles servent au filtrage, aux droits et aux exceptions de conservation de l'historique.
+
+## Licences
+
+`Licences → Licences` est le registre des licences : nom, description, nom et version de l'application, numéro de série, numéro de licence, série / clé ou identifiant et mot de passe, période de validité (active du / au, au format AAAA-MM-JJ) et si la licence est active.
+
+- **La série / clé et le mot de passe** sont chiffrés. Sur la fiche de la licence, le bouton **Afficher** les révèle ; il faut le droit de voir les mots de passe.
+- **Liens (plusieurs dans chaque champ) :** entreprises, projets et équipements précis de tout type. La licence apparaît dans l'onglet « Licences » de chacun d'eux, d'où l'on peut aussi l'affecter ou la détacher.
+- **Fournisseur** est une entreprise (de préférence de type Fournisseur) ; à côté, on peut enregistrer l'adresse du portail du fournisseur.
+- **Documents :** dans le formulaire de la licence, on peut ajouter directement des fichiers avec un type de document de la liste (ou saisir un nouveau type). Ils sont enregistrés comme document dans Documentation, rattaché à la licence ; tous sont dans l'onglet « Documentation ».
+- **Notification :** « Lancer la notification X jours avant l'échéance » plus les notifications choisies dans `Paramètres → Notifications`. Le message part une fois X jours avant la fin et une seconde fois le jour de l'échéance, dans les horaires de la notification. Modifier la date « active jusqu'au » la relance.
+- **Utilisateurs et leurs rôles :** les utilisateurs du portail choisis reçoivent cette notification **en plus** des destinataires définis dans la notification (par e-mail ou SMS, selon le mode d'envoi). Sans notification choisie, rien n'est envoyé.
+- L'**Historique des renouvellements** enregistre chaque changement de la période de validité : quand, qui, avant et après.
+- `Licences → À renouveler` montre les licences actives échues ou dans la fenêtre de notification (sans notification définie : 30 jours). Les mêmes licences figurent sur le Dashboard et dans une tuile du Monitor.
+- Les anciens champs (fabricant, type, nombre de postes, support, contact du support, coût, notes) sont dans la section repliable **Supplémentaire**.
 
 ## Baies et centres de données
 

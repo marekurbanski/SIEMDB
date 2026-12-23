@@ -142,14 +142,35 @@
             }, 350);
         };
         rules.addEventListener('input', preview);
-        document.querySelector('.js-schedule-add').addEventListener('click', function () {
+        var allDay = document.getElementById('s-allday'), fromInput = document.getElementById('s-from'), toInput = document.getElementById('s-to');
+        var cronOut = document.getElementById('s-cron-preview'), addButton = document.querySelector('.js-schedule-add');
+        // Wiersze crona z zaznaczonych dni i godzin (cały dzień = bez godzin).
+        var built = function () {
             var days = Array.from(document.querySelectorAll('.js-day:checked')).map(function (box) { return box.value; });
-            var from = document.getElementById('s-from').value.split(':').map(Number), to = document.getElementById('s-to').value.split(':').map(Number);
-            if (!days.length || from.length < 2 || to.length < 2) { return; }
-            var start = from[0] * 60 + from[1], end = to[0] * 60 + to[1];
+            if (!days.length) { return []; }
             var week = days.length === 7 ? '*' : days.join(',');
+            if (allDay.checked) { return ['* * * * ' + week]; }
+            var from = fromInput.value.split(':').map(Number), to = toInput.value.split(':').map(Number);
+            if (from.length < 2 || to.length < 2 || isNaN(from[0]) || isNaN(to[0])) { return []; }
+            var start = from[0] * 60 + from[1], end = to[0] * 60 + to[1];
+            if (start === end) { return []; }
             var next = days.length === 7 ? '*' : days.map(function (d) { return d % 7 + 1; }).join(',');
-            var lines = end > start ? range(start, end, week) : range(start, 1440, week).concat(range(0, end, next));     // po północy: kolejny dzień
+            return end > start ? range(start, end, week) : range(start, 1440, week).concat(range(0, end, next));     // po północy: kolejny dzień
+        };
+        var refresh = function () {
+            fromInput.disabled = toInput.disabled = allDay.checked;
+            var lines = built();
+            cronOut.textContent = lines.length ? lines.join('\n') : '—';
+            addButton.disabled = !lines.length;
+        };
+        [allDay, fromInput, toInput].concat(Array.from(document.querySelectorAll('.js-day'))).forEach(function (el) {
+            el.addEventListener('change', refresh);
+            el.addEventListener('input', refresh);
+        });
+        refresh();
+        addButton.addEventListener('click', function () {
+            var lines = built();
+            if (!lines.length) { return; }
             rules.value = (rules.value.trim() + '\n' + lines.join('\n')).trim();
             preview();
         });

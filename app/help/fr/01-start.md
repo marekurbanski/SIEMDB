@@ -39,7 +39,7 @@ Un clic sur un nom dans une liste ouvre une fiche avec des onglets. Les onglets 
 | Documentation | documents affectés à l'élément, à son projet ou à son modèle |
 | Disponibilité | historique « actif / ne répond pas » |
 | Versions et logiciels | système, firmware, programmes détectés et historique des changements de version |
-| Personnes, licences | affectations organisationnelles |
+| Personnes, licences | contacts ; les licences ont un onglet « Licences » à part |
 | Photos | photos du matériel (serveurs, équipements, baies, centres de données) |
 | Comptes et accès | comptes utilisateurs sur l'élément |
 

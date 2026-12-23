@@ -208,8 +208,14 @@ function cleanup_entity_links(PDO $pdo, string $type, int $id): array
             break;
         case 'licenses':
             cleanup_exec($pdo, 'DELETE FROM license_links WHERE license_id = ?', [$id]);
+            cleanup_exec($pdo, 'DELETE FROM license_users WHERE license_id = ?', [$id]);
+            cleanup_exec($pdo, 'DELETE FROM license_renewals WHERE license_id = ?', [$id]);
+            break;
+        case 'company_types':
+            cleanup_exec($pdo, 'UPDATE companies SET company_type_id = NULL WHERE company_type_id = ?', [$id]);
             break;
         case 'companies':
+            cleanup_exec($pdo, 'UPDATE licenses SET supplier_company_id = NULL WHERE supplier_company_id = ?', [$id]);
             // urządzenie skanowane przestaje cokolwiek przypisywać (projekt bez firmy nie mają tu sensu)
             cleanup_exec($pdo, 'UPDATE scan_targets SET assign_company_id = NULL, assign_project_id = NULL, assign_tag_ids = NULL WHERE assign_company_id = ?', [$id]);
             foreach (['networks', 'contacts', 'projects', 'discovered_hosts'] as $table) {

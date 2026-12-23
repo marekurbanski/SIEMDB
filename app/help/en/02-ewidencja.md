@@ -7,7 +7,8 @@ Every menu entry is a list of one kind of items. Items point to each other, so f
 
 | Menu | Items | What they are for |
 |---|---|---|
-| Organization | Companies, Contacts, Licenses | who the owner is and whom to call |
+| Organization | Companies (with a type: Supplier, Customer…), Contacts | who the owner is and whom to call |
+| Licenses | Licenses, Due for renewal | licenses, keys, validity dates and notifications before the end |
 | Locations | Data centers, Racks | where the hardware physically stands |
 | Physical servers | Servers, Interfaces (IP), Partitions | server hardware |
 | Device components | Cards, RAID controllers, RAM, power supplies, fans, SFP modules, SIM cards, sensors (temperature) - for servers and network devices | removable and added parts, with serial numbers |
@@ -26,6 +27,7 @@ Every menu entry is a list of one kind of items. Items point to each other, so f
 ## Company and project
 
 - **Company** – the owner. Items have no “company” field of their own: they belong to a company through a project.
+- The **Company type** is chosen in the company data. Supplier and Customer are fixed; further types are added in `Settings → Dictionaries → Company types`.
 - **Project** – what the items work for (e.g. ERP, Helpdesk, a customer deployment). It covers the assigned devices, servers, VMs and applications together with the infrastructure they run on.
 - One item can belong to **many projects**.
 
@@ -72,7 +74,7 @@ The **Participants** tab on the project card gathers in one table the people fro
 
 - You write the **Content** in an editor with headings, lists, tables, links and photos. A photo can be inserted with a button or pasted from the clipboard.
 - **Attachments** are any files up to 100 MB each. Photos have thumbnails and a preview on click, other files are downloaded.
-- The **Document type** is chosen from a list kept in `Settings → Dictionaries → Document types`.
+- The **Document type** is chosen from a list kept in `Settings → Dictionaries → Document types`. A new kind can also be typed straight into the document form – it is added to the dictionary.
 - A document can be assigned to projects, to specific devices or to **every device of a given type and model** – e.g. a manual for a switch model appears in the “Documentation” tab of every such switch. A physical server and the hypervisor running on it show the same documents.
 
 ## SIM cards
@@ -84,11 +86,25 @@ The **Participants** tab on the project card gathers in one table the people fro
 - A card in a device takes over its projects. For a card without a device you enter projects separately.
 - PIN, PUK and the APN password are encrypted. The **Show** button reveals them, which requires the right to see passwords. They are not in search or in logs.
 
-## People, licenses, tags
+## People, tags
 
 - **Contacts** are assigned to items with a role (business owner, technical administrator, support…). Separately there is the **Responsible person** field for device maintenance – see [Versions and software](help:wersje).
-- **Licenses** have an expiry date and a support contact; the list shows which ones expire soon.
+- **Licenses** have their own module – see [Licenses](help:ewidencja#licenses) below. On a device, company and project page they are in the “Licenses” tab.
 - **Tags** are defined in `Settings → Dictionaries → Tags` and attached at the top of the “Data” tab or in bulk. They are used for filtering, permissions and exceptions in history retention.
+
+## Licenses
+
+`Licenses → Licenses` is the license register: name, description, application name and version, serial number, license number, serial / key or login and password, validity period (active from / to, in YYYY-MM-DD format) and whether the license is active.
+
+- **Serial / key and password** are encrypted. On the license page the **Show** button reveals them; it requires the right to view passwords.
+- **Links (many in each field):** companies, projects and specific devices of any type. The license appears in the “Licenses” tab of each of them, and can also be attached or detached from there.
+- **Supplier** is a company (preferably of the Supplier type); the address of the supplier's portal can be saved next to it.
+- **Documents:** in the license form you can add files straight away with a document kind from the list (or type a new kind). They are saved as a document in Documentation attached to the license; all of them are in the “Documentation” tab.
+- **Notification:** “Start the notification X days before expiry” plus the notifications chosen from `Settings → Notifications`. The message goes out once X days before the end and again on the expiry day, within the notification's schedule. Changing the “active to” date starts it again.
+- **Users and their roles:** the chosen portal users get this notification **in addition** to the recipients set in the notification (by e-mail or SMS, depending on the delivery method). Without a chosen notification nothing is sent.
+- **Renewal history** records every change of the validity period: when, who, before and after.
+- `Licenses → Due for renewal` shows active licenses that are past their date or within the notification window (without a notification set: 30 days). The same licenses are on the Dashboard and in a tile on the Monitor.
+- The older fields (manufacturer, kind, number of seats, support, support contact, cost, notes) are in the collapsible **Additional** section.
 
 ## Racks and data centers
 

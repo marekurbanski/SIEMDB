@@ -7,7 +7,8 @@ Jeder Menüeintrag ist eine Liste von Elementen einer Art. Die Elemente verweise
 
 | Menü | Elemente | Wozu sie dienen |
 |---|---|---|
-| Organisation | Firmen, Kontakte, Lizenzen | wer der Eigentümer ist und wen man anruft |
+| Organisation | Firmen (mit Typ: Lieferant, Kunde…), Kontakte | wer der Eigentümer ist und wen man anruft |
+| Lizenzen | Lizenzen, Zu verlängern | Lizenzen, Schlüssel, Gültigkeitsdaten und Benachrichtigungen vor dem Ablauf |
 | Standorte | Rechenzentren, Racks | wo die Hardware physisch steht |
 | Physische Server | Server, Schnittstellen (IP), Partitionen | Serverhardware |
 | Gerätekomponenten | Karten, RAID-Controller, RAM, Netzteile, Lüfter, SFP-Module, SIM-Karten, Sensoren (Temperatur) – für Server und Netzwerkgeräte | austauschbare und nachgerüstete Teile mit Seriennummern |
@@ -26,6 +27,7 @@ Jeder Menüeintrag ist eine Liste von Elementen einer Art. Die Elemente verweise
 ## Firma und Projekt
 
 - **Firma** – der Eigentümer. Elemente haben kein eigenes Feld „Firma“: Sie gehören über ein Projekt zu einer Firma.
+- Der **Firmentyp** wird in den Firmendaten gewählt. Lieferant und Kunde sind fest, weitere Typen ergänzen Sie unter `Einstellungen → Wörterbücher → Firmentypen`.
 - **Projekt** – wofür die Elemente arbeiten (z. B. ERP, Helpdesk, eine Kundeninstallation). Es umfasst die zugewiesenen Geräte, Server, VMs und Anwendungen samt der Infrastruktur, auf der sie laufen.
 - Ein Element kann zu **mehreren Projekten** gehören.
 
@@ -72,7 +74,7 @@ Die Registerkarte **Beteiligte** auf der Projektseite fasst in einer Tabelle die
 
 - Den **Inhalt** schreiben Sie in einem Editor mit Überschriften, Listen, Tabellen, Links und Fotos. Ein Foto fügen Sie mit einer Schaltfläche oder aus der Zwischenablage ein.
 - **Anhänge** sind beliebige Dateien mit jeweils bis zu 100 MB. Fotos haben Miniaturansichten und eine Vorschau per Klick, andere Dateien werden heruntergeladen.
-- Den **Dokumenttyp** wählen Sie aus einer Liste, die unter `Einstellungen → Wörterbücher → Dokumenttypen` gepflegt wird.
+- Den **Dokumenttyp** wählen Sie aus einer Liste, die unter `Einstellungen → Wörterbücher → Dokumenttypen` gepflegt wird. Eine neue Art können Sie auch direkt im Dokumentformular eingeben – sie wird ins Wörterbuch übernommen.
 - Ein Dokument lässt sich Projekten, konkreten Geräten oder **jedem Gerät eines bestimmten Typs und Modells** zuordnen – z. B. erscheint das Handbuch zu einem Switch-Modell auf der Registerkarte „Dokumentation“ jedes solchen Switches. Ein physischer Server und der darauf laufende Hypervisor zeigen dieselben Dokumente.
 
 ## SIM-Karten
@@ -84,11 +86,25 @@ Die Registerkarte **Beteiligte** auf der Projektseite fasst in einer Tabelle die
 - Eine Karte in einem Gerät übernimmt dessen Projekte. Bei einer Karte ohne Gerät geben Sie die Projekte gesondert an.
 - PIN, PUK und APN-Passwort sind verschlüsselt. Die Schaltfläche **Anzeigen** macht sie sichtbar, wofür das Recht zum Sehen von Passwörtern nötig ist. In der Suche und in den Protokollen kommen sie nicht vor.
 
-## Personen, Lizenzen, Tags
+## Personen, Tags
 
 - **Kontakte** werden Elementen mit einer Rolle zugewiesen (fachlicher Eigentümer, technischer Administrator, Support…). Daneben gibt es für die Wartung von Geräten das Feld **Verantwortliche Person** – siehe [Versionen und Software](help:wersje).
-- **Lizenzen** haben ein Ablaufdatum und einen Support-Kontakt; die Liste zeigt, welche bald ablaufen.
+- **Lizenzen** haben ein eigenes Modul – siehe [Lizenzen](help:ewidencja#lizenzen) unten. Auf der Seite eines Geräts, einer Firma und eines Projekts stehen sie auf der Registerkarte „Lizenzen“.
 - **Tags** definieren Sie unter `Einstellungen → Wörterbücher → Tags` und vergeben sie oben auf der Registerkarte „Daten“ oder gesammelt. Sie dienen zum Filtern, für Berechtigungen und für Ausnahmen bei der Verlaufsaufbewahrung.
+
+## Lizenzen
+
+`Lizenzen → Lizenzen` ist das Lizenzverzeichnis: Name, Beschreibung, Anwendungsname und Version, Seriennummer, Lizenznummer, Seriennummer / Schlüssel oder Login und Passwort, Gültigkeitszeitraum (aktiv von / bis, im Format JJJJ-MM-TT) und ob die Lizenz aktiv ist.
+
+- **Seriennummer / Schlüssel und Passwort** werden verschlüsselt. Auf der Lizenzseite zeigt sie die Schaltfläche **Anzeigen**; dafür ist das Recht auf Passwörter nötig.
+- **Verknüpfungen (jeweils mehrere):** Firmen, Projekte und konkrete Geräte jeder Art. Die Lizenz erscheint auf der Registerkarte „Lizenzen“ jedes dieser Elemente und lässt sich dort auch zuordnen oder lösen.
+- **Lieferant** ist eine Firma (am besten vom Typ Lieferant); daneben kann die Adresse des Lieferantenportals gespeichert werden.
+- **Dokumente:** Im Lizenzformular können Sie direkt Dateien mit einer Dokumentart aus der Liste hinzufügen (oder eine neue Art eingeben). Sie werden als Dokument in der Dokumentation gespeichert und der Lizenz zugeordnet; alle stehen auf der Registerkarte „Dokumentation“.
+- **Benachrichtigung:** „Benachrichtigung X Tage vor Ablauf starten“ plus die gewählten Benachrichtigungen aus `Einstellungen → Benachrichtigungen`. Die Nachricht geht einmal X Tage vor dem Ende und noch einmal am Ablauftag hinaus, innerhalb des Zeitplans der Benachrichtigung. Eine Änderung des Datums „aktiv bis“ startet sie neu.
+- **Benutzer und ihre Rollen:** Die gewählten Portalbenutzer erhalten diese Benachrichtigung **zusätzlich** zu den in der Benachrichtigung eingestellten Empfängern (per E-Mail oder SMS, je nach Versandart). Ohne gewählte Benachrichtigung wird nichts gesendet.
+- Der **Verlängerungsverlauf** speichert jede Änderung des Gültigkeitszeitraums: wann, wer, vorher und nachher.
+- `Lizenzen → Zu verlängern` zeigt aktive Lizenzen, die abgelaufen sind oder im Benachrichtigungsfenster liegen (ohne eingestellte Benachrichtigung: 30 Tage). Dieselben Lizenzen stehen auf dem Dashboard und in einer Kachel auf dem Monitor.
+- Die älteren Felder (Hersteller, Art, Anzahl der Plätze, Support, Support-Kontakt, Kosten, Notizen) stehen im aufklappbaren Abschnitt **Zusätzlich**.
 
 ## Racks und Rechenzentren
 

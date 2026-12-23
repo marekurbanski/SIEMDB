@@ -524,7 +524,7 @@ function alerts_purge(): int
 function monitor_assets(): void
 {
     layout_add_style('assets/monitor.css?v=1');
-    layout_add_script('assets/monitor.js?v=1');
+    layout_add_script('assets/monitor.js?v=2');
 }
 
 /** Dzwonek przy wartości. Pokazuje się tylko temu, kto może edytować element, i tylko gdy wartość jest w skanie. */

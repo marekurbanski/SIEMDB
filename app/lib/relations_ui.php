@@ -115,11 +115,25 @@ function relation_add(string $kind, string $type, int $id, int $targetId, ?strin
         return;
     }
     $extra = $extra !== null && trim($extra) !== '' ? mb_substr(trim($extra), 0, $k['extra'] === 'role' ? 120 : 255) : null;
+    if ($kind === 'license' && $type === 'projects') {
+        db()->prepare("INSERT IGNORE INTO project_links (project_id, entity_type, entity_id) VALUES (?, 'licenses', ?)")->execute([$id, $targetId]);
+        return;
+    }
     if ($kind === 'contact') {
         db()->prepare('INSERT IGNORE INTO contact_links (contact_id, entity_type, entity_id, role) VALUES (?, ?, ?, ?)')->execute([$targetId, $type, $id, $extra]);
         return;
     }
     db()->prepare("INSERT INTO {$k['links']} ({$k['fk']}, entity_type, entity_id, notes) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE notes = VALUES(notes)")->execute([$targetId, $type, $id, $extra]);
+}
+
+/** Odpina licencję od elementu (zakładka „Licencje”); projekt trzyma licencje w project_links. */
+function license_unlink(string $type, int $id, int $licenseId): void
+{
+    if ($type === 'projects') {
+        db()->prepare("DELETE FROM project_links WHERE project_id = ? AND entity_type = 'licenses' AND entity_id = ?")->execute([$id, $licenseId]);
+    } else {
+        db()->prepare('DELETE FROM license_links WHERE license_id = ? AND entity_type = ? AND entity_id = ?')->execute([$licenseId, $type, $id]);
+    }
 }
 
 function relation_remove(string $kind, string $type, int $id, int $linkId): void
@@ -130,7 +144,7 @@ function relation_remove(string $kind, string $type, int $id, int $linkId): void
     }
 }
 
-function license_status_badge(?string $validTo): string
+function license_status_badge(?string $validTo, ?int $warnDays = null): string
 {
     if (!$validTo) {
         return '<span class="badge badge-light border">' . te('bezterminowa') . '</span>';
@@ -139,7 +153,7 @@ function license_status_badge(?string $validTo): string
     if ($days < 0) {
         return '<span class="badge badge-danger"><i class="fas fa-exclamation-triangle mr-1"></i>' . te('wygasła') . ' ' . e($validTo) . '</span>';
     }
-    if ($days <= 60) {
+    if ($days <= ($warnDays !== null ? max($warnDays, 0) : 60)) {
         return '<span class="badge badge-warning"><i class="fas fa-clock mr-1"></i>' . tf('wygasa za {days} dni', ['days' => $days]) . '</span>';
     }
     return '<span class="badge badge-success">' . te('ważna do') . ' ' . e($validTo) . '</span>';
@@ -167,11 +181,9 @@ function render_relation_section(string $kind, string $type, int $id): string
                             <td><?= $row['email'] ? '<a href="mailto:' . e($row['email']) . '">' . e($row['email']) . '</a>' : '' ?></td>
                             <td><?= $row['phone'] ? '<a href="tel:' . e(preg_replace('/\s+/', '', $row['phone'])) . '">' . e($row['phone']) . '</a>' : '' ?></td>
                         <?php elseif ($kind === 'license'): ?>
-                            <td><?= e(trim($row['vendor'] . ' ' . $row['product'])) ?></td>
-                            <td><?= e((string) $row['license_type']) ?><?= $row['seats'] ? ' · ' . (int) $row['seats'] . ' ' . te('szt.') : '' ?></td>
-                            <td><?= license_status_badge($row['valid_to']) ?></td>
-                            <td><?= $row['support_email'] ? '<a href="mailto:' . e($row['support_email']) . '">' . e($row['support_email']) . '</a>' : '' ?></td>
-                            <td class="text-muted small"><?= e(td((string) $row['notes'])) ?></td>
+                            <td><?= e(trim($row['app_name'] . ' ' . $row['app_version'])) ?></td>
+                            <td><?= e((string) $row['license_number']) ?></td>
+                            <td><?= license_badge($row) ?></td>
                         <?php else: ?>
                             <td><?= badge((string) $row['status'], ['active' => 'success', 'planned' => 'info', 'on_hold' => 'warning', 'closed' => 'secondary'][$row['status']] ?? 'secondary') ?></td>
                             <td><?= e((string) $row['code']) ?></td>

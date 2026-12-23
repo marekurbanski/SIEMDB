@@ -39,7 +39,7 @@ Clicking a name in a list opens a card with tabs. The set of tabs depends on the
 | Documentation | documents assigned to the item, its project or model |
 | Availability | “up / not responding” history |
 | Versions and software | system, firmware, detected programs and version change history |
-| People, licenses | organizational assignments |
+| People, licenses | contacts; licenses have a separate “Licenses” tab |
 | Photos | photos of the hardware (servers, devices, racks, data centers) |
 | Accounts and access | user accounts on the item |
 

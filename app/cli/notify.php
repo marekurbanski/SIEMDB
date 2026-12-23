@@ -29,6 +29,14 @@ if (!is_file($stamp) || time() - (int) filemtime($stamp) >= 60 || in_array('--no
     } catch (Throwable $e) {
         printf("[%s] monitorowanie: %s\n", date('Y-m-d H:i:s'), $e->getMessage());
     }
+    try {
+        $queued = licenses_notify();
+        if ($queued > 0) {
+            printf("[%s] licencje: powiadomień o końcu ważności do wysłania %d\n", date('Y-m-d H:i:s'), $queued);
+        }
+    } catch (Throwable $e) {
+        printf("[%s] licencje: %s\n", date('Y-m-d H:i:s'), $e->getMessage());
+    }
 }
 $sent = outbox_run();
 if ($sent > 0) {

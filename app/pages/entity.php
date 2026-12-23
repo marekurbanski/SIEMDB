@@ -49,7 +49,11 @@ if ($id && in_array($action, ['alias_save', 'relation_add', 'relation_remove', '
         }
         if ($action === 'relation_add' && $isPost) {
             relation_add((string) ($_GET['kind'] ?? ''), $type, $id, (int) ($_POST['target_id'] ?? 0), $_POST['extra'] ?? null);
-            redirect($back . '&saved=1#rel-' . preg_replace('/[^a-z]/', '', (string) ($_GET['kind'] ?? '')));
+            redirect($back . '&saved=1#' . (($_GET['kind'] ?? '') === 'license' ? 'tab-licenses' : 'rel-' . preg_replace('/[^a-z]/', '', (string) ($_GET['kind'] ?? ''))));
+        }
+        if ($action === 'relation_remove' && ($_GET['kind'] ?? '') === 'license' && isset($_GET['license_id'])) {
+            license_unlink($type, $id, (int) $_GET['license_id']);
+            redirect($back . '&deleted=1#tab-licenses');
         }
         if ($action === 'relation_remove') {
             relation_remove((string) ($_GET['kind'] ?? ''), $type, $id, (int) ($_GET['link_id'] ?? 0));
@@ -103,6 +107,11 @@ if ($type === 'vlans' && $action === 'delete_member' && $id) {
     redirect("index.php?page=entity&type=vlans&action=edit&id={$id}&deleted=1#vlan-members");
 }
 
+if ($action === 'delete' && $id && $type === 'company_types' && company_type_is_system($id)) {
+    $_SESSION['entity_error'] = t('Typów Dostawca i Klient nie można usunąć – są stałe. Można zmienić ich opis.');
+    redirect("index.php?page=entity&type=company_types");
+}
+
 if ($action === 'delete' && $id) {
     // Firma, projekt: razem z nimi mogą zniknąć elementy należące tylko do nich - najpierw podgląd i wybór.
     $plan = cleanup_cascade_plan(db(), $type, $id);
@@ -148,6 +157,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $formError === '') {
         }
         $value = trim((string) ($_POST[$field] ?? ''));
         $data[$field] = $value === '' ? null : $value;
+    }
+    if ($type === 'company_types' && $action === 'edit' && $id && company_type_is_system((int) $id)) {
+        unset($data['name']);      // Dostawca i Klient: nazwa stała (po niej działa wybór dostawcy licencji), opis można zmienić
     }
     if ($type === 'network_zones' && ($data['sort_order'] ?? null) === null) {
         // Pusta kolejność: nowa strefa trafia na koniec listy, a przy edycji zostaje dotychczasowa.
@@ -284,6 +296,12 @@ $rows = $type === 'vlans'
         : db()->query('SELECT * FROM ' . $def['table'] . ' ORDER BY id DESC')->fetchAll());
 
 $rows = array_values(array_filter($rows, fn ($listRow) => user_can_row('view', $type, $listRow)));
+if ($type === 'licenses' && !empty($_GET['expiring'])) {
+    // Do odnowienia: aktywne po terminie albo w oknie powiadomienia (domyślnie 30 dni).
+    $expiring = array_flip(array_map(fn ($r) => (int) $r['id'], licenses_expiring()));
+    $rows = array_values(array_filter($rows, fn ($listRow) => isset($expiring[(int) $listRow['id']])));
+    $message .= '<div class="alert alert-info py-2">' . te('Licencje do odnowienia: aktywne, po terminie albo w oknie powiadomienia (bez ustawionego powiadomienia – 30 dni).') . ' <a href="index.php?page=entity&type=licenses">' . te('Pokaż wszystkie') . '</a></div>';
+}
 $rows = scope_filter_rows($type, $rows);       // filtr globalny z górnego paska (firma / projekt / tagi)
 $vlanMembers = $type === 'vlans' ? vlan_list_members() : null;     // na których urządzeniach VLAN występuje
 $listTags = (isset(sysmon_all_types()[$type]) && $type !== 'tags') ? entity_tags_map($type) : null;

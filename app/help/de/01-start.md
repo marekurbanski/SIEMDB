@@ -39,7 +39,7 @@ Ein Klick auf einen Namen in einer Liste öffnet eine Seite mit Registerkarten. 
 | Dokumentation | Dokumente, die dem Element, seinem Projekt oder seinem Modell zugeordnet sind |
 | Verfügbarkeit | Verlauf „erreichbar / antwortet nicht“ |
 | Versionen und Software | System, Firmware, erkannte Programme und Verlauf der Versionsänderungen |
-| Personen, Lizenzen | organisatorische Zuordnungen |
+| Personen, Lizenzen | Kontakte; Lizenzen haben eine eigene Registerkarte „Lizenzen“ |
 | Fotos | Fotos der Hardware (Server, Geräte, Racks, Rechenzentren) |
 | Konten und Zugänge | Benutzerkonten auf dem Element |
 

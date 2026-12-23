@@ -20,7 +20,10 @@ function menu_items_all(): array
         [null, 'Organizacja', 'fas fa-building', [
             ['companies', 'Firmy', 'fas fa-building', $e('companies')],
             ['contacts', 'Osoby kontaktowe', 'fas fa-address-card', $e('contacts')],
+        ]],
+        [null, 'Licencje', 'fas fa-certificate', [
             ['licenses', 'Licencje', 'fas fa-certificate', $e('licenses')],
+            ['licenses_expiring', 'Do odnowienia', 'fas fa-hourglass-half', $e('licenses') . '&expiring=1'],
         ]],
         [null, 'Lokalizacje', 'fas fa-map-marker-alt', [
             ['data_centers', 'Serwerownie', 'fas fa-map-marker-alt', $e('data_centers')],
@@ -87,6 +90,7 @@ function menu_items_all(): array
                 ['network_zones', 'Strefy sieciowe', 'fas fa-border-all', $e('network_zones')],
                 ['job_functions', 'Funkcje osób', 'fas fa-user-tag', $e('job_functions')],
                 ['document_types', 'Rodzaje dokumentów', 'fas fa-file-alt', $e('document_types')],
+                ['company_types', 'Typy firm', 'fas fa-building', $e('company_types')],
                 ['tags', 'Tagi', 'fas fa-tags', $e('tags')],
             ]],
             [null, 'API', 'fas fa-plug', [

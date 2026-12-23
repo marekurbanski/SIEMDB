@@ -49,7 +49,7 @@ A schedule says **when sending is allowed**. It consists of cron lines: `minute 
 | `* * * * 6,0` | all Saturday and Sunday |
 | `0 * * * *` | only on the full hour |
 
-You can build lines from days and hours with the “Add” button, and the next 7 days are shown beside it. An alarm outside these hours is not lost: the notification goes out when the schedule allows it, if the alarm is still active.
+You can build lines from days and hours: **All day** is ticked by default, and unticking it enables the from–to hours. The resulting cron pattern is shown below, and the “Add” button appends it to the list, and the next 7 days are shown beside it. An alarm outside these hours is not lost: the notification goes out when the schedule allows it, if the alarm is still active.
 
 ## Email and SMS
 

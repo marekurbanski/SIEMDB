@@ -847,8 +847,12 @@ function entity_detail_tabs(string $type, int $id, string $formHtml, array $row 
         $relationKinds = [];
     } elseif ($type === 'tasks') {
         $relationKinds = [];
-    } elseif (in_array($type, ['contacts', 'licenses'], true)) {
-        $kind = ['contacts' => 'contact', 'licenses' => 'license'][$type];
+    } elseif ($type === 'licenses') {
+        $tab($first, 'license-overview', t('Przegląd'), 'fas fa-certificate', render_license_overview($id, $row));
+        $tab($rest, 'license-renewals', t('Historia przedłużeń'), 'fas fa-history', render_license_renewals($id), $count('SELECT COUNT(*) FROM license_renewals WHERE license_id = ?', [$id]) ?: null);
+        $relationKinds = [];
+    } elseif ($type === 'contacts') {
+        $kind = 'contact';
         $k = relation_kinds()[$kind];
         $tab($rest, 'linked', t('Powiązane elementy'), 'fas fa-link', render_linked_elements($kind, $id), $count("SELECT COUNT(*) FROM {$k['links']} WHERE {$k['fk']} = ?", [$id]));
         if ($type === 'contacts') {
@@ -906,6 +910,11 @@ function entity_detail_tabs(string $type, int $id, string $formHtml, array $row 
             }
             $tabs[] = ['key' => 'paths', 'label' => t('Ścieżki dostępu'), 'icon' => 'fas fa-shoe-prints', 'html' => $html, 'count' => count($paths)];
         }
+    }
+    if (isset($allTypes[$type]) && in_array('license', $relationKinds, true)) {
+        // Licencje mają własną zakładkę (moduł Licencje), osobno od osób kontaktowych.
+        $relationKinds = array_values(array_diff($relationKinds, ['license']));
+        $tabs[] = ['key' => 'licenses', 'label' => t('Licencje'), 'icon' => 'fas fa-certificate', 'html' => render_element_licenses($type, $id), 'count' => count(license_ids_for_element($type, $id)) ?: null];
     }
     if (isset($allTypes[$type]) && $relationKinds) {
         $labels = ['project' => t('Projekty'), 'contact' => t('osoby'), 'license' => t('licencje')];

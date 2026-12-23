@@ -67,6 +67,7 @@ require_once __DIR__ . '/lib/projects.php';
 require_once __DIR__ . '/lib/sim.php';
 require_once __DIR__ . '/lib/tasks.php';
 require_once __DIR__ . '/lib/documents.php';
+require_once __DIR__ . '/lib/licenses.php';
 require_once __DIR__ . '/lib/wifi.php';
 require_once __DIR__ . '/lib/cleanup.php';
 require_once __DIR__ . '/lib/agent_block.php';

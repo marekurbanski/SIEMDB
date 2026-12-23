@@ -49,7 +49,7 @@ Un horario indica **cuándo se puede enviar**. Son líneas en formato cron: `min
 | `* * * * 6,0` | todo el sábado y el domingo |
 | `0 * * * *` | solo a la hora en punto |
 
-Las líneas se pueden componer con días y horas mediante el botón «Añadir»; al lado se ven los próximos 7 días. Una alarma fuera de ese horario no se pierde: la notificación se envía cuando el horario lo permite, si la alarma sigue activa.
+Las líneas se pueden componer con días y horas: por defecto está marcado **Todo el día**, y al desmarcarlo se activan las horas desde–hasta. Debajo se ve el patrón cron resultante, que el botón «Añadir» agrega a la lista; al lado se ven los próximos 7 días. Una alarma fuera de ese horario no se pierde: la notificación se envía cuando el horario lo permite, si la alarma sigue activa.
 
 ## Correo y SMS
 

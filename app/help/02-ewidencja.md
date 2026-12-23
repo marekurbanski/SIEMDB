@@ -7,7 +7,8 @@ Każda pozycja menu to lista jednego rodzaju elementów. Elementy wskazują na s
 
 | Menu | Elementy | Do czego służą |
 |---|---|---|
-| Organizacja | Firmy, Osoby kontaktowe, Licencje | kto jest właścicielem i do kogo dzwonić |
+| Organizacja | Firmy (z typem: Dostawca, Klient…), Osoby kontaktowe | kto jest właścicielem i do kogo dzwonić |
+| Licencje | Licencje, Do odnowienia | licencje, klucze, terminy ważności i powiadomienia przed końcem |
 | Lokalizacje | Serwerownie, Szafy rack | gdzie sprzęt stoi fizycznie |
 | Serwery fizyczne | Serwery, Interfejsy (IP), Partycje | sprzęt serwera |
 | Komponenty urządzeń | Karty, kontrolery RAID, RAM, zasilacze, wentylatory, wkładki SFP, karty SIM, czujniki (temperatura) - dla serwerów i urządzeń sieciowych | wyjmowalne i dokładane elementy, z numerem seryjnym |
@@ -26,6 +27,7 @@ Każda pozycja menu to lista jednego rodzaju elementów. Elementy wskazują na s
 ## Firma i projekt
 
 - **Firma** – właściciel. Elementy nie mają własnego pola „firma”: należą do firmy przez projekt.
+- **Typ firmy** wybiera się w danych firmy. Dostawca i Klient są stałe, kolejne typy dopisuje się w `Ustawienia → Słowniki → Typy firm`.
 - **Projekt** – to, w ramach czego elementy działają (np. ERP, Helpdesk, wdrożenie u klienta). Obejmuje przypisane urządzenia, serwery, maszyny i aplikacje razem z infrastrukturą, na której stoją.
 - Jeden element może należeć do **wielu projektów**.
 
@@ -72,7 +74,7 @@ Zakładka **Uczestnicy** w karcie projektu zbiera w jednej tabeli ludzi z kont n
 
 - **Treść** pisze się w edytorze z nagłówkami, listami, tabelami, linkami i zdjęciami. Zdjęcie można wstawić przyciskiem albo wkleić ze schowka.
 - **Załączniki** to dowolne pliki do 100 MB każdy. Zdjęcia mają miniatury i podgląd po kliknięciu, pozostałe pliki się pobiera.
-- **Rodzaj dokumentu** wybiera się z listy, którą prowadzi się w `Ustawienia → Słowniki → Rodzaje dokumentów`.
+- **Rodzaj dokumentu** wybiera się z listy, którą prowadzi się w `Ustawienia → Słowniki → Rodzaje dokumentów`. Nowy rodzaj można też wpisać od razu w formularzu dokumentu – dopisze się do słownika.
 - Dokument można przypisać do projektów, do konkretnych urządzeń albo do **każdego urządzenia danego typu i modelu** – np. manual do modelu przełącznika pokaże się w zakładce „Dokumentacja” każdego takiego przełącznika. Serwer fizyczny i wirtualizator, który na nim stoi, pokazują te same dokumenty.
 
 ## Karty SIM
@@ -84,11 +86,25 @@ Zakładka **Uczestnicy** w karcie projektu zbiera w jednej tabeli ludzi z kont n
 - Karta w urządzeniu przejmuje jego projekty. Karcie bez urządzenia projekty wpisuje się osobno.
 - PIN, PUK i hasło APN są szyfrowane. Pokazuje je przycisk **Pokaż**, do którego trzeba mieć prawo do haseł. Nie ma ich w wyszukiwarce ani w logach.
 
-## Osoby, licencje, tagi
+## Osoby, tagi
 
 - **Osoby kontaktowe** przypisuje się do elementów z rolą (właściciel biznesowy, administrator techniczny, support…). Osobno jest pole **Osoba odpowiedzialna** za utrzymanie urządzenia – patrz [Wersje i oprogramowanie](help:wersje).
-- **Licencje** mają termin ważności i kontakt do wsparcia; lista pokazuje, które wkrótce wygasają.
+- **Licencje** mają własny moduł – patrz [Licencje](help:ewidencja#licencje) niżej. Na karcie urządzenia, firmy i projektu są w zakładce „Licencje”.
 - **Tagi** definiuje się w `Ustawienia → Słowniki → Tagi`, a przypina na górze zakładki „Dane” albo hurtem. Służą do filtrowania, uprawnień i wyjątków w przechowywaniu historii.
+
+## Licencje
+
+`Licencje → Licencje` to ewidencja licencji: nazwa, opis, nazwa aplikacji i wersja, numer seryjny, numer licencji, serial / klucz albo login i hasło, okres ważności (aktywna od / do, w formacie RRRR-MM-DD) i to, czy licencja jest aktywna.
+
+- **Serial / klucz i hasło** są szyfrowane. Na karcie licencji pokazuje je przycisk **Pokaż**, do którego trzeba mieć prawo do haseł.
+- **Powiązania (wiele w każdym polu):** firmy, projekty i konkretne urządzenia każdego typu. Licencja pojawia się w zakładce „Licencje” każdego z nich, a stamtąd można ją też przypiąć albo odpiąć.
+- **Dostawca** to firma (najlepiej typu Dostawca); obok można zapisać adres panelu dostawcy.
+- **Dokumenty:** w formularzu licencji można od razu dodać pliki z rodzajem dokumentu z listy (albo wpisać nowy rodzaj). Zapisują się jako dokument w Dokumentacji przypięty do licencji; wszystkie są w zakładce „Dokumentacja”.
+- **Powiadomienie:** „Uruchom powiadomienie X dni przed końcem ważności” plus wybrane powiadomienia z `Ustawienia → Powiadomienia`. Wiadomość wychodzi raz X dni przed końcem i drugi raz w dniu wygaśnięcia, w godzinach harmonogramu powiadomienia. Zmiana daty „aktywna do” uruchamia ją od nowa.
+- **Użytkownicy i ich role:** wybrani użytkownicy portalu dostają to powiadomienie **dodatkowo**, oprócz odbiorców ustawionych w powiadomieniu (na e-mail albo SMS, zależnie od sposobu wysyłki). Bez wybranego powiadomienia nic nie wychodzi.
+- **Historia przedłużeń** zapisuje każdą zmianę okresu ważności: kiedy, kto, było i jest.
+- `Licencje → Do odnowienia` pokazuje aktywne licencje po terminie albo w oknie powiadomienia (bez ustawionego powiadomienia: 30 dni). Te same licencje są na Dashboardzie i w kafelku na Monitorze.
+- Starsze pola (producent, rodzaj, liczba stanowisk, wsparcie, kontakt do supportu, koszt, notatki) są w zwijanej sekcji **Dodatkowe**.
 
 ## Szafy i serwerownie
 

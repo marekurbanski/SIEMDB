@@ -39,7 +39,7 @@ Al hacer clic en un nombre de una lista se abre una ficha con pestañas. El conj
 | Documentación | documentos asignados al elemento, a su proyecto o a su modelo |
 | Disponibilidad | historial «activo / no responde» |
 | Versiones y software | sistema, firmware, programas detectados e historial de cambios de versión |
-| Personas, licencias | asignaciones organizativas |
+| Personas, licencias | contactos; las licencias tienen una pestaña propia «Licencias» |
 | Fotos | fotos del hardware (servidores, dispositivos, racks, centros de datos) |
 | Cuentas y accesos | cuentas de usuario en el elemento |
 

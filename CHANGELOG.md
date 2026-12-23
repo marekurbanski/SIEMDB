@@ -1,5 +1,17 @@
 # Zmiany
 
+## 2.5.15
+
+- **Nowy moduł Licencje** (osobna grupa w menu: Licencje, Do odnowienia) zamiast starej listy w Organizacji. Pola: nazwa, opis, nazwa aplikacji, wersja, numer seryjny, numer licencji, serial / klucz albo login i hasło (szyfrowane, przycisk „Pokaż” dla osób z prawem do haseł), aktywna od / do (RRRR-MM-DD), aktywna, „uruchom powiadomienie X dni przed końcem ważności”, dostawca (firma) i adres panelu dostawcy.
+- Licencję przypina się do wielu firm, projektów i konkretnych urządzeń każdego typu; na karcie urządzenia, firmy i projektu jest zakładka „Licencje” (z przypinaniem i odpinaniem).
+- **Powiadomienie o końcu ważności** przez wybrane powiadomienia z Ustawienia → Powiadomienia: raz X dni przed końcem i drugi raz w dniu wygaśnięcia. Wybrani użytkownicy z rolą dostają je dodatkowo, oprócz odbiorców powiadomienia.
+- Dokumenty licencji: pliki dodane w formularzu zapisują się jako dokument z rodzajem z listy (albo nowym rodzajem) i są w zakładce „Dokumentacja”. Historia przedłużeń zapisuje każdą zmianę okresu ważności.
+- Licencje do odnowienia na Dashboardzie i w kafelku na Monitorze.
+- Dotychczasowe licencje przenoszą się same: produkt → nazwa aplikacji, klucz → zaszyfrowany serial / klucz, przypisania do projektów → projekty. Starsze pola są w zwijanej sekcji „Dodatkowe”.
+- **Typ firmy** (Ustawienia → Słowniki → Typy firm): Dostawca i Klient są stałe, kolejne dopisuje się w słowniku.
+- Harmonogramy powiadomień: w kreatorze jest „Cały dzień” (domyślnie zaznaczony; po odznaczeniu włączają się godziny od–do), pod nim podgląd schematu crona, a przycisk „Dodaj” na dole.
+- Dokumentacja: nowy rodzaj dokumentu można wpisać od razu w formularzu (dopisze się do słownika); w „Dotyczy każdego urządzenia typu” zamiast Aplikacji jest Licencja.
+
 ## 2.5.14
 
 - Karta SIM (MikroTik): producent i model modemu bez cudzysłowów z RouterOS (było `"MikroTik" "R11e-LTE6"`). Agent relay 2.1.12.

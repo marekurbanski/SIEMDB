@@ -212,7 +212,7 @@ function i18n_definitions(array $defs): array
         foreach ($node as $key => $value) {
             if (is_array($value)) {
                 $node[$key] = $walk($value, $key === 'options' || $key === 'column_labels');
-            } elseif (is_string($value) && ($all || in_array($key, ['title', 'singular', 'label', 'help'], true))) {
+            } elseif (is_string($value) && ($all || in_array($key, ['title', 'singular', 'label', 'list_label', 'placeholder', 'help'], true))) {
                 $node[$key] = t($value);
             }
         }

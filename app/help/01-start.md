@@ -39,7 +39,7 @@ Kliknięcie nazwy na liście otwiera kartę z zakładkami. Ich zestaw zależy od
 | Dokumentacja | dokumenty przypisane do elementu, jego projektu albo modelu |
 | Dostępność | historia „działał / nie odpowiadał” |
 | Wersje i oprogramowanie | system, firmware, wykryte programy i historia zmian wersji |
-| Osoby, licencje | przypisania organizacyjne |
+| Osoby, licencje | osoby kontaktowe; licencje mają osobną zakładkę „Licencje” |
 | Zdjęcia | fotografie sprzętu (serwery, urządzenia, szafy, serwerownie) |
 | Konta i dostępy | konta użytkowników na elemencie |
 

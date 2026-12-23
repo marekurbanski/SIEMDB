@@ -184,6 +184,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $pdo->prepare("DELETE FROM {$table} WHERE user_id = ?")->execute([$id]);
                 }
                 $pdo->prepare("DELETE FROM task_assignees WHERE person_type = 'user' AND person_id = ?")->execute([$id]);
+                $pdo->prepare('DELETE FROM license_users WHERE user_id = ?')->execute([$id]);
                 foreach ($pdo->query('SELECT id, user_ids FROM notifications WHERE user_ids IS NOT NULL')->fetchAll() as $row) {
                     $ids = array_filter(explode(',', (string) $row['user_ids']));
                     if (in_array((string) $id, $ids, true)) {

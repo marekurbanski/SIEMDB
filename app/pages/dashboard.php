@@ -21,6 +21,7 @@ ob_start();
 ?>
 <?php if ($tlsInfo && $tlsInfo['days'] <= TLS_RENEW_DAYS): ?><div class="alert alert-warning"><?= te('Certyfikat HTTPS portalu jest ważny do {date}.', ['date' => date('Y-m-d', $tlsInfo['to'])]) ?> <a href="index.php?page=https"><?= te('Wgraj nowy') ?></a></div><?php endif; ?>
 <?= render_home_geo_map() ?>
+<?= render_licenses_dashboard_card() ?>
 <div class="row">
     <?php foreach ($metrics as [$label, $table, $icon, $color]): ?>
         <?php

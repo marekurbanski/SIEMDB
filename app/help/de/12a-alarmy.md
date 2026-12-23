@@ -49,7 +49,7 @@ Ein Zeitplan legt fest, **wann gesendet werden darf**. Er besteht aus Cron-Zeile
 | `* * * * 6,0` | den ganzen Samstag und Sonntag |
 | `0 * * * *` | nur zur vollen Stunde |
 
-Zeilen lassen sich mit der Schaltfläche „Hinzufügen“ aus Tagen und Stunden zusammenstellen; daneben sehen Sie die nächsten 7 Tage. Ein Alarm außerhalb dieser Zeiten geht nicht verloren: Die Benachrichtigung wird gesendet, sobald der Zeitplan es erlaubt und der Alarm noch besteht.
+Zeilen lassen sich aus Tagen und Stunden zusammenstellen: Standardmäßig ist **Ganzer Tag** angehakt, erst nach dem Abhaken werden die Stunden von–bis aktiv. Darunter steht das fertige Cron-Muster, das die Schaltfläche „Hinzufügen“ in die Liste übernimmt; daneben sehen Sie die nächsten 7 Tage. Ein Alarm außerhalb dieser Zeiten geht nicht verloren: Die Benachrichtigung wird gesendet, sobald der Zeitplan es erlaubt und der Alarm noch besteht.
 
 ## E-Mail und SMS
 

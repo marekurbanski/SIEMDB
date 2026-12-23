@@ -55,7 +55,7 @@ function migrate_documents(PDO $pdo): void
 /** Rodzaje urządzeń, których może dotyczyć dokument. */
 function document_device_kinds(): array
 {
-    return ['router' => t('Router'), 'switch' => t('Switch'), 'firewall' => t('Firewall'), 'physical_servers' => t('Serwer fizyczny'), 'hypervisors' => t('Wirtualizator'), 'virtual_machines' => t('Maszyna VM'), 'applications' => t('Aplikacja'), 'sim_cards' => t('Karta SIM'), 'racks' => t('Szafa rack'), 'other' => t('Inne')];
+    return ['router' => t('Router'), 'switch' => t('Switch'), 'firewall' => t('Firewall'), 'physical_servers' => t('Serwer fizyczny'), 'hypervisors' => t('Wirtualizator'), 'virtual_machines' => t('Maszyna VM'), 'licenses' => t('Licencja'), 'sim_cards' => t('Karta SIM'), 'racks' => t('Szafa rack'), 'other' => t('Inne')];
 }
 
 /** Elementy, do których można przypiąć dokument. */
@@ -422,6 +422,9 @@ function document_before_save(array $data, array $post, int $id): array
     $data['title'] = mb_substr($data['title'], 0, 190);
     $data['content_html'] = document_sanitize($data['content_html']) ?: null;
     $data['content_text'] = document_plain_text((string) $data['content_html']) ?: null;
+    if (($newType = license_document_type_from_post($post, '', 'document_type_new')) !== null) {
+        $data['document_type_id'] = $newType;      // nowy rodzaj wpisany przy dokumencie trafia do słownika
+    }
     if ($data['device_kind'] !== null && !isset(document_device_kinds()[$data['device_kind']])) {
         $data['device_kind'] = null;
     }
@@ -464,6 +467,11 @@ function document_form_extra(int $id, array $row): string
     $elements = $posted ? array_map('strval', (array) ($_POST['elements'] ?? [])) : $links['elements'];
     ob_start();
     ?>
+    <?php if (user_can_create('document_types')): ?>
+    <div class="row"><div class="col-md-6"><div class="form-group"><label for="doc-type-new"><?= te('Nowy rodzaj dokumentu') ?></label>
+        <input class="form-control" id="doc-type-new" name="document_type_new" placeholder="<?= te('…albo nowy rodzaj (dopisze się do słownika)') ?>">
+        <small class="form-text text-muted"><?= te('Wpisany rodzaj zastąpi wybrany z listy i trafi do Ustawienia → Słowniki → Rodzaje dokumentów.') ?></small></div></div></div>
+    <?php endif; ?>
     <div class="row">
         <div class="col-md-6"><div class="form-group"><label for="doc-projects"><?= te('Projekty') ?></label>
             <select class="form-control js-picker" id="doc-projects" name="projects[]" multiple data-placeholder="<?= te('Szukaj projektu…') ?>"><?= project_options($projects) ?></select></div></div>

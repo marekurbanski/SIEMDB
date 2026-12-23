@@ -8,6 +8,7 @@
  *   kind=access&id=N                 - wpis listy dostępów do zarządzania
  *   kind=account&table=T&id=N        - konto dostępowe (network_device_users, virtual_machine_users, ...) albo hasło sieci WiFi (wifi_networks)
  *   kind=sim&field=F&id=N            - PIN, PUK albo hasło APN karty SIM
+ *   kind=license&field=F&id=N        - serial / klucz albo hasło licencji
  */
 
 header('Content-Type: application/json; charset=utf-8');
@@ -58,6 +59,15 @@ try {
         $stmt->execute([$id]);
         if ($row = $stmt->fetch()) {
             $allowed = user_can('secrets', 'sim_cards', $id);
+            $stored = $row[$_GET['field']];
+        }
+    }
+
+    if ($kind === 'license' && in_array($_GET['field'] ?? '', ['key_secret', 'password_secret'], true)) {
+        $stmt = $pdo->prepare('SELECT * FROM licenses WHERE id = ?');
+        $stmt->execute([$id]);
+        if ($row = $stmt->fetch()) {
+            $allowed = user_can('secrets', 'licenses', $id);
             $stored = $row[$_GET['field']];
         }
     }

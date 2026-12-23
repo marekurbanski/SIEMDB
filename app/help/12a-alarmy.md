@@ -49,7 +49,7 @@ Harmonogram mówi, **kiedy wolno wysyłać**. To wiersze w zapisie crona: `minut
 | `* * * * 6,0` | cała sobota i niedziela |
 | `0 * * * *` | tylko o pełnej godzinie |
 
-Wiersze można złożyć z dni i godzin przyciskiem „Dodaj”, a obok widać najbliższe 7 dni. Alarm poza tymi godzinami nie ginie: powiadomienie wyjdzie, gdy harmonogram pozwoli, o ile alarm nadal trwa.
+Wiersze można złożyć z dni i godzin: domyślnie zaznaczony jest **Cały dzień**, a po jego odznaczeniu włączają się godziny od–do. Pod spodem widać gotowy schemat crona, który przycisk „Dodaj” dopisuje do listy, a obok widać najbliższe 7 dni. Alarm poza tymi godzinami nie ginie: powiadomienie wyjdzie, gdy harmonogram pozwoli, o ile alarm nadal trwa.
 
 ## E-mail i SMS
 

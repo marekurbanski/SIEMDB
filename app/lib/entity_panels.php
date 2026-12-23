@@ -6,7 +6,7 @@
 function render_field(string $field, array $meta, mixed $value): string
 {
     $required = !empty($meta['required']) ? ' required' : '';
-    $value = (string) $value;
+    $value = (string) ($value ?? ($meta['default'] ?? ''));
 
     if ($meta['type'] === 'textarea') {
         return '<textarea class="form-control" rows="4" name="' . e($field) . '" id="' . e($field) . '"' . $required . '>' . e($value) . '</textarea>';
@@ -41,7 +41,8 @@ function render_field(string $field, array $meta, mixed $value): string
         // Hasła nigdy nie trafiają do HTML - pole jest puste, a wpisanie nowej wartości ją podmienia.
         return '<input class="form-control" type="password" name="' . e($field) . '" id="' . e($field) . '" value="" autocomplete="new-password" placeholder="' . ($value !== '' ? te('zapisane - wpisz, aby zmienić') : '') . '">';
     }
-    return '<input class="form-control" type="' . e($type) . '" name="' . e($field) . '" id="' . e($field) . '" value="' . e($value) . '"' . $required . '>';
+    $extra = (isset($meta['placeholder']) ? ' placeholder="' . e((string) $meta['placeholder']) . '"' : '') . (isset($meta['pattern']) ? ' pattern="' . e((string) $meta['pattern']) . '"' : '');
+    return '<input class="form-control" type="' . e($type) . '" name="' . e($field) . '" id="' . e($field) . '" value="' . e($value) . '"' . $required . $extra . '>';
 }
 
 /**
@@ -362,7 +363,7 @@ function placeholders(array $values): string
 
 function column_label(array $def, string $column): string
 {
-    return $def['fields'][$column]['label'] ?? ($def['column_labels'][$column] ?? ucfirst(str_replace('_', ' ', $column)));
+    return $def['fields'][$column]['list_label'] ?? $def['fields'][$column]['label'] ?? ($def['column_labels'][$column] ?? ucfirst(str_replace('_', ' ', $column)));
 }
 
 function render_cell(array $def, string $column, mixed $value, array $row = []): string

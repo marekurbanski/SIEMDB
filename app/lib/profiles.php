@@ -164,6 +164,9 @@ function menu_allowed(string $key): bool
     if ($key === 'help') {
         return true;
     }
+    if ($key === 'licenses_expiring') {
+        return menu_allowed('licenses');
+    }
     if (in_array($key, PROFILE_OPT_IN_MENUS, true)) {
         return in_array($key, $profile['extra'], true);
     }

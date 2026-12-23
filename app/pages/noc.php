@@ -94,6 +94,11 @@ $portalHead = $pl
 $health = db()->query("SELECT COUNT(*) n, SUM(health_state = 'down') down, MAX(health_at) at FROM scan_targets WHERE enabled = 1 AND health_at >= NOW() - INTERVAL 30 MINUTE")->fetch() ?: [];
 $healthText = !empty($health['at']) ? ' · <i class="fas fa-heartbeat mr-1"></i>' . te('Szybkie sprawdzenie {at}: {n} urządzeń, nie odpowiada {d}.', ['at' => substr((string) $health['at'], 11, 5), 'n' => (int) $health['n'], 'd' => (int) $health['down']]) : '';
 
+// Licencje po terminie albo w oknie powiadomienia (jak Licencje → Do odnowienia).
+$licExpiring = user_type_visible('licenses') ? licenses_expiring() : [];
+$licExpired = count(array_filter($licExpiring, fn ($r) => $r['days'] < 0));
+$licTile = user_type_visible('licenses') ? $tile(t('Licencje do odnowienia'), (string) count($licExpiring), $licExpired . ' ' . t('po terminie') . ' · ' . (count($licExpiring) - $licExpired) . ' ' . t('wkrótce wygasa'), $licExpired > 0 ? 'down' : (count($licExpiring) > 0 ? 'warn' : 'up')) : '';
+
 $wrap = '<div class="noc-wrap">
   <div class="d-flex justify-content-between align-items-center mb-2">
     <div class="small text-muted">' . te('Stan na') . ': ' . e($d['generated']) . ' · ' . te('odświeżanie co 30 sekund w tle') . $healthText . '</div>
@@ -106,6 +111,7 @@ $wrap = '<div class="noc-wrap">
      . $tile(t('CVE krytyczne i wysokie'), (string) $critHigh, $sev['CRITICAL'] . ' ' . t('krytycznych') . ' · ' . $sev['HIGH'] . ' ' . t('wysokich'), $critHigh > 0 ? 'down' : 'up')
      . $tile(t('CVE w KEV (aktywnie wykorzystywane)'), (string) $d['cve_kev'], t('wpisy na liście CISA KEV'), $d['cve_kev'] > 0 ? 'warn' : 'up')
      . $tile(t('Skanowanie'), (string) ($scanners['local'] + $scanners['targets']), $scanners['local'] . ' ' . t('agentów na hostach (lokalnie)') . ' · ' . $scanners['targets'] . ' ' . t('urządzeń skanowanych zdalnie') . ' · ' . $scanners['relays'] . ' ' . t('agentów relay') . ($scanners['probes'] ? ' · ' . $scanners['probes'] . ' ' . t('sond') : ''), 'info')
+     . $licTile
      . $tile(t('Sieci'), (string) $d['networks_total'], $d['addresses_total'] . ' ' . t('adresów') . ' · ' . $d['vlans_total'] . ' ' . t('VLANów'), 'info')
      . '</div>
   <div class="noc-grid">

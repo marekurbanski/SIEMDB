@@ -49,7 +49,7 @@ Un planning indique **quand l'envoi est permis**. Ce sont des lignes au format c
 | `* * * * 6,0` | tout le samedi et le dimanche |
 | `0 * * * *` | seulement à l'heure pile |
 
-Les lignes peuvent être composées à partir des jours et heures avec le bouton « Ajouter » ; les 7 prochains jours s'affichent à côté. Une alarme en dehors de ces heures n'est pas perdue : la notification part dès que le planning le permet, si l'alarme est toujours active.
+Les lignes peuvent être composées à partir des jours et heures : **Toute la journée** est coché par défaut, et le décocher active les heures de–à. Le modèle cron obtenu s'affiche en dessous, et le bouton « Ajouter » l'ajoute à la liste ; les 7 prochains jours s'affichent à côté. Une alarme en dehors de ces heures n'est pas perdue : la notification part dès que le planning le permet, si l'alarme est toujours active.
 
 ## E-mail et SMS
 

@@ -301,6 +301,7 @@ function run_migration_steps(PDO $pdo): void
     migrate_syslog_routes($pdo);
     migrate_zones($pdo);
     migrate_documents($pdo);
+    migrate_licenses_v2($pdo);
     migrate_device_geo($pdo);
     migrate_ipam($pdo);
     migrate_cve($pdo);
