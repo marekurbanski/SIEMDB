@@ -1,7 +1,7 @@
 # HTTPS und Domain
 <!-- grupa: Administration | strony: https | opis: Verschlüsselte Verbindung zum Portal: selbstsigniertes Zertifikat, Domain-Zertifikat und Weiterleitung von HTTP. -->
 
-Das Portal funktioniert gleichzeitig über HTTP und HTTPS. Der HTTPS-Port ist 8443 oder der erste freie danach. Anfangs verwendet es ein selbstsigniertes Zertifikat, vor dem der Browser warnt. Die Einstellungen stehen unter `Einstellungen → HTTPS und Domain` (nur Administrator).
+Das Portal funktioniert gleichzeitig über HTTP und HTTPS. Die HTTP- und HTTPS-Ports wählst du bei der Installation (Enter = 8080 und 8443 oder der erste freie); sie bleiben bei späteren Starts und Updates erhalten, ändern lassen sie sich mit `./install.sh --ports`. Anfangs verwendet es ein selbstsigniertes Zertifikat, vor dem der Browser warnt. Die Einstellungen stehen unter `Einstellungen → HTTPS und Domain` (nur Administrator).
 
 ## Selbstsigniertes Zertifikat
 

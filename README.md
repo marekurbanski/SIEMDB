@@ -48,7 +48,7 @@ cd siemdb
 ```
 
 1. Skrypt sprawdza Dockera. Gdy go nie ma, instaluje i uruchamia: na Linuksie z pakietów Dockera lub systemu, na macOS jako Docker Desktop (wymaga Homebrew). W Windows zainstaluj Docker Desktop samodzielnie. Na Linuksie w razie potrzeby dodaje też użytkownika do grupy `docker`, co daje mu pełną kontrolę nad hostem.
-2. Pyta, **na jakim porcie ma działać strona** (Enter = 8080). Zajęty port odrzuca i pyta ponownie.
+2. Pyta o **porty strony: HTTP i HTTPS** (Enter = 8080 i 8443, a gdy są zajęte – pierwszy wolny). Zajęty port odrzuca, podpowiada wolny i pyta ponownie. Wybrane porty zapisuje w `.env`; kolejne uruchomienia i aktualizacje ich nie zmieniają.
 3. Na Linuksie pyta, czy portal ma działać **w sieci hosta** (Enter = tak, najlepsze do skanowania).
 4. Tworzy `.env` z losowymi hasłami, pustą bazę i kontenery. Za pierwszym razem trwa to kilka minut.
 5. Na końcu pokazuje adres, login i hasło administratora. **Hasło widać tylko raz.**
@@ -57,12 +57,14 @@ cd siemdb
 Bez pytań, np. w skrypcie:
 
 ```bash
-./install.sh --port 9090 --network host --admin-email ktos@firma.pl
+./install.sh --port 9090 --https-port 9443 --network host --admin-email ktos@firma.pl
 ```
+
+Bez terminala i bez `--port` instalator bierze 8080, a gdy jest zajęty – pierwszy wolny port za nim.
 
 ### HTTPS i domena
 
-Portal działa też po HTTPS, na porcie 8443 albo pierwszym wolnym, od razu z własnym certyfikatem (przeglądarka ostrzeże). Certyfikat domeny wgrasz w `Ustawienia → HTTPS i domena`. Adres bez numeru portu: `./install.sh --https-port 443`.
+Portal działa też po HTTPS, na porcie wybranym przy instalacji, od razu z własnym certyfikatem (przeglądarka ostrzeże). Certyfikat domeny wgrasz w `Ustawienia → HTTPS i domena`. Adres bez numeru portu: `./install.sh --https-port 443`.
 
 ### Baza na osobnym serwerze
 
@@ -117,7 +119,8 @@ Polecenia wydawaj w katalogu, do którego sklonowano repozytorium. Po restarcie 
 | `./run.sh update` | aktualizacja, to samo co przycisk w `Ustawienia → Ogólne → Aktualizacja` |
 | `./run.sh export` | kopia zapasowa do `backups/` (zawiera hasła i klucz – trzymaj ją bezpiecznie) |
 | `./run.sh import <plik>` | przywraca kopię; nadpisuje obecną bazę |
-| `./install.sh --port 9090` | zmienia port strony |
+| `./install.sh --ports` | pyta ponownie o porty HTTP i HTTPS i zapisuje nowe |
+| `./install.sh --port 9090 --https-port 9443` | zmienia porty bez pytań |
 
 Gdy strona się nie otwiera: `./run.sh status`, potem `docker logs sysmon_app`.
 

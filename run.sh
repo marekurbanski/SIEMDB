@@ -2,6 +2,7 @@
 # SIEMDB - portal w Dockerze. Uruchamia wszystko jednym poleceniem.
 #
 #   ./run.sh            zbuduj i uruchom (to samo co ./install.sh - istniejących danych nie zmienia)
+#   ./run.sh start --ports   j.w., ale najpierw zapyta ponownie o porty HTTP i HTTPS (zapisane w .env)
 #   ./run.sh update     pobierz i zainstaluj najnowszą wersję (to samo co przycisk w Ustawieniach)
 #   ./run.sh stop       zatrzymaj kontenery SIEMDB (projekt + ewentualne pozostałe kontenery sysmon*)
 #   ./run.sh stop --docker   j.w. oraz zatrzymaj usługę Dockera na tym komputerze (pyta o potwierdzenie)
@@ -191,7 +192,7 @@ case "${1:-start}" in
         import_backup "${2:-}"
         ;;
     *)
-        echo "Użycie: ./run.sh [start|update|stop [--docker]|logs|status|export|import <plik>]" >&2
+        echo "Użycie: ./run.sh [start [--ports]|update|stop [--docker]|logs|status|export|import <plik>]" >&2
         exit 2
         ;;
 esac

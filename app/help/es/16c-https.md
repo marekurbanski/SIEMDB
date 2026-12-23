@@ -1,7 +1,7 @@
 # HTTPS y dominio
 <!-- grupa: Administración | strony: https | opis: Conexión cifrada con el portal: certificado autofirmado, certificado de dominio y redirección desde HTTP. -->
 
-El portal funciona a la vez por HTTP y HTTPS. El puerto HTTPS es el 8443 o el primero libre después. Al principio usa un certificado autofirmado, del que el navegador avisa. La configuración está en el menú, en `HTTPS y dominio` (solo administrador).
+El portal funciona a la vez por HTTP y HTTPS. Los puertos HTTP y HTTPS se eligen en la instalación (Enter = 8080 y 8443 o el primero libre); se conservan en los siguientes arranques y actualizaciones, y se cambian con `./install.sh --ports`. Al principio usa un certificado autofirmado, del que el navegador avisa. La configuración está en el menú, en `HTTPS y dominio` (solo administrador).
 
 ## Certificado autofirmado
 

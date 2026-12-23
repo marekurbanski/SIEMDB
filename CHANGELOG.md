@@ -1,5 +1,12 @@
 # Zmiany
 
+## 2.6.1
+
+- **Wybór portów przy instalacji.** Pierwsza instalacja pyta o port HTTP i HTTPS (Enter = 8080 i 8443, a gdy są zajęte – pierwszy wolny). Wybrane porty zapisuje w `.env`; kolejne uruchomienia i aktualizacje ich nie zmieniają.
+- Zmiana portów: `./install.sh --ports` (albo `./run.sh start --ports`) pyta ponownie, z obecnymi portami jako domyślnymi; bez pytań: `./install.sh --port 9090 --https-port 9443`. Po zmianie instalator przypomina o przestawieniu agentów i relay na nowy adres.
+- Sprawdzanie zajętości portu: kontenery Dockera oraz nasłuch na hoście (ss, netstat, lsof, nc albo curl – co jest dostępne). Zajęty port jest odrzucany z podpowiedzią wolnego; porty własnej bazy, tunelu i terminala też się liczą, porty HTTP i HTTPS muszą być różne. Zapisane porty są sprawdzane przy każdym uruchomieniu – gdy coś je zajęło, instalator zatrzymuje się z podpowiedzią zamiast błędu Dockera.
+- Instalacja bez terminala i bez `--port` przy zajętym 8080 wybiera pierwszy wolny port.
+
 ## 2.6.0
 
 - **Nowa grupa menu Zgodność (NIS2/DORA).** SIEMDB wspiera spełnienie wymagań NIS2 (dyrektywa 2022/2555, ustawa o KSC) i DORA (rozporządzenie 2022/2554); niczego nie wysyła do urzędów i nie zastępuje oceny prawnej.

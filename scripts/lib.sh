@@ -42,18 +42,80 @@ valid_port() {
     [ "$1" -ge 1 ] && [ "$1" -le 65535 ]
 }
 
-# Czy port jest zajęty przez coś innego niż ten portal. Bez ss i curl nie da się sprawdzić - wtedy zgłosi to dopiero Docker.
+# Czy port TCP jest zajęty przez coś innego niż strona WWW tego portalu. Sprawdza kontenery Dockera,
+# potem nasłuch na hoście: ss, netstat, lsof, nc albo curl - co jest dostępne.
 port_taken() {
-    docker port "$(prefix)_app" 80/tcp 2>/dev/null | grep -q ":$1\$" && return 1
-    docker ps --format '{{.Ports}}' | grep -q ":$1->" && return 0
+    own_port "$1" && return 1
+    docker ps --format '{{.Ports}}' 2>/dev/null | tr ',' '\n' | grep -q ":$1->" && return 0
     if command -v ss >/dev/null 2>&1; then
-        ss -ltnH 2>/dev/null | awk '{print $4}' | grep -q ":$1\$"
+        ss -ltnH 2>/dev/null | awk '{print $4}' | grep -q "[:.]$1\$"
+        return
+    fi
+    if command -v netstat >/dev/null 2>&1; then
+        netstat -an 2>/dev/null | grep -i listen | awk '{print $4}' | grep -q "[:.]$1\$"
+        return
+    fi
+    if command -v lsof >/dev/null 2>&1; then
+        lsof -b -w -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1
+        return
+    fi
+    if command -v nc >/dev/null 2>&1; then
+        nc -z 127.0.0.1 "$1" >/dev/null 2>&1
         return
     fi
     command -v curl >/dev/null 2>&1 || return 1
     code=0
     curl -s -o /dev/null --max-time 2 "http://127.0.0.1:$1/" || code=$?
     [ "$code" != 7 ]
+}
+
+# Port HTTP/HTTPS działającego już portalu (kontener ${prefix}_app) - przy ponownej instalacji nie jest "zajęty".
+# Porty bazy, tunelu i terminala zostają zajęte: strona WWW nie może ich przejąć.
+own_port() {
+    docker port "$(prefix)_app" 2>/dev/null | grep -q ":$1\$" && return 0
+    [ "$(env_get SYSMON_NETWORK)" = host ] || return 1
+    docker ps --filter "name=^$(prefix)_app\$" --format '{{.Names}}' 2>/dev/null | grep -q . || return 1
+    [ "$(env_get SYSMON_HTTP_PORT)" = "$1" ] || [ "$(env_get SYSMON_HTTPS_PORT)" = "$1" ]
+}
+
+# Pierwszy wolny port od podanego, pomijając porty wymienione po nim.
+free_port() {
+    t=$1; shift
+    while :; do
+        busy=0
+        for x in "$@"; do [ "$x" != "$t" ] || busy=1; done
+        [ "$busy" = 1 ] || ! port_taken "$t" || busy=1
+        [ "$busy" = 1 ] || break
+        t=$((t + 1))
+    done
+    echo "$t"
+}
+
+# ask_port OPIS DOMYŚLNY [ZAJĘTE...] - pyta o port aż do podania wolnego; wynik w $asked_port.
+ask_port() {
+    label=$1; def=$2; shift 2
+    while :; do
+        printf "%s [%s]: " "$label" "$def"
+        if ! read -r asked_port; then
+            echo
+            echo "Przerwano wybór portu." >&2
+            exit 1
+        fi
+        asked_port=${asked_port:-$def}
+        if ! valid_port "$asked_port"; then
+            echo "Podaj liczbę od 1 do 65535."
+            continue
+        fi
+        clash=0
+        for x in "$@"; do [ "$x" != "$asked_port" ] || clash=1; done
+        if [ "$clash" = 1 ]; then
+            echo "Port $asked_port jest już przypisany do innej usługi portalu - podaj inny."
+        elif port_taken "$asked_port"; then
+            echo "Port $asked_port jest już zajęty na tym komputerze - podaj inny (wolny: $(free_port "$asked_port" "$@"))."
+        else
+            break
+        fi
+    done
 }
 
 compose_db() { docker compose -f docker-compose.db.yml "$@"; }
@@ -84,9 +146,7 @@ host_network_ok() {
 tunnel_ports() {
     for pair in SYSMON_TUNNEL_PORT:2222 SYSMON_TUNNEL_API_PORT:7691; do
         [ -z "$(env_get "${pair%%:*}")" ] || continue
-        t=${pair#*:}
-        while port_taken "$t"; do t=$((t + 1)); done
-        env_set "${pair%%:*}" "$t"
+        env_set "${pair%%:*}" "$(free_port "${pair#*:}" "$(env_get SYSMON_HTTP_PORT)" "$(env_get SYSMON_HTTPS_PORT)" "$(env_get SYSMON_TERM_PORT)" "$(env_get SYSMON_TUNNEL_PORT)")"
     done
     mkdir -p tunnel/keys
     chmod 700 tunnel tunnel/keys 2>/dev/null || true
@@ -98,9 +158,7 @@ https_port() {
     # Po aktualizacji portal już słucha na porcie domyślnym - zostaje przy nim.
     t=$(docker exec "$(prefix)_app" printenv SYSMON_HTTPS_PORT 2>/dev/null || true)
     [ -z "$t" ] || { env_set SYSMON_HTTPS_PORT "$t"; return 0; }
-    t=8443
-    while port_taken "$t" || [ "$t" = "$(env_get SYSMON_HTTP_PORT)" ]; do t=$((t + 1)); done
-    env_set SYSMON_HTTPS_PORT "$t"
+    env_set SYSMON_HTTPS_PORT "$(free_port 8443 "$(env_get SYSMON_HTTP_PORT)")"
 }
 
 # Baza na innym serwerze (./install-sql.sh)?

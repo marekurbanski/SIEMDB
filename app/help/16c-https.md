@@ -1,7 +1,7 @@
 # HTTPS i domena
 <!-- grupa: Administracja | strony: https | opis: Szyfrowane połączenie z portalem: własny certyfikat, certyfikat domeny i przekierowanie z HTTP. -->
 
-Portal działa jednocześnie po HTTP i HTTPS. Port HTTPS to 8443 albo pierwszy wolny za nim. Na początku używa własnego certyfikatu, przed którym przeglądarka ostrzega. Ustawienia są w `Ustawienia → HTTPS i domena` (tylko administrator).
+Portal działa jednocześnie po HTTP i HTTPS. Porty HTTP i HTTPS wybierasz przy instalacji (Enter = 8080 i 8443 albo pierwszy wolny); zapisane zostają przy kolejnych uruchomieniach i aktualizacjach, a zmienisz je przez `./install.sh --ports`. Na początku używa własnego certyfikatu, przed którym przeglądarka ostrzega. Ustawienia są w `Ustawienia → HTTPS i domena` (tylko administrator).
 
 ## Własny certyfikat
 

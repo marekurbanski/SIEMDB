@@ -1,7 +1,7 @@
 # HTTPS et domaine
 <!-- grupa: Administration | strony: https | opis: Connexion chiffrée au portail : certificat auto-signé, certificat de domaine et redirection depuis HTTP. -->
 
-Le portail fonctionne à la fois en HTTP et en HTTPS. Le port HTTPS est 8443 ou le premier libre ensuite. Au début, il utilise un certificat auto-signé que le navigateur signale. La configuration est dans le menu, sous `HTTPS et domaine` (administrateur uniquement).
+Le portail fonctionne à la fois en HTTP et en HTTPS. Les ports HTTP et HTTPS se choisissent à l’installation (Entrée = 8080 et 8443 ou le premier libre) ; ils sont conservés aux démarrages et mises à jour suivants, et se changent avec `./install.sh --ports`. Au début, il utilise un certificat auto-signé que le navigateur signale. La configuration est dans le menu, sous `HTTPS et domaine` (administrateur uniquement).
 
 ## Certificat auto-signé
 
