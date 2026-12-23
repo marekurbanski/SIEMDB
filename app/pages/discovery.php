@@ -97,23 +97,6 @@ function discovery_host_hypervisor_html(PDO $pdo, array $host): string
     return $html;
 }
 
-function discovery_load_host(int $id): ?array
-{
-    $stmt = db()->prepare('SELECT * FROM discovered_hosts WHERE id = ?');
-    $stmt->execute([$id]);
-    return $stmt->fetch() ?: null;
-}
-
-/** Przypina porty i status hosta do elementu ewidencji. */
-function discovery_attach_element(PDO $pdo, array $host, string $type, int $id): void
-{
-    $cols = discovery_element_columns(['type' => $type, 'id' => $id]);
-    $pdo->prepare('UPDATE discovered_hosts SET entity_type = ?, entity_id = ?, status = "known" WHERE id = ?')->execute([$type, $id, (int) $host['id']]);
-    $pdo->prepare('UPDATE discovered_ports SET virtual_machine_id = ?, physical_server_id = ?, hypervisor_id = ?, network_device_id = ? WHERE source = "scan" AND (discovered_host_id = ? OR ip_address = ?)')
-        ->execute([$cols['virtual_machine_id'], $cols['physical_server_id'], $cols['hypervisor_id'], $cols['network_device_id'], (int) $host['id'], $host['ip']]);
-    // Firma zostaje przy hoście; projekty i tagi przypisane "na zapas" przechodzą na element.
-    discovery_assign_transfer($pdo, (int) $host['id'], $type, $id);
-}
 
 /** Tworzy element ewidencji z wykrytego hosta i zwraca jego id. */
 function discovery_create_element(PDO $pdo, array $host, string $type, string $name): int
@@ -126,12 +109,12 @@ function discovery_create_element(PDO $pdo, array $host, string $type, string $n
     if ($type === 'network_devices') {
         $devType = in_array($host['device_kind'], ['router', 'firewall'], true) ? $host['device_kind'] : 'switch';
         $pdo->prepare('INSERT INTO network_devices (rack_id, name, hostname, type, vendor, management_ip, notes) VALUES (NULL, ?, ?, ?, ?, ?, ?)')
-            ->execute([$name, $host['hostname'] ?: $name, $devType, $host['vendor'] ?: null, $host['ip'], $note]);
+            ->execute([$name, $host['hostname'] ?: $name, $devType, vendor_canonical($host['device_vendor'] ?? '', $host['os_guess'], $host['vendor']) ?: ($host['vendor'] ?: null), $host['ip'], $note]);
         return (int) $pdo->lastInsertId();
     }
     if ($type === 'physical_servers') {
         $pdo->prepare('INSERT INTO physical_servers (rack_id, hostname, vendor, management_ip, notes) VALUES (NULL, ?, ?, ?, ?)')
-            ->execute([$name, $host['vendor'] ?: null, $host['ip'], $note]);
+            ->execute([$name, vendor_canonical($host['device_vendor'] ?? '', $host['os_guess']) ?: ($host['vendor'] ?: null), $host['ip'], $note]);
         $id = (int) $pdo->lastInsertId();
         if ($network) {
             $pdo->prepare('INSERT INTO physical_server_networks (physical_server_id, network_id, interface_name, ip_address, mac_address, notes) VALUES (?, ?, ?, ?, ?, ?)')
@@ -298,6 +281,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     (int) (current_user()['id'] ?? 0),
                     $hostId,
                 ]);
+            if (!empty($host['entity_type']) && !empty($host['entity_id'])) {
+                vendor_fill_empty($pdo, (string) $host['entity_type'], (int) $host['entity_id']);
+            }
             discovery_flash('success', t('Potwierdzono dane hosta {ip}. Kolejne skany ich nie nadpiszą.', ['ip' => $host['ip']]));
             redirect($backHost);
         }
@@ -537,6 +523,11 @@ foreach ($pdo->query('SELECT * FROM discovered_host_observations ORDER BY checke
 $sources = $pdo->query('SELECT id, name FROM scan_targets ORDER BY name')->fetchAll();
 
 $selected = isset($_GET['host']) ? discovery_load_host((int) $_GET['host']) : null;
+// Wykryte hosty, które są kontenerami (ręcznie albo po MAC z raportu agenta).
+$containerOf = [];
+foreach ($pdo->query('SELECT discovered_host_id, name, host_type, host_id FROM host_containers WHERE discovered_host_id IS NOT NULL AND gone_at IS NULL')->fetchAll() as $ctRow) {
+    $containerOf[(int) $ctRow['discovered_host_id']] = $ctRow;
+}
 if ($selected && user_has('manage_inventory')) {
     // diagTerm: konsola SSH/Telnet (xterm.js lokalnie, bez CDN)
     layout_add_style('assets/vendor/xterm/xterm.css');
@@ -589,7 +580,7 @@ ob_start();
                         t('Ten sam adres MAC') => implode(', ', array_map(fn ($s) => '<a href="' . e($baseUrl . '&host=' . (int) $s['id'] . '#host-form') . '">' . e($s['ip']) . '</a>', discovery_mac_siblings($pdo, $selected))),
                         'Ping' => discovery_ping_badge($selected),
                         t('Wirtualizator') => discovery_host_hypervisor_html($pdo, $selected),
-                        t('Element w ewidencji') => $selected['entity_type'] ? entity_link($selected['entity_type'], (int) $selected['entity_id']) : '<span class="text-muted">' . te('brak - nieznany host') . '</span>',
+                        t('Element w ewidencji') => $selected['entity_type'] ? entity_link($selected['entity_type'], (int) $selected['entity_id']) : (isset($containerOf[(int) $selected['id']]) ? '<i class="fab fa-docker mr-1 text-info"></i>' . te('kontener') . ' ' . e($containerOf[(int) $selected['id']]['name']) . ' · ' . entity_link($containerOf[(int) $selected['id']]['host_type'], (int) $containerOf[(int) $selected['id']]['host_id']) : '<span class="text-muted">' . te('brak - nieznany host') . '</span>'),
                         t('Skanowane przez') => discovery_scanners_html($pdo, $selected),
                         t('Konsola (SSH / Telnet)') => term_console_html($selected['ip'], sysmon_csrf(), 'sysmonTermOpen', null, $selected['entity_type'] ? $selected['entity_type'] . ':' . (int) $selected['entity_id'] : 'discovered_hosts:' . (int) $selected['id']),
                         t('Podatności (CVE)') => $selected['entity_type']
@@ -804,6 +795,9 @@ ob_start();
     </div>
     <?php
     $hostTabHtml = (string) ob_get_clean();
+    // Kontener: powiązanie i podpowiedzi na górze karty, a samo ręczne przypisanie - na dole.
+    $ctHtml = containers_discovered_html($selected, $canManage);
+    $hostTabHtml = containers_for_discovered((int) $selected['id']) || containers_mac_hint((string) $selected['mac']) === 'docker' ? $ctHtml . $hostTabHtml : $hostTabHtml . $ctHtml;
     echo render_discovery_host_page($selected, $hostTabHtml, $inventoryFormsHtml, $baseUrl);
     ?>
 <?php endif; ?>
@@ -869,7 +863,7 @@ ob_start();
                         <?php if (!$open && $host['ports_probed_at']): ?><span class="text-muted small"><?= te('żaden') ?></span><?php elseif (!$open): ?><span class="text-muted small"><?= te('nie sprawdzano') ?></span><?php endif; ?>
                     </td>
                     <td><code><?= e((string) $host['mac']) ?></code><?= $host['vendor'] ? '<br><span class="small text-muted">' . e(td($host['vendor'])) . '</span>' : '' ?><?php if (($macCount[strtolower((string) $host['mac'])] ?? 0) > 1): ?><br><span class="badge badge-light border font-weight-normal" title="<?= te('Ten sam adres MAC ma jeszcze') ?> <?= (int) $macCount[strtolower((string) $host['mac'])] - 1 ?> <?= te('inny wpis - to ten sam host pod innym adresem IP. Scalisz je w Sieć → Scalanie hostów') ?>"><a href="index.php?page=hostmerge" class="text-reset"><?= te('ten sam host ×') ?><?= (int) $macCount[strtolower((string) $host['mac'])] ?></a></span><?php endif; ?></td>
-                    <td><?= $host['entity_type'] ? entity_link($host['entity_type'], (int) $host['entity_id']) : '<span class="badge badge-light border">' . te('nieznany') . '</span>' ?></td>
+                    <td><?php $ct = $containerOf[(int) $host['id']] ?? null; ?><?= $host['entity_type'] ? entity_link($host['entity_type'], (int) $host['entity_id']) : ($ct ? '' : '<span class="badge badge-light border">' . te('nieznany') . '</span>') ?><?= $ct ? '<div class="small text-nowrap"><i class="fab fa-docker mr-1 text-info"></i>' . e($ct['name']) . ' · ' . entity_link($ct['host_type'], (int) $ct['host_id']) . '</div>' : (containers_mac_hint((string) $host['mac']) === 'docker' ? '<div class="small text-info"><i class="fab fa-docker mr-1"></i>' . te('prawdopodobnie kontener') . '</div>' : '') ?></td>
                     <td class="text-nowrap"><?= $cveBadge($host['entity_type'], (int) $host['entity_id']) ?></td>
                     <td class="text-nowrap" data-order="<?= !empty($host['deep_scan']) ? 1 : 0 ?>">
                         <?php if ($canManage && deepscan_possible($host)): ?>

@@ -162,6 +162,17 @@ Adresy usuniętych dubli stają się **adresami dodatkowymi** wpisu głównego: 
 
 Grupa z wpisami należącymi do **różnych** elementów ewidencji jest oznaczona jako konflikt i nie da się jej scalić, dopóki nie poprawisz powiązań.
 
+### Scalanie ręczne
+
+Gdy system nie złożył grupy sam (inny MAC, inna nazwa), użyj karty **Scal ręcznie** na górze strony:
+
+1. Wyszukaj po adresie IP, nazwie hosta, MAC, opisie albo adresie dodatkowym (co najmniej 2 znaki).
+2. Zaznacz wykryte hosty, które są tym samym urządzeniem, i wskaż **główny**.
+3. Jeśli trzeba, wybierz **element ewidencji** (urządzenie sieciowe, maszynę wirtualną, serwer fizyczny albo wirtualizator), z którym wpis główny ma zostać powiązany.
+4. Kliknij **Scal zaznaczone**.
+
+Wystarczą dwa wykryte hosty albo jeden host i element ewidencji – wtedy host zostaje tylko powiązany. Hosty powiązane wcześniej z innym elementem zostaną od niego odpięte; sam element zostaje w ewidencji. Scalenia dwóch elementów ewidencji ze sobą ta karta nie robi.
+
 ## Przypisanie do firmy i projektu
 
 Host nieznany zapamiętuje przypisanie; gdy utworzysz z niego element albo skan dopasuje go do istniejącego, przypisanie przechodzi na ten element. Host będący już w ewidencji pokazuje przypisania swojego elementu.

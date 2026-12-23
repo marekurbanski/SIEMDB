@@ -162,6 +162,17 @@ Las direcciones de los duplicados eliminados se convierten en **direcciones adic
 
 Un grupo con entradas que pertenecen a **distintos** elementos del inventario se marca como conflicto y no se puede unir hasta que se corrijan los vínculos.
 
+### Fusión manual
+
+Cuando el sistema no ha formado un grupo por sí solo (otra MAC, otro nombre), usa la tarjeta **Fusionar manualmente** en la parte superior de la página:
+
+1. Busca por dirección IP, nombre de host, MAC, descripción o dirección adicional (al menos 2 caracteres).
+2. Marca los hosts descubiertos que son el mismo dispositivo e indica el **principal**.
+3. Si hace falta, elige el **elemento del inventario** (dispositivo de red, máquina virtual, servidor físico o hipervisor) al que debe vincularse la entrada principal.
+4. Haz clic en **Unir seleccionados**.
+
+Bastan dos hosts descubiertos, o un host y un elemento del inventario; en ese caso el host solo se vincula. Los hosts vinculados antes a otro elemento se desvinculan de él; el elemento sigue en el inventario. Esta tarjeta no fusiona dos elementos del inventario entre sí.
+
 ## Asignación a empresa y proyecto
 
 Un host desconocido recuerda su asignación; cuando se crea un elemento a partir de él o un escaneo lo relaciona con uno existente, la asignación pasa a ese elemento. Un host que ya está en el inventario muestra las asignaciones de su elemento.

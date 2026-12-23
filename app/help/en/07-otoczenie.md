@@ -162,6 +162,17 @@ The addresses of removed duplicates become **additional addresses** of the main 
 
 A group with entries belonging to **different** inventory items is marked as a conflict and cannot be merged until you correct the links.
 
+### Manual merge
+
+When the system did not build a group by itself (different MAC, different name), use the **Merge manually** card at the top of the page:
+
+1. Search by IP address, host name, MAC, description or additional address (at least 2 characters).
+2. Select the discovered hosts that are the same device and mark the **main** one.
+3. If needed, choose the **inventory item** (network device, virtual machine, physical server or hypervisor) the main entry should be linked to.
+4. Click **Merge selected**.
+
+Two discovered hosts are enough, or one host and an inventory item – then the host is only linked. Hosts previously linked to another item are unlinked from it; the item itself stays in the inventory. This card does not merge two inventory items with each other.
+
 ## Assignment to a company and project
 
 An unknown host remembers its assignment; when you create an item from it or a scan matches it to an existing one, the assignment moves to that item. A host already in the inventory shows the assignments of its item.

@@ -1,5 +1,17 @@
 # Zmiany
 
+## 2.8.0
+
+- **Nowy moduł Kontenery** (`Wirtualizacja → Kontenery`). Agent `sysmon-agent.sh` i skan SSH hosta zbierają kontenery Dockera (także Podmana zgodnego z poleceniem `docker`): obraz, stan, zdrowie, restarty, projekt compose, sieci z IP i MAC, opublikowane porty, montowania, CPU i RAM. Każdy kontener jest przypięty do hosta, na którym działa.
+- Karta hosta ma zakładkę **Kontenery**: kontenery pogrupowane według projektu compose, wybór aplikacji z ewidencji (z podpowiedzią po obrazie albo rozpoznanej usłudze), historia zmian (nowy, zmiana obrazu, zmiana stanu, restarty, usunięty).
+- Ocena bezpieczeństwa: port wrażliwej usługi opublikowany na `0.0.0.0`, kontener uprzywilejowany, zamontowane gniazdo Dockera, sieć hosta, zabicie z braku pamięci. Zatrzymanie z błędem i pętla restartów tworzą incydent.
+- Porty hosta otwierane przez kontener mają znaczek z nazwą kontenera i obrazem.
+- Logi wybranych kontenerów mogą trafiać do SIEM (tryb bezpieczeństwa agenta albo skan SSH z rootem), tylko nowe linie od chwili włączenia.
+- **Kontener z własnym adresem w sieci** (macvlan): wykryty host z MAC `02:42:…` ma dopisek „prawdopodobnie kontener”, wiąże się sam, gdy agent hosta zgłosi ten sam MAC, a bez agenta można go przypisać ręcznie jako kontener na wybranej maszynie wirtualnej, serwerze, routerze albo wirtualizatorze (z podpowiedzią hosta z tablicy MAC przełącznika).
+- **Producent z listy.** Pole „Producent” w urządzeniach sieciowych, serwerach fizycznych i wirtualizatorach to lista (MikroTik, Fortinet, Cisco, Juniper, Ubiquiti i inne oraz producenci już wpisani) z opcją „inny – wpisz”. Producent rozpoznany przez skan (np. RouterOS, Routerboard → MikroTik) uzupełnia puste pole i jest brany pod uwagę w bezpieczeństwie sieci – nie pojawia się już „Portal nie zna producenta” dla urządzenia rozpoznanego jako MikroTik.
+- **Scalanie ręczne** w `Sieć → Scalanie hostów`: wyszukaj wykryte hosty po IP, nazwie albo MAC, zaznacz te, które są jednym urządzeniem, i – jeśli trzeba – wskaż element ewidencji (urządzenie, maszynę wirtualną, serwer, wirtualizator), z którym mają zostać powiązane.
+- Nowy temat Pomocy „Kontenery (Docker)” i opis scalania ręcznego – w 5 językach.
+
 ## 2.7.0
 
 - **SIEM instalowany i konfigurowany razem z portalem.** `./install.sh` pyta, czy zainstalować SIEM (OpenSearch z Security Analytics, Logstash, rsyslog) na tym samym serwerze – Enter = tak; przy mniej niż 3 GB wolnej pamięci RAM albo 10 GB dysku domyślnie nie. Wszystkie pytania padają na początku, potem instalacja idzie sama.

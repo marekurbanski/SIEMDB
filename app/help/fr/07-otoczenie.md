@@ -162,6 +162,17 @@ Les adresses des doublons supprimés deviennent des **adresses supplémentaires*
 
 Un groupe dont les entrées appartiennent à des éléments d'inventaire **différents** est signalé comme conflit et ne peut pas être fusionné tant que vous n'avez pas corrigé les liens.
 
+### Fusion manuelle
+
+Lorsque le système n'a pas formé de groupe lui-même (autre MAC, autre nom), utilisez la carte **Fusionner manuellement** en haut de la page :
+
+1. Recherchez par adresse IP, nom d'hôte, MAC, description ou adresse supplémentaire (au moins 2 caractères).
+2. Cochez les hôtes découverts qui sont le même équipement et désignez l'entrée **principale**.
+3. Si besoin, choisissez l'**élément d'inventaire** (équipement réseau, machine virtuelle, serveur physique ou hyperviseur) auquel l'entrée principale doit être liée.
+4. Cliquez sur **Fusionner la sélection**.
+
+Deux hôtes découverts suffisent, ou un hôte et un élément d'inventaire – l'hôte est alors seulement lié. Les hôtes liés auparavant à un autre élément en sont détachés ; l'élément lui-même reste dans l'inventaire. Cette carte ne fusionne pas deux éléments d'inventaire entre eux.
+
 ## Affectation à une entreprise et à un projet
 
 Un hôte inconnu mémorise son affectation ; lorsque vous créez un élément à partir de lui ou qu'un scan l'associe à un élément existant, l'affectation passe à cet élément. Un hôte déjà présent dans l'inventaire affiche les affectations de son élément.

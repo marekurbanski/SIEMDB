@@ -57,7 +57,7 @@ log_event($logCategory, $isPost ? 'post' : 'view', ($isPost ? 'Akcja' : 'Otwarci
 // Menu ukryte w profilu blokuje też wejście z paska adresu i akcje strony. Wyjątek: akcje wołane z karty urządzenia,
 // które mają własne sprawdzenie praw (zapis elementu, zasilanie, skan).
 $menuKey = menu_key_for_page((string) $page, $_GET);
-if ($menuKey !== null && !menu_allowed($menuKey) && !($isPost && in_array($page, ['entity', 'power', 'discovery'], true))) {
+if ($menuKey !== null && !menu_allowed($menuKey) && !($isPost && in_array($page, ['entity', 'power', 'discovery', 'containers'], true))) {
     if ($page === 'dashboard') {
         redirect(menu_first_url(menu_items()));
     }
@@ -77,6 +77,7 @@ $routes = [
     'compliance_review' => __DIR__ . '/../app/pages/compliance_review.php',
     'ai' => __DIR__ . '/../app/pages/ai.php',
     'netsec' => __DIR__ . '/../app/pages/netsec.php',
+    'containers' => __DIR__ . '/../app/pages/containers.php',
     'netconfig' => __DIR__ . '/../app/pages/netconfig.php',
     'zones' => __DIR__ . '/../app/pages/zones.php',
     'siem' => __DIR__ . '/../app/pages/siem.php',

@@ -939,9 +939,14 @@ function netsec_logged_change(PDO $pdo, int $deviceId, array $doc): void
 
 function netsec_device_row(int $deviceId): ?array
 {
-    $stmt = db()->prepare('SELECT d.id, d.name, d.vendor, d.management_ip, s.checked_at, s.log_at FROM network_devices d LEFT JOIN netsec_state s ON s.network_device_id = d.id WHERE d.id = ?');
+    $stmt = db()->prepare('SELECT d.id, d.name, d.vendor, d.os_name, d.model, d.firmware, d.management_ip, s.checked_at, s.log_at FROM network_devices d LEFT JOIN netsec_state s ON s.network_device_id = d.id WHERE d.id = ?');
     $stmt->execute([$deviceId]);
-    return $stmt->fetch() ?: null;
+    $row = $stmt->fetch() ?: null;
+    if ($row) {
+        // Pusty producent przy urządzeniu rozpoznanym jako MikroTik itp. - polecenia i tak mają być gotowe.
+        $row['vendor'] = vendor_effective('network_devices', $deviceId, $row);
+    }
+    return $row;
 }
 
 /** Zakładka "Bezpieczeństwo" urządzenia sieciowego. */

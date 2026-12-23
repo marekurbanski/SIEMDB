@@ -162,6 +162,17 @@ Die Adressen der entfernten Duplikate werden zu **zusätzlichen Adressen** des H
 
 Eine Gruppe mit Einträgen, die zu **verschiedenen** Inventarelementen gehören, ist als Konflikt gekennzeichnet und lässt sich erst zusammenführen, wenn Sie die Verknüpfungen korrigiert haben.
 
+### Manuelles Zusammenführen
+
+Wenn das System keine Gruppe selbst gebildet hat (andere MAC, anderer Name), nutze die Karte **Manuell zusammenführen** oben auf der Seite:
+
+1. Suche nach IP-Adresse, Hostname, MAC, Beschreibung oder zusätzlicher Adresse (mindestens 2 Zeichen).
+2. Markiere die entdeckten Hosts, die dasselbe Gerät sind, und wähle den **Haupteintrag**.
+3. Wähle bei Bedarf das **Inventarelement** (Netzwerkgerät, virtuelle Maschine, physischer Server oder Hypervisor), mit dem der Haupteintrag verknüpft werden soll.
+4. Klicke auf **Ausgewählte zusammenführen**.
+
+Es genügen zwei entdeckte Hosts oder ein Host und ein Inventarelement – dann wird der Host nur verknüpft. Hosts, die bisher mit einem anderen Element verknüpft waren, werden davon gelöst; das Element selbst bleibt im Inventar. Zwei Inventarelemente miteinander führt diese Karte nicht zusammen.
+
 ## Zuweisung zu Firma und Projekt
 
 Ein unbekannter Host merkt sich seine Zuweisung; wenn Sie daraus ein Element erstellen oder ein Scan ihn einem vorhandenen zuordnet, geht die Zuweisung auf dieses Element über. Ein Host, der bereits im Inventar ist, zeigt die Zuweisungen seines Elements.

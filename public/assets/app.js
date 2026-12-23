@@ -413,6 +413,12 @@ $(function () {
                 $code.text(msg);
             });
     });
+    // Lista wyboru z opcją „inny – wpisz”: pole tekstowe pojawia się tylko przy tej opcji.
+    $(document).on('change', '.js-select-other select', function () {
+        var other = $(this).val() === '__other';
+        $(this).closest('.js-select-other').find('input').toggleClass('d-none', !other).prop('required', other).trigger(other ? 'focus' : 'blur');
+    });
+
     $(document).on('click', '.js-copy, .js-secret', function () {
         var $el = $(this);
         if ($el.is('.js-secret') && !$el.data('shown')) { return; }

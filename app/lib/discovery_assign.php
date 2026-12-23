@@ -1063,3 +1063,22 @@ function render_discovery_scan_form(PDO $pdo, array $host, array $assigned, arra
     <?php
     return (string) ob_get_clean();
 }
+
+/** Przypina porty i status hosta do elementu ewidencji. */
+function discovery_attach_element(PDO $pdo, array $host, string $type, int $id): void
+{
+    $cols = discovery_element_columns(['type' => $type, 'id' => $id]);
+    $pdo->prepare('UPDATE discovered_hosts SET entity_type = ?, entity_id = ?, status = "known" WHERE id = ?')->execute([$type, $id, (int) $host['id']]);
+    $pdo->prepare('UPDATE discovered_ports SET virtual_machine_id = ?, physical_server_id = ?, hypervisor_id = ?, network_device_id = ? WHERE source = "scan" AND (discovered_host_id = ? OR ip_address = ?)')
+        ->execute([$cols['virtual_machine_id'], $cols['physical_server_id'], $cols['hypervisor_id'], $cols['network_device_id'], (int) $host['id'], $host['ip']]);
+    // Firma zostaje przy hoście; projekty i tagi przypisane "na zapas" przechodzą na element.
+    discovery_assign_transfer($pdo, (int) $host['id'], $type, $id);
+    vendor_fill_empty($pdo, $type, $id);
+}
+
+function discovery_load_host(int $id): ?array
+{
+    $stmt = db()->prepare('SELECT * FROM discovered_hosts WHERE id = ?');
+    $stmt->execute([$id]);
+    return $stmt->fetch() ?: null;
+}

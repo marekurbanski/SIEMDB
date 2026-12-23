@@ -463,3 +463,88 @@ function hostmerge_split(PDO $pdo, int $aliasId): ?string
     hostmerge_alias_map(true);
     return (string) $ip;
 }
+
+/** Elementy ewidencji, z którymi można scalić wykryte hosty (urządzenia, VM, serwery, wirtualizatory). */
+function hostmerge_element_types(): array
+{
+    return [
+        'network_devices' => ['name', "CONCAT_WS(' ', name, hostname, management_ip)", 'management_ip'],
+        'virtual_machines' => ['name', "CONCAT_WS(' ', name, ip_address)", 'ip_address'],
+        'physical_servers' => ['hostname', "CONCAT_WS(' ', hostname, management_ip)", 'management_ip'],
+        'hypervisors' => ['name', "CONCAT_WS(' ', name, hostname, management_ip)", 'management_ip'],
+    ];
+}
+
+/** Wyszukiwanie do ręcznego scalania: wykryte hosty (IP, nazwa, MAC, adresy dodatkowe) i elementy ewidencji. */
+function hostmerge_search(PDO $pdo, string $q): array
+{
+    $like = '%' . addcslashes($q, '%_\\') . '%';
+    $stmt = $pdo->prepare('SELECT * FROM discovered_hosts h WHERE h.ip LIKE ? OR h.hostname LIKE ? OR h.mac LIKE ? OR h.description LIKE ?
+        OR EXISTS (SELECT 1 FROM discovered_host_aliases a WHERE a.discovered_host_id = h.id AND (a.ip LIKE ? OR a.hostname LIKE ?)) ORDER BY INET_ATON(h.ip) LIMIT 60');
+    $stmt->execute([$like, $like, $like, $like, $like, $like]);
+    $hosts = $stmt->fetchAll();
+    $elements = [];
+    foreach (hostmerge_element_types() as $type => [$label, $haystack, $ipCol]) {
+        $stmt = $pdo->prepare('SELECT id, ' . $label . ' AS label, ' . $ipCol . ' AS ip FROM ' . $type . ' WHERE ' . $haystack . ' LIKE ? ORDER BY ' . $label . ' LIMIT 20');
+        $stmt->execute([$like]);
+        foreach ($stmt->fetchAll() as $row) {
+            if (user_can('view', $type, (int) $row['id'])) {
+                $elements[] = ['type' => $type, 'id' => (int) $row['id'], 'label' => (string) $row['label'], 'ip' => (string) $row['ip']];
+            }
+        }
+    }
+    return [$hosts, $elements];
+}
+
+/**
+ * Ręczne scalenie: wybrane wykryte hosty łączą się w jeden (wpis główny), a gdy wskazano element ewidencji,
+ * wpis główny zostaje z nim powiązany. Hosty powiązane wcześniej z innym elementem są od niego odpinane - wybór
+ * użytkownika wygrywa; sam element ewidencji zostaje nietknięty.
+ */
+function hostmerge_manual(PDO $pdo, int $primaryId, array $ids, string $elementType, int $elementId): array
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', $ids), fn ($id) => $id > 0)));
+    if ($primaryId <= 0 || !in_array($primaryId, $ids, true)) {
+        $primaryId = $ids[0] ?? 0;
+    }
+    $element = $elementType !== '' && isset(hostmerge_element_types()[$elementType]) && $elementId > 0;
+    if (!$ids || (count($ids) < 2 && !$element)) {
+        throw new RuntimeException(t('Wybierz przynajmniej dwa wykryte hosty albo host i element ewidencji.'));
+    }
+    if ($element) {
+        if (!user_can('edit', $elementType, $elementId)) {
+            throw new RuntimeException(t('Nie masz prawa edycji wybranego elementu ewidencji.'));
+        }
+        $stmt = $pdo->prepare('SELECT id FROM ' . $elementType . ' WHERE id = ?');
+        $stmt->execute([$elementId]);
+        if (!$stmt->fetchColumn()) {
+            throw new RuntimeException(t('Wybranego elementu ewidencji już nie ma.'));
+        }
+    }
+    $released = [];
+    if ($element) {
+        // inne powiązania wybranych hostów ustępują wybranemu elementowi
+        $in = implode(',', $ids);
+        foreach ($pdo->query('SELECT id, ip, entity_type, entity_id FROM discovered_hosts WHERE id IN (' . $in . ') AND entity_type IS NOT NULL')->fetchAll() as $row) {
+            if ($row['entity_type'] !== $elementType || (int) $row['entity_id'] !== $elementId) {
+                $released[] = $row['ip'];
+                $pdo->prepare('UPDATE discovered_hosts SET entity_type = NULL, entity_id = NULL WHERE id = ?')->execute([(int) $row['id']]);
+                $pdo->prepare('UPDATE discovered_ports SET virtual_machine_id = NULL, physical_server_id = NULL, hypervisor_id = NULL, network_device_id = NULL WHERE source = "scan" AND discovered_host_id = ?')->execute([(int) $row['id']]);
+            }
+        }
+    }
+    $result = count($ids) > 1 ? hostmerge_merge($pdo, $primaryId, $ids) : ['merged' => 0, 'notes' => [], 'aliases' => []];
+    $stmt = $pdo->prepare('SELECT * FROM discovered_hosts WHERE id = ?');
+    $stmt->execute([$primaryId]);
+    $primary = $stmt->fetch();
+    if (!$primary) {
+        throw new RuntimeException(t('Wpisy do scalenia już nie istnieją - odśwież stronę.'));
+    }
+    if ($element) {
+        discovery_attach_element($pdo, $primary, $elementType, $elementId);
+    }
+    $result['ip'] = (string) $primary['ip'];
+    $result['released'] = $released;
+    return $result;
+}
+

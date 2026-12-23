@@ -201,7 +201,7 @@ function menu_key_for_page(string $page, array $get): ?string
     }
     return [
         'dashboard' => 'dashboard', 'noc' => 'noc', 'gantt' => 'gantt', 'paths' => 'paths', 'components' => 'server_components',
-        'discovery' => 'discovery', 'hostmerge' => 'hostmerge', 'rce' => 'rce', 'rce_variables' => 'rce_variables', 'software' => 'software',
+        'discovery' => 'discovery', 'hostmerge' => 'hostmerge', 'containers' => 'containers', 'rce' => 'rce', 'rce_variables' => 'rce_variables', 'software' => 'software',
         'topology' => 'topology', 'maps' => 'maps', 'access' => 'access_matrix', 'alerts' => 'alerts', 'agents' => 'agent_hosts', 'relay' => 'agent_relay',
         'relay_hosts' => 'agent_relay', 'apidocs' => 'apidocs', 'power' => 'power', 'users' => 'users', 'translations' => 'translations', 'settings' => 'settings',
         'messaging' => 'messaging', 'profiles' => 'profiles', 'notifications' => 'notifications', 'schedules' => 'schedules', 'backup' => 'backup',

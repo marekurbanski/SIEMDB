@@ -54,7 +54,7 @@ fi
 
 echo
 echo "rsyslog działa: $RSYSLOG_HOST:$RSYSLOG_PORT (UDP i TCP)"
-echo "W portalu: Ustawienia → Ogólne → Logi i syslog, wpisz ten adres, port i TCP."
+[ "${SIEMDB_FROM_INSTALLER:-}" = 1 ] || echo "W portalu: Ustawienia → Ogólne → Logi i syslog, wpisz ten adres, port i TCP."
 case "$(docker info --format '{{.OperatingSystem}}')" in
     *"Docker Desktop"*) echo "Docker Desktop ukrywa adresy nadawców (każdy wygląda jak brama Dockera). Hosty rozpoznajemy wtedy po nazwie w logu; do urządzeń sieciowych użyj serwera z Linuksem." ;;
 esac

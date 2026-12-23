@@ -164,6 +164,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $formError === '') {
             continue;
         }
         $value = trim((string) ($_POST[$field] ?? ''));
+        if (($meta['choices'] ?? '') === 'vendor') {
+            $value = mb_substr(vendor_posted($field, $value), 0, 120);
+        }
         $data[$field] = $value === '' ? null : $value;
     }
     if ($type === 'company_types' && $action === 'edit' && $id && company_type_is_system((int) $id)) {

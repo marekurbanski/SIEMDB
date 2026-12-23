@@ -8,6 +8,10 @@
 function i18n_stored_templates(): array
 {
     return [
+        // kontenery: incydenty i historia
+        tm('Kontener {name} zatrzymał się z błędem'),
+        tm('Kontener {name} restartuje się w kółko'),
+        tm('{a} → {b} (kod {n})'),
         // nazwy monitorowanych wartości
         tm('Adres IP'),
         tm('Czas pracy bez restartu'),

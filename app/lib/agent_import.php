@@ -65,7 +65,11 @@ function normalize_agent_payload(string $raw): array
     }
     foreach ($xml->ports->port ?? [] as $port) {
         $payload['ports'][] = ['protocol' => (string) ($port['protocol'] ?: 'tcp'), 'port' => (int) $port['number'], 'service' => (string) $port['service'], 'address' => (string) $port['address'],
-            'process' => (string) $port['process'], 'user' => (string) $port['user'], 'unit' => (string) $port['unit'], 'exe' => (string) $port['exe'], 'cmd' => (string) $port['cmd']];
+            'process' => (string) $port['process'], 'user' => (string) $port['user'], 'unit' => (string) $port['unit'], 'exe' => (string) $port['exe'], 'cmd' => (string) $port['cmd'],
+            'container' => (string) $port['container']];
+    }
+    if (($containers = containers_parse_xml($xml)) !== null) {
+        $payload['containers'] = $containers;
     }
     if (isset($xml->packages)) {
         // Suma kontrolna listy; "unchanged" = agent pominął listę, bo jest taka sama jak ostatnio wysłana.
@@ -1316,8 +1320,8 @@ function import_agent_payload(array $payload, ?int $scanTargetId = null): array
     $portCount = 0;
     if (!empty($payload['ports']) && is_array($payload['ports'])) {
         $portSelect = $pdo->prepare('SELECT id FROM discovered_ports WHERE virtual_machine_id <=> ? AND physical_server_id <=> ? AND COALESCE(ip_address, "") = ? AND protocol = ? AND port = ? AND source = "agent" LIMIT 1');
-        $portUpdate = $pdo->prepare('UPDATE discovered_ports SET service_name = ?, process_name = ?, process_user = ?, process_unit = ?, process_path = ?, process_cmd = ?, last_seen_at = NOW(), notes = ? WHERE id = ?');
-        $portInsert = $pdo->prepare('INSERT INTO discovered_ports (virtual_machine_id, physical_server_id, ip_address, protocol, port, service_name, process_name, process_user, process_unit, process_path, process_cmd, source, last_seen_at, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "agent", NOW(), ?)');
+        $portUpdate = $pdo->prepare('UPDATE discovered_ports SET service_name = ?, process_name = ?, process_user = ?, process_unit = ?, process_path = ?, process_cmd = ?, last_seen_at = NOW(), notes = ?, container_ref = ? WHERE id = ?');
+        $portInsert = $pdo->prepare('INSERT INTO discovered_ports (virtual_machine_id, physical_server_id, ip_address, protocol, port, service_name, process_name, process_user, process_unit, process_path, process_cmd, source, last_seen_at, notes, container_ref) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "agent", NOW(), ?, ?)');
         // Starsze agenty (ss bez roota) podają tylko „uid:104” - nazwę konta bierzemy z listy kont z tego samego raportu.
         $loginsByUid = [];
         foreach ($payload['local_users'] ?? [] as $account) {
@@ -1345,12 +1349,21 @@ function import_agent_payload(array $payload, ?int $scanTargetId = null): array
             $notes = 'Agent: ' . $hostname;
             $portSelect->execute([$vmId ?: null, $physicalId ?: null, $ipAddress, $protocol, $portNumber]);
             $existingPortId = $portSelect->fetchColumn();
+            $containerRef = preg_match('/^[0-9a-f]{12}$/', (string) ($port['container'] ?? '')) ? (string) $port['container'] : null;
             if ($existingPortId) {
-                $portUpdate->execute(array_merge([$serviceName], $process, [$notes, (int) $existingPortId]));
+                $portUpdate->execute(array_merge([$serviceName], $process, [$notes, $containerRef, (int) $existingPortId]));
             } else {
-                $portInsert->execute(array_merge([$vmId, $physicalId, $ipAddress !== '' ? $ipAddress : null, $protocol, $portNumber, $serviceName], $process, [$notes]));
+                $portInsert->execute(array_merge([$vmId, $physicalId, $ipAddress !== '' ? $ipAddress : null, $protocol, $portNumber, $serviceName], $process, [$notes, $containerRef]));
             }
             $portCount++;
+        }
+    }
+
+    $containerCount = null;
+    if (isset($payload['containers']) && is_array($payload['containers'])) {
+        [$ctType, $ctId] = containers_agent_element((int) $vmId, (int) $physicalId);
+        if ($ctType !== '') {
+            $containerCount = containers_import($pdo, $agentId, $ctType, $ctId, $payload['containers'], (string) $hostname, (string) ($payload['primary_ip'] ?? ''));
         }
     }
 
@@ -1404,7 +1417,7 @@ function import_agent_payload(array $payload, ?int $scanTargetId = null): array
         $vlanCount = agent_sync_host_vlans($pdo, 'physical_server', (int) $physicalId, $payload, $scanTargetId);
     }
 
-    return ['agent_id' => $agentId, 'vlans' => $vlanCount, 'vm_id' => $vmId ? (int) $vmId : null, 'physical_server_id' => $physicalId ? (int) $physicalId : null, 'hypervisor_id' => $hypervisorId ? (int) $hypervisorId : null, 'ports' => $portCount, 'network_links' => $networkLinkCount, 'partitions' => $partitionCount, 'services' => count($payload['services'] ?? []), 'packages' => count($payload['packages'] ?? []), 'local_users' => $localUserCount, 'hypervisor_vms' => $hypervisorVmCount, 'hostname' => $hostname, 'packages_state' => $packagesState];
+    return ['agent_id' => $agentId, 'vlans' => $vlanCount, 'vm_id' => $vmId ? (int) $vmId : null, 'physical_server_id' => $physicalId ? (int) $physicalId : null, 'hypervisor_id' => $hypervisorId ? (int) $hypervisorId : null, 'ports' => $portCount, 'network_links' => $networkLinkCount, 'partitions' => $partitionCount, 'services' => count($payload['services'] ?? []), 'packages' => count($payload['packages'] ?? []), 'local_users' => $localUserCount, 'hypervisor_vms' => $hypervisorVmCount, 'hostname' => $hostname, 'packages_state' => $packagesState, 'containers' => $containerCount];
 }
 
 

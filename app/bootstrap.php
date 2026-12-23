@@ -50,6 +50,8 @@ require_once __DIR__ . '/lib/accesses.php';
 require_once __DIR__ . '/lib/peek.php';
 require_once __DIR__ . '/lib/oui_vendors.php';
 require_once __DIR__ . '/lib/fingerprint.php';
+require_once __DIR__ . '/lib/vendors.php';
+require_once __DIR__ . '/lib/containers.php';
 require_once __DIR__ . '/lib/packages.php';
 require_once __DIR__ . '/lib/discovery.php';
 require_once __DIR__ . '/lib/power.php';

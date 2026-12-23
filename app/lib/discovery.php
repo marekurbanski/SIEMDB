@@ -1580,6 +1580,7 @@ function render_discovered_ports_panel(string $type, int $id): string
         return $deep . '<p class="text-muted mb-0">' . te('Brak wykrytych portów. Porty nasłuchujące zbiera agent w systemie, a porty widoczne z sieci - skan otoczenia (Ustawienia → Agenty → Agenty skanujące → „Użyj do skanowania otoczenia”).') . '</p>';
     }
     $sourceLabels = ['agent' => t('agent w systemie'), 'scan' => t('skan otoczenia'), 'manual' => t('ręcznie')];
+    $containerPorts = function_exists('containers_port_map') ? containers_port_map($type, $id) : [];
 
     ob_start();
     echo $deep;
@@ -1607,7 +1608,8 @@ function render_discovered_ports_panel(string $type, int $id): string
                 ?>
                 <tr>
                     <td class="text-nowrap"><strong><?= (int) $first['port'] ?></strong><span class="text-muted">/<?= e($first['protocol']) ?></span></td>
-                    <td class="text-wrap"><?= e($service) ?><?= $process ? discovery_port_process_html($process, $service) : '' ?><?= $banner !== '' ? '<br><span class="text-muted small">' . e($banner) . '</span>' : '' ?></td>
+                    <td class="text-wrap"><?= e($service) ?><?= $process ? discovery_port_process_html($process, $service) : '' ?><?= $banner !== '' ? '<br><span class="text-muted small">' . e($banner) . '</span>' : '' ?>
+                        <?php if ($ct = $containerPorts[$key] ?? null): ?><div class="small"><a href="#tab-containers" class="badge badge-light border" data-toggle="tab-link"><i class="fab fa-docker mr-1"></i><?= te('kontener') ?> <?= e($ct['name']) ?></a><?= $ct['image'] ? ' <span class="text-muted">' . e(containers_image_short((string) $ct['image'])) . '</span>' : '' ?></div><?php endif; ?></td>
                     <td><?php foreach (array_unique(array_filter(array_column($rows, 'ip_address'))) as $ip): ?><div><?= ip_link($ip, false) ?></div><?php endforeach; ?></td>
                     <td>
                         <?php foreach ($rows as $row): ?>

@@ -477,6 +477,23 @@ sec_logs() {
   fi
 }
 
+# Logi kontenerów wskazanych w portalu: tylko linie nowsze niż zapamiętany znacznik czasu (pierwszy raz - od teraz).
+sec_containers() {
+  [ -s "$SEC_DIR/containers" ] && have docker || return 0
+  for sec_ct in $(cat "$SEC_DIR/containers"); do
+    case "$sec_ct" in ''|*[!A-Za-z0-9_.-]*) continue ;; esac
+    sec_cpos="$SEC_DIR/pos/ct-$sec_ct"
+    if [ ! -s "$sec_cpos" ]; then date -u +%Y-%m-%dT%H:%M:%S.000000000Z > "$sec_cpos.new"; continue; fi
+    sec_last="$(cat "$sec_cpos")"
+    docker logs --timestamps --since "$sec_last" "$sec_ct" 2>&1 | awk -v l="$sec_last" '$1 > l' | tail -n 3000 > "$SEC_DIR/ctchunk"
+    if [ -s "$SEC_DIR/ctchunk" ]; then
+      tail -n 1 "$SEC_DIR/ctchunk" | awk '{print $1}' > "$sec_cpos.new"
+      cut -c1-4000 "$SEC_DIR/ctchunk" | awk -v t="$sec_ct" '{print "ctlog\t" t "\t" $0}'
+    fi
+  done
+  : > "$SEC_DIR/ctchunk"
+}
+
 sec_tool_line() {   # narzędzie zainstalowane(0/1) wersja działa(0/1/puste)
   printf 'tool\t%s\t%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$(printf '%s' "$3" | head -1 | cut -c1-80)" "$4" "$(cat "$SEC_DIR/$1.state" 2>/dev/null)" "$(cat "$SEC_DIR/$1.detail" 2>/dev/null | tr '\t\n' '  ')"
 }
@@ -519,7 +536,7 @@ sec_body() {   # raport dla portalu: stan narzędzi, nowe linie logów i wyniki 
   {
     printf 'uid\t%s\nhost\t%s\nip\t%s\n' "$agent_uid" "$hostname_value" "$primary_ip"
     sec_status
-    if [ "$(cat "$SEC_DIR/collect" 2>/dev/null)" = "1" ]; then sec_logs; fi
+    if [ "$(cat "$SEC_DIR/collect" 2>/dev/null)" = "1" ]; then sec_logs; sec_containers; fi
     for sec_name in $SEC_TOOLS; do
       if [ -s "$SEC_DIR/out/$sec_name" ]; then cat "$SEC_DIR/out/$sec_name"; echo "$sec_name" >> "$SEC_DIR/sent"; fi
     done
@@ -556,6 +573,7 @@ sec_main() {
   sec_commit
   printf '%s' "$sec_reply" | sed -n 's/.*"collect":\([01]\).*/\1/p' > "$SEC_DIR/collect"
   sec_wants "$(printf '%s' "$sec_reply" | sed -n 's/.*"tools":"\([a-z0-9=: ]*\)".*/\1/p')"
+  printf '%s' "$sec_reply" | sed -n 's/.*"containers":"\([A-Za-z0-9_. -]*\)".*/\1/p' > "$SEC_DIR/containers"
   sec_unlock main
   # Instalacja i skany trwają, więc idą w tle; ich wynik pojedzie przy następnym połączeniu.
   ( sec_worker ) </dev/null >/dev/null 2>&1 &
@@ -570,6 +588,7 @@ sec_ssh() {
   sec_lock main || { echo "SIEMDB: inny proces agenta bezpieczeństwa właśnie działa." >&2; exit 4; }
   sec_wants "${SYS_MON_SEC_WANT:-}"
   case "${SYS_MON_SEC_COLLECT:-}" in 0|1) printf '%s' "$SYS_MON_SEC_COLLECT" > "$SEC_DIR/collect" ;; esac
+  printf '%s' "${SYS_MON_SEC_CONTAINERS:-}" | tr -cd 'A-Za-z0-9_. -' > "$SEC_DIR/containers"
   sec_body
   printf '%s\n' '----SIEMDB-SECURITY----'
   cat "$SEC_DIR/body"
@@ -976,6 +995,32 @@ emit_program() {
   return 0
 }
 
+# Kontenery Dockera (i zgodnego Podmana): lista z danymi do przypięcia do hosta - porty opublikowane, sieci (IP i MAC),
+# projekt compose, obraz, stan, restarty, zużycie. Tylko odczyt; bez uprawnień do Dockera sekcja zostaje pusta.
+emit_containers() {
+  have docker || return 0
+  ct_ids="$(docker ps -aq 2>/dev/null | head -500)"
+  ct_ver="$(docker version --format '{{.Server.Version}}' 2>/dev/null | head -1)"
+  [ -n "$ct_ver" ] || return 0
+  printf '<containers engine="docker" version="%s">\n' "$(printf '%s' "$ct_ver" | xml_escape)"
+  if [ -n "$ct_ids" ]; then
+    ct_stats="$(mktemp 2>/dev/null || echo /tmp/siemdb-ct.$$)"
+    docker stats --no-stream --format '{{.ID}}	{{.CPUPerc}}	{{.MemUsage}}' 2>/dev/null > "$ct_stats" || : > "$ct_stats"
+    ct_tpl='{{.Id}}	{{.Name}}	{{.Config.Image}}	{{.Image}}	{{.State.Status}}	{{if .State.Health}}{{.State.Health.Status}}{{end}}	{{.RestartCount}}	{{.Created}}	{{.State.StartedAt}}	{{index .Config.Labels "com.docker.compose.project"}}	{{index .Config.Labels "com.docker.compose.service"}}	{{.HostConfig.NetworkMode}}	{{.HostConfig.RestartPolicy.Name}}	{{range $k, $v := .NetworkSettings.Networks}}{{$k}}={{$v.IPAddress}}/{{$v.MacAddress}};{{end}}	{{range $p, $b := .NetworkSettings.Ports}}{{if $b}}{{range $b}}{{.HostIp}}:{{.HostPort}}>{{$p}},{{end}}{{else}}>{{$p}},{{end}}{{end}}	{{range .Mounts}}{{.Type}}:{{.Source}}>{{.Destination}};{{end}}	{{.HostConfig.Privileged}}	{{.Config.User}}	{{.State.ExitCode}}	{{.State.OOMKilled}}	{{index .Config.Labels "org.opencontainers.image.version"}}'
+    # shellcheck disable=SC2086
+    docker inspect --format "$ct_tpl" $ct_ids 2>/dev/null | tr -d '\r' | awk -F'\t' '
+      function x(s) { if (s == "<no value>") s = ""; gsub(/&/, "\\&amp;", s); gsub(/</, "\\&lt;", s); gsub(/>/, "\\&gt;", s); gsub(/"/, "\\&quot;", s); return s }
+      FILENAME == ARGV[1] { cpu[$1] = $2; mem[$1] = $3; next }
+      NF >= 13 {
+        id = substr($1, 1, 12); name = $2; sub(/^\//, "", name)
+        printf "<container id=\"%s\" name=\"%s\" image=\"%s\" image_id=\"%s\" state=\"%s\" health=\"%s\" restarts=\"%s\" created=\"%s\" started=\"%s\" project=\"%s\" service=\"%s\" network_mode=\"%s\" restart_policy=\"%s\" networks=\"%s\" ports=\"%s\" mounts=\"%s\" privileged=\"%s\" user=\"%s\" exit_code=\"%s\" oom=\"%s\" image_version=\"%s\" cpu=\"%s\" mem=\"%s\" />\n",
+          x(id), x(name), x($3), x(substr($4, 1, 80)), x($5), x($6), x($7), x($8), x($9), x($10), x($11), x($12), x($13), x($14), x($15), x(substr($16, 1, 1000)), x($17), x($18), x($19), x($20), x($21), x(cpu[id]), x(mem[id])
+      }' "$ct_stats" - 
+    rm -f "$ct_stats"
+  fi
+  printf '</containers>\n'
+}
+
 emit_esxi_inventory() {
   have vim-cmd || have esxcli || [ -d /vmfs/volumes ] || return 0
 
@@ -1358,16 +1403,20 @@ emit_esxi_inventory() {
         else
           pid=""
         fi
+        # Kontener, do którego należy proces (cgroup docker-<id>.scope albo /docker/<id>) - dla kontenerów w sieci hosta.
+        ctr="$(printf '%s' "$cg" | grep -oE '[0-9a-f]{64}' | head -1)"
+        if [ -z "$ctr" ] && [ -n "$pid" ] && [ -r "/proc/$pid/cgroup" ]; then ctr="$(grep -oE '[0-9a-f]{64}' "/proc/$pid/cgroup" 2>/dev/null | head -1)"; fi
+        ctr="$(printf '%s' "$ctr" | cut -c1-12)"
         # Bez dostępu do procesu: program z definicji usługi systemd (ExecStart).
         if [ -z "$pexe" ] && [ -n "$unit" ] && have systemctl; then
           pexe="$(systemctl show -p ExecStart "$unit" 2>/dev/null | sed -n 's/^ExecStart=.*path=\([^ ;]*\).*/\1/p' | head -1)"
         fi
         service="$proc"
         [ -z "$service" ] && service="${unit%.service}"
-        printf '<port protocol="%s" address="%s" number="%s" service="%s" process="%s" pid="%s" user="%s" unit="%s" exe="%s" cmd="%s" />\n' \
+        printf '<port protocol="%s" address="%s" number="%s" service="%s" process="%s" pid="%s" user="%s" unit="%s" exe="%s" cmd="%s" container="%s" />\n' \
           "$(printf '%s' "$proto_short" | xml_escape)" "$(printf '%s' "$addr" | xml_escape)" "$(printf '%s' "$port" | xml_escape)" "$(printf '%s' "$service" | xml_escape)" \
           "$(printf '%s' "$proc" | xml_escape)" "$(printf '%s' "$pid" | xml_escape)" "$(printf '%s' "${puser:-${uid:+uid $uid}}" | xml_escape)" "$(printf '%s' "$unit" | xml_escape)" \
-          "$(printf '%s' "$pexe" | xml_escape)" "$(printf '%s' "$pcmd" | xml_escape)"
+          "$(printf '%s' "$pexe" | xml_escape)" "$(printf '%s' "$pcmd" | xml_escape)" "$ctr"
       fi
     done
   elif have netstat; then
@@ -1512,6 +1561,10 @@ emit_esxi_inventory() {
     emit_program postfix postconf -h mail_version
   fi
   printf '</software>\n'
+
+  if [ "$host_role" != "hypervisor" ]; then
+    emit_containers
+  fi
 
   if [ "$host_role" = "hypervisor" ]; then
     emit_esxi_inventory

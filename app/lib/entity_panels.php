@@ -12,6 +12,10 @@ function render_field(string $field, array $meta, mixed $value): string
         return '<textarea class="form-control" rows="4" name="' . e($field) . '" id="' . e($field) . '"' . $required . '>' . e($value) . '</textarea>';
     }
 
+    if (($meta['choices'] ?? '') === 'vendor') {
+        return render_vendor_field($field, $value);
+    }
+
     if ($meta['type'] === 'select') {
         $labelField = $meta['label_field'] ?? 'name';
         $html = '<select class="form-control" name="' . e($field) . '" id="' . e($field) . '"' . $required . '>';

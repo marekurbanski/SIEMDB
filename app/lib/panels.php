@@ -750,6 +750,10 @@ function entity_detail_tabs(string $type, int $id, string $formHtml, array $row 
     if (availability_tracked($type)) {
         $tab($rest, 'availability', t('Dostępność'), 'fas fa-heartbeat', render_availability_panel($type, $id));
     }
+    // Kontenery hosta (z agenta/skanu SSH albo przypisane z wykrytych hostów) - zakładka tylko, gdy jakieś są.
+    if (in_array($type, CONTAINER_HOST_TYPES, true)) {
+        $tab($rest, 'containers', t('Kontenery'), 'fab fa-docker', containers_render_tab($type, $id), containers_count($type, $id) ?: null);
+    }
 
     if ($type === 'hypervisors') {
         $h = hypervisor_context($id);

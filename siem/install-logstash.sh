@@ -57,6 +57,8 @@ docker compose up -d
 wait_healthy siemdb_logstash 120
 
 echo
+# Z ./install.sh Logstash słucha tylko lokalnie i nie ma nic do zrobienia ręcznie.
+[ "${SIEMDB_FROM_INSTALLER:-}" != 1 ] || { echo "Logstash działa (port $LOGSTASH_PORT tylko na tym serwerze)."; exit 0; }
 echo "Logstash działa: $LOGSTASH_HOST:$LOGSTASH_PORT (TCP)"
 echo "Połączenie rsyslog → Logstash nie jest szyfrowane. Port $LOGSTASH_PORT otwórz w zaporze tylko dla rsysloga."
 echo "Następny krok: ./install-rsyslog.sh"

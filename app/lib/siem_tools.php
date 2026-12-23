@@ -71,11 +71,13 @@ function siem_tools_ingest(string $raw): array
         throw new RuntimeException('too_large');
     }
     $meta = ['uid' => '', 'host' => '', 'ip' => ''];
-    $tools = $results = $logs = [];
+    $tools = $results = $logs = $ctLogs = [];
     foreach (explode("\n", $raw) as $line) {
         $part = explode("\t", rtrim($line, "\r"), 3);
         if (isset($part[2]) && $part[0] === 'log' && isset(SIEM_TOOLS[$part[1]])) {
             $logs[$part[1]][] = $part[2];
+        } elseif (isset($part[2]) && $part[0] === 'ctlog' && preg_match('/^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/', $part[1])) {
+            $ctLogs[$part[1]][] = $part[2];
         } elseif (isset($part[2]) && $part[0] === 'tool' && isset(SIEM_TOOLS[$part[1]])) {
             $tools[$part[1]] = array_pad(explode("\t", $part[2], 5), 5, '');
         } elseif (isset($part[2]) && $part[0] === 'result' && isset(SIEM_TOOLS[$part[1]])) {
@@ -111,13 +113,16 @@ function siem_tools_ingest(string $raw): array
 
     $wanted = siem_tools_for($hostId);
     $cfg = logs_syslog_config();
-    if ($cfg !== null && $logs) {
+    $ctNames = containers_log_names($hostId);
+    if ($cfg !== null && ($logs || $ctLogs)) {
         $docs = [];
         foreach ($logs as $tool => $lines) {
             if (($wanted[$tool]['wanted'] ?? null) !== 0) {
                 array_push($docs, ...siem_tool_docs($tool, $lines));
             }
         }
+        // Logi kontenerów: tylko tych, które ktoś zaznaczył przy hoście.
+        array_push($docs, ...containers_log_docs(array_intersect_key($ctLogs, array_flip($ctNames))));
         siem_forward($cfg, $docs, ['name' => $meta['host'] ?: (string) $host['hostname'], 'uid' => $uid, 'ip' => filter_var($meta['ip'], FILTER_VALIDATE_IP) ? $meta['ip'] : null]);
     }
     $list = [];
@@ -126,7 +131,7 @@ function siem_tools_ingest(string $raw): array
             $list[] = $tool . '=' . ($row['wanted'] ? 'on' : 'off') . ':' . (int) $row['revision'];
         }
     }
-    return ['ok' => true, 'collect' => $cfg !== null ? 1 : 0, 'tools' => implode(' ', $list)];
+    return ['ok' => true, 'collect' => $cfg !== null ? 1 : 0, 'tools' => implode(' ', $list), 'containers' => $cfg !== null ? implode(' ', $ctNames) : ''];
 }
 
 /** Wysyła dokumenty do rsysloga jednym połączeniem. Brak połączenia po TCP jest wyjątkiem, żeby agent ponowił wysyłkę. */

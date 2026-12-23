@@ -156,10 +156,10 @@ siem_install() {
     echo "SIEM 2/4 Logstash..."
     # Logstash słucha tylko lokalnie: rsyslog z tego serwera łączy się z nim siecią kontenerów.
     (cd siem/logstash && { grep -q '^LOGSTASH_BIND=' .env 2>/dev/null || { (umask 077; touch .env); echo "LOGSTASH_BIND=127.0.0.1" >> .env; }; })
-    LOGSTASH_HOST=$h LOGSTASH_PORT=$siem_ls_port LOGSTASH_HEAP=512m OPENSEARCH_HOST=$h OPENSEARCH_PORT=$siem_os_port \
+    LOGSTASH_HOST=$h LOGSTASH_PORT=$siem_ls_port LOGSTASH_HEAP=512m OPENSEARCH_HOST=$h OPENSEARCH_PORT=$siem_os_port SIEMDB_FROM_INSTALLER=1 \
         sh siem/install-logstash.sh </dev/null || { siem_failed logstash; return 0; }
     echo "SIEM 3/4 rsyslog..."
-    RSYSLOG_HOST=$h RSYSLOG_PORT=$siem_sys_port LOGSTASH_HOST=$h LOGSTASH_PORT=$siem_ls_port \
+    RSYSLOG_HOST=$h RSYSLOG_PORT=$siem_sys_port LOGSTASH_HOST=$h LOGSTASH_PORT=$siem_ls_port SIEMDB_FROM_INSTALLER=1 \
         sh siem/install-rsyslog.sh </dev/null || { siem_failed rsyslog; return 0; }
     echo "SIEM 4/4 Podłączam portal (połączenie, logi portalu, adres dla urządzeń, detekcja)..."
     ca=$(awk '{printf "%s\\n", $0}' siem/opensearch/secrets/certs/ca.crt)

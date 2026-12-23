@@ -50,6 +50,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $removed += $result['merged'];
                 }
                 $flash($done ? 'success' : 'info', $done ? t('Scalono pewne grupy: {done}, usunięte duble', ['done' => $done]) . ': ' . $removed . '.' : t('Nie ma pewnych grup do scalenia.'));
+            } elseif ($action === 'merge_manual') {
+                [$elType, $elId] = array_pad(explode(':', (string) ($_POST['element'] ?? ''), 2), 2, '0');
+                $result = hostmerge_manual($pdo, (int) ($_POST['primary'] ?? 0), (array) ($_POST['ids'] ?? []), $elType, (int) $elId);
+                $text = $result['merged'] ? t('Scalono {merged} wpisy w jeden: {ip}. Adresy dodatkowe', ['merged' => ($result['merged'] + 1), 'ip' => $result['ip']]) . ': ' . implode(', ', $result['aliases']) . '.' : t('Host {ip}', ['ip' => $result['ip']]) . '.';
+                if ($elType !== '' && (int) $elId > 0) {
+                    $text .= ' ' . t('Powiązano z elementem ewidencji') . ': ' . strip_tags(entity_link($elType, (int) $elId)) . '.';
+                }
+                if ($result['released']) {
+                    $text .= ' ' . t('Odpięto od poprzednich elementów') . ': ' . implode(', ', $result['released']) . '.';
+                }
+                $flash('success', $text);
             } elseif ($action === 'split') {
                 $ip = hostmerge_split($pdo, (int) ($_POST['alias_id'] ?? 0));
                 $flash('info', $ip !== null ? t('Odłączono adres {ip}. Pojawi się jako osobny wpis, gdy któreś urządzenie znów go zobaczy.', ['ip' => $ip]) : t('Tego adresu już nie ma na liście.'));
@@ -60,8 +71,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $flash('danger', td($e->getMessage()));
         }
     }
-    redirect('index.php?page=hostmerge');
+    redirect('index.php?page=hostmerge' . (isset($_POST['q']) && $action !== 'merge_manual' ? '&q=' . rawurlencode((string) $_POST['q']) . '#manual' : ''));
 }
+
+$q = trim((string) ($_GET['q'] ?? ''));
+[$foundHosts, $foundElements] = $q !== '' && mb_strlen($q) >= 2 ? hostmerge_search($pdo, $q) : [[], []];
 
 $groups = hostmerge_groups($pdo);
 $certain = count(array_filter($groups, fn ($g) => $g['certain']));
@@ -78,6 +92,58 @@ ob_start();
     <p class="mb-1"><?= te('To samo urządzenie bywa na liście') ?> <a href="index.php?page=discovery"><?= te('wykrytych hostów') ?></a> <?= th('kilka razy – pod każdym swoim adresem IP. Tutaj łączysz takie wpisy w jeden: zostaje <strong>wpis główny</strong>, a pozostałe adresy stają się jego adresami dodatkowymi i nie wracają przy kolejnych skanach.') ?></p>
     <p class="mb-0"><?= te('Dane są łączone, nie gubione: puste pola uzupełniają się z pozostałych wpisów, a gdy wpisy mówią co innego, wygrywa informacja ze skanu i ta pełniejsza (pewna ze skanu elementu → skan głęboki → potwierdzona ręcznie → przypuszczenie). Porty, obserwacje, przypisania i notatki przechodzą na wpis główny.') ?></p>
 </div>
+
+<?php if ($canManage): ?>
+<div class="card" id="manual">
+    <div class="card-header"><h3 class="card-title"><i class="fas fa-hand-pointer mr-1"></i><?= te('Scal ręcznie') ?></h3></div>
+    <div class="card-body">
+        <p class="small text-muted"><?= te('Wyszukaj po adresie IP, nazwie albo MAC, zaznacz wykryte hosty, które są tym samym urządzeniem, i – jeśli trzeba – element ewidencji (urządzenie, maszynę wirtualną, serwer, wirtualizator), z którym mają zostać powiązane.') ?></p>
+        <form method="get" class="form-inline mb-3">
+            <input type="hidden" name="page" value="hostmerge">
+            <input class="form-control form-control-sm mr-2" name="q" value="<?= e($q) ?>" minlength="2" placeholder="<?= te('IP, nazwa albo MAC') ?>" aria-label="<?= te('IP, nazwa albo MAC') ?>" style="min-width: 260px">
+            <button class="btn btn-sm btn-default"><i class="fas fa-search mr-1"></i><?= te('Szukaj') ?></button>
+        </form>
+        <?php if ($q !== ''): ?>
+        <form method="post" onsubmit="return confirm(<?= tj('Scalić zaznaczone wpisy? Duble zostaną usunięte, a wpis główny zostanie powiązany z wybranym elementem ewidencji.') ?>)">
+            <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
+            <input type="hidden" name="action" value="merge_manual">
+            <div class="row">
+                <div class="col-12">
+                    <h6><?= te('Wykryte hosty') ?> <span class="badge badge-light border"><?= count($foundHosts) ?></span></h6>
+                    <div class="table-responsive"><table class="table table-sm mb-2">
+                        <thead><tr><th><?= te('Scal') ?></th><th><?= te('Główny') ?></th><th><?= te('Adres IP') ?></th><th><?= te('Nazwa hosta') ?></th><th>MAC</th><th><?= te('Rodzaj / system') ?></th><th><?= te('Element') ?></th></tr></thead>
+                        <tbody>
+                        <?php foreach ($foundHosts as $i => $row): ?>
+                            <tr>
+                                <td><input type="checkbox" name="ids[]" value="<?= (int) $row['id'] ?>" aria-label="<?= te('Scal wpis') ?> <?= e($row['ip']) ?>"></td>
+                                <td><input type="radio" name="primary" value="<?= (int) $row['id'] ?>" <?= $i === 0 ? 'checked' : '' ?> aria-label="<?= te('Wpis główny') ?> <?= e($row['ip']) ?>"></td>
+                                <td class="text-nowrap"><a href="index.php?page=discovery&status=all&host=<?= (int) $row['id'] ?>#host-form"><?= e($row['ip']) ?></a></td>
+                                <td><?= e((string) $row['hostname']) ?></td>
+                                <td class="text-nowrap"><code><?= e((string) $row['mac']) ?></code></td>
+                                <td class="text-wrap"><?= e(trim(($kinds[(string) $row['device_kind']] ?? '') . ($row['os_guess'] ? ' · ' . td($row['os_guess']) : ''), ' ·')) ?></td>
+                                <td><?= $row['entity_type'] ? entity_link($row['entity_type'], (int) $row['entity_id']) : '<span class="text-muted">–</span>' ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                        <?php if (!$foundHosts): ?><tr><td colspan="7" class="text-muted"><?= te('Nic nie znaleziono.') ?></td></tr><?php endif; ?>
+                        </tbody>
+                    </table></div>
+                </div>
+                <div class="col-12 mb-2">
+                    <h6><?= te('Element ewidencji') ?> <span class="badge badge-light border"><?= count($foundElements) ?></span></h6>
+                    <div class="form-check"><input class="form-check-input" type="radio" name="element" value="" id="el-none" checked><label class="form-check-label" for="el-none"><?= te('bez zmiany powiązania') ?></label></div>
+                    <?php foreach ($foundElements as $el): $key = $el['type'] . ':' . $el['id']; ?>
+                        <div class="form-check"><input class="form-check-input" type="radio" name="element" value="<?= e($key) ?>" id="el-<?= e(str_replace(':', '-', $key)) ?>">
+                            <label class="form-check-label" for="el-<?= e(str_replace(':', '-', $key)) ?>"><span class="badge badge-light border mr-1"><?= e(t(entity_definition($el['type'])['singular'] ?? $el['type'])) ?></span><?= e($el['label']) ?> <span class="text-muted small"><?= e($el['ip']) ?></span></label></div>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+            <button class="btn btn-sm btn-primary"><i class="fas fa-compress-arrows-alt mr-1"></i><?= te('Scal zaznaczone') ?></button>
+            <span class="small text-muted ml-2"><?= te('Hosty powiązane wcześniej z innym elementem zostaną od niego odpięte; sam element zostaje w ewidencji.') ?></span>
+        </form>
+        <?php endif; ?>
+    </div>
+</div>
+<?php endif; ?>
 
 <div class="card">
     <div class="card-header">

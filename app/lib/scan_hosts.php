@@ -112,13 +112,14 @@ function scan_run_agent_over_ssh(array &$ctx, string $role, string $hypervisorTy
  * dla agenta z crona), oddaje raport i instaluje brakujące narzędzia w tle. Wymaga roota (konto root albo sudo).
  * Zwraca treść raportu albo null, gdy nie dało się go uruchomić.
  */
-function scan_security_over_ssh(array &$ctx, string $want, bool $collect): ?string
+function scan_security_over_ssh(array &$ctx, string $want, bool $collect, string $containers = ''): ?string
 {
     if (($ctx['sudo_mode'] ?? null) === '') {
         $ctx['warnings'][] = 'Narzędzia bezpieczeństwa: konto skanu nie jest rootem, a sudo nie zadziałało ani bez hasła, ani z hasłem konta - nic nie zainstalowano.';
         return null;
     }
-    $vars = ['SYS_MON_NONINTERACTIVE' => '1', 'SYS_MON_OUT_DIR' => '/tmp/sysmon-agent', 'SYS_MON_SEC_WANT' => $want, 'SYS_MON_SEC_COLLECT' => $collect ? '1' : '0'];
+    $vars = ['SYS_MON_NONINTERACTIVE' => '1', 'SYS_MON_OUT_DIR' => '/tmp/sysmon-agent', 'SYS_MON_SEC_WANT' => $want, 'SYS_MON_SEC_COLLECT' => $collect ? '1' : '0',
+        'SYS_MON_SEC_CONTAINERS' => preg_match('/^[A-Za-z0-9_. -]*$/', $containers) ? $containers : ''];
     $script = (string) file_get_contents(scan_agent_script_path());
     $res = scan_ssh_exec($ctx, scan_agent_remote_command($vars, '--security-ssh'), scan_sudo_password($ctx) . "\n" . $script, 300);
     $mode = scan_take_sudo_marker($res['stderr']);
@@ -171,10 +172,11 @@ function scan_security_step(array &$ctx, array $payload): void
             return;
         }
         $want = scan_security_want((int) $host['id']);
-        if ($want === '' && $host['security_at'] === null) {
+        $containers = logs_syslog_config() !== null ? implode(' ', containers_log_names((int) $host['id'])) : '';
+        if ($want === '' && $containers === '' && $host['security_at'] === null) {
             return;      // nikt niczego nie zaznaczył i host nie ma agenta bezpieczeństwa - nic nie zostawiamy na hoście
         }
-        $body = scan_security_over_ssh($ctx, $want, logs_syslog_config() !== null);
+        $body = scan_security_over_ssh($ctx, $want, logs_syslog_config() !== null, $containers);
         if ($body !== null) {
             siem_tools_ingest($body);
         }

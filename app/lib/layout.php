@@ -52,6 +52,7 @@ function menu_items_all(): array
             ['virtual_machines', 'Maszyny VM', 'fas fa-desktop', $e('virtual_machines')],
             ['virtual_machine_networks', 'Interfejsy VM (IP)', 'fas fa-ethernet', $e('virtual_machine_networks')],
             ['virtual_machine_partitions', 'Partycje VM', 'fas fa-hdd', $e('virtual_machine_partitions')],
+            ['containers', 'Kontenery', 'fab fa-docker', 'index.php?page=containers'],
         ]],
         [null, 'Sieć', 'fas fa-network-wired', [
             ['network_devices', 'Urządzenia sieciowe', 'fas fa-network-wired', $e('network_devices')],
@@ -326,7 +327,7 @@ function render_layout(string $title, string $content, ?string $active = null): 
             return window.T(source, params).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; });
         };
     </script>
-    <script src="assets/app.js?v=20261221-access"></script>
+    <script src="assets/app.js?v=20261224-containers"></script>
     <script src="assets/records.js?v=20261220-foot2"></script>
     <script src="assets/tables.js?v=20261221-search"></script>
     <?php foreach ($GLOBALS['sysmon_extra_scripts'] ?? [] as $src): ?><script src="<?= e($src) ?>"></script>
