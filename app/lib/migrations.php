@@ -302,6 +302,11 @@ function run_migration_steps(PDO $pdo): void
     migrate_zones($pdo);
     migrate_documents($pdo);
     migrate_licenses_v2($pdo);
+    migrate_services($pdo);
+    migrate_compliance($pdo);
+    migrate_risks($pdo);
+    migrate_remediation($pdo);
+    migrate_compliance_review($pdo);
     migrate_device_geo($pdo);
     migrate_ipam($pdo);
     migrate_cve($pdo);

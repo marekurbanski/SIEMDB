@@ -19,5 +19,7 @@ foreach (array_slice($argv, 1) as $arg) {
         ai_run_analysis((int) $m[1]);
     } elseif (preg_match('/^--message=(\d+)$/', $arg, $m)) {
         ai_answer((int) $m[1]);
+    } elseif (preg_match('/^--plan=(\d+)$/', $arg, $m)) {
+        remediation_ai_run((int) $m[1]);
     }
 }

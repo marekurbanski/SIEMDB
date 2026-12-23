@@ -851,6 +851,13 @@ function entity_detail_tabs(string $type, int $id, string $formHtml, array $row 
         $tab($first, 'license-overview', t('Przegląd'), 'fas fa-certificate', render_license_overview($id, $row));
         $tab($rest, 'license-renewals', t('Historia przedłużeń'), 'fas fa-history', render_license_renewals($id), $count('SELECT COUNT(*) FROM license_renewals WHERE license_id = ?', [$id]) ?: null);
         $relationKinds = [];
+    } elseif ($type === 'services') {
+        $tab($first, 'service-overview', t('Przegląd'), 'fas fa-concierge-bell', render_service_overview($id, $row));
+        $relationKinds = [];
+    } elseif ($type === 'risks') {
+        $tab($first, 'risk-overview', t('Przegląd'), 'fas fa-exclamation-triangle', render_risk_overview($id, $row));
+        $tab($rest, 'risk-plan', t('Plan naprawczy'), 'fas fa-route', render_remediation_panel('risk', (string) $id), count(risk_tasks($id)) ?: null);
+        $relationKinds = [];
     } elseif ($type === 'contacts') {
         $kind = 'contact';
         $k = relation_kinds()[$kind];
@@ -915,6 +922,12 @@ function entity_detail_tabs(string $type, int $id, string $formHtml, array $row 
         // Licencje mają własną zakładkę (moduł Licencje), osobno od osób kontaktowych.
         $relationKinds = array_values(array_diff($relationKinds, ['license']));
         $tabs[] = ['key' => 'licenses', 'label' => t('Licencje'), 'icon' => 'fas fa-certificate', 'html' => render_element_licenses($type, $id), 'count' => count(license_ids_for_element($type, $id)) ?: null];
+    }
+    if ((isset($allTypes[$type]) || $type === 'licenses') && !in_array($type, ['services', 'risks', 'contacts', 'tags', 'tasks', 'documents'], true)) {
+        $serviceCount = count(service_ids_for_element($type, $id));
+        if ($serviceCount || user_type_visible('services')) {
+            $tabs[] = ['key' => 'services', 'label' => t('Usługi'), 'icon' => 'fas fa-concierge-bell', 'html' => render_element_services($type, $id), 'count' => $serviceCount ?: null];
+        }
     }
     if (isset($allTypes[$type]) && $relationKinds) {
         $labels = ['project' => t('Projekty'), 'contact' => t('osoby'), 'license' => t('licencje')];

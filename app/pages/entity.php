@@ -47,6 +47,14 @@ if ($id && in_array($action, ['alias_save', 'relation_add', 'relation_remove', '
             entity_alias_save($type, $id, (string) ($_POST['alias'] ?? ''));
             redirect($back . '&saved=1#tab-form');
         }
+        if ($action === 'relation_add' && $isPost && ($_GET['kind'] ?? '') === 'service') {
+            service_link_add($type, $id, (int) ($_POST['target_id'] ?? 0));
+            redirect($back . '&saved=1#tab-services');
+        }
+        if ($action === 'relation_remove' && ($_GET['kind'] ?? '') === 'service' && isset($_GET['service_id'])) {
+            service_unlink($type, $id, (int) $_GET['service_id']);
+            redirect($back . '&deleted=1#tab-services');
+        }
         if ($action === 'relation_add' && $isPost) {
             relation_add((string) ($_GET['kind'] ?? ''), $type, $id, (int) ($_POST['target_id'] ?? 0), $_POST['extra'] ?? null);
             redirect($back . '&saved=1#' . (($_GET['kind'] ?? '') === 'license' ? 'tab-licenses' : 'rel-' . preg_replace('/[^a-z]/', '', (string) ($_GET['kind'] ?? ''))));

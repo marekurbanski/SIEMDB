@@ -205,7 +205,7 @@ function delete_owned_dependencies(PDO $pdo, string $type, int $id): string
     $report = ($parts ? t('Razem z tym wpisem usunięto') . ' – ' . implode(', ', $parts) . '. ' : '') . implode(' ', $notes);
     $GLOBALS['sysmon_delete_notes'] = array_merge($GLOBALS['sysmon_delete_notes'] ?? [], $notes);
 
-    if ($type === 'vlans' || $type === 'tags' || $type === 'projects' || $type === 'contacts' || $type === 'licenses' || in_array($type, ['tasks', 'documents', 'document_types', 'job_functions', 'network_zones', 'sim_cards'], true)) {
+    if ($type === 'vlans' || $type === 'tags' || $type === 'projects' || $type === 'contacts' || $type === 'licenses' || $type === 'services' || $type === 'risks' || in_array($type, ['tasks', 'documents', 'document_types', 'job_functions', 'network_zones', 'sim_cards'], true)) {
         return $report;     // słowniki: wszystko załatwiło sprzątanie powiązań
     }
 

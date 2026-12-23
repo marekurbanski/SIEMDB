@@ -124,7 +124,7 @@ function user_type_visible(string $type): bool
 /** Typy, które należą do zakresu systemu/tagu. */
 function permission_scoped_types(): array
 {
-    return ['projects', 'sim_cards', 'licenses', 'applications', 'virtual_machines', 'hypervisors', 'physical_servers', 'racks', 'data_centers', 'networks', 'vlans', 'network_devices'];
+    return ['projects', 'sim_cards', 'licenses', 'services', 'risks', 'applications', 'virtual_machines', 'hypervisors', 'physical_servers', 'racks', 'data_centers', 'networks', 'vlans', 'network_devices'];
 }
 
 /** Tabele podrzędne: uprawnienia dziedziczą po elemencie nadrzędnym (kolumna → typ). */

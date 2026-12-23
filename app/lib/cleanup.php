@@ -117,7 +117,7 @@ function cleanup_entity_links(PDO $pdo, string $type, int $id): array
     cleanup_exec($pdo, 'UPDATE discovered_hosts SET entity_type = NULL, entity_id = NULL, status = IF(status = "known", "new", status) WHERE entity_type = ? AND entity_id = ?', [$type, $id]);
 
     // Powiązania i historia należące tylko do tego elementu.
-    foreach (['project_links', 'document_links', 'task_links', 'contact_links', 'license_links', 'entity_tags', 'entity_aliases', 'management_accesses', 'availability_spans'] as $table) {
+    foreach (['project_links', 'document_links', 'task_links', 'contact_links', 'license_links', 'service_links', 'risk_links', 'incident_links', 'entity_tags', 'entity_aliases', 'management_accesses', 'availability_spans'] as $table) {
         cleanup_exec($pdo, "DELETE FROM {$table} WHERE entity_type = ? AND entity_id = ?", [$type, $id]);
     }
     cleanup_exec($pdo, 'DELETE FROM l2_links WHERE peer_type = ? AND peer_id = ?', [$type, $id]);
@@ -211,6 +211,12 @@ function cleanup_entity_links(PDO $pdo, string $type, int $id): array
             cleanup_exec($pdo, 'DELETE FROM license_users WHERE license_id = ?', [$id]);
             cleanup_exec($pdo, 'DELETE FROM license_renewals WHERE license_id = ?', [$id]);
             break;
+        case 'services':
+            cleanup_exec($pdo, 'DELETE FROM service_links WHERE service_id = ?', [$id]);
+            break;
+        case 'risks':
+            cleanup_exec($pdo, 'DELETE FROM risk_links WHERE risk_id = ?', [$id]);
+            break;
         case 'company_types':
             cleanup_exec($pdo, 'UPDATE companies SET company_type_id = NULL WHERE company_type_id = ?', [$id]);
             break;
@@ -283,7 +289,7 @@ function cleanup_orphans_run(PDO $pdo, bool $dryRun): array
     // 1. Tabele z parą (entity_type, entity_id), gdzie typ to nazwa tabeli.
     $polymorphic = [
         'project_links' => t('przypisania do projektów'), 'document_links' => t('powiązania dokumentów'), 'task_links' => t('urządzenia zadań'), 'contact_links' => t('przypisania osób'),
-        'license_links' => t('przypisania licencji'), 'entity_tags' => t('tagi'), 'entity_aliases' => t('własne nazwy'),
+        'license_links' => t('przypisania licencji'), 'service_links' => t('elementy usług'), 'risk_links' => t('aktywa ryzyk'), 'incident_links' => t('elementy incydentów'), 'entity_tags' => t('tagi'), 'entity_aliases' => t('własne nazwy'),
         'management_accesses' => t('dostępy do zarządzania'), 'availability_spans' => t('historia dostępności'),
         'detected_software' => t('wykryte oprogramowanie'), 'version_changes' => t('historia wersji'), 'version_os_state' => t('zapamiętane wersje systemów'),
         'external_refs' => t('identyfikatory zewnętrzne (API)'),
@@ -358,6 +364,8 @@ function cleanup_orphans_run(PDO $pdo, bool $dryRun): array
         ['project_links', 'project_id', 'projects', t('przypisania do projektów')],
         ['contact_links', 'contact_id', 'contacts', t('przypisania osób')],
         ['license_links', 'license_id', 'licenses', t('przypisania licencji')],
+        ['service_links', 'service_id', 'services', t('elementy usług')],
+        ['risk_links', 'risk_id', 'risks', t('aktywa ryzyk')],
         ['entity_tags', 'tag_id', 'tags', t('tagi')],
         ['agent_scan_results', 'agent_host_id', 'agent_hosts', t('raporty agentów')],
     ];

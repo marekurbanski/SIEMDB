@@ -19,7 +19,7 @@ const PROFILE_ACTIONS = ['view', 'create', 'edit', 'delete', 'secrets', 'power']
 const PROFILE_FLAGS = ['manage_inventory' => 'can_manage_inventory', 'manage_users' => 'can_manage_users', 'translate' => 'can_translate'];
 
 /** Strony tylko dla administratora - profil nie może ich włączyć. */
-const PROFILE_ADMIN_MENUS = ['settings', 'messaging', 'profiles', 'backup', 'api', 'siem', 'https'];
+const PROFILE_ADMIN_MENUS = ['settings', 'messaging', 'profiles', 'backup', 'api', 'siem', 'https', 'compliance_settings', 'remediation_templates', 'compliance_review'];
 
 /** Pozycje ukryte, dopóki profil ich wyraźnie nie włączy (dane innych osób, adresaci powiadomień). */
 const PROFILE_OPT_IN_MENUS = ['logs', 'notifications', 'schedules', 'incidents', 'ai'];
@@ -167,6 +167,12 @@ function menu_allowed(string $key): bool
     if ($key === 'licenses_expiring') {
         return menu_allowed('licenses');
     }
+    if ($key === 'risks_matrix') {
+        return menu_allowed('risks');
+    }
+    if (in_array($key, ['incidents_new', 'incidents_resolved', 'incidents_report'], true)) {
+        return menu_allowed('incidents');
+    }
     if (in_array($key, PROFILE_OPT_IN_MENUS, true)) {
         return in_array($key, $profile['extra'], true);
     }
@@ -199,7 +205,7 @@ function menu_key_for_page(string $page, array $get): ?string
         'topology' => 'topology', 'maps' => 'maps', 'access' => 'access_matrix', 'alerts' => 'alerts', 'agents' => 'agent_hosts', 'relay' => 'agent_relay',
         'relay_hosts' => 'agent_relay', 'apidocs' => 'apidocs', 'power' => 'power', 'users' => 'users', 'translations' => 'translations', 'settings' => 'settings',
         'messaging' => 'messaging', 'profiles' => 'profiles', 'notifications' => 'notifications', 'schedules' => 'schedules', 'backup' => 'backup',
-        'logs' => 'logs', 'api' => 'api', 'incidents' => 'incidents', 'ai' => 'ai', 'siem' => 'siem', 'https' => 'https', 'netsec' => 'netsec',
+        'logs' => 'logs', 'api' => 'api', 'incidents' => 'incidents', 'compliance' => 'compliance_settings', 'risks' => 'risks_matrix', 'remediation_templates' => 'remediation_templates', 'compliance_review' => 'compliance_review', 'ai' => 'ai', 'siem' => 'siem', 'https' => 'https', 'netsec' => 'netsec',
     ][$page] ?? null;
 }
 

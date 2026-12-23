@@ -98,6 +98,10 @@ $healthText = !empty($health['at']) ? ' · <i class="fas fa-heartbeat mr-1"></i>
 $licExpiring = user_type_visible('licenses') ? licenses_expiring() : [];
 $licExpired = count(array_filter($licExpiring, fn ($r) => $r['days'] < 0));
 $licTile = user_type_visible('licenses') ? $tile(t('Licencje do odnowienia'), (string) count($licExpiring), $licExpired . ' ' . t('po terminie') . ' · ' . (count($licExpiring) - $licExpired) . ' ' . t('wkrótce wygasa'), $licExpired > 0 ? 'down' : (count($licExpiring) > 0 ? 'warn' : 'up')) : '';
+$cc = compliance_counters();
+$complianceTile = $cc['visible'] ? $tile(t('Zgodność NIS2 / DORA'), (string) ($cc['reports_late'] + $cc['reports_soon'] + $cc['reviews_due']),
+    $cc['reports_late'] . ' ' . t('zgłoszeń po terminie') . ' · ' . $cc['reports_soon'] . ' ' . t('termin zgłoszenia wkrótce') . ' · ' . $cc['reviews_due'] . ' ' . t('zaległych przeglądów ryzyk'),
+    $cc['reports_late'] > 0 ? 'down' : ($cc['reports_soon'] + $cc['reviews_due'] > 0 ? 'warn' : 'up')) : '';
 
 $wrap = '<div class="noc-wrap">
   <div class="d-flex justify-content-between align-items-center mb-2">
@@ -112,6 +116,7 @@ $wrap = '<div class="noc-wrap">
      . $tile(t('CVE w KEV (aktywnie wykorzystywane)'), (string) $d['cve_kev'], t('wpisy na liście CISA KEV'), $d['cve_kev'] > 0 ? 'warn' : 'up')
      . $tile(t('Skanowanie'), (string) ($scanners['local'] + $scanners['targets']), $scanners['local'] . ' ' . t('agentów na hostach (lokalnie)') . ' · ' . $scanners['targets'] . ' ' . t('urządzeń skanowanych zdalnie') . ' · ' . $scanners['relays'] . ' ' . t('agentów relay') . ($scanners['probes'] ? ' · ' . $scanners['probes'] . ' ' . t('sond') : ''), 'info')
      . $licTile
+     . $complianceTile
      . $tile(t('Sieci'), (string) $d['networks_total'], $d['addresses_total'] . ' ' . t('adresów') . ' · ' . $d['vlans_total'] . ' ' . t('VLANów'), 'info')
      . '</div>
   <div class="noc-grid">

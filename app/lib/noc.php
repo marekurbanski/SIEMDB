@@ -120,7 +120,7 @@ function noc_incidents(int $limit = 8): array
     if (!function_exists('siem_can_view')) {
         return ['total' => 0, 'rows' => []];
     }
-    $all = array_values(array_filter(db()->query("SELECT * FROM siem_incidents WHERE status <> 'closed'
+    $all = array_values(array_filter(db()->query("SELECT * FROM siem_incidents WHERE status IN ('open', 'ack')
         ORDER BY FIELD(level, 'critical', 'high', 'medium', 'low'), last_seen DESC LIMIT 500")->fetchAll(), 'siem_can_view'));
     $usage = [
         'network_devices' => ['cpu_usage_percent', 'memory_usage_percent', null],

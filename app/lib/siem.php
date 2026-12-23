@@ -399,7 +399,7 @@ function siem_incident_raise(array $new): void
     $sample = mb_substr((string) $sample, 0, 60000);
 
     $pdo = db();
-    $stmt = $pdo->prepare("SELECT id FROM siem_incidents WHERE dedup_key = ? AND status <> 'closed' ORDER BY id DESC LIMIT 1");
+    $stmt = $pdo->prepare("SELECT id FROM siem_incidents WHERE dedup_key = ? AND status NOT IN ('closed', 'mitigated', 'accepted') ORDER BY id DESC LIMIT 1");
     $stmt->execute([$key]);
     if ($id = (int) $stmt->fetchColumn()) {
         $pdo->prepare('UPDATE siem_incidents SET hits = hits + 1, last_seen = GREATEST(last_seen, ?), sample = ?, source_ip = COALESCE(?, source_ip), level = IF(FIELD(?, "low", "medium", "high", "critical") > FIELD(level, "low", "medium", "high", "critical"), ?, level) WHERE id = ?')->execute([$at, $sample, $source ?: null, $new['level'], $new['level'], $id]);
@@ -548,7 +548,7 @@ function siem_level_badge(string $level): string
 
 function siem_status_badge(string $status): string
 {
-    return badge(...(['open' => [t('nowy'), 'danger'], 'ack' => [t('w toku'), 'warning'], 'closed' => [t('zamknięty'), 'secondary']][$status] ?? [$status, 'secondary']));
+    return badge(...(['open' => [t('nowy'), 'danger'], 'ack' => [t('w toku'), 'warning'], 'mitigated' => [t('zmitygowany'), 'success'], 'accepted' => [t('ryzyko zaakceptowane'), 'info'], 'closed' => [t('zamknięty'), 'secondary']][$status] ?? [$status, 'secondary']));
 }
 
 /** Własne reguły są tłumaczone, gotowe reguły Sigma mają nazwy po angielsku. */

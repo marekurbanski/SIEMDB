@@ -818,7 +818,7 @@ function netsec_risks_save(PDO $pdo, int $deviceId, array $risks): int
 /** Zamyka incydent o ustawieniach, gdy każde zostało poprawione albo zaakceptowane. */
 function netsec_risk_incident_close(PDO $pdo, int $deviceId): void
 {
-    $pdo->prepare("UPDATE siem_incidents SET status = 'closed', closed_by = 'SIEMDB', closed_at = NOW() WHERE rule_id = 'netsec-risk' AND entity_type = 'network_devices' AND entity_id = ? AND status <> 'closed'")->execute([$deviceId]);
+    $pdo->prepare("UPDATE siem_incidents SET status = 'closed', closed_by = 'SIEMDB', closed_at = NOW() WHERE rule_id = 'netsec-risk' AND entity_type = 'network_devices' AND entity_id = ? AND status IN ('open', 'ack')")->execute([$deviceId]);
 }
 
 /* ====================== Logi z urządzeń ====================== */

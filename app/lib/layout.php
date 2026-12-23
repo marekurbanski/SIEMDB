@@ -8,7 +8,12 @@ function menu_items_all(): array
         ['dashboard', 'Dashboard', 'fas fa-tachometer-alt', 'index.php?page=dashboard'],
         ['noc', 'Monitor (ekran)', 'fas fa-desktop', 'index.php?page=noc'],
         ['alerts', 'Alarmy', 'fas fa-bell', 'index.php?page=alerts'],
-        ['incidents', 'Incydenty', 'fas fa-shield-alt', 'index.php?page=incidents'],
+        [null, 'Incydenty', 'fas fa-shield-alt', [
+            ['incidents', 'Lista', 'fas fa-list', 'index.php?page=incidents'],
+            ['incidents_new', 'Dodaj incydent', 'fas fa-plus-circle', 'index.php?page=incidents&action=new'],
+            ['incidents_resolved', 'Zmitygowane / zaakceptowane', 'fas fa-check-double', 'index.php?page=incidents&view=resolved'],
+            ['incidents_report', 'Do zgłoszenia (NIS2 / DORA)', 'fas fa-flag', 'index.php?page=incidents&view=report'],
+        ]],
         ['ai', 'Asystent AI', 'fas fa-robot', 'index.php?page=ai'],
         [null, 'Projekty', 'fas fa-folder-open', [
             ['projects', 'Projekty', 'fas fa-folder-open', $e('projects')],
@@ -24,6 +29,13 @@ function menu_items_all(): array
         [null, 'Licencje', 'fas fa-certificate', [
             ['licenses', 'Licencje', 'fas fa-certificate', $e('licenses')],
             ['licenses_expiring', 'Do odnowienia', 'fas fa-hourglass-half', $e('licenses') . '&expiring=1'],
+        ]],
+        [null, 'Zgodność (NIS2/DORA)', 'fas fa-balance-scale', [
+            ['services', 'Usługi', 'fas fa-concierge-bell', $e('services')],
+            ['risks', 'Rejestr ryzyk', 'fas fa-exclamation-triangle', $e('risks')],
+            ['risks_matrix', 'Macierz i propozycje ryzyk', 'fas fa-th', 'index.php?page=risks'],
+            ['compliance_review', 'Przegląd zgodności', 'fas fa-clipboard-check', 'index.php?page=compliance_review'],
+            ['compliance_settings', 'Ustawienia zgodności', 'fas fa-sliders-h', 'index.php?page=compliance'],
         ]],
         [null, 'Lokalizacje', 'fas fa-map-marker-alt', [
             ['data_centers', 'Serwerownie', 'fas fa-map-marker-alt', $e('data_centers')],
@@ -91,6 +103,7 @@ function menu_items_all(): array
                 ['job_functions', 'Funkcje osób', 'fas fa-user-tag', $e('job_functions')],
                 ['document_types', 'Rodzaje dokumentów', 'fas fa-file-alt', $e('document_types')],
                 ['company_types', 'Typy firm', 'fas fa-building', $e('company_types')],
+                ['remediation_templates', 'Szablony planów naprawczych', 'fas fa-route', 'index.php?page=remediation_templates'],
                 ['tags', 'Tagi', 'fas fa-tags', $e('tags')],
             ]],
             [null, 'API', 'fas fa-plug', [
@@ -188,7 +201,7 @@ function render_layout(string $title, string $content, ?string $active = null): 
         <title><?= e(app_name()) ?> | <?= e($title) ?></title>
         <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/admin-lte@3.2/dist/css/adminlte.min.css">
         <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@5.15.4/css/all.min.css">
-        <link rel="stylesheet" href="assets/app.css?v=20261221-access2">
+        <link rel="stylesheet" href="assets/app.css?v=20261223-plan">
         <link rel="stylesheet" href="assets/faceplate.css?v=20261203-fp26">
         <link rel="stylesheet" href="assets/cve.css?v=20261202-2">
         <link rel="stylesheet" href="assets/lang.css?v=2">
@@ -226,6 +239,16 @@ function render_layout(string $title, string $content, ?string $active = null): 
                 <?php if (menu_allowed('incidents') && ($incidentCount = siem_open_count()) > 0): ?>
                 <li class="nav-item">
                     <a class="nav-link text-danger" href="index.php?page=incidents" title="<?= te('Nowe incydenty') ?>: <?= $incidentCount ?>" aria-label="<?= te('Nowe incydenty') ?>: <?= $incidentCount ?>"><i class="fas fa-shield-alt"></i><span class="badge badge-danger navbar-badge"><?= $incidentCount ?></span></a>
+                </li>
+                <?php endif; ?>
+                <?php if (user_type_visible('risks') && ($reviewCount = compliance_counters()['reviews_due']) > 0): ?>
+                <li class="nav-item">
+                    <a class="nav-link text-warning" href="index.php?page=risks" title="<?= te('Zaległe przeglądy ryzyk') ?>: <?= $reviewCount ?>" aria-label="<?= te('Zaległe przeglądy ryzyk') ?>: <?= $reviewCount ?>"><i class="fas fa-exclamation-triangle"></i><span class="badge badge-warning navbar-badge"><?= $reviewCount ?></span></a>
+                </li>
+                <?php endif; ?>
+                <?php if (menu_allowed('incidents') && ($dueCount = count(compliance_counters()['due'])) > 0): ?>
+                <li class="nav-item">
+                    <a class="nav-link text-danger" href="index.php?page=incidents&amp;view=report" title="<?= te('Terminy zgłoszeń NIS2 / DORA') ?>: <?= $dueCount ?>" aria-label="<?= te('Terminy zgłoszeń NIS2 / DORA') ?>: <?= $dueCount ?>"><i class="fas fa-flag"></i><span class="badge badge-warning navbar-badge"><?= $dueCount ?></span></a>
                 </li>
                 <?php endif; ?>
                 <?php if (menu_allowed('alerts') && ($alertCount = count(alerts_active())) > 0): ?>

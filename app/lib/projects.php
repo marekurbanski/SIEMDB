@@ -230,7 +230,7 @@ function project_element_types(): array
     return [
         'network_devices' => t('Urządzenia sieciowe'), 'physical_servers' => t('Serwery fizyczne'), 'hypervisors' => t('Wirtualizatory'), 'virtual_machines' => t('Maszyny VM'),
         'applications' => t('Aplikacje'), 'sim_cards' => t('Karty SIM'), 'networks' => t('Sieci'), 'vlans' => t('VLANy'), 'racks' => t('Szafy rack'), 'data_centers' => t('Serwerownie'),
-        'licenses' => t('Licencje'),
+        'licenses' => t('Licencje'), 'services' => t('Usługi'),
     ];
 }
 

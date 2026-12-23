@@ -14,6 +14,8 @@ function sysmon_all_types(): array
         'projects' => ['name', t('Projekt'), 'fas fa-folder-open'],
         'contacts' => ['name', t('Osoba kontaktowa'), 'fas fa-address-card'],
         'licenses' => ['name', t('Licencja'), 'fas fa-certificate'],
+        'services' => ['name', t('Usługa'), 'fas fa-concierge-bell'],
+        'risks' => ['title', t('Ryzyko'), 'fas fa-exclamation-triangle'],
         'tags' => ['name', 'Tag', 'fas fa-tag'],
         'sim_cards' => ['label', t('Karta SIM'), 'fas fa-sim-card'],
         'tasks' => ['title', t('Zadanie'), 'fas fa-tasks'],

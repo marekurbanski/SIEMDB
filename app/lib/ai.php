@@ -342,8 +342,8 @@ function ai_build_context(): array
 
     // --- Incydenty
     $lines = [];
-    $open = $pdo->query("SELECT * FROM siem_incidents WHERE status <> 'closed' ORDER BY FIELD(level, 'critical', 'high', 'medium', 'low'), last_seen DESC LIMIT 150")->fetchAll();
-    $openTotal = (int) $pdo->query("SELECT COUNT(*) FROM siem_incidents WHERE status <> 'closed'")->fetchColumn();
+    $open = $pdo->query("SELECT * FROM siem_incidents WHERE status IN ('open', 'ack') ORDER BY FIELD(level, 'critical', 'high', 'medium', 'low'), last_seen DESC LIMIT 150")->fetchAll();
+    $openTotal = (int) $pdo->query("SELECT COUNT(*) FROM siem_incidents WHERE status IN ('open', 'ack')")->fetchColumn();
     foreach ($open as $inc) {
         $lines[] = '[incident:' . $inc['id'] . '] ' . $inc['level'] . ' ' . $inc['status'] . ' "' . ai_clip(siem_rule_label($inc), 90) . '"'
             . ((int) $inc['entity_id'] > 0 ? ' element:' . ai_ref((string) $inc['entity_type'], (int) $inc['entity_id']) : ' host:' . ai_clip((string) ($inc['host_name'] ?: $inc['host_ip']), 40))

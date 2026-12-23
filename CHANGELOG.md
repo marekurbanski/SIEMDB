@@ -1,5 +1,19 @@
 # Zmiany
 
+## 2.6.0
+
+- **Nowa grupa menu Zgodność (NIS2/DORA).** SIEMDB wspiera spełnienie wymagań NIS2 (dyrektywa 2022/2555, ustawa o KSC) i DORA (rozporządzenie 2022/2554); niczego nie wysyła do urzędów i nie zastępuje oceny prawnej.
+- **Usługi**: usługa łączy urządzenia, aplikacje, licencje, projekty i firmy; ma właściciela, krytyczność (krytyczna, ważna, standardowa), RTO i RPO. Karta urządzenia ma zakładkę „Usługi”.
+- **Incydenty** jako podmenu: Lista, Dodaj incydent (ręcznie, z datą wykrycia i dotkniętymi elementami), Zmitygowane / zaakceptowane (wymagają notatki), Do zgłoszenia (NIS2 / DORA).
+- Klasyfikacja incydentu: pytania z art. 23 ust. 3 NIS2 albo z rozporządzenia 2024/1772 (DORA), podpowiedzi z danych systemu, decyzję zatwierdza człowiek.
+- Terminy zgłoszeń liczone od wykrycia (NIS2: 24 h, 72 h, miesiąc; DORA: 4 h od klasyfikacji / 24 h, 72 h, miesiąc, z ulgą weekendową wg rozporządzenia 2025/301), gotowa treść do skopiowania, data wysłania i numer zgłoszenia, przypomnienia przez Powiadomienia, ikona na pasku. Przyczyna, działania i wnioski do sprawozdania końcowego.
+- Powiadomienie o incydentach dla firmy (pole w karcie firmy) – wysyłane, gdy incydent dotyczy jej elementów.
+- **Rejestr ryzyk**: zagrożenie, aktywa, prawdopodobieństwo × skutek (1–5), właściciel, decyzja z uzasadnieniem, ocena po działaniach, data przeglądu z przypomnieniem. Macierz 5×5 i propozycje ryzyk z danych systemu (CVE, koniec wsparcia, niebezpieczne ustawienia sieci, licencje, usługi bez RTO / RPO lub właściciela, konta bez 2FA) z opcją „Nie dotyczy” i uzasadnieniem.
+- **Plan naprawczy** dla incydentu, ryzyka i luki w przeglądzie: szablon kroków dobierany automatycznie, osoby z powiązań (puste pole, gdy nie ma kogo zaproponować), edytowalny wykres Gantta z zależnościami, akceptacja tworzy zadania w projekcie. Opcjonalnie propozycja AI (gdy asystent AI jest skonfigurowany; adresy IP maskowane). Szablony kroków w Ustawienia → Słowniki → Szablony planów naprawczych.
+- **Przegląd zgodności**: NIS2 art. 20, art. 21 ust. 2 lit. a–j, art. 23 i filary DORA; przy każdym punkcie dowody z systemu, ocena z uzasadnieniem, dokumenty, historia ocen i plan naprawczy. Wydruk do PDF i eksport CSV.
+- **Ustawienia zgodności**: podleganie NIS2 / DORA, nazwa podmiotu, osoba kontaktowa, odbiorca zgłoszeń, kategoria podmiotu, powiadomienie, czas przypomnienia, projekt na zadania.
+- Dashboard i Monitor: karta i kafelek „Zgodność NIS2 / DORA”. Nowy rozdział Pomocy „Zgodność NIS2 i DORA”.
+
 ## 2.5.15
 
 - **Nowy moduł Licencje** (osobna grupa w menu: Licencje, Do odnowienia) zamiast starej listy w Organizacji. Pola: nazwa, opis, nazwa aplikacji, wersja, numer seryjny, numer licencji, serial / klucz albo login i hasło (szyfrowane, przycisk „Pokaż” dla osób z prawem do haseł), aktywna od / do (RRRR-MM-DD), aktywna, „uruchom powiadomienie X dni przed końcem ważności”, dostawca (firma) i adres panelu dostawcy.

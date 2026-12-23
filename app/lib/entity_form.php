@@ -27,6 +27,7 @@ function entity_edit_form_html(string $type, int $id, array $row): string
                             <div class="form-group">
                                 <label for="<?= e($field) ?>"><?= e($meta['label']) ?></label>
                                 <?= render_field($field, $meta, $row[$field] ?? null) ?>
+                                <?php if (!empty($meta['help'])): ?><small class="form-text text-muted"><?= e($meta['help']) ?></small><?php endif; ?>
                             </div>
                         </div>
                     <?php endforeach; ?>
