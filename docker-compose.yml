@@ -2,6 +2,13 @@
 # Pierwsze uruchomienie: ./install.sh (tworzy .env, sieć, wolumeny i konto administratora). Potem wystarczy ./run.sh.
 name: ${SYSMON_PREFIX:-sysmon}
 
+# Logi kontenerów: najwyżej 3 pliki po 10 MB na kontener, żeby nie zapełniły dysku hosta.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   app:
     build:
@@ -9,6 +16,7 @@ services:
       dockerfile: docker/php-apache.Dockerfile
     image: ${SYSMON_PREFIX:-sysmon}-app
     container_name: ${SYSMON_PREFIX:-sysmon}_app
+    logging: *logging
     restart: unless-stopped
     ports:
       - "${SYSMON_HTTP_PORT:-8080}:80"
@@ -56,6 +64,7 @@ services:
       dockerfile: docker/php-apache.Dockerfile
     image: ${SYSMON_PREFIX:-sysmon}-app
     container_name: ${SYSMON_PREFIX:-sysmon}_scheduler
+    logging: *logging
     restart: unless-stopped
     # Skany startują jako osobne procesy w tle. Bez init zakończone zostawałyby w tabeli procesów na zawsze.
     init: true
@@ -74,6 +83,7 @@ services:
       context: ./term
     image: ${SYSMON_PREFIX:-sysmon}-term
     container_name: ${SYSMON_PREFIX:-sysmon}_term
+    logging: *logging
     restart: unless-stopped
     environment:
       SYSMON_TERM_KEY: "${SYSMON_TERM_KEY:-}"
@@ -86,6 +96,7 @@ services:
       dockerfile: Dockerfile.tunnel
     image: ${SYSMON_PREFIX:-sysmon}-tunnel
     container_name: ${SYSMON_PREFIX:-sysmon}_tunnel
+    logging: *logging
     restart: unless-stopped
     ports:
       - "${SYSMON_TUNNEL_PORT:-2222}:2222"
@@ -105,6 +116,7 @@ services:
       dockerfile: docker/updater.Dockerfile
     image: ${SYSMON_PREFIX:-sysmon}-updater
     container_name: ${SYSMON_PREFIX:-sysmon}_updater
+    logging: *logging
     restart: unless-stopped
     working_dir: ${SYSMON_DIR:?brak SYSMON_DIR w .env - uruchom ./install.sh}
     environment:

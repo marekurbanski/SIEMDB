@@ -2,10 +2,18 @@
 # Wolumen jest zewnętrzny (tworzy go ./install.sh), więc nawet "docker compose down -v" nie skasuje danych.
 name: ${SYSMON_PREFIX:-sysmon}-db
 
+# Logi kontenerów: najwyżej 3 pliki po 10 MB na kontener, żeby nie zapełniły dysku hosta.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   db:
     image: mysql:8.0
     container_name: ${SYSMON_PREFIX:-sysmon}_db
+    logging: *logging
     restart: unless-stopped
     # Skany to tysiące drobnych zapisów. Dziennik trafia na dysk co sekundę, a nie po każdym zapisie: kilka razy szybciej,
     # a przy nagłym zaniku zasilania przepada najwyżej ostatnia sekunda. Dziennik binarny służy replikacji - tu jej nie ma.

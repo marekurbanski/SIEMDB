@@ -1,5 +1,9 @@
 # Zmiany
 
+## 2.6.2
+
+- **Limit logów kontenerów.** Każdy kontener SIEMDB (portal, harmonogram, terminal, tunel, aktualizator i baza) trzyma najwyżej 3 pliki logu po 10 MB, więc logi Dockera nie zapełnią dysku hosta. Kontenery portalu dostają limit przy aktualizacji (`./run.sh update` albo przycisk w Ustawieniach); baza – przy najbliższym `./run.sh start`, bo aktualizacja jej nie restartuje.
+
 ## 2.6.1
 
 - **Wybór portów przy instalacji.** Pierwsza instalacja pyta o port HTTP i HTTPS (Enter = 8080 i 8443, a gdy są zajęte – pierwszy wolny). Wybrane porty zapisuje w `.env`; kolejne uruchomienia i aktualizacje ich nie zmieniają.
