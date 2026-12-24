@@ -1,5 +1,11 @@
 # Zmiany
 
+## 3.2.2
+
+- **Przebieg automatyzacji widać na schemacie.** Strzałki przebytej drogi są zielone, gdy krok za nimi się wykonał, niebieskie i płynące, gdy krok trwa albo czeka, a czerwone przy błędzie.
+- **Status kroku na górze panelu** (wcześniej był na samym dole, pod ustawieniami): początek, czas trwania, wynik albo błąd. Krok czekający na zgodę pokazuje jej treść, termin (bez decyzji krok kończy się błędem) i przyciski Zatwierdź / Odrzuć prosto w edytorze; krok czekający na wynik skryptu RCE – do kiedy czeka. Odświeża się tylko status, więc edytowane pola już nie znikają co 1,5 s.
+- **Log uruchomienia pod schematem**: kroki po kolei z godziną, statusem, czasem i krótkim wynikiem; kliknięcie wiersza pokazuje blok. Edytor od razu otwiera ostatnie uruchomienie.
+
 ## 3.2.1
 
 - **Przyciski AI zależą od klucza API.** Usunięta opcja „Używaj AI do tworzenia przyczyn w Incydentach i tworzenia planu naprawczego”. Przyciski AI („Analizuj przyczynę (AI)”, „Zaproponuj z AI”, „Odśwież sugestie”, „Zbuduj schemat” w edytorze automatyzacji) są aktywne, gdy w Ustawieniach jest klucz API; bez klucza są widoczne, ale wyszarzone, z dymkiem „Nie ma podpiętego klucza API AI”.

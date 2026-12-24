@@ -61,6 +61,10 @@
 .fe .drawflow .connection.fe-yes .main-path { stroke: #28a745; marker-end: url(#fe-arrow-yes); }
 .fe .drawflow .connection.fe-no .main-path { stroke: #dc3545; marker-end: url(#fe-arrow-no); }
 .fe .drawflow .connection.fe-loop .main-path { stroke: #6f42c1; marker-end: url(#fe-arrow-loop); stroke-dasharray: 6 4; }
+/* Przebyta droga: zielona = wykonane, płynąca niebieska = trwa / czeka, czerwona = błąd */
+.fe .drawflow .connection.fe-flow-done .main-path { stroke: #28a745; stroke-width: 3px; marker-end: url(#fe-arrow-yes); stroke-dasharray: none; animation: none; }
+.fe .drawflow .connection.fe-flow-live .main-path { stroke: #007bff; stroke-width: 3px; marker-end: url(#fe-arrow-walked); stroke-dasharray: 8 6; animation: fe-walk 1s linear infinite; }
+.fe .drawflow .connection.fe-flow-error .main-path { stroke: #dc3545; stroke-width: 3px; marker-end: url(#fe-arrow-no); stroke-dasharray: none; animation: none; }
 .fe .drawflow .connection.fe-walked .main-path { stroke: #007bff; stroke-width: 3px; marker-end: url(#fe-arrow-walked); stroke-dasharray: 8 6; animation: fe-walk 1s linear infinite; }
 @keyframes fe-walk { to { stroke-dashoffset: -14; } }
 
@@ -97,3 +101,19 @@
 .fe-pre { max-height: 360px; overflow: auto; background: #f8f9fa; border: 1px solid #e9ecef; border-radius: 4px; padding: 6px 8px; font-size: .75rem; white-space: pre-wrap; word-break: break-word; }
 .fe-run-box { border-top: 1px solid #dee2e6; padding-top: 8px; }
 .fe-panel-empty { padding: 6px 2px; }
+
+/* Status kroku na górze panelu */
+.fe-step-status { border: 1px solid #dee2e6; border-left: 4px solid #adb5bd; border-radius: 4px; padding: 6px 8px; background: #fff; }
+.fe-step-status.fe-st-ok { border-left-color: #28a745; }
+.fe-step-status.fe-st-error { border-left-color: #dc3545; }
+.fe-step-status.fe-st-running, .fe-step-status.fe-st-waiting { border-left-color: #ffc107; }
+.fe-wait { margin-top: 4px; padding: 4px 6px; background: #fff8e1; border-radius: 3px; }
+
+/* Log uruchomienia pod schematem */
+.fe-log { flex: 0 0 auto; border-top: 1px solid #dee2e6; background: #fbfbfc; }
+.fe-log > summary { padding: 4px 10px; font-size: .82rem; font-weight: 600; cursor: pointer; outline: none; }
+.fe-log-body { max-height: 170px; overflow-y: auto; font-size: .78rem; }
+.fe-log-body td { padding: 2px 8px; vertical-align: middle; }
+.fe-log-body .js-log-row { cursor: pointer; }
+.fe-log-info { max-width: 0; width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fe-log-error .fe-log-info { color: #dc3545; }

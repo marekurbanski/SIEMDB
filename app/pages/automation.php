@@ -21,16 +21,32 @@ if (isset($_GET['run_state'])) {
     if (!$run || !$flow || !flow_visible($flow)) {
         $json(['error' => t('Nie ma takiego uruchomienia.')], 404);
     }
-    $stmt = db()->prepare('SELECT node_id, node_label, status, port, error, ms, output FROM flow_run_steps WHERE run_id = ? ORDER BY id');
+    $stmt = db()->prepare('SELECT node_id, node_label, status, port, error, ms, output, started_at, finished_at FROM flow_run_steps WHERE run_id = ? ORDER BY id');
     $stmt->execute([(int) $run['id']]);
     $steps = [];
+    $ctx = (array) json_decode((string) $run['context'], true);
+    // Na co czeka krok: zgoda (z terminem i prawem decyzji) albo wynik skryptu RCE (do kiedy).
+    $approvals = db()->prepare("SELECT * FROM automation_approvals WHERE run_id = ? AND node_id = ? ORDER BY id DESC LIMIT 1");
     foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $s) {
         $s['output'] = $s['output'] !== null ? mb_substr((string) $s['output'], 0, 20000) : null;
         $s['error'] = $s['error'] !== null ? td((string) $s['error']) : null;
+        if ($s['status'] === 'waiting') {
+            $state = (array) ($ctx['state'][$s['node_id']] ?? []);
+            if (!empty($state['approval'])) {
+                $approvals->execute([(int) $run['id'], (int) $s['node_id']]);
+                $a = $approvals->fetch(PDO::FETCH_ASSOC);
+                if ($a) {
+                    $s['approval'] = ['id' => (int) $a['id'], 'status' => $a['status'], 'summary' => (string) $a['summary'], 'expires_at' => (string) $a['expires_at'],
+                        'can_decide' => $a['status'] === 'pending' && automation_can_decide($a)];
+                }
+            } elseif (!empty($state['until'])) {
+                $s['until'] = date('Y-m-d H:i:s', (int) $state['until']);
+            }
+        }
         $steps[] = $s;
     }
-    $ctx = (array) json_decode((string) $run['context'], true);
     $json(['id' => (int) $run['id'], 'status' => $run['status'], 'error' => $run['error'] !== null ? td((string) $run['error']) : null, 'steps' => $steps,
+        'created_at' => (string) $run['created_at'], 'finished_at' => (string) ($run['finished_at'] ?? ''), 'label' => (string) $run['trigger_label'],
         'path' => $ctx['path'] ?? [], 'trigger' => mb_substr(flow_json($ctx['trigger'] ?? []), 0, 20000)]);
 }
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST['ajax'])) {
@@ -40,6 +56,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST['ajax'])) {
     try {
         $action = (string) ($_POST['action'] ?? '');
         $id = (int) ($_POST['id'] ?? 0) ?: null;
+        if ($action === 'decide') {
+            // Zgoda albo odmowa prosto z edytora (te same zasady co w „Do zatwierdzenia”).
+            $json(automation_approval_decide((int) ($_POST['approval'] ?? 0), ($_POST['decision'] ?? '') === 'approve'));
+        }
         if ($action === 'ai_build') {
             // Agent AI: szkic schematu z opisu. Nic nie zapisuje - wynik trafia do edytora do przejrzenia.
             set_time_limit(300);
@@ -195,6 +215,9 @@ $activeTab = $view === 'run' ? 'runs' : $view;
             'aiReady' => ai_configured() && (user_is_admin_role() || menu_allowed('ai')),
             'apiUrl' => (portal_url() !== '' ? portal_url() : '') . '/api.php/v1/automation/flows/' . ($flow ? (int) $flow['id'] : '{id}') . '/run',
             't' => [
+                'log' => t('Log uruchomienia'), 'testLabel' => t('Test z edytora'), 'stepStatus' => t('Status kroku'), 'notReached' => t('W tym uruchomieniu krok nie został wykonany.'),
+                'started' => t('start'), 'finished' => t('koniec'), 'waitApproval' => t('Czeka na zgodę #{id}.'), 'expires' => t('Bez decyzji do {time} krok skończy się błędem.'),
+                'waitRce' => t('Czeka na wynik skryptu RCE, najdłużej do {time}.'), 'approve' => t('Zatwierdź'), 'reject' => t('Odrzuć'), 'toApprovals' => t('Przejdź do „Do zatwierdzenia”'),
                 'agentBusy' => t('Agent AI układa schemat… (zwykle 20-90 s)'), 'agentDone' => t('Gotowe - szkic jest na schemacie. Sprawdź bloki i zapisz.'),
                 'agentReplace' => t('Zastąpić obecny schemat szkicem od agenta? Niezapisane zmiany przepadną.'), 'agentNotes' => t('Do sprawdzenia'),
                 'agentCost' => t('koszt AI: {cost} USD'),
@@ -212,9 +235,9 @@ $activeTab = $view === 'run' ? 'runs' : $view;
             ],
         ];
         layout_add_style('https://cdn.jsdelivr.net/npm/drawflow@0.0.60/dist/drawflow.min.css');
-        layout_add_style('assets/flow-editor.css?v=5');
+        layout_add_style('assets/flow-editor.css?v=6');
         layout_add_script('https://cdn.jsdelivr.net/npm/drawflow@0.0.60/dist/drawflow.min.js');
-        layout_add_script('assets/flow-editor.js?v=7');
+        layout_add_script('assets/flow-editor.js?v=8');
 ?>
 <div id="flow-editor" class="fe">
     <div class="fe-toolbar">
@@ -260,6 +283,10 @@ $activeTab = $view === 'run' ? 'runs' : $view;
             <div id="fe-panel"></div>
         </aside>
     </div>
+    <details class="fe-log" id="fe-log" open>
+        <summary id="fe-log-head"><?= te('Log uruchomienia') ?></summary>
+        <div class="fe-log-body" id="fe-log-body"></div>
+    </details>
     <svg class="fe-defs" width="0" height="0" aria-hidden="true" focusable="false">
         <defs>
             <?php foreach (['' => '#6c757d', '-yes' => '#28a745', '-no' => '#dc3545', '-loop' => '#6f42c1', '-walked' => '#007bff'] as $suffix => $color): ?>

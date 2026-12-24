@@ -444,6 +444,7 @@
         var node = editor.getNodeFromId(id);
         var d = def(node.name);
         var html = '<div class="fe-panel-head fe-cat-' + d.cat + '"><i class="fas ' + esc(d.icon) + ' mr-1"></i><strong>' + esc(d.label) + '</strong> <span class="text-muted">#' + id + '</span></div>' +
+            '<div id="fe-step-run">' + stepRunHtml(id) + '</div>' +
             '<p class="small text-muted mb-2">' + esc(d.help) + '</p>' +
             '<div class="form-group fe-field"><label class="fe-label">' + esc(T.label) + '</label><input type="text" class="form-control form-control-sm" data-k="_label" value="' + esc(node.data._label || '') + '" placeholder="' + esc(d.label) + '"></div>';
         d.fields.forEach(function (f) {
@@ -452,7 +453,6 @@
         if (node.name === 'trigger.api') {
             html += '<div class="form-group"><label class="fe-label">' + esc(T.apiHint) + '</label><input type="text" class="form-control form-control-sm text-monospace" readonly value="' + esc(C.apiUrl.replace('{id}', flowId || '{id}')) + '"></div>';
         }
-        html += stepRunHtml(id);
         panel.innerHTML = html;
         applyVisibility(node);
     }
@@ -626,7 +626,7 @@
         });
         post('test', { sample: sample }).then(function (res) {
             if (afterSave(res) && res.run_id) {
-                C.runs.unshift({ id: res.run_id, status: 'queued', label: '#' + res.run_id + ' · test' });
+                C.runs.unshift({ id: res.run_id, status: 'queued', label: new Date().toTimeString().slice(0, 5) + ' · ' + T.testLabel });
                 fillRuns(res.run_id);
                 loadRun(res.run_id);
             }
@@ -646,7 +646,7 @@
             runData = null;
             runLink.classList.add('d-none');
             applyRun();
-            showPanel(selected);
+            refreshRunViews();
         }
     });
     function loadRun(id) {
@@ -660,8 +660,14 @@
             }
             runData = res;
             applyRun();
-            showPanel(selected);
+            refreshRunViews();
             var live = ['queued', 'running', 'waiting'].indexOf(res.status) >= 0;
+            C.runs.forEach(function (r) {
+                if (String(r.id) === String(id) && r.status !== res.status) {
+                    r.status = res.status;
+                    fillRuns(id);
+                }
+            });
             if (live) {
                 setStatus(T.running + ' (' + (T.statusLabels[res.status] || res.status) + ')', 'text-info');
                 pollTimer = setTimeout(function () { loadRun(id); }, 1500);
@@ -702,13 +708,18 @@
                 badge.textContent = (T.statusLabels[s.status] || s.status) + (count > 1 ? ' ×' + count : '') + (s.ms != null ? ' · ' + (s.ms / 1000).toFixed(1) + ' s' : '');
             }
         });
-        document.querySelectorAll('#fe-canvas .connection').forEach(function (svg) { svg.classList.remove('fe-walked'); });
+        // Strzałki przebytej drogi: zielona - krok za nią wykonany, płynąca niebieska - krok trwa albo czeka, czerwona - krok z błędem.
+        document.querySelectorAll('#fe-canvas .connection').forEach(function (svg) { svg.classList.remove('fe-walked', 'fe-flow-done', 'fe-flow-live', 'fe-flow-error'); });
         if (runData && runData.path) {
             runData.path.forEach(function (p) {
                 var svg = document.querySelector('.connection.node_out_node-' + p[0] + '.node_in_node-' + p[2] + '.output_' + p[1]);
-                if (svg) {
-                    svg.classList.add('fe-walked');
+                if (!svg) {
+                    return;
                 }
+                var target = lastStep(p[2]);
+                var st = target ? target.status : '';
+                svg.classList.remove('fe-flow-done', 'fe-flow-live', 'fe-flow-error');
+                svg.classList.add(st === 'error' ? 'fe-flow-error' : (st === 'running' || st === 'waiting' || !target ? 'fe-flow-live' : 'fe-flow-done'));
             });
         }
     }
@@ -720,15 +731,120 @@
             (runData.error ? '<div class="text-danger small mb-1">' + esc(runData.error) + '</div>' : '') +
             '<pre class="fe-pre small">' + esc(runData.trigger) + '</pre></div>';
     }
-    function stepRunHtml(id) {
-        var s = lastStep(id);
-        if (!s) {
-            return runData ? '' : '';
-        }
-        return '<div class="fe-run-box mt-3"><div class="fe-label">' + esc(T.output) + ' #' + runData.id + ' · ' + esc(T.statusLabels[s.status] || s.status) + '</div>' +
-            (s.error ? '<div class="text-danger small mb-1">' + esc(T.error) + ': ' + esc(s.error) + '</div>' : '') +
-            (s.output ? '<pre class="fe-pre small">' + esc(s.output) + '</pre>' : '') + '</div>';
+    var STATUS_BADGE = { ok: 'success', error: 'danger', running: 'warning', waiting: 'warning', queued: 'secondary', cancelled: 'secondary' };
+    function badge(status) {
+        return '<span class="badge badge-' + (STATUS_BADGE[status] || 'secondary') + '">' + esc(T.statusLabels[status] || status) + '</span>';
     }
+    function hms(dt) {
+        return dt ? String(dt).slice(11, 19) : '';
+    }
+    // Czas kroku: zakończony - zmierzony, trwający - od startu do teraz (zegar serwera i przeglądarki mogą się różnić o sekundy).
+    function duration(s) {
+        // Krok, który czekał (zgoda, wynik RCE), ma w ms tylko ostatnie wznowienie - liczymy od startu do końca.
+        if (s.started_at && s.finished_at) {
+            var total = Math.round((new Date(String(s.finished_at).replace(' ', 'T')) - new Date(String(s.started_at).replace(' ', 'T'))) / 1000);
+            if (total >= 2) {
+                return total >= 60 ? Math.floor(total / 60) + ' min ' + (total % 60) + ' s' : total + ' s';
+            }
+        }
+        if (s.ms != null) {
+            return (s.ms / 1000).toFixed(1) + ' s';
+        }
+        if (!s.started_at) {
+            return '';
+        }
+        var sec = Math.max(0, Math.round((Date.now() - new Date(String(s.started_at).replace(' ', 'T')).getTime()) / 1000));
+        return sec >= 60 ? Math.floor(sec / 60) + ' min ' + (sec % 60) + ' s' : sec + ' s';
+    }
+    function waitHtml(s) {
+        var html = '';
+        if (s.approval) {
+            html += '<div class="fe-wait small"><i class="fas fa-user-check mr-1"></i>' + esc(T.waitApproval.replace('{id}', s.approval.id)) +
+                '<div class="text-muted">' + esc(s.approval.summary) + '</div>' +
+                '<div class="text-muted">' + esc(T.expires.replace('{time}', s.approval.expires_at)) + '</div>';
+            if (s.approval.can_decide) {
+                html += '<div class="mt-1"><button type="button" class="btn btn-success btn-xs mr-1 js-decide" data-approval="' + s.approval.id + '" data-decision="approve"><i class="fas fa-check mr-1"></i>' + esc(T.approve) + '</button>' +
+                    '<button type="button" class="btn btn-outline-danger btn-xs js-decide" data-approval="' + s.approval.id + '" data-decision="reject"><i class="fas fa-times mr-1"></i>' + esc(T.reject) + '</button></div>';
+            } else {
+                html += '<a href="index.php?page=automation&view=approvals">' + esc(T.toApprovals) + '</a>';
+            }
+            html += '</div>';
+        } else if (s.until) {
+            html += '<div class="fe-wait small"><i class="fas fa-hourglass-half mr-1"></i>' + esc(T.waitRce.replace('{time}', s.until)) + '</div>';
+        }
+        return html;
+    }
+    function stepRunHtml(id) {
+        if (!runData) {
+            return '';
+        }
+        var s = lastStep(id);
+        var count = runData.steps.filter(function (x) { return String(x.node_id) === String(id); }).length;
+        if (!s) {
+            return '<div class="fe-step-status mb-2"><div class="fe-label">' + esc(T.stepStatus) + ' · #' + runData.id + '</div><span class="text-muted small">' + esc(T.notReached) + '</span></div>';
+        }
+        return '<div class="fe-step-status mb-2 fe-st-' + esc(s.status) + '"><div class="fe-label">' + esc(T.stepStatus) + ' · #' + runData.id + '</div>' +
+            '<div class="small">' + badge(s.status) + (count > 1 ? ' <span class="text-muted">×' + count + '</span>' : '') +
+            ' <span class="text-muted ml-1">' + esc(T.started) + ' ' + esc(hms(s.started_at)) + (s.finished_at ? ' · ' + esc(T.finished) + ' ' + esc(hms(s.finished_at)) : '') + ' · ' + esc(duration(s)) + '</span></div>' +
+            waitHtml(s) +
+            (s.error ? '<div class="text-danger small mt-1">' + esc(T.error) + ': ' + esc(s.error) + '</div>' : '') +
+            (s.output && !s.approval ? '<details class="mt-1"' + (s.status === 'error' ? '' : ' open') + '><summary class="small text-muted">' + esc(T.output) + '</summary><pre class="fe-pre small">' + esc(s.output) + '</pre></details>' : '') + '</div>';
+    }
+    // Log uruchomienia pod schematem: kroki po kolei; kliknięcie wiersza pokazuje blok w panelu.
+    function logHtml() {
+        if (!runData) {
+            return '<div class="text-muted small p-2">' + esc(T.noRun) + '</div>';
+        }
+        var rows = runData.steps.map(function (s) {
+            var info = s.error || (s.approval ? T.waitApproval.replace('{id}', s.approval.id) : (s.until ? T.waitRce.replace('{time}', s.until) : ''));
+            if (!info && s.output) {
+                info = String(s.output).replace(/\s+/g, ' ').slice(0, 160);
+            }
+            return '<tr class="js-log-row fe-log-' + esc(s.status) + '" data-node="' + esc(s.node_id) + '"><td class="text-muted">' + esc(hms(s.started_at)) + '</td><td>' + esc(s.node_label) + ' <span class="text-muted">#' + esc(s.node_id) + '</span></td>' +
+                '<td>' + badge(s.status) + '</td><td class="text-muted text-nowrap">' + esc(duration(s)) + '</td><td class="fe-log-info">' + esc(info) + '</td></tr>';
+        }).join('');
+        return '<table class="table table-sm table-hover mb-0"><tbody>' + rows + '</tbody></table>' +
+            (runData.error ? '<div class="text-danger small px-2 py-1">' + esc(runData.error) + '</div>' : '');
+    }
+    var logEl = document.getElementById('fe-log-body');
+    var logHead = document.getElementById('fe-log-head');
+    function refreshRunViews() {
+        var box = document.getElementById('fe-step-run');
+        if (selected != null && box) {
+            box.innerHTML = stepRunHtml(selected);
+        } else if (selected == null) {
+            showPanel(null);
+        }
+        if (logEl) {
+            logHead.innerHTML = esc(T.log) + (runData ? ' #' + runData.id + ' · ' + esc(runData.label) + ' ' + badge(runData.status) +
+                ' <span class="text-muted font-weight-normal">' + esc(hms(runData.created_at)) + (runData.finished_at ? ' – ' + esc(hms(runData.finished_at)) : '') + '</span>' : '');
+            logEl.innerHTML = logHtml();
+        }
+    }
+    document.addEventListener('click', function (e) {
+        var row = e.target.closest('.js-log-row');
+        if (row) {
+            showPanel(row.getAttribute('data-node'));
+            document.querySelectorAll('#fe-canvas .drawflow-node.selected').forEach(function (n) { n.classList.remove('selected'); });
+            var n = document.getElementById('node-' + row.getAttribute('data-node'));
+            if (n) {
+                n.classList.add('selected');
+            }
+            return;
+        }
+        var btn = e.target.closest('.js-decide');
+        if (btn) {
+            btn.disabled = true;
+            post('decide', { approval: btn.getAttribute('data-approval'), decision: btn.getAttribute('data-decision') }).then(function (res) {
+                if (res.error) {
+                    setStatus(res.error, 'text-danger');
+                }
+                if (runData) {
+                    loadRun(runData.id);
+                }
+            });
+        }
+    });
 
     /* ---------- Układanie schematu z góry na dół ---------- */
     // Poziom bloku = najdłuższa droga od wyzwalacza (strzałki wracające do pętli pomijane), na poziomie kolejność według
@@ -934,6 +1050,10 @@
         loadGraph(C.flow.graph, false);
     } else {
         nameEl.value = T.newName;
+    }
+    // Bez wskazanego uruchomienia edytor pokazuje ostatnie - status bloków i log są widoczne od razu.
+    if (!C.openRun && C.runs.length) {
+        C.openRun = C.runs[0].id;
     }
     fillRuns(C.openRun || '');
     updateEmpty();
