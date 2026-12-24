@@ -5,6 +5,12 @@ return [
     'name' => 'English',
     'flag' => '<rect width="16" height="11" fill="#012169"/><path d="M0 0l16 11M16 0L0 11" stroke="#fff" stroke-width="2.2"/><path d="M0 0l16 11M16 0L0 11" stroke="#c8102e" stroke-width=".9"/><path d="M8 0v11M0 5.5h16" stroke="#fff" stroke-width="3.6"/><path d="M8 0v11M0 5.5h16" stroke="#c8102e" stroke-width="2.1"/>',
     'phrases' => [
+        'Logi serwera WWW portalu: trafienia mod_security (WAF) oraz ostrzeżenia i błędy Apache/PHP – do Dziennika i do sysloga' => 'Portal web server logs: mod_security (WAF) matches and Apache/PHP warnings and errors – to the log and to syslog',
+        'Tryb zmienia SIEMDB_WAF w pliku .env (On, DetectionOnly, Off), potem ./run.sh start.' => 'The mode is set by SIEMDB_WAF in the .env file (On, DetectionOnly, Off), then ./run.sh start.',
+        'blokuje ataki' => 'blocks attacks',
+        'mod_security (reguły OWASP CRS):' => 'mod_security (OWASP CRS rules):',
+        'tylko wykrywa i zapisuje' => 'only detects and logs',
+        'WAF (mod_security)' => 'WAF (mod_security)',
         'Do scalenia zaznacz przynajmniej dwa elementy.' => 'Select at least two items to merge.',
         'Odłączono adres {ip} – jest znów osobnym wpisem na liście wykrytych hostów.' => 'Address {ip} detached – it is again a separate entry in the discovered hosts list.',
         'Pierwszy zostaje, pozostałe są zaznaczone jako duble – możesz to zmienić.' => 'The first one stays, the others are marked as duplicates – you can change this.',

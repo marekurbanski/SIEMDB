@@ -23,6 +23,8 @@ En un host con el agente de cron, la recogida se activa una vez con la orden que
 
 Las herramientas no lo son todo: las reglas de detección de Linux (inicios de sesión SSH, sudo, cambios de cuentas) necesitan los logs del sistema del host. La misma pestaña **Seguridad** muestra si llegan (última entrada en un día: «llegan») y, si no, da los comandos para ejecutar en el host como root: instalan rsyslog si falta y envían todos los logs por TCP a la dirección del rsyslog del portal, con una cola en el disco del host (hasta 256 MB) para cuando el portal no está disponible. El último comando envía una entrada de prueba. El host se reconoce por la dirección del remitente y, si no coincide (NAT, varias direcciones), por su nombre. El portal lo comprueba en cada descarga de detecciones.
 
+**Hora de eventos de otra zona horaria.** Los comandos envían los logs en formato RFC 5424, con hora y zona horaria. Los dispositivos y servidores que envían el formato antiguo (RFC 3164, hora sin zona) y funcionan en una zona horaria distinta a la del SIEM (p. ej., UTC) reciben la hora de recepción en lugar de una hora desplazada en horas completas; la diferencia en segundos queda en el campo `clock_skew_s`. Las entradas retrasadas por otro motivo (p. ej., de la cola del remitente) conservan su propia hora.
+
 ## Routers, switches y cortafuegos
 
 En estos dispositivos no se instala nada. El portal los vigila de tres formas y muestra el resultado en `Red → Seguridad de red` y en la pestaña **Seguridad** del dispositivo.

@@ -13,6 +13,8 @@ Das Menü **Einstellungen → Protokolle → Ereignisprotokoll** (nur Administra
 | Relay-Agenten | abgelehnte Agentenverbindungen (falscher Token, getrennt), angenommene Daten |
 | RCE | das Ergebnis jeder Skriptausführung |
 | Einstellungen | Änderungen an den Protokolleinstellungen |
+| WAF (mod_security) | Treffer der OWASP-CRS-Regeln in Anfragen an das Portal: Regelnummer und -beschreibung, Adresse, IP des Absenders |
+| Webserver | Warnungen und Fehler von Apache und PHP des Portals |
 
 ## Filter
 
@@ -24,6 +26,19 @@ Details eines Ereignisses klappen Sie mit der Schaltfläche „Daten“ auf. Der
 Oben auf der Seite steht, wohin die Protokolle gehen. Ereignisse werden immer lokal in der Datenbank gespeichert.
 Ist unter **Einstellungen → Allgemein → Protokolle und Syslog** ein Syslog-Server angegeben (Host, Port, UDP oder TCP), wird jedes Ereignis zusätzlich dorthin
 im Syslog-Format gesendet (Programm `sysmon`, Kategorie in Klammern).
+
+## Webserver des Portals und mod_security
+
+Das Portal hat ein eingebautes mod_security mit den OWASP-CRS-Regeln. Standardmäßig **erkennt und protokolliert es nur** (es blockiert nichts).
+Regeltreffer und Apache/PHP-Warnungen landen in diesem Protokoll (Kategorien „WAF (mod_security)“ und „Webserver“)
+und beim Syslog-Server aus den Einstellungen (Programm `sysmon`, Kategorie `waf` oder `web`) und von dort im SIEM. Werte von Formularfeldern
+(z. B. Passwörter) werden entfernt – im Protokoll bleiben Regelnummer, Beschreibung, Adresse und IP des Absenders.
+
+- Ein/Aus: **Einstellungen → Allgemein → Protokolle und Syslog → Protokolle des Portal-Webservers**.
+- Modus: die Variable `SIEMDB_WAF` in der Datei `.env` – `DetectionOnly` (Standard), `On` (blockiert Angriffe), `Off` (aus); danach `./run.sh start`.
+- Der Inhalt von Scanergebnissen der Agenten und der API sowie von RCE- und Behebungsskripten wird nicht geprüft (er enthält naturgemäß Befehle);
+  Adresse und Header dieser Anfragen schon.
+- Höchstens 300 Einträge pro Minute gehen in dieses Protokoll; der Rest geht nur an Syslog.
 
 ## Aufbewahrung
 

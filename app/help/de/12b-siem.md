@@ -23,6 +23,8 @@ Auf einem Host mit dem Cron-Agenten muss die Erfassung einmal mit dem im Reiter 
 
 Werkzeuge sind nicht alles: Die Linux-Erkennungsregeln (SSH-Anmeldungen, sudo, Kontoänderungen) brauchen die Systemlogs des Hosts. Derselbe Reiter **Sicherheit** zeigt, ob sie ankommen (letzter Eintrag innerhalb eines Tages – „kommen an“), und gibt sonst Befehle an, die auf dem Host als root auszuführen sind: Sie installieren rsyslog, falls es fehlt, und senden alle Logs per TCP an die rsyslog-Adresse des Portals, mit einer Warteschlange auf der Festplatte des Hosts (bis 256 MB) für die Zeit, in der das Portal nicht erreichbar ist. Der letzte Befehl sendet einen Testeintrag. Der Host wird an der Absenderadresse erkannt und, wenn diese nicht passt (NAT, mehrere Adressen), am Hostnamen. Das Portal prüft das bei jedem Abruf der Erkennungen.
 
+**Ereigniszeit aus einer anderen Zeitzone.** Die Befehle senden Logs im Format RFC 5424, mit Uhrzeit und Zeitzone. Geräte und Server, die das alte Format senden (RFC 3164, Uhrzeit ohne Zone) und in einer anderen Zeitzone als das SIEM laufen (z. B. UTC), erhalten den Empfangszeitpunkt statt einer um volle Stunden verschobenen Zeit; die Differenz in Sekunden steht im Feld `clock_skew_s`. Einträge, die aus einem anderen Grund verspätet sind (z. B. aus der Warteschlange des Absenders), behalten ihre eigene Zeit.
+
 ## Router, Switches und Firewalls
 
 Auf diesen Geräten wird nichts installiert. Das Portal überwacht sie auf drei Arten und zeigt das Ergebnis unter `Netzwerk → Netzwerksicherheit` und im Reiter **Sicherheit** des Geräts.

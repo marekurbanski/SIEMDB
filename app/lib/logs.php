@@ -16,6 +16,8 @@ const LOG_CATEGORIES = [
     'rce' => 'RCE',
     'settings' => 'Ustawienia',
     'system' => 'System',
+    'waf' => 'WAF (mod_security)',
+    'web' => 'Serwer WWW',
 ];
 
 const LOG_LEVELS = ['info' => 'info', 'warning' => 'ostrzeżenie', 'error' => 'błąd'];

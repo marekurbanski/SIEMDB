@@ -39,6 +39,8 @@ services:
       SYSMON_TUNNEL_URL: "http://tunnel:7681"
       SYSMON_TUNNEL_PORT: "${SYSMON_TUNNEL_PORT:-2222}"
       SCAN_INTERVAL_SECONDS: "${SCAN_INTERVAL_SECONDS:-900}"
+      # mod_security portalu: DetectionOnly (tylko zapis), On (blokuje), Off.
+      SIEMDB_WAF: "${SIEMDB_WAF:-DetectionOnly}"
       # Port HTTPS widziany z zewnątrz (adresy i przekierowanie w portalu) oraz rodzaj sieci kontenera.
       SYSMON_HTTPS_PORT: "${SYSMON_HTTPS_PORT:-8443}"
       SYSMON_NETWORK: "${SYSMON_NETWORK:-bridge}"

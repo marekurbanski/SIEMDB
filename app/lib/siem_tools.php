@@ -99,7 +99,8 @@ function siem_host_syslog_commands(array $endpoint): string
     $port = (int) $endpoint['port'];
     return "command -v rsyslogd >/dev/null || { apt-get install -y rsyslog || dnf install -y rsyslog || yum install -y rsyslog; }\n"
         . "cat > /etc/rsyslog.d/90-siemdb.conf <<'EOF'\n"
-        . "*.* action(type=\"omfwd\" target=\"{$host}\" port=\"{$port}\" protocol=\"tcp\"\n"
+        . "# Format RFC 5424: czas ze strefą, więc SIEM pokazuje go dobrze także dla serwera w innej strefie (np. UTC).\n"
+        . "*.* action(type=\"omfwd\" target=\"{$host}\" port=\"{$port}\" protocol=\"tcp\" template=\"RSYSLOG_SyslogProtocol23Format\"\n"
         . "    queue.type=\"LinkedList\" queue.filename=\"siemdb_fwd\" queue.maxDiskSpace=\"256m\"\n"
         . "    queue.saveOnShutdown=\"on\" action.resumeRetryCount=\"-1\")\n"
         . "EOF\n"

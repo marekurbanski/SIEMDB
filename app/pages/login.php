@@ -7,11 +7,11 @@ if (current_user()) {
 $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    if (login(trim((string) $_POST['email']), (string) $_POST['password'], !empty($_POST['remember']))) {
+    if (login(trim((string) ($_POST['email'] ?? '')), (string) ($_POST['password'] ?? ''), !empty($_POST['remember']))) {
         redirect(empty($_SESSION['pending_2fa']) ? 'index.php' : 'index.php?page=login_2fa');
     }
     $error = t('Nieprawidłowy login lub hasło.');
-    log_event('auth', 'login_failed', 'Nieudana próba logowania', 'warning', ['email' => trim((string) $_POST['email'])]);
+    log_event('auth', 'login_failed', 'Nieudana próba logowania', 'warning', ['email' => trim((string) ($_POST['email'] ?? ''))]);
 }
 ?>
 <!doctype html>

@@ -565,6 +565,7 @@ function i18n_stored_templates(): array
         tm('Agenty relay'),
         tm('RCE'),
         tm('Ustawienia'),
+        tm('WAF (mod_security)'),
         tm('info'),
         tm('ostrzeżenie'),
         tm('błąd'),

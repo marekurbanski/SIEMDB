@@ -23,6 +23,8 @@ Na hoście z agentem z crona zbieranie trzeba raz włączyć poleceniem pokazany
 
 Narzędzia to nie wszystko: reguły detekcji Linuksa (logowania SSH, sudo, zmiany kont) potrzebują logów systemowych hosta. Ta sama zakładka **Bezpieczeństwo** pokazuje, czy przychodzą (ostatni wpis w ciągu doby – „przychodzą”), a jeśli nie, podaje polecenia do uruchomienia na hoście jako root: instalują rsyslog, gdy go nie ma, i wysyłają wszystkie logi po TCP na adres rsysloga portalu, z kolejką na dysku hosta (do 256 MB) na czas, gdy portal jest niedostępny. Ostatnie polecenie wysyła wpis testowy. Host jest rozpoznawany po adresie nadawcy, a gdy ten się nie zgadza (NAT, kilka adresów) – po nazwie hosta. Portal sprawdza to przy każdym pobraniu wykryć.
 
+**Czas zdarzeń z innej strefy.** Polecenia wysyłają logi w formacie RFC 5424, z czasem i strefą. Urządzenia i serwery, które wysyłają stary format (RFC 3164, godzina bez strefy), a działają w innej strefie niż SIEM (np. w UTC), dostają czas odbioru zamiast przesuniętego o pełne godziny; różnica w sekundach jest w polu `clock_skew_s`. Wpisy opóźnione z innego powodu (np. z kolejki nadawcy) zachowują swój czas.
+
 ## Routery, przełączniki i zapory
 
 Na tych urządzeniach nic się nie instaluje. Portal pilnuje ich na trzy sposoby, a wynik pokazuje w menu `Sieć → Bezpieczeństwo sieci` i w zakładce **Bezpieczeństwo** urządzenia.

@@ -5,6 +5,13 @@ set -u
 DIR=/etc/apache2/siemdb
 FLAG=/var/www/app/storage/tls.flag
 export SIEMDB_HTTP="${SYSMON_LISTEN:-80}" SIEMDB_HTTPS="${SYSMON_LISTEN_TLS:-443}"
+# Tryb mod_security: On (blokuje), DetectionOnly (tylko zapis, domyślnie), Off. Inna wartość = DetectionOnly.
+case "${SIEMDB_WAF:-}" in
+    On|on) SIEMDB_WAF=On ;;
+    Off|off) SIEMDB_WAF=Off ;;
+    *) SIEMDB_WAF=DetectionOnly ;;
+esac
+export SIEMDB_WAF
 umask 022
 mkdir -p "$DIR" && chmod 700 "$DIR"
 

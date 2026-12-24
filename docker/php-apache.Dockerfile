@@ -11,6 +11,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends libzip-dev && r
 
 RUN a2enmod rewrite
 
+# mod_security z regułami OWASP CRS; własna konfiguracja zamiast przykładowej z pakietu (tryb z SIEMDB_WAF).
+RUN apt-get update && apt-get install -y --no-install-recommends libapache2-mod-security2 modsecurity-crs \
+    && rm -rf /var/lib/apt/lists/* && a2enmod security2
+COPY docker/modsecurity.conf /etc/modsecurity/modsecurity.conf
+
 # Sesje PHP w katalogu, który compose mapuje na trwały wolumen (przebudowa nie wylogowuje użytkowników).
 RUN mkdir -p /var/lib/php/sessions && chown www-data:www-data /var/lib/php/sessions \
     && echo 'session.save_path=/var/lib/php/sessions' > /usr/local/etc/php/conf.d/sysmon-sessions.ini

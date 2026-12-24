@@ -75,6 +75,18 @@ start_app() {
     compose_app up -d --no-deps --force-recreate app scheduler term >> "$OUT/update.log" 2>&1 || return 1
 }
 
+# Składniki SIEM z tego katalogu (siem/logstash, siem/rsyslog) startują od nowa, gdy zmieniły się ich pliki -
+# inaczej działałaby dalej stara konfiguracja. Błąd nie cofa aktualizacji portalu.
+siem_refresh() {
+    for c in logstash rsyslog; do
+        [ -f "siem/$c/.env" ] && docker ps -a --format '{{.Names}}' | grep -qx "siemdb_$c" || continue
+        g diff --quiet "$1" "$2" -- "siem/$c" && continue
+        step "Uruchamiam od nowa SIEM: $c…"
+        (cd "siem/$c" && docker compose up -d --build --force-recreate) >> "$OUT/update.log" 2>&1 \
+            || log "SIEM ($c) nie wystartował po aktualizacji - szczegóły w logu."
+    done
+}
+
 migrate() {
     i=0
     until docker exec "${P}_app" php -r 'exit(0);' >/dev/null 2>&1; do
@@ -164,6 +176,7 @@ finish() {
     step "Sprawdzam, czy portal działa…"
     healthy || rollback "portal nie odpowiada po aktualizacji"
     rm -f "$OUT/maintenance"
+    siem_refresh "$1" "$2"
     # Zostaje 5 ostatnich kopii sprzed aktualizacji.
     ls -1t backups/przed-aktualizacja-*.sql.gz 2>/dev/null | tail -n +6 | while read -r f; do rm -f "$f"; done
     log "Zaktualizowano do $(cat VERSION) ($(g rev-parse --short HEAD))."

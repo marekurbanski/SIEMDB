@@ -23,6 +23,8 @@ Sur un hôte avec l’agent cron, la collecte s’active une fois avec la comman
 
 Les outils ne suffisent pas : les règles de détection Linux (connexions SSH, sudo, modifications de comptes) ont besoin des logs système de l'hôte. Le même onglet **Sécurité** indique s'ils arrivent (dernière entrée dans la journée – « reçus ») et, sinon, donne les commandes à exécuter sur l'hôte en tant que root : elles installent rsyslog s'il manque et envoient tous les logs en TCP à l'adresse du rsyslog du portail, avec une file d'attente sur le disque de l'hôte (jusqu'à 256 Mo) quand le portail est injoignable. La dernière commande envoie une entrée de test. L'hôte est reconnu par l'adresse d'envoi et, si elle ne correspond pas (NAT, plusieurs adresses), par son nom. Le portail le vérifie à chaque récupération des détections.
 
+**Heure des événements d'un autre fuseau horaire.** Les commandes envoient les journaux au format RFC 5424, avec l'heure et le fuseau horaire. Les appareils et serveurs qui envoient l'ancien format (RFC 3164, heure sans fuseau) et fonctionnent dans un autre fuseau que le SIEM (p. ex. UTC) reçoivent l'heure de réception au lieu d'une heure décalée d'heures entières ; l'écart en secondes figure dans le champ `clock_skew_s`. Les entrées retardées pour une autre raison (p. ex. depuis la file d'attente de l'expéditeur) gardent leur propre heure.
+
 ## Routeurs, commutateurs et pare-feu
 
 Rien n’est installé sur ces équipements. Le portail les surveille de trois façons et affiche le résultat dans `Réseau → Sécurité du réseau` et dans l’onglet **Sécurité** de l’équipement.

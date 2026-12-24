@@ -1,5 +1,11 @@
 # Zmiany
 
+## 2.8.9
+
+- **mod_security w portalu.** Obraz portalu ma mod_security z regułami OWASP CRS. Domyślnie tylko wykrywa i zapisuje (zmienna `SIEMDB_WAF` w `.env`: `DetectionOnly`, `On` – blokuje, `Off`). Trafienia reguł (kategoria „WAF (mod_security)”) oraz ostrzeżenia i błędy Apache/PHP (kategoria „Serwer WWW”) trafiają do Dziennika i do sysloga z Ustawień (`sysmon[waf]`, `sysmon[web]`), a dalej do SIEM. Wartości pól formularzy są wycinane; pełny zapis żądań (audit log) jest wyłączony. Treść wyników skanów od agentów, API i skryptów RCE nie jest sprawdzana. Wyłącznik: Ustawienia → Logi i syslog. Po aktualizacji obraz portalu buduje się od nowa.
+- **Czas zdarzeń z innej strefy w SIEM.** Stary syslog (RFC 3164) nie podaje strefy, więc zdarzenia z serwerów i urządzeń w innej strefie niż SIEM (np. w UTC) miały czas przesunięty o pełne godziny. Logstash bierze wtedy czas odbioru (różnica w polu `clock_skew_s`); wpisy opóźnione z innego powodu zachowują swój czas. Polecenia wysyłki logów z zakładki Bezpieczeństwo używają formatu RFC 5424 (czas ze strefą). Aktualizacja uruchamia od nowa Logstash i rsyslog SIEM, gdy zmieniły się ich pliki.
+- **Poprawka:** ostrzeżenie PHP przy logowaniu bez pola e-mail.
+
 ## 2.8.8
 
 - **Hurtowe scalanie na liście ewidencji.** Na listach urządzeń sieciowych, serwerów fizycznych i wirtualizatorów w „Zmianach hurtowych” jest „Scal – to to samo urządzenie (dubel w ewidencji)”: otwiera „Scal ręcznie” z zaznaczonymi elementami (pierwszy zostaje, pozostałe są dublami) i powiązanymi z nimi wykrytymi hostami.

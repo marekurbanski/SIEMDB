@@ -63,6 +63,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             setting_set('syslog_port', (string) $port);
             setting_set('syslog_proto', $proto);
             setting_set('log_retention_days', (string) $logDays);
+            setting_set('weblog_forward', !empty($_POST['weblog_forward']) ? '1' : '0');
             log_event('settings', 'logs_save', 'Zmieniono ustawienia logów: syslog ' . ($host === '' ? 'wyłączony' : $proto . '://' . $host . ':' . $port) . ', archiwum ' . $logDays . ' dni');
             $_SESSION['settings_notice'] = t('Zapisano ustawienia logów.');
         } elseif ($action === 'save_passwords') {
@@ -340,7 +341,15 @@ $deepDue = deepscan_due_count(db(), $deepConfig);
                     <input type="number" class="form-control" name="log_retention_days" min="0" max="36500" value="<?= setting_int('log_retention_days', 30) ?>">
                 </div>
             </div>
-            <p class="small text-muted mb-0"><?= te('Starsze wpisy są usuwane przy porządkowaniu (raz na dobę albo przyciskiem „Uporządkuj teraz”).') ?></p>
+            <p class="small text-muted mb-2"><?= te('Starsze wpisy są usuwane przy porządkowaniu (raz na dobę albo przyciskiem „Uporządkuj teraz”).') ?></p>
+            <div class="custom-control custom-switch">
+                <input type="checkbox" class="custom-control-input" id="weblog-forward" name="weblog_forward" value="1"<?= setting_get('weblog_forward', '1') !== '0' ? ' checked' : '' ?>>
+                <label class="custom-control-label" for="weblog-forward"><?= te('Logi serwera WWW portalu: trafienia mod_security (WAF) oraz ostrzeżenia i błędy Apache/PHP – do Dziennika i do sysloga') ?></label>
+            </div>
+            <?php $wafMode = getenv('SIEMDB_WAF') ?: 'DetectionOnly'; ?>
+            <p class="small text-muted mb-0 mt-1"><i class="fas fa-shield-alt mr-1"></i><?= te('mod_security (reguły OWASP CRS):') ?>
+                <strong><?= e($wafMode === 'On' ? t('blokuje ataki') : ($wafMode === 'Off' ? t('wyłączony') : t('tylko wykrywa i zapisuje'))) ?></strong>.
+                <?= te('Tryb zmienia SIEMDB_WAF w pliku .env (On, DetectionOnly, Off), potem ./run.sh start.') ?></p>
         </div>
         <div class="card-footer"><button type="submit" class="btn btn-primary"><i class="fas fa-save mr-1"></i><?= te('Zapisz') ?></button></div>
     </form>

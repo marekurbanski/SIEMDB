@@ -67,6 +67,10 @@ Bez terminala i bez `--port` instalator bierze 8080, a gdy jest zajęty – pier
 
 Portal działa też po HTTPS, na porcie wybranym przy instalacji, od razu z własnym certyfikatem (przeglądarka ostrzeże). Certyfikat domeny wgrasz w `Ustawienia → HTTPS i domena`. Adres bez numeru portu: `./install.sh --https-port 443`.
 
+### mod_security (WAF)
+
+Portal ma mod_security z regułami OWASP CRS. Domyślnie tylko wykrywa i zapisuje; tryb zmienia `SIEMDB_WAF` w `.env` (`DetectionOnly`, `On` – blokuje, `Off`), potem `./run.sh start`. Trafienia reguł oraz ostrzeżenia i błędy Apache/PHP są w `Ustawienia → Dzienniki → Logi` (kategorie „WAF (mod_security)” i „Serwer WWW”) i idą do sysloga z Ustawień, a dalej do SIEM.
+
 ### Baza na osobnym serwerze
 
 Domyślnie baza stoi w kontenerze obok portalu. Żeby miała własny serwer, najpierw postaw ją na nim:

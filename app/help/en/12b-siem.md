@@ -23,6 +23,8 @@ On a host with the cron agent, collection has to be switched on once with the co
 
 Tools are not everything: the Linux detection rules (SSH logins, sudo, account changes) need the host's system logs. The same **Security** tab shows whether they arrive (latest entry within a day – “received”) and, if not, gives commands to run on the host as root: they install rsyslog if it is missing and send all logs over TCP to the portal's rsyslog address, with a queue on the host's disk (up to 256 MB) for when the portal is unreachable. The last command sends a test entry. The host is recognised by the sender address and, when that does not match (NAT, several addresses), by its host name. The portal checks this at every detection fetch.
 
+**Event time from another time zone.** The commands send logs in RFC 5424 format, with time and time zone. Devices and servers that send the old format (RFC 3164, time without a zone) and run in a different time zone than the SIEM (e.g. UTC) get the time of receipt instead of a time shifted by whole hours; the difference in seconds is in the `clock_skew_s` field. Entries delayed for another reason (e.g. from the sender's queue) keep their own time.
+
 ## Routers, switches and firewalls
 
 Nothing is installed on these devices. The portal watches them in three ways and shows the result in `Network → Network security` and in the device’s **Security** tab.
