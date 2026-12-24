@@ -31,6 +31,15 @@ L'instantané comprend : les équipements (état, système, adresses, zones, uti
 
 L'option **Masquer les adresses IP** remplace les adresses par des marqueurs IP-1, IP-2… ; le portail les rétablit à l'affichage. Les noms des équipements restent.
 
+
+## Causes des incidents
+
+Sur la fiche de l'incident, dans l'onglet **Cause et enseignements**, le bouton **Analyser la cause (IA)** envoie à l'API la chaîne d'événements : les données de l'incident et son dernier événement, l'élément de l'inventaire, les journaux du SIEM du même hôte ou de la même adresse source (d'une demi-heure avant le premier à 10 minutes après le dernier événement, jusqu'à 150 entrées), les incidents antérieurs de cet élément sur les 90 derniers jours avec leurs enseignements, et les connaissances supplémentaires des paramètres. L'IA remplit trois champs : cause racine, actions appliquées et en cours, et enseignements. Chacun commence par **« Analyse IA : »** pour montrer qu'il s'agit d'un brouillon à vérifier par une personne.
+
+L'IA n'écrit que dans les champs vides et dans ceux qu'elle a remplis elle-même. Si, après vérification, vous supprimez le préfixe « Analyse IA : » ou écrivez votre propre texte, le champ est à vous et l'IA ne le modifiera plus. Une nouvelle analyse ne met à jour que les champs de l'IA.
+
+Avec **Utiliser l'IA pour rédiger les causes dans les incidents** coché, l'analyse démarre seule pour les nouveaux incidents issus des détections (pas pour ceux ajoutés à la main), 10 minutes après le premier événement pour que la chaîne d'événements se constitue. Au maximum 20 analyses par heure, et seulement pour les incidents créés après l'activation de l'option. Chaque analyse est une requête distincte à l'API ; son coût est affiché dans l'onglet. Le masquage des adresses IP fonctionne comme pour l'analyse.
+
 ## Paramètres
 
 `Paramètres → Général → Assistant IA` (administrateur seulement) :
@@ -42,6 +51,7 @@ L'option **Masquer les adresses IP** remplace les adresses par des marqueurs IP-
 | Profondeur de l'analyse | de faible (rapide, peu coûteuse) à maximale (lente, coûteuse) ; élevée est recommandée |
 | Masquer les adresses IP | voir ci-dessus |
 | Connaissances supplémentaires pour l'IA | informations permanentes : systèmes critiques, fenêtres de maintenance, historique des pannes, ce qui ne doit pas être redémarré pendant les heures de travail |
+| Utiliser l'IA pour rédiger les causes dans les incidents | l'IA remplit elle-même l'onglet « Cause et enseignements » des nouveaux incidents (voir ci-dessous) |
 
 Le bouton **Enregistrer et tester la connexion** vérifie la clé auprès de l'API. Une analyse représente en général quelques dizaines de milliers de tokens d'entrée ; le coût de chaque analyse et réponse est affiché avec le résultat. Anthropic le facture au compte auquel appartient la clé.
 

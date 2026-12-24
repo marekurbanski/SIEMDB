@@ -7,6 +7,8 @@ Every 5 minutes the agent on a Linux host sends new log entries to the portal. T
 
 **Installation.** `./install.sh` asks whether to install the SIEM (Enter = yes; with less than 3 GB of free RAM or 10 GB of disk space the default is no). It then installs OpenSearch, Logstash and rsyslog on the same server, picks free ports (if 514 is taken, it suggests another one) and connects the portal by itself: the OpenSearch connection, sending the portal logs, the address for devices, log retention and detection. Later: `./install.sh --siem`. For separate servers use the installers in the `siem/` directory.
 
+**Detectors and daily indices.** A detector does not work on the alias of all days (`siem-linux`) but on `siem-detect-linux`, `siem-detect-tools` and `siem-detect-network`. Every minute the portal points these aliases at the newest daily index. OpenSearch did not match new entries when an alias covered several daily indices. Entries that land in an older index after the day changes (very late ones) are not checked by the detectors.
+
 ## Tools on the host
 
 The **Security** tab of a server or virtual machine shows what is on the host. An administrator selects the tools there.

@@ -22,7 +22,7 @@ La fiche de l'incident a ces onglets :
 - **Classification.** Questions de l'art. 23, par. 3, NIS2 ou du règlement 2024/1772 (DORA). À côté des questions figurent des indications tirées des données du système, mais rien n'est coché automatiquement. Une personne valide le résultat et peut, en connaissance de cause, juger l'incident important ou non malgré les critères.
 - **Notifications.** Pour un incident important : étapes avec échéances (NIS2 : alerte précoce 24 h, notification 72 h, rapport final sous un mois ; DORA : notification initiale 4 h après la classification et au plus tard 24 h après la détection, rapport intermédiaire 72 h, rapport final sous un mois). Chaque étape a un texte prêt à copier. Après l'envoi, saisissez la date et le numéro attribué par l'autorité.
 - **Plan de remédiation**, décrit ci-dessous.
-- **Cause et enseignements.** Ils alimentent le rapport final.
+- **Cause et enseignements.** Ils alimentent le rapport final. La première version peut être rédigée par l'assistant IA (préfixe « Analyse IA : », voir l'aide de l'assistant IA).
 
 Les états « atténué » et « risque accepté » exigent une note : ce qui a été fait ou pourquoi le risque est acceptable. Un rappel arrive avant une échéance (notification des paramètres de conformité, notification de l'entreprise concernée et responsable de l'incident). Une icône de drapeau apparaît dans la barre du haut.
 

@@ -25,6 +25,7 @@ for ($round = 0; $round < 60; $round++) {
         $new = siem_sync();
         siem_notify();
         siem_purge();
+        incident_ai_auto();
         if ($new > 0) {
             printf("[%s] SIEM: nowych wykryć: %d\n", date('Y-m-d H:i:s'), $new);
         }

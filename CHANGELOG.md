@@ -1,5 +1,10 @@
 # Zmiany
 
+## 2.8.11
+
+- **Poprawka: detektory OpenSearch nie tworzyły incydentów.** Detektory działały co minutę bez błędów, ale nie dawały żadnych wyników: monitor dokumentów w OpenSearch nie dopasowuje nowych wpisów, gdy alias obejmuje kilka dziennych indeksów (`siem-linux`, `siem-tools`, `siem-network`). Detektory pracują teraz na aliasach `siem-detect-linux`, `siem-detect-tools` i `siem-detect-network`, które portal co minutę ustawia na najnowszy dzienny indeks. Reguły Linuksa (Sigma), narzędzi (ClamAV, AIDE, Suricata, Falco, Wazuh, logowania SSH, USB) i urządzeń sieciowych znów tworzą incydenty. Detektory przestawiają się same przy pierwszym pobraniu wykryć po aktualizacji.
+- **AI pisze przyczynę incydentu.** W zakładce „Przyczyna i wnioski” przycisk „Analizuj przyczynę (AI)” wysyła do asystenta AI ciąg zdarzeń: incydent, element, logi z SIEM tego hosta albo adresu źródłowego wokół incydentu i wcześniejsze incydenty tego elementu. AI wypełnia przyczynę źródłową, działania oraz wnioski z dopiskiem „Analiza AI:”. Wpisuje tylko do pustych pól i do pól, które sama wypełniła; tekstu człowieka nie zmienia. Opcja „Używaj AI do tworzenia przyczyn w Incydentach” (Ustawienia → Asystent AI) uruchamia analizę sama dla nowych incydentów z wykryć, 10 minut po pierwszym zdarzeniu, najwyżej 20 na godzinę.
+
 ## 2.8.10
 
 - **Skanowanie i ataki na serwery WWW jako incydenty.** Logstash rozpoznaje w dzienniku błędów Apache wpisy mod_security: wejście na sam adres IP albo nieznaną nazwę (domyślna strona z regułą SIEMDB) i żądania, które reguły OWASP CRS uznały za atak (reguła 949110). Takie zdarzenia trafiają do indeksu `siem-tools` z adresem źródłowym, nazwą strony i ścieżką. Portal co minutę robi z nich incydenty: „Próba skanowania serwera WWW” (poziom niski, zgłaszana zawsze) i „mod_security – atak na serwer WWW” (poziom średni). Jeden otwarty incydent na serwer i rodzaj zbiera kolejne trafienia. Pomoc (SIEM) podaje gotową konfigurację domyślnej strony Apache i wysyłki jego logów przez rsyslog. Aktualizacja uruchamia od nowa Logstash SIEM.

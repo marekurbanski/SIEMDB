@@ -146,8 +146,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             setting_set('ai_model', isset(AI_MODELS[$model]) ? $model : AI_DEFAULT_MODEL);
             setting_set('ai_effort', in_array($effort, AI_EFFORTS, true) ? $effort : 'high');
             setting_set('ai_mask_ips', !empty($_POST['ai_mask_ips']) ? '1' : '0');
+            $wrapup = !empty($_POST['ai_incident_wrapup']);
+            if ($wrapup && setting_get('ai_incident_wrapup', '0') !== '1') {
+                // Tylko incydenty utworzone od teraz - włączenie nie może zlecić hurtem analiz starych incydentów.
+                setting_set('ai_incident_wrapup_from', (string) (int) db()->query('SELECT COALESCE(MAX(id), 0) FROM siem_incidents')->fetchColumn());
+            }
+            setting_set('ai_incident_wrapup', $wrapup ? '1' : '0');
             setting_set('ai_extra_context', mb_substr(trim((string) ($_POST['ai_extra_context'] ?? '')), 0, 20000));
-            log_event('settings', 'update', 'Asystent AI: model ' . ai_model() . ', dokładność ' . ai_effort() . ($key !== '' ? ', nowy klucz' : '') . (!empty($_POST['ai_key_delete']) && $key === '' ? ', klucz usunięty' : ''));
+            log_event('settings', 'update', 'Asystent AI: model ' . ai_model() . ', dokładność ' . ai_effort() . ', przyczyny incydentów ' . ($wrapup ? 'tak' : 'nie') . ($key !== '' ? ', nowy klucz' : '') . (!empty($_POST['ai_key_delete']) && $key === '' ? ', klucz usunięty' : ''));
             if ($action === 'test_ai') {
                 [$ok, $text] = ai_test_connection();
                 if (!$ok) {
@@ -468,6 +474,11 @@ $deepDue = deepscan_due_count(db(), $deepConfig);
                 <input type="checkbox" class="custom-control-input" id="ai-mask" name="ai_mask_ips" value="1" <?= ai_mask_ips() ? 'checked' : '' ?>>
                 <label class="custom-control-label" for="ai-mask"><?= te('Ukrywaj adresy IP') ?></label>
                 <small class="form-text text-muted"><?= te('Adresy idą do API jako znaczniki IP-1, IP-2…; portal zamienia je z powrotem przy wyświetlaniu. Nazwy urządzeń zostają.') ?></small>
+            </div>
+            <div class="custom-control custom-checkbox mb-3">
+                <input type="checkbox" class="custom-control-input" id="ai-incident-wrapup" name="ai_incident_wrapup" value="1" <?= setting_get('ai_incident_wrapup', '0') === '1' ? 'checked' : '' ?>>
+                <label class="custom-control-label" for="ai-incident-wrapup"><?= te('Używaj AI do tworzenia przyczyn w Incydentach') ?></label>
+                <small class="form-text text-muted"><?= te('Dla nowych incydentów z wykryć AI analizuje ciąg zdarzeń (logi z SIEM wokół incydentu, wcześniejsze incydenty tego elementu) i wpisuje przyczynę, działania i wnioski z dopiskiem „Analiza AI:”. Pól wpisanych przez człowieka nie zmienia. Analiza rusza {min} minut po pierwszym zdarzeniu, najwyżej {n} na godzinę; każda to osobne zapytanie do API (zwykle kilka centów).', ['min' => INCIDENT_AI_DELAY_MINUTES, 'n' => INCIDENT_AI_HOURLY_LIMIT]) ?></small>
             </div>
             <div class="form-group mb-0">
                 <label for="ai-extra"><?= te('Dodatkowa wiedza dla AI') ?></label>

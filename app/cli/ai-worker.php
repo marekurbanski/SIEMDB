@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Asystent AI w tle: analiza (--run=N) albo odpowiedź w rozmowie (--message=N).
+ * Asystent AI w tle: analiza (--run=N), odpowiedź w rozmowie (--message=N), plan naprawczy (--plan=N), przyczyna incydentu (--incident=N).
  * Uruchamiany przez stronę AI zaraz po kliknięciu; zapytanie do API może trwać kilka minut.
  */
 
@@ -21,5 +21,7 @@ foreach (array_slice($argv, 1) as $arg) {
         ai_answer((int) $m[1]);
     } elseif (preg_match('/^--plan=(\d+)$/', $arg, $m)) {
         remediation_ai_run((int) $m[1]);
+    } elseif (preg_match('/^--incident=(\d+)$/', $arg, $m)) {
+        incident_ai_run((int) $m[1]);
     }
 }

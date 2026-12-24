@@ -22,7 +22,7 @@ La ficha del incidente tiene estas pestañas:
 - **Clasificación.** Preguntas del art. 23.3 NIS2 o del Reglamento 2024/1772 (DORA). Junto a las preguntas hay sugerencias a partir de los datos del sistema, pero nada se marca solo. Una persona confirma el resultado y puede considerar conscientemente el incidente significativo o no pese a los criterios.
 - **Notificaciones.** Para un incidente significativo: etapas con plazos (NIS2: alerta temprana 24 h, notificación 72 h, informe final en un mes; DORA: notificación inicial 4 h tras la clasificación y como máximo 24 h tras la detección, informe intermedio 72 h, informe final en un mes). Cada etapa tiene texto listo para copiar. Tras enviarla, indique la fecha y el número asignado por la autoridad.
 - **Plan de corrección**, descrito más abajo.
-- **Causa y lecciones.** Pasan al informe final.
+- **Causa y lecciones.** Pasan al informe final. La primera versión puede escribirla el asistente de IA (prefijo «Análisis de IA:», ver la ayuda del asistente de IA).
 
 Los estados «mitigado» y «riesgo aceptado» requieren una nota: qué se hizo o por qué el riesgo es aceptable. Antes de un plazo llega un recordatorio (la notificación de los ajustes de cumplimiento, la notificación de la empresa afectada y la persona responsable del incidente). En la barra superior aparece un icono de bandera.
 

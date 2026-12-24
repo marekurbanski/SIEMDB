@@ -53,6 +53,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             incident_report_add_intermediate($id, (string) ($_POST['due_at'] ?? ''));
             return [t('Dodano etap.'), 'index.php?page=incidents&id=' . $id . '#tab-reports'];
         }
+        if ($action === 'wrapup_ai') {
+            incident_ai_queue($id);
+            return [t('AI analizuje incydent. Wynik pojawi się w tej zakładce za minutę lub dwie.'), 'index.php?page=incidents&id=' . $id . '#tab-wrapup'];
+        }
         if ($action === 'wrapup') {
             incident_wrapup_save($id, $_POST);
             return [t('Zapisano.'), 'index.php?page=incidents&id=' . $id . '#tab-wrapup'];
@@ -351,6 +355,7 @@ if ($id > 0) {
             <!-- Przyczyna i wnioski -->
             <div class="tab-pane fade" id="tab-wrapup">
                 <p class="small text-muted"><?= te('Te pola trafiają do sprawozdania końcowego (przyczyna źródłowa, działania zastosowane i trwające) i są dowodem, że incydent wyciągnięto wnioski.') ?></p>
+                <?= render_incident_ai_status($incident, $canEdit) ?>
                 <form method="post" action="index.php?page=incidents">
                     <input type="hidden" name="csrf" value="<?= e(sysmon_csrf()) ?>"><input type="hidden" name="action" value="wrapup"><input type="hidden" name="id" value="<?= $id ?>">
                     <div class="form-group"><label for="w-root"><?= te('Przyczyna źródłowa / rodzaj zagrożenia') ?></label><textarea class="form-control" id="w-root" name="root_cause" rows="3"<?= $canEdit ? '' : ' readonly' ?>><?= e((string) $incident['root_cause']) ?></textarea></div>

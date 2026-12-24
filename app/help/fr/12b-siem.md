@@ -7,6 +7,8 @@ Toutes les 5 minutes, l’agent d’un hôte Linux envoie au portail les nouvell
 
 **Installation.** `./install.sh` demande s’il faut installer le SIEM (Entrée = oui ; avec moins de 3 Go de RAM libre ou 10 Go d’espace disque, la réponse par défaut est non). Il installe alors OpenSearch, Logstash et rsyslog sur le même serveur, choisit des ports libres (si le 514 est occupé, il en propose un autre) et connecte lui-même le portail : connexion à OpenSearch, envoi des logs du portail, adresse pour les équipements, durée de conservation des logs et détection. Plus tard : `./install.sh --siem`. Pour des serveurs séparés, utilisez les installateurs du répertoire `siem/`.
 
+**Détecteurs et index quotidiens.** Un détecteur ne travaille pas sur l'alias de tous les jours (`siem-linux`), mais sur `siem-detect-linux`, `siem-detect-tools` et `siem-detect-network`. Chaque minute, le portail fait pointer ces alias vers l'index quotidien le plus récent. OpenSearch ne détectait pas les nouvelles entrées lorsqu'un alias couvrait plusieurs index quotidiens. Les entrées qui arrivent dans un index plus ancien après le changement de jour (très en retard) ne sont pas vérifiées par les détecteurs.
+
 ## Outils sur l’hôte
 
 L’onglet **Sécurité** d’un serveur ou d’une machine virtuelle montre ce qui est présent sur l’hôte. Un administrateur y coche les outils.

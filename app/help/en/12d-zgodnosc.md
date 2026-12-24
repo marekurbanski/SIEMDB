@@ -22,7 +22,7 @@ The incident card has these tabs:
 - **Classification.** Questions from NIS2 Art. 23(3) or from Regulation 2024/1772 (DORA). Hints from system data are next to the questions, but nothing is ticked automatically. A person confirms the result and may consciously treat the incident as significant or not despite the criteria.
 - **Reports.** For a significant incident: stages with deadlines (NIS2: early warning 24 h, notification 72 h, final report within a month; DORA: initial notification 4 h after classification and no later than 24 h after detection, intermediate report 72 h, final report within a month). Each stage has ready-to-copy text. After sending, enter the date and the reference number given by the authority.
 - **Remediation plan**, described below.
-- **Root cause and lessons.** They go into the final report.
+- **Root cause and lessons.** They go into the final report. The AI assistant can write the first version (prefixed “AI analysis:”, see the AI assistant help).
 
 The “mitigated” and “risk accepted” states require a note: what was done or why the risk is acceptable. A reminder arrives before a reporting deadline (the notification from the compliance settings, the notification of the company whose elements the incident concerns, and the incident handler). A flag icon appears in the top bar.
 

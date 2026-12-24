@@ -14,7 +14,7 @@ const SIEM_LEVELS = ['low' => 1, 'medium' => 2, 'high' => 3, 'critical' => 4];
 const SIEM_DETECTORS = ['siem-linux' => ['linux', 'SIEMDB linux'], 'siem-tools' => ['others_application', 'SIEMDB tools'], 'siem-network' => ['network', 'SIEMDB network']];
 
 /** Podnieść po zmianie reguł lub detektorów: portal sam uruchomi detekcję ponownie. */
-const SIEM_DETECTION_VERSION = 3;
+const SIEM_DETECTION_VERSION = 4;
 
 /** Własne reguły dla wyników narzędzi: klucz => [tytuł, poziom, warunki (pole => wartość)]. Zdarzenia opisuje siem_tools.php. */
 const SIEM_TOOL_RULES = [
@@ -205,6 +205,7 @@ function siem_setup_detection(): array
             siem_request('PUT', $alias . '/_mapping', ['properties' => siem_field_mapping(substr($alias, 5))]);
         }
     }
+    siem_detect_alias_sync(true);
     siem_retention_save($days);
     // Gotowe reguły mają razem więcej warunków, niż pozwala domyślny limit - bez tego detektor pada bez widocznego błędu.
     // Konto portalu może nie mieć tego prawa; wtedy limit musi być w opensearch.yml (nasz instalator go tam wpisuje).
@@ -310,9 +311,53 @@ function siem_detector_save(string $alias, array $ready, array $custom): void
     }
     siem_request($id ? 'PUT' : 'POST', '_plugins/_security_analytics/detectors' . ($id ? '/' . rawurlencode($id) : ''), [
         'type' => 'detector', 'enabled' => true, 'name' => $name, 'detector_type' => $type, 'schedule' => ['period' => ['interval' => 1, 'unit' => 'MINUTES']],
-        'inputs' => [['detector_input' => ['description' => 'SIEMDB', 'indices' => [$alias], 'custom_rules' => $custom, 'pre_packaged_rules' => $ready]]],
+        'inputs' => [['detector_input' => ['description' => 'SIEMDB', 'indices' => [siem_detect_alias($alias)], 'custom_rules' => $custom, 'pre_packaged_rules' => $ready]]],
         'triggers' => [],
     ], 60);
+}
+
+/**
+ * Alias, na którym pracuje detektor: tylko najnowszy dzienny indeks. Monitor dokumentów w OpenSearch (3.x) nie dopasowuje
+ * nowych wpisów, gdy alias obejmuje kilka dziennych indeksów - detektor na "siem-linux" działał bez błędów, ale nie dawał wyników.
+ * Nowy indeks po zmianie aliasu monitor przegląda od początku, więc wpisy z pierwszych minut doby nie giną.
+ * Nie są sprawdzane wpisy, które trafią do starszego indeksu po zmianie dnia (np. bardzo spóźnione).
+ */
+function siem_detect_alias(string $alias): string
+{
+    return 'siem-detect-' . substr($alias, 5);
+}
+
+/** Ustawia aliasy detektorów na najnowsze indeksy. Bez $force najwyżej raz na minutę (scheduler działa długo). */
+function siem_detect_alias_sync(bool $force = false): void
+{
+    static $at = 0;
+    if (!$force && $at > time() - 50) {
+        return;
+    }
+    $at = time();
+    foreach (array_keys(SIEM_DETECTORS) as $alias) {
+        [$code, $rows] = siem_call('GET', '_cat/indices/' . $alias . '-*?format=json&h=index&expand_wildcards=open');
+        $names = $code === 200 ? array_filter(array_column((array) $rows, 'index'), fn ($n) => preg_match('/^' . preg_quote($alias, '/') . '-\d{4}\.\d{2}\.\d{2}$/', (string) $n)) : [];
+        if (!$names) {
+            continue;
+        }
+        rsort($names);
+        $newest = (string) $names[0];
+        $detect = siem_detect_alias($alias);
+        // Bez nazwy indeksu w ścieżce OpenSearch pyta o cały klaster, a do tego konto portalu nie ma prawa.
+        [$code, $now] = siem_call('GET', $alias . '-*/_alias/' . $detect);
+        $current = $code === 200 ? array_keys(array_filter((array) $now, fn ($row) => !empty($row['aliases']))) : [];
+        if ($current === [$newest]) {
+            continue;
+        }
+        $actions = [['add' => ['index' => $newest, 'alias' => $detect]]];
+        foreach ($current as $index) {
+            if ($index !== $newest) {
+                array_unshift($actions, ['remove' => ['index' => $index, 'alias' => $detect]]);
+            }
+        }
+        siem_request('POST', '_aliases', ['actions' => $actions]);
+    }
 }
 
 /* ====================== Pobieranie wykryć ====================== */
@@ -322,6 +367,8 @@ function siem_sync(): int
 {
     if (setting_int('siem_detection_version', 1) < SIEM_DETECTION_VERSION) {
         siem_setup_detection();
+    } else {
+        siem_detect_alias_sync();
     }
     $pdo = db();
     $seen = $pdo->prepare('INSERT IGNORE INTO siem_findings (finding_id) VALUES (?)');

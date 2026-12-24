@@ -60,6 +60,23 @@ function migrate_ai(PDO $pdo): void
         created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
         INDEX idx_ai_messages_run (run_id, user_id, id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    // Analiza przyczyny incydentu (zakładka „Przyczyna i wnioski”): jedno zlecenie = jedno zapytanie do API.
+    $pdo->exec("CREATE TABLE IF NOT EXISTS incident_ai (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        incident_id INT NOT NULL,
+        status ENUM('queued', 'running', 'done', 'error') NOT NULL DEFAULT 'queued',
+        auto TINYINT(1) NOT NULL DEFAULT 0,
+        lang VARCHAR(5) NOT NULL DEFAULT 'pl',
+        model VARCHAR(60) NOT NULL,
+        requested_by VARCHAR(190) NULL,
+        result_json MEDIUMTEXT NULL,
+        error TEXT NULL,
+        cost_usd DECIMAL(10,4) NOT NULL DEFAULT 0,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        finished_at TIMESTAMP NULL DEFAULT NULL,
+        KEY idx_incident_ai_incident (incident_id, id),
+        KEY idx_incident_ai_created (created_at)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
     // 1 = raport szczegółowy (zakładki), 0 = rady priorytetowe. Analizy sprzed tej kolumny były szczegółowe.
     // Bez table_has_column(): jego pamięć w procesie nie widzi kolumny dodanej chwilę wcześniej (drugi przebieg migracji
     // albo równoległy proces), a ponowne ADD COLUMN kończy aktualizację błędem.
@@ -1095,4 +1112,269 @@ function ai_render_graph(array $graph, array $map): string
         'legend' => ['risk_critical' => t('ryzyko krytyczne'), 'risk_high' => t('ryzyko wysokie'), 'risk_medium' => t('ryzyko średnie'), 'risk_low' => t('ryzyko niskie'), 'risk_none' => t('bez ryzyka')],
     ];
     return render_diagram('ai-diagram', $nodes, $edges, $style, t('Schemat zależności według AI'), 560);
+}
+
+/* ====================== Przyczyna incydentu (zakładka „Przyczyna i wnioski”) ====================== */
+
+/** Początek tekstu wpisanego przez AI, w języku zlecenia. Pole z innym początkiem napisał człowiek - AI go nie nadpisuje. */
+const INCIDENT_AI_PREFIX = ['pl' => 'Analiza AI:', 'en' => 'AI analysis:', 'de' => 'KI-Analyse:', 'es' => 'Análisis de IA:', 'fr' => 'Analyse IA :'];
+const INCIDENT_AI_FIELDS = ['root_cause', 'mitigation', 'lessons'];
+/** Automatycznie: incydent musi mieć tyle minut (zbierają się kolejne zdarzenia), najwyżej tyle analiz na godzinę. */
+const INCIDENT_AI_DELAY_MINUTES = 10;
+const INCIDENT_AI_HOURLY_LIMIT = 20;
+
+function incident_ai_enabled(): bool
+{
+    return setting_get('ai_incident_wrapup', '0') === '1' && ai_configured();
+}
+
+function incident_ai_written(?string $text): bool
+{
+    $text = trim((string) $text);
+    if ($text === '') {
+        return true;
+    }
+    foreach (INCIDENT_AI_PREFIX as $prefix) {
+        if (str_starts_with($text, $prefix)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function incident_ai_latest(int $incidentId): ?array
+{
+    $stmt = db()->prepare('SELECT * FROM incident_ai WHERE incident_id = ? ORDER BY id DESC LIMIT 1');
+    $stmt->execute([$incidentId]);
+    return $stmt->fetch() ?: null;
+}
+
+/** Zleca analizę jednego incydentu. Zwraca id zlecenia (trwające zlecenie nie jest powtarzane). */
+function incident_ai_queue(int $incidentId, bool $auto = false): int
+{
+    if (!ai_configured()) {
+        throw new RuntimeException(t('Asystent AI nie jest skonfigurowany.'));
+    }
+    $latest = incident_ai_latest($incidentId);
+    if ($latest && in_array($latest['status'], ['queued', 'running'], true) && strtotime((string) $latest['created_at']) > time() - 900) {
+        return (int) $latest['id'];
+    }
+    $pdo = db();
+    $pdo->prepare('INSERT INTO incident_ai (incident_id, status, auto, lang, model, requested_by) VALUES (?, ?, ?, ?, ?, ?)')
+        ->execute([$incidentId, 'queued', $auto ? 1 : 0, i18n_lang(), ai_model(), $auto ? null : (string) (current_user()['name'] ?? '')]);
+    $id = (int) $pdo->lastInsertId();
+    ai_spawn('--incident=' . $id);
+    log_event('ai', 'incident', ($auto ? 'Automatycznie zlecono' : 'Zlecono') . ' AI analizę przyczyny incydentu #' . $incidentId);
+    return $id;
+}
+
+/**
+ * Co minutę (cli/siem-sync.php): nowe incydenty z wykryć, starsze niż INCIDENT_AI_DELAY_MINUTES, bez wpisów człowieka.
+ * Liczą się tylko incydenty utworzone po włączeniu opcji. Limit na godzinę chroni przed kosztami przy fali incydentów.
+ */
+function incident_ai_auto(): int
+{
+    if (!incident_ai_enabled()) {
+        return 0;
+    }
+    $pdo = db();
+    $done = (int) $pdo->query('SELECT COUNT(*) FROM incident_ai WHERE auto = 1 AND created_at > NOW() - INTERVAL 1 HOUR')->fetchColumn();
+    $room = min(3, INCIDENT_AI_HOURLY_LIMIT - $done);
+    if ($room <= 0) {
+        return 0;
+    }
+    $stmt = $pdo->prepare("SELECT i.* FROM siem_incidents i WHERE i.id > ? AND i.source <> 'manual' AND i.status IN ('open', 'ack')
+        AND i.first_seen < NOW() - INTERVAL " . INCIDENT_AI_DELAY_MINUTES . " MINUTE
+        AND NOT EXISTS (SELECT 1 FROM incident_ai a WHERE a.incident_id = i.id) ORDER BY i.id LIMIT 20");
+    $stmt->execute([setting_int('ai_incident_wrapup_from', 0)]);
+    $queued = 0;
+    foreach ($stmt->fetchAll() as $incident) {
+        if ($queued >= $room) {
+            break;
+        }
+        if (array_filter(INCIDENT_AI_FIELDS, fn ($f) => !incident_ai_written($incident[$f]))) {
+            continue;   // człowiek już coś wpisał
+        }
+        incident_ai_queue((int) $incident['id'], true);
+        $queued++;
+    }
+    return $queued;
+}
+
+/** Ciąg zdarzeń dla AI: incydent, element, logi z SIEM z tego czasu i poprzednie incydenty tego samego elementu. */
+function incident_ai_context(array $incident): string
+{
+    $pdo = db();
+    $lines = ['# Incident #' . $incident['id']];
+    foreach (['rule_name' => 'Rule / title', 'level' => 'Level', 'status' => 'Status', 'source' => 'Source', 'log_type' => 'Log type', 'tags' => 'Tags (MITRE ATT&CK)',
+        'host_name' => 'Host', 'host_ip' => 'Host IP', 'source_ip' => 'Attacker / source IP', 'hits' => 'Hits (events grouped into this incident)',
+        'first_seen' => 'First seen', 'last_seen' => 'Last seen', 'incident_type' => 'Incident type', 'description' => 'Description written by people', 'note' => 'Note written by people',
+        'impact' => 'Impact', 'ioc' => 'Indicators of compromise'] as $field => $label) {
+        if (isset($incident[$field]) && trim((string) $incident[$field]) !== '') {
+            $lines[] = $label . ': ' . ai_clip((string) $incident[$field], 3000);
+        }
+    }
+    $elements = [];
+    if ($incident['entity_type'] && $incident['entity_id']) {
+        $elements[] = [(string) $incident['entity_type'], (int) $incident['entity_id']];
+    }
+    $stmt = $pdo->prepare('SELECT entity_type, entity_id FROM incident_links WHERE incident_id = ?');
+    $stmt->execute([(int) $incident['id']]);
+    foreach ($stmt->fetchAll() as $row) {
+        $elements[] = [(string) $row['entity_type'], (int) $row['entity_id']];
+    }
+    foreach (array_unique($elements, SORT_REGULAR) as [$type, $id]) {
+        $lines[] = 'Affected element: ' . (sysmon_all_types()[$type][1] ?? $type) . ' "' . entity_display_name($type, $id) . '"';
+    }
+    if (trim((string) $incident['sample']) !== '') {
+        $lines[] = "\n# Last event of this incident (JSON)\n" . ai_clip((string) $incident['sample'], 8000);
+    }
+
+    // Logi z SIEM (bez dziennika samego portalu): ten sam host albo ten sam adres źródłowy, od pół godziny przed pierwszym do 10 minut po ostatnim zdarzeniu.
+    if (function_exists('siem_configured') && siem_configured() && ($incident['host_name'] || $incident['host_ip'] || $incident['source_ip'])) {
+        $should = [];
+        // Adres nadawcy bywa wspólny (NAT, relay), więc po adresie hosta tylko wtedy, gdy nie ma nazwy.
+        $host = trim((string) $incident['host_name']) !== '' ? ['host.name' => $incident['host_name']] : ['host.ip' => $incident['host_ip']];
+        foreach ($host + ['source.ip' => $incident['source_ip']] as $field => $value) {
+            if (trim((string) $value) !== '') {
+                $should[] = ['term' => [$field => (string) $value]];
+            }
+        }
+        $from = strtotime((string) $incident['first_seen']) - 1800;
+        $to = strtotime((string) $incident['last_seen']) + 600;
+        try {
+            $hits = siem_request('POST', 'siem-linux,siem-network,siem-tools/_search', ['size' => 150, 'sort' => [['@timestamp' => 'asc']],
+                '_source' => ['@timestamp', 'host.name', 'program', 'event_name', 'source.ip', 'user.name', 'url.domain', 'url.path', 'message'],
+                'query' => ['bool' => ['should' => $should, 'minimum_should_match' => 1,
+                    'filter' => [['range' => ['@timestamp' => ['gte' => gmdate('Y-m-d\TH:i:s\Z', $from), 'lte' => gmdate('Y-m-d\TH:i:s\Z', $to)]]]]]]])['hits']['hits'] ?? [];
+            if ($hits) {
+                $lines[] = "\n# Log events around the incident (oldest first, max 150)";
+                foreach ($hits as $hit) {
+                    $d = $hit['_source'];
+                    $lines[] = implode(' | ', array_filter([
+                        date('Y-m-d H:i:s', strtotime((string) ($d['@timestamp'] ?? '')) ?: 0), $d['host']['name'] ?? '', $d['program'] ?? '', $d['event_name'] ?? '',
+                        isset($d['source']['ip']) ? 'src=' . $d['source']['ip'] : '', isset($d['user']['name']) ? 'user=' . $d['user']['name'] : '',
+                        isset($d['url']['domain']) ? 'site=' . $d['url']['domain'] . ($d['url']['path'] ?? '') : '', ai_clip((string) ($d['message'] ?? ''), 400),
+                    ], fn ($v) => $v !== ''));
+                }
+            }
+        } catch (Throwable $e) {
+            $lines[] = '(SIEM logs unavailable: ' . ai_clip($e->getMessage(), 200) . ')';
+        }
+    }
+
+    // Wcześniejsze incydenty tego samego elementu albo hosta - z ich wnioskami (to wiedza zespołu).
+    $where = $incident['entity_type'] && $incident['entity_id'] ? 'entity_type = ? AND entity_id = ?' : 'host_name = ?';
+    $args = $incident['entity_type'] && $incident['entity_id'] ? [$incident['entity_type'], (int) $incident['entity_id']] : [(string) $incident['host_name']];
+    $stmt = $pdo->prepare("SELECT id, rule_name, level, status, hits, first_seen, root_cause, lessons FROM siem_incidents WHERE {$where} AND id <> ? AND first_seen > NOW() - INTERVAL 90 DAY ORDER BY id DESC LIMIT 15");
+    $stmt->execute([...$args, (int) $incident['id']]);
+    $previous = $stmt->fetchAll();
+    if ($previous) {
+        $lines[] = "\n# Earlier incidents of the same element (last 90 days)";
+        foreach ($previous as $p) {
+            $lines[] = '#' . $p['id'] . ' ' . $p['first_seen'] . ' [' . $p['level'] . ', ' . $p['status'] . ', hits ' . $p['hits'] . '] ' . $p['rule_name']
+                . ($p['root_cause'] ? ' | root cause: ' . ai_clip((string) $p['root_cause'], 300) : '') . ($p['lessons'] ? ' | lessons: ' . ai_clip((string) $p['lessons'], 300) : '');
+        }
+    }
+    if (ai_extra_context() !== '') {
+        $lines[] = "\n# Knowledge about the environment from the administrators\n" . ai_clip(ai_extra_context(), 6000);
+    }
+    return implode("\n", $lines);
+}
+
+/** Worker: zapytanie do API i wpis do pól, których nie zmienił człowiek. */
+function incident_ai_run(int $id): void
+{
+    $pdo = db();
+    $stmt = $pdo->prepare('SELECT * FROM incident_ai WHERE id = ?');
+    $stmt->execute([$id]);
+    $job = $stmt->fetch();
+    if (!$job || $job['status'] !== 'queued') {
+        return;
+    }
+    $pdo->prepare("UPDATE incident_ai SET status = 'running' WHERE id = ?")->execute([$id]);
+    $incidentId = (int) $job['incident_id'];
+    try {
+        $incident = siem_incident($incidentId);
+        if (!$incident) {
+            throw new RuntimeException(t('Nie ma takiego incydentu.'));
+        }
+        $lang = isset(INCIDENT_AI_PREFIX[$job['lang']]) ? (string) $job['lang'] : 'pl';
+        $context = incident_ai_context($incident);
+        $map = [];
+        if (ai_mask_ips()) {
+            [$context, $map] = ai_mask_text($context);
+        }
+        $request = "Analyse this security incident and the chain of events around it. Fill the incident wrap-up for the team.\n"
+            . 'Write in ' . ai_language_name($lang) . ". Plain text, no Markdown headings, each field at most about 1200 characters.\n"
+            . "root_cause: what most likely happened and why (root cause, kind of threat, attacker goal if any). Say how sure you are and what the evidence is.\n"
+            . "mitigation: what the evidence shows already stopped or limited it (e.g. blocked, failed, detection only), then the actions the team should take now, most important first. Do not claim actions were taken unless the data says so.\n"
+            . "lessons: what to change so it does not happen again or is caught earlier (configuration, monitoring, rules, process).\n"
+            . "If the data is not enough to tell, say so plainly and say what to check. Do not invent facts, hosts or addresses.\n"
+            . 'Reply with one JSON object only: {"root_cause":"","mitigation":"","lessons":""}' . "\n\n" . $context;
+        $message = ai_stream([
+            'model' => (string) $job['model'],
+            'maxTokens' => 16000,
+            'system' => [['type' => 'text', 'text' => 'You are the security incident analyst built into SIEMDB (CMDB, monitoring and SIEM portal of a small IT team). You write the first draft of an incident wrap-up; a person will verify it. Be concrete and factual. Reply with the requested JSON only.']],
+            'messages' => [['role' => 'user', 'content' => $request]],
+            'thinking' => ['type' => 'adaptive'],
+            'outputConfig' => ['effort' => ai_effort()],
+            'fallbacks' => 'default',
+            'betas' => ['server-side-fallback-2026-07-01'],
+        ]);
+        $text = ai_unmask(ai_message_text($message), $map);
+        $start = strpos($text, '{');
+        $end = strrpos($text, '}');
+        $data = $start !== false && $end !== false ? json_decode(substr($text, $start, $end - $start + 1), true) : null;
+        if (!is_array($data) || !array_filter(INCIDENT_AI_FIELDS, fn ($f) => trim((string) ($data[$f] ?? '')) !== '')) {
+            throw new RuntimeException(t('Odpowiedź AI nie zawiera analizy.'));
+        }
+        // Między zleceniem a odpowiedzią ktoś mógł wpisać swoje - czytamy pola jeszcze raz.
+        $incident = siem_incident($incidentId);
+        $sets = [];
+        $values = [];
+        foreach (INCIDENT_AI_FIELDS as $field) {
+            $value = trim((string) ($data[$field] ?? ''));
+            if ($value !== '' && incident_ai_written($incident[$field])) {
+                $sets[] = "{$field} = ?";
+                $values[] = mb_substr(INCIDENT_AI_PREFIX[$lang] . ' ' . $value, 0, 8000);
+            }
+        }
+        if ($sets) {
+            $pdo->prepare('UPDATE siem_incidents SET ' . implode(', ', $sets) . ' WHERE id = ?')->execute([...$values, $incidentId]);
+        }
+        [, , , , $cost] = ai_usage($message, (string) $job['model']);
+        $pdo->prepare("UPDATE incident_ai SET status = 'done', result_json = ?, cost_usd = ?, finished_at = NOW(), error = NULL WHERE id = ?")
+            ->execute([json_encode(array_intersect_key($data, array_flip(INCIDENT_AI_FIELDS)), JSON_UNESCAPED_UNICODE), $cost, $id]);
+        log_event('ai', 'incident', sprintf('AI: analiza przyczyny incydentu #%d gotowa (pól: %d), około %s USD', $incidentId, count($sets), number_format($cost, 2, '.', '')));
+    } catch (Throwable $e) {
+        $pdo->prepare("UPDATE incident_ai SET status = 'error', error = ?, finished_at = NOW() WHERE id = ?")->execute([ai_error_text($e), $id]);
+        log_event('ai', 'incident', 'AI: analiza przyczyny incydentu #' . $incidentId . ' nie powiodła się: ' . ai_error_text($e), 'error');
+    }
+}
+
+/** Pasek nad polami zakładki „Przyczyna i wnioski”: stan analizy AI i przycisk. */
+function render_incident_ai_status(array $incident, bool $canEdit): string
+{
+    if (!ai_configured()) {
+        return '';
+    }
+    $latest = incident_ai_latest((int) $incident['id']);
+    $html = '<div class="d-flex align-items-center flex-wrap mb-3">';
+    $busy = $latest && in_array($latest['status'], ['queued', 'running'], true) && strtotime((string) $latest['created_at']) > time() - 900;
+    if ($canEdit && !$busy) {
+        $html .= '<form method="post" action="index.php?page=incidents" class="mr-2 mb-1"><input type="hidden" name="csrf" value="' . e(sysmon_csrf()) . '">'
+            . '<input type="hidden" name="action" value="wrapup_ai"><input type="hidden" name="id" value="' . (int) $incident['id'] . '">'
+            . '<button class="btn btn-sm btn-default"><i class="fas fa-robot mr-1"></i>' . ($latest ? te('Analizuj ponownie (AI)') : te('Analizuj przyczynę (AI)')) . '</button></form>';
+    }
+    if ($busy) {
+        $html .= '<span class="text-muted small mb-1"><i class="fas fa-spinner fa-spin mr-1"></i>' . te('AI analizuje ciąg zdarzeń…') . '</span>'
+            . '<script>setTimeout(function () { location.reload(); }, 15000);</script>';
+    } elseif ($latest && $latest['status'] === 'done') {
+        $html .= '<span class="text-muted small mb-1">' . tf('Ostatnia analiza AI: {date}, około {cost} USD.', ['date' => e((string) $latest['finished_at']), 'cost' => e(number_format((float) $latest['cost_usd'], 2, '.', ''))]) . '</span>';
+    } elseif ($latest && $latest['status'] === 'error') {
+        $html .= '<span class="text-danger small mb-1">' . tf('Analiza AI nie powiodła się: {x}', ['x' => e((string) $latest['error'])]) . '</span>';
+    }
+    $html .= '</div><p class="small text-muted">' . te('AI wpisuje tylko do pustych pól i pól, które sama wcześniej wypełniła (zaczynają się od „Analiza AI:”). Po sprawdzeniu usuń ten dopisek – od tej chwili pole jest Twoje i AI go nie zmieni.') . '</p>';
+    return $html;
 }

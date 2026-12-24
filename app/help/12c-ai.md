@@ -31,6 +31,15 @@ Migawka obejmuje: urządzenia (stan, system, adresy, strefy, zużycie, kto skanu
 
 Opcja **Ukrywaj adresy IP** zamienia adresy na znaczniki IP-1, IP-2…; portal zamienia je z powrotem przy wyświetlaniu. Nazwy urządzeń zostają.
 
+
+## Przyczyny incydentów
+
+Na karcie incydentu, w zakładce **Przyczyna i wnioski**, przycisk **Analizuj przyczynę (AI)** wysyła do API ciąg zdarzeń: dane incydentu i jego ostatnie zdarzenie, element ewidencji, logi z SIEM tego samego hosta albo tego samego adresu źródłowego (od pół godziny przed pierwszym do 10 minut po ostatnim zdarzeniu, do 150 wpisów), wcześniejsze incydenty tego elementu z ostatnich 90 dni z ich wnioskami i dodatkową wiedzę z ustawień. AI wpisuje trzy pola: przyczynę źródłową, działania zastosowane i trwające oraz wnioski. Każde zaczyna się od **„Analiza AI:”**, żeby było widać, że to szkic do sprawdzenia przez człowieka.
+
+AI wpisuje tylko do pustych pól i do pól, które sama wypełniła wcześniej. Gdy po sprawdzeniu usuniesz dopisek „Analiza AI:” albo wpiszesz własny tekst, pole jest Twoje i AI go już nie zmieni. Kolejna analiza poprawia tylko pola AI.
+
+Z zaznaczonym **Używaj AI do tworzenia przyczyn w Incydentach** analiza rusza sama dla nowych incydentów z wykryć (nie dla dodanych ręcznie), 10 minut po pierwszym zdarzeniu, żeby zebrał się ciąg zdarzeń. Najwyżej 20 analiz na godzinę i tylko incydenty utworzone po włączeniu opcji. Każda analiza to osobne zapytanie do API; koszt widać w zakładce. Ukrywanie adresów IP działa tak samo jak w analizie.
+
 ## Ustawienia
 
 `Ustawienia → Ogólne → Asystent AI` (tylko administrator):
@@ -42,6 +51,7 @@ Opcja **Ukrywaj adresy IP** zamienia adresy na znaczniki IP-1, IP-2…; portal z
 | Dokładność analizy | od niskiej (szybko, tanio) do maksymalnej (wolno, drogo); zalecana wysoka |
 | Ukrywaj adresy IP | patrz wyżej |
 | Dodatkowa wiedza dla AI | stałe informacje: krytyczne systemy, okna serwisowe, historia awarii, czego nie restartować w godzinach pracy |
+| Używaj AI do tworzenia przyczyn w Incydentach | AI sama wypełnia zakładkę „Przyczyna i wnioski” nowych incydentów (patrz niżej) |
 
 Przycisk **Zapisz i sprawdź połączenie** sprawdza klucz w API. Jedna analiza to zwykle kilkadziesiąt tysięcy tokenów wejścia; koszt każdej analizy i odpowiedzi jest pokazany przy wyniku. Opłaty nalicza Anthropic na koncie, do którego należy klucz.
 

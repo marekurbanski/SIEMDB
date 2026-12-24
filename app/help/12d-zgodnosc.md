@@ -22,7 +22,7 @@ Karta incydentu ma zakładki:
 - **Klasyfikacja.** Pytania z art. 23 ust. 3 NIS2 albo z rozporządzenia 2024/1772 (DORA). Obok pytań są podpowiedzi z danych systemu, ale nic nie zaznacza się samo. Wynik zatwierdza człowiek, może też świadomie uznać incydent za poważny albo niepoważny mimo kryteriów.
 - **Zgłoszenia.** Dla poważnego incydentu: etapy z terminami (NIS2: wczesne ostrzeżenie 24 h, zgłoszenie 72 h, sprawozdanie końcowe w miesiąc; DORA: zgłoszenie wstępne 4 h od klasyfikacji i najpóźniej 24 h od wykrycia, raport pośredni 72 h, końcowy w miesiąc). Każdy etap ma gotową treść do skopiowania. Po wysłaniu wpisz datę i numer nadany przez urząd.
 - **Plan naprawczy**, opisany niżej.
-- **Przyczyna i wnioski.** Trafiają do sprawozdania końcowego.
+- **Przyczyna i wnioski.** Trafiają do sprawozdania końcowego. Pierwszą wersję może napisać asystent AI (dopisek „Analiza AI:”, opis w Pomocy asystenta AI).
 
 Stany „zmitygowany” i „ryzyko zaakceptowane” wymagają notatki: co zrobiono albo dlaczego ryzyko jest akceptowalne. Przed terminem zgłoszenia przychodzi przypomnienie (powiadomienie z ustawień zgodności, powiadomienie firmy, której elementów dotyczy incydent, i osoba prowadząca). Na pasku u góry pojawia się ikona flagi.
 

@@ -22,7 +22,7 @@ Die Vorfallkarte hat diese Reiter:
 - **Klassifizierung.** Fragen aus Art. 23 Abs. 3 NIS2 oder aus der VO 2024/1772 (DORA). Neben den Fragen stehen Hinweise aus den Systemdaten, aber nichts wird automatisch angekreuzt. Ein Mensch bestätigt das Ergebnis und kann den Vorfall trotz der Kriterien bewusst als erheblich oder nicht erheblich einstufen.
 - **Meldungen.** Für einen erheblichen Vorfall: Phasen mit Fristen (NIS2: Frühwarnung 24 h, Meldung 72 h, Abschlussbericht in einem Monat; DORA: Erstmeldung 4 h nach Klassifizierung und spätestens 24 h nach Erkennung, Zwischenbericht 72 h, Abschlussbericht in einem Monat). Jede Phase hat einen kopierfertigen Text. Tragen Sie nach dem Senden Datum und die von der Behörde vergebene Nummer ein.
 - **Abhilfeplan**, siehe unten.
-- **Ursache und Erkenntnisse.** Sie fließen in den Abschlussbericht ein.
+- **Ursache und Erkenntnisse.** Sie fließen in den Abschlussbericht ein. Die erste Fassung kann der KI-Assistent schreiben (Vorsatz „KI-Analyse:“, siehe Hilfe zum KI-Assistenten).
 
 Die Status „gemindert“ und „Risiko akzeptiert“ erfordern eine Notiz: was getan wurde oder warum das Risiko akzeptabel ist. Vor einer Meldefrist kommt eine Erinnerung (Benachrichtigung aus den Compliance-Einstellungen, Benachrichtigung der betroffenen Firma und Bearbeiter des Vorfalls). In der oberen Leiste erscheint ein Flaggensymbol.
 
