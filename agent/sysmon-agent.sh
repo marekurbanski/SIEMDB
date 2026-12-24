@@ -1006,9 +1006,11 @@ emit_containers() {
   if [ -n "$ct_ids" ]; then
     ct_stats="$(mktemp 2>/dev/null || echo /tmp/siemdb-ct.$$)"
     docker stats --no-stream --format '{{.ID}}	{{.CPUPerc}}	{{.MemUsage}}' 2>/dev/null > "$ct_stats" || : > "$ct_stats"
-    ct_tpl='{{.Id}}	{{.Name}}	{{.Config.Image}}	{{.Image}}	{{.State.Status}}	{{if .State.Health}}{{.State.Health.Status}}{{end}}	{{.RestartCount}}	{{.Created}}	{{.State.StartedAt}}	{{index .Config.Labels "com.docker.compose.project"}}	{{index .Config.Labels "com.docker.compose.service"}}	{{.HostConfig.NetworkMode}}	{{.HostConfig.RestartPolicy.Name}}	{{range $k, $v := .NetworkSettings.Networks}}{{$k}}={{$v.IPAddress}}/{{$v.MacAddress}};{{end}}	{{range $p, $b := .NetworkSettings.Ports}}{{if $b}}{{range $b}}{{.HostIp}}:{{.HostPort}}>{{$p}},{{end}}{{else}}>{{$p}},{{end}}{{end}}	{{range .Mounts}}{{.Type}}:{{.Source}}>{{.Destination}};{{end}}	{{.HostConfig.Privileged}}	{{.Config.User}}	{{.State.ExitCode}}	{{.State.OOMKilled}}	{{index .Config.Labels "org.opencontainers.image.version"}}'
+    ct_tpl='{{.Id}}	{{.Name}}	{{.Config.Image}}	{{.Image}}	{{.State.Status}}	{{with index .State "Health"}}{{index . "Status"}}{{end}}	{{.RestartCount}}	{{.Created}}	{{.State.StartedAt}}	{{index .Config.Labels "com.docker.compose.project"}}	{{index .Config.Labels "com.docker.compose.service"}}	{{.HostConfig.NetworkMode}}	{{.HostConfig.RestartPolicy.Name}}	{{range $k, $v := .NetworkSettings.Networks}}{{$k}}={{$v.IPAddress}}/{{$v.MacAddress}};{{end}}	{{range $p, $b := .NetworkSettings.Ports}}{{if $b}}{{range $b}}{{.HostIp}}:{{.HostPort}}>{{$p}},{{end}}{{else}}>{{$p}},{{end}}{{end}}	{{range .Mounts}}{{.Type}}:{{.Source}}>{{.Destination}};{{end}}	{{.HostConfig.Privileged}}	{{.Config.User}}	{{.State.ExitCode}}	{{.State.OOMKilled}}	{{index .Config.Labels "org.opencontainers.image.version"}}'
+    # Docker 29+ formatuje surowy JSON (typy API się zmieniły): brakujący klucz (np. Health bez healthchecka) przerwałby
+    # cały wiersz, dlatego pola, których może nie być, czytamy przez index - zwraca pustą wartość zamiast błędu.
     # shellcheck disable=SC2086
-    docker inspect --format "$ct_tpl" $ct_ids 2>/dev/null | tr -d '\r' | awk -F'\t' '
+    docker container inspect --format "$ct_tpl" $ct_ids 2>/dev/null | tr -d '\r' | awk -F'\t' '
       function x(s) { if (s == "<no value>") s = ""; gsub(/&/, "\\&amp;", s); gsub(/</, "\\&lt;", s); gsub(/>/, "\\&gt;", s); gsub(/"/, "\\&quot;", s); return s }
       FILENAME == ARGV[1] { cpu[$1] = $2; mem[$1] = $3; next }
       NF >= 13 {

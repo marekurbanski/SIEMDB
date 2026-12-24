@@ -1,5 +1,12 @@
 # Zmiany
 
+## 2.8.1
+
+- **Poprawka agenta: wszystkie kontenery.** Przy Dockerze 29 agent i skan SSH zgłaszały tylko kontenery z healthcheckiem – pozostałe wypadały z raportu przez błąd szablonu `docker inspect`. Teraz zgłaszane są wszystkie. Agenta na hostach trzeba pobrać ponownie (skan SSH korzysta z nowej wersji od razu).
+- **Wykryte hosty rozpoznawane jako kontenery** nie tylko po MAC: gdy ten sam adres IP ma teraz kontener na hoście z agentem (kontener odtworzony z nowym MAC) albo adres leży w sieci Dockera jednego hosta, lista wykrytych hostów pokazuje „prawdopodobnie kontener na” z nazwą hosta, a karta hosta podpowiada go w polu przypisania. Kontener z kilkoma sieciami jest rozpoznawany po każdym swoim adresie MAC.
+- **Kontener odtworzony pod tą samą nazwą** (nowy identyfikator i MAC po `docker compose up` albo zmianie obrazu) aktualizuje istniejący wpis zamiast tworzyć nowy: aplikacja, logi do SIEM i powiązania zostają, wykryty host z tym samym IP dostaje nowy MAC, a w historii hosta jest zdarzenie „odtworzony”.
+- **Usunięty kontener znika z portalu** razem z wpisami wykrytych hostów swoich adresów (zamiast wisieć 30 dni w „Usunięte”); zdarzenie zostaje w historii hosta. Znikają też stare wpisy z wewnętrznych sieci Dockera hosta, których nie używa już żaden kontener (tylko adresy MAC lokalnie administrowane, bez bramy i elementów ewidencji). Pusty raport niczego nie usuwa.
+
 ## 2.8.0
 
 - **Nowy moduł Kontenery** (`Wirtualizacja → Kontenery`). Agent `sysmon-agent.sh` i skan SSH hosta zbierają kontenery Dockera (także Podmana zgodnego z poleceniem `docker`): obraz, stan, zdrowie, restarty, projekt compose, sieci z IP i MAC, opublikowane porty, montowania, CPU i RAM. Każdy kontener jest przypięty do hosta, na którym działa.

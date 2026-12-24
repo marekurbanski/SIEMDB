@@ -70,6 +70,13 @@ function migrate_containers(PDO $pdo): void
     if (!$pdo->query("SHOW COLUMNS FROM discovered_ports LIKE 'container_ref'")->fetch()) {
         $pdo->exec('ALTER TABLE discovered_ports ADD COLUMN container_ref VARCHAR(64) NULL');
     }
+    // Historia przy hoście (nie przy wierszu kontenera): usunięty kontener znika z portalu, a jego historia zostaje.
+    if (!$pdo->query("SHOW COLUMNS FROM host_container_events LIKE 'host_type'")->fetch()) {
+        $pdo->exec('ALTER TABLE host_container_events ADD COLUMN host_type VARCHAR(40) NULL AFTER container_row_id, ADD COLUMN host_id INT NULL AFTER host_type, ADD COLUMN name VARCHAR(190) NULL AFTER host_id, ADD INDEX idx_host_container_events_host (host_type, host_id, id)');
+        $pdo->exec('UPDATE host_container_events e JOIN host_containers c ON c.id = e.container_row_id SET e.host_type = c.host_type, e.host_id = c.host_id, e.name = c.name');
+        $pdo->exec('DELETE FROM host_container_events WHERE host_type IS NULL');
+        $pdo->exec('DELETE FROM host_containers WHERE gone_at IS NOT NULL AND source = "agent"');
+    }
 }
 
 /** Kontenery z raportu agenta (tablica z sekcji <containers>). */
@@ -146,7 +153,126 @@ function containers_datetime(string $text): ?string
 /** Zdarzenie w historii kontenera. */
 function containers_event(PDO $pdo, int $rowId, string $event, string $detail = ''): void
 {
-    $pdo->prepare('INSERT INTO host_container_events (container_row_id, event, detail, created_at) VALUES (?, ?, ?, NOW())')->execute([$rowId, $event, mb_substr($detail, 0, 500) ?: null]);
+    $pdo->prepare('INSERT INTO host_container_events (container_row_id, host_type, host_id, name, event, detail, created_at) SELECT id, host_type, host_id, name, ?, ?, NOW() FROM host_containers WHERE id = ?')
+        ->execute([$event, mb_substr($detail, 0, 500) ?: null, $rowId]);
+}
+
+/** Usuwa wpisy wykrytych hostów (z danymi skanu), które były adresami kontenera - bez elementów ewidencji i wpisów „ignoruj”. */
+function containers_forget_discovered(PDO $pdo, array $ids): int
+{
+    $done = 0;
+    foreach (array_unique(array_map('intval', $ids)) as $id) {
+        $stmt = $pdo->prepare('SELECT id FROM discovered_hosts WHERE id = ? AND entity_type IS NULL AND status <> "ignored"');
+        $stmt->execute([$id]);
+        if (!$stmt->fetchColumn()) {
+            continue;
+        }
+        $manual = $pdo->prepare('SELECT COUNT(*) FROM host_containers WHERE source = "manual" AND discovered_host_id = ?');
+        $manual->execute([$id]);
+        if ((int) $manual->fetchColumn() > 0) {
+            continue;
+        }
+        $pdo->prepare('DELETE FROM discovered_host_observations WHERE discovered_host_id = ?')->execute([$id]);
+        $pdo->prepare('DELETE FROM discovered_ports WHERE discovered_host_id = ?')->execute([$id]);
+        if (function_exists('discovery_assign_forget')) {
+            discovery_assign_forget($pdo, $id);
+        }
+        try {
+            $pdo->prepare('DELETE FROM discovered_host_aliases WHERE discovered_host_id = ?')->execute([$id]);
+        } catch (Throwable) {
+        }
+        $pdo->prepare('UPDATE host_containers SET discovered_host_id = NULL WHERE discovered_host_id = ?')->execute([$id]);
+        $pdo->prepare('DELETE FROM discovered_hosts WHERE id = ?')->execute([$id]);
+        $done++;
+    }
+    return $done;
+}
+
+/** Wykryte hosty z podanymi adresami MAC (małe litery) - kandydaci do usunięcia albo poprawienia. */
+function containers_discovered_by_mac(PDO $pdo, array $macs): array
+{
+    $macs = array_values(array_unique(array_filter(array_map('strtolower', $macs))));
+    if (!$macs) {
+        return [];
+    }
+    $stmt = $pdo->prepare('SELECT id, ip, LOWER(mac) AS mac FROM discovered_hosts WHERE LOWER(mac) IN (' . implode(',', array_fill(0, count($macs), '?')) . ') AND entity_type IS NULL');
+    $stmt->execute($macs);
+    return $stmt->fetchAll();
+}
+
+/**
+ * Kontener odtworzony (te same sieci, nowe MAC): wpis wykrytego hosta z tym samym IP dostaje nowy MAC,
+ * a wpisy starych adresów, których kontener już nie używa, są usuwane.
+ */
+function containers_networks_changed(PDO $pdo, array $oldNets, array $newNets): void
+{
+    $newByMac = $newByIp = [];
+    foreach ($newNets as $net) {
+        if (($net['mac'] ?? '') !== '') {
+            $newByMac[strtolower($net['mac'])] = $net;
+        }
+        if (($net['ip'] ?? '') !== '') {
+            $newByIp[$net['ip']] = $net;
+        }
+    }
+    $stale = [];
+    foreach ($oldNets as $net) {
+        $mac = strtolower((string) ($net['mac'] ?? ''));
+        if ($mac === '' || isset($newByMac[$mac])) {
+            continue;
+        }
+        foreach (containers_discovered_by_mac($pdo, [$mac]) as $host) {
+            $now = $newByIp[$host['ip']] ?? null;
+            if ($now && ($now['mac'] ?? '') !== '') {
+                $pdo->prepare('UPDATE discovered_hosts SET mac = ? WHERE id = ?')->execute([strtolower($now['mac']), (int) $host['id']]);
+            } else {
+                $stale[] = (int) $host['id'];
+            }
+        }
+    }
+    containers_forget_discovered($pdo, $stale);
+}
+
+/**
+ * Stare wpisy z tablicy ARP hosta: adresy w wewnętrznych sieciach Dockera tego hosta (prywatna podsieć /24 z jego kontenerami,
+ * bez elementów ewidencji i bez kontenerów innych hostów), których nie ma żaden obecny kontener. Brama sieci (.1) zostaje.
+ */
+function containers_cleanup_discovered(PDO $pdo, string $hostType, int $hostId): int
+{
+    $subnets = $ips = $macs = [];
+    foreach ($pdo->query('SELECT host_type, host_id, networks FROM host_containers WHERE gone_at IS NULL')->fetchAll() as $row) {
+        $mine = $row['host_type'] === $hostType && (int) $row['host_id'] === $hostId;
+        foreach (json_decode((string) $row['networks'], true) ?: [] as $net) {
+            $ip = (string) ($net['ip'] ?? '');
+            $ips[$ip] = true;
+            $macs[strtolower((string) ($net['mac'] ?? ''))] = true;
+            if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) && filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE) === false) {
+                $net24 = preg_replace('/\.\d+$/', '', $ip);
+                $subnets[$net24] = ($subnets[$net24] ?? true) && $mine;
+            }
+        }
+    }
+    $subnets = array_keys(array_filter($subnets));
+    if (!$subnets) {
+        return 0;
+    }
+    $lan = array_flip($pdo->query('SELECT DISTINCT SUBSTRING_INDEX(ip, ".", 3) FROM discovered_hosts WHERE entity_type IS NOT NULL')->fetchAll(PDO::FETCH_COLUMN));
+    $stale = [];
+    foreach ($subnets as $net24) {
+        if (isset($lan[$net24])) {
+            continue;
+        }
+        $stmt = $pdo->prepare('SELECT id, ip, LOWER(mac) AS mac FROM discovered_hosts WHERE ip LIKE ? AND entity_type IS NULL AND status <> "ignored"');
+        $stmt->execute([$net24 . '.%']);
+        foreach ($stmt->fetchAll() as $host) {
+            // Tylko adresy MAC lokalnie administrowane (Docker nadaje wyłącznie takie) - prawdziwe urządzenie w tej podsieci zostaje.
+            $laa = (string) $host['mac'] === '' || (hexdec(substr((string) $host['mac'], 0, 2)) & 2) === 2;
+            if ($laa && !str_ends_with((string) $host['ip'], '.1') && !isset($ips[$host['ip']]) && !isset($macs[(string) $host['mac']])) {
+                $stale[] = (int) $host['id'];
+            }
+        }
+    }
+    return containers_forget_discovered($pdo, $stale);
 }
 
 /**
@@ -160,9 +286,15 @@ function containers_import(PDO $pdo, int $agentHostId, string $hostType, int $ho
     }
     $stmt = $pdo->prepare('SELECT * FROM host_containers WHERE host_type = ? AND host_id = ? AND source = "agent"');
     $stmt->execute([$hostType, $hostId]);
-    $existing = [];
+    $existing = $byName = [];
     foreach ($stmt->fetchAll() as $row) {
         $existing[$row['container_id']] = $row;
+        $byName[$row['name']] = $row;
+    }
+    // Identyfikatory z raportu - kontener o tej samej nazwie, ale nowym ID, to ta sama usługa odtworzona (docker compose up, aktualizacja obrazu).
+    $reportIds = [];
+    foreach ($list['items'] ?? [] as $c) {
+        $reportIds[substr(strtolower(preg_replace('/[^0-9a-f]/i', '', (string) $c['id'])), 0, 12)] = true;
     }
     $seen = [];
     $known = $existing || containers_host_known($pdo, $hostType, $hostId);
@@ -176,7 +308,6 @@ function containers_import(PDO $pdo, int $agentHostId, string $hostType, int $ho
             continue;
         }
         $cid = substr($cid, 0, 12);
-        $seen[$cid] = true;
         $cpu = is_numeric(rtrim((string) $c['cpu'], '%')) ? (float) rtrim((string) $c['cpu'], '%') : null;
         $values = [
             $name, mb_substr((string) $c['image'], 0, 255) ?: null, mb_substr((string) $c['image_id'], 0, 80) ?: null, mb_substr((string) $c['image_version'], 0, 80) ?: null,
@@ -189,16 +320,29 @@ function containers_import(PDO $pdo, int $agentHostId, string $hostType, int $ho
             $c['privileged'] === 'true' ? 1 : 0, mb_substr((string) $c['user'], 0, 80) ?: null, $cpu, mb_substr((string) $c['mem'], 0, 80) ?: null, mb_substr((string) ($list['engine_version'] ?? ''), 0, 40) ?: null,
         ];
         $old = $existing[$cid] ?? null;
+        $recreated = false;
+        if (!$old && isset($byName[$name]) && !isset($reportIds[$byName[$name]['container_id']]) && !isset($seen[(int) $byName[$name]['id']])) {
+            $old = $byName[$name];
+            $recreated = true;
+        }
         if (!$old) {
             $insert->execute(array_merge([$hostType, $hostId, $agentHostId ?: null, $cid], $values));
             $rowId = (int) $pdo->lastInsertId();
+            $seen[$rowId] = true;
             if ($known) {
                 containers_event($pdo, $rowId, 'new', (string) $c['image']);
             }
             continue;
         }
         $rowId = (int) $old['id'];
+        $seen[$rowId] = true;
         $update->execute(array_merge([$agentHostId ?: null], $values, [$rowId]));
+        if ($recreated) {
+            // Ten sam wiersz (aplikacja, logi do SIEM, powiązania zostają), nowy identyfikator i - zwykle - nowe adresy MAC.
+            $pdo->prepare('UPDATE host_containers SET container_id = ?, first_seen_at = NOW() WHERE id = ?')->execute([$cid, $rowId]);
+            containers_event($pdo, $rowId, 'recreated', $old['container_id'] . ' → ' . $cid);
+        }
+        containers_networks_changed($pdo, json_decode((string) $old['networks'], true) ?: [], containers_split_networks((string) $c['networks']));
         if ($old['gone_at'] !== null) {
             containers_event($pdo, $rowId, 'back', '');
         }
@@ -217,21 +361,27 @@ function containers_import(PDO $pdo, int $agentHostId, string $hostType, int $ho
             containers_incident($hostType, $hostId, $name, 'restart-loop', 'Kontener ' . $name . ' restartuje się w kółko', 'medium', ['restarts' => (int) $c['restarts'], 'grew' => $grew, 'image' => $c['image']], $hostName, $hostIp);
         }
     }
-    foreach ($existing as $cid => $old) {
-        if (!isset($seen[$cid]) && $old['gone_at'] === null) {
-            $pdo->prepare('UPDATE host_containers SET gone_at = NOW(), state = "removed" WHERE id = ?')->execute([(int) $old['id']]);
+    // Kontenera nie ma już na hoście: znika z portalu razem z wpisami wykrytych hostów jego adresów; w historii hosta zostaje zdarzenie.
+    // Pusty raport przy niepustej liście to raczej błąd odczytu niż usunięcie wszystkiego - wtedy nic nie usuwamy.
+    if (!empty($list['items']) || !$existing) {
+        foreach ($existing as $old) {
+            if (isset($seen[(int) $old['id']])) {
+                continue;
+            }
+            $macs = array_map(fn ($n) => (string) ($n['mac'] ?? ''), json_decode((string) $old['networks'], true) ?: []);
+            $hosts = array_column(containers_discovered_by_mac($pdo, $macs), 'id');
+            if ($old['discovered_host_id']) {
+                $hosts[] = (int) $old['discovered_host_id'];
+            }
             containers_event($pdo, (int) $old['id'], 'gone', (string) $old['image']);
+            $pdo->prepare('DELETE FROM host_containers WHERE id = ?')->execute([(int) $old['id']]);
+            containers_forget_discovered($pdo, $hosts);
         }
     }
-    // Znikłe ponad 30 dni temu - z historią.
-    $old = $pdo->prepare('SELECT id FROM host_containers WHERE host_type = ? AND host_id = ? AND gone_at < NOW() - INTERVAL 30 DAY');
-    $old->execute([$hostType, $hostId]);
-    foreach ($old->fetchAll(PDO::FETCH_COLUMN) as $id) {
-        $pdo->prepare('DELETE FROM host_container_events WHERE container_row_id = ?')->execute([(int) $id]);
-        $pdo->prepare('DELETE FROM host_containers WHERE id = ?')->execute([(int) $id]);
-    }
+    $pdo->prepare('DELETE FROM host_container_events WHERE host_type = ? AND host_id = ? AND created_at < NOW() - INTERVAL 365 DAY')->execute([$hostType, $hostId]);
     containers_mark_known($pdo, $hostType, $hostId);
     containers_link_discovered($pdo);
+    containers_cleanup_discovered($pdo, $hostType, $hostId);
     return count($seen);
 }
 
@@ -468,16 +618,17 @@ function containers_ports_text(array $c): string
 function containers_render_tab(string $hostType, int $hostId): string
 {
     $rows = containers_of_host($hostType, $hostId);
-    if (!$rows) {
+    $pdo = db();
+    $evStmt = $pdo->prepare('SELECT * FROM host_container_events WHERE host_type = ? AND host_id = ? ORDER BY id DESC LIMIT 60');
+    $evStmt->execute([$hostType, $hostId]);
+    $events = $evStmt->fetchAll();
+    if (!$rows && !$events) {
         return '';
     }
-    $pdo = db();
     $canEdit = user_can('edit', $hostType, $hostId);
     $apps = $pdo->query('SELECT id, name FROM applications ORDER BY name')->fetchAll();
     $appNames = array_column($apps, 'name', 'id');
     $csrf = sysmon_csrf();
-    $ids = array_map(fn ($r) => (int) $r['id'], $rows);
-    $events = $pdo->query('SELECT e.*, c.name FROM host_container_events e JOIN host_containers c ON c.id = e.container_row_id WHERE e.container_row_id IN (' . implode(',', $ids) . ') ORDER BY e.id DESC LIMIT 60')->fetchAll();
     $siem = logs_syslog_config() !== null;
     $agentLogs = (bool) array_filter($rows, fn ($r) => $r['source'] === 'agent');
     $groups = [];
@@ -491,7 +642,7 @@ function containers_render_tab(string $hostType, int $hostId): string
             break;
         }
     }
-    $eventLabels = ['new' => t('nowy'), 'gone' => t('usunięty'), 'back' => t('wrócił'), 'image' => t('zmiana obrazu'), 'state' => t('zmiana stanu'), 'restarts' => t('restarty'), 'manual' => t('przypisany ręcznie')];
+    $eventLabels = ['new' => t('nowy'), 'recreated' => t('odtworzony'), 'gone' => t('usunięty'), 'back' => t('wrócił'), 'image' => t('zmiana obrazu'), 'state' => t('zmiana stanu'), 'restarts' => t('restarty'), 'manual' => t('przypisany ręcznie')];
     ob_start();
     ?>
     <p class="small text-muted mb-2"><?= te('Kontenery działające na tym hoście – z raportu agenta albo skanu SSH, a te z własnym adresem w sieci także z wykrytych hostów.') ?><?= $engine !== '' ? ' Docker ' . e($engine) . '.' : '' ?></p>
@@ -553,6 +704,94 @@ function containers_render_tab(string $hostType, int $hostId): string
 }
 
 /* ====================== Wykryte hosty jako kontenery ====================== */
+
+/**
+ * Rozpoznanie wykrytych hostów jako kontenerów, od najpewniejszego:
+ *  'manual' / 'mac' - wiersz powiązany (ręcznie albo po MAC z raportu agenta) albo MAC jednej z sieci obecnego kontenera,
+ *  'ip'     - adres IP obecnego kontenera w sieci Dockera (MAC inny: kontener odtworzony, w ARP został stary adres),
+ *  'subnet' - adres w podsieci /24, w której jakiś host ma kontenery, a żaden wykryty host nie jest elementem ewidencji
+ *             (sieć wewnętrzna Dockera, nie LAN z macvlan).
+ * Zwraca [id wykrytego hosta => ['how', 'row' (wiersz kontenera albo null), 'host_type', 'host_id', 'network']].
+ */
+function containers_lookup_discovered(array $hosts): array
+{
+    if (!$hosts) {
+        return [];
+    }
+    try {
+        $rows = db()->query('SELECT * FROM host_containers WHERE gone_at IS NULL ORDER BY source = "manual" DESC, id')->fetchAll();
+    } catch (Throwable) {
+        return [];
+    }
+    $byLink = $byMac = $byIp = $bySubnet = [];
+    foreach ($rows as $row) {
+        if ($row['discovered_host_id'] !== null) {
+            $byLink[(int) $row['discovered_host_id']] ??= $row;
+        }
+        foreach (json_decode((string) $row['networks'], true) ?: [] as $net) {
+            $mac = strtolower((string) ($net['mac'] ?? ''));
+            $ip = (string) ($net['ip'] ?? '');
+            if ($mac !== '') {
+                $byMac[$mac] ??= [$row, (string) ($net['name'] ?? '')];
+            }
+            if ($row['source'] === 'agent' && filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+                $byIp[$ip][$row['host_type'] . ':' . $row['host_id']] = [$row, (string) ($net['name'] ?? '')];
+                if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE) === false) {
+                    $bySubnet[preg_replace('/\.\d+$/', '', $ip)][$row['host_type'] . ':' . $row['host_id']] = [$row, (string) ($net['name'] ?? '')];
+                }
+            }
+        }
+    }
+    // Podsieć z elementem ewidencji (router, serwer, VM) to zwykły LAN, a nie sieć wewnętrzna Dockera.
+    if ($bySubnet) {
+        foreach (db()->query('SELECT DISTINCT SUBSTRING_INDEX(ip, ".", 3) FROM discovered_hosts WHERE entity_type IS NOT NULL')->fetchAll(PDO::FETCH_COLUMN) as $lan) {
+            unset($bySubnet[$lan]);
+        }
+    }
+    $out = [];
+    foreach ($hosts as $host) {
+        $id = (int) $host['id'];
+        if (!empty($host['entity_type'])) {
+            continue;
+        }
+        $mac = strtolower((string) $host['mac']);
+        $ip = (string) $host['ip'];
+        $subnet = preg_replace('/\.\d+$/', '', $ip);
+        if (isset($byLink[$id])) {
+            $out[$id] = ['how' => $byLink[$id]['source'] === 'manual' ? 'manual' : 'mac', 'row' => $byLink[$id], 'network' => ''];
+        } elseif ($mac !== '' && isset($byMac[$mac])) {
+            $out[$id] = ['how' => 'mac', 'row' => $byMac[$mac][0], 'network' => $byMac[$mac][1]];
+        } elseif (isset($byIp[$ip]) && count($byIp[$ip]) === 1) {
+            $hit = reset($byIp[$ip]);
+            $out[$id] = ['how' => 'ip', 'row' => $hit[0], 'network' => $hit[1]];
+        } elseif (isset($bySubnet[$subnet]) && count($bySubnet[$subnet]) === 1) {
+            $hit = reset($bySubnet[$subnet]);
+            $out[$id] = ['how' => 'subnet', 'row' => null, 'network' => $hit[1], 'host_type' => $hit[0]['host_type'], 'host_id' => (int) $hit[0]['host_id']];
+            continue;
+        } else {
+            continue;
+        }
+        $out[$id]['host_type'] = $out[$id]['row']['host_type'];
+        $out[$id]['host_id'] = (int) $out[$id]['row']['host_id'];
+    }
+    return $out;
+}
+
+/** Krótki opis rozpoznania do listy wykrytych hostów (HTML). */
+function containers_lookup_html(?array $hit): string
+{
+    if (!$hit) {
+        return '';
+    }
+    $host = entity_link($hit['host_type'], (int) $hit['host_id']);
+    if ($hit['how'] === 'manual' || $hit['how'] === 'mac') {
+        return '<div class="small text-nowrap"><i class="fab fa-docker mr-1 text-info"></i>' . e((string) $hit['row']['name']) . ' · ' . $host . '</div>';
+    }
+    $title = $hit['how'] === 'ip'
+        ? t('Ten adres ma teraz kontener {name}, ale MAC się różni – kontener został odtworzony albo adres przejął inny kontener.', ['name' => (string) $hit['row']['name']])
+        : t('Adres w sieci Dockera {network} na tym hoście – kontenera o tym adresie już nie ma albo nie zgłosił go agent.', ['network' => $hit['network']]);
+    return '<div class="small text-info" title="' . e($title) . '"><i class="fab fa-docker mr-1"></i>' . te('prawdopodobnie kontener na') . ' ' . $host . '</div>';
+}
 
 /** Wiersz kontenera powiązany z wykrytym hostem (ręcznie albo po MAC). */
 function containers_for_discovered(int $discoveredHostId): ?array
@@ -654,9 +893,19 @@ function containers_host_choices(): array
 function containers_discovered_html(array $host, bool $canManage): string
 {
     $row = containers_for_discovered((int) $host['id']);
+    $hit = containers_lookup_discovered([$host])[(int) $host['id']] ?? null;
+    if (!$row && $hit && $hit['how'] === 'mac') {
+        $row = $hit['row'];
+    }
+    $guess = !$row && $hit && in_array($hit['how'], ['ip', 'subnet'], true) ? $hit : null;
     $hint = containers_mac_hint((string) $host['mac']);
-    $switch = !$row && $hint !== '' ? containers_host_from_switch((string) $host['mac']) : null;
-    if (!$row && $hint === '' && !$canManage) {
+    $switch = !$row && !$guess && $hint !== '' ? containers_host_from_switch((string) $host['mac']) : null;
+    if ($guess) {
+        $switch = [$guess['host_type'], $guess['host_id'], $guess['how'] === 'ip'
+            ? t('ten adres ma teraz kontener {name} (inny MAC – kontener odtworzony)', ['name' => (string) $guess['row']['name']])
+            : t('adres w sieci Dockera {network} na tym hoście', ['network' => $guess['network']])];
+    }
+    if (!$row && !$guess && $hint === '' && !$canManage) {
         return '';
     }
     ob_start();
@@ -666,6 +915,8 @@ function containers_discovered_html(array $host, bool $canManage): string
         <?php if ($row): ?>
             <p class="mb-1"><?= te('To kontener {name} na hoście', ['name' => $row['name']]) ?> <?= entity_link($row['host_type'], (int) $row['host_id']) ?>
                 <span class="text-muted small">(<?= $row['source'] === 'agent' ? te('rozpoznany po adresie MAC z raportu agenta') : te('przypisany ręcznie') ?>)</span></p>
+        <?php elseif ($guess): ?>
+            <p class="mb-1 text-info"><i class="fas fa-lightbulb mr-1"></i><?= te('To prawie na pewno kontener – zapisz go poniżej jako kontener na podpowiedzianym hoście.') ?></p>
         <?php elseif ($hint === 'docker'): ?>
             <p class="mb-1 text-info"><i class="fas fa-lightbulb mr-1"></i><?= te('Adres MAC zaczyna się od 02:42 – taki nadaje Docker. To prawie na pewno kontener z własnym adresem w sieci (macvlan).') ?></p>
         <?php elseif ($hint === 'local'): ?>
@@ -688,7 +939,7 @@ function containers_discovered_html(array $host, bool $canManage): string
                         </optgroup>
                     <?php endforeach; ?>
                 </select>
-                <input class="form-control form-control-sm mr-2" name="name" maxlength="190" value="<?= e($row['name'] ?? ($host['hostname'] ?: '')) ?>" placeholder="<?= te('nazwa kontenera') ?>" aria-label="<?= te('nazwa kontenera') ?>">
+                <input class="form-control form-control-sm mr-2" name="name" maxlength="190" value="<?= e($row['name'] ?? ($guess['row']['name'] ?? ($host['hostname'] ?: ''))) ?>" placeholder="<?= te('nazwa kontenera') ?>" aria-label="<?= te('nazwa kontenera') ?>">
                 <button class="btn btn-sm btn-default"><i class="fab fa-docker mr-1"></i><?= te('Zapisz') ?></button>
                 <?php if ($row && $row['source'] === 'manual'): ?><button class="btn btn-sm btn-link text-danger" name="action" value="unassign"><?= te('Odepnij') ?></button><?php endif; ?>
             </form>

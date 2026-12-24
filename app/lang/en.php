@@ -5,6 +5,13 @@ return [
     'name' => 'English',
     'flag' => '<rect width="16" height="11" fill="#012169"/><path d="M0 0l16 11M16 0L0 11" stroke="#fff" stroke-width="2.2"/><path d="M0 0l16 11M16 0L0 11" stroke="#c8102e" stroke-width=".9"/><path d="M8 0v11M0 5.5h16" stroke="#fff" stroke-width="3.6"/><path d="M8 0v11M0 5.5h16" stroke="#c8102e" stroke-width="2.1"/>',
     'phrases' => [
+        'odtworzony' => 'recreated',
+        'Ten adres ma teraz kontener {name}, ale MAC się różni – kontener został odtworzony albo adres przejął inny kontener.' => 'Container {name} has this address now, but the MAC differs – the container was recreated or another container took the address.',
+        'Adres w sieci Dockera {network} na tym hoście – kontenera o tym adresie już nie ma albo nie zgłosił go agent.' => 'Address in the Docker network {network} on this host – the container with this address no longer exists or the agent has not reported it.',
+        'prawdopodobnie kontener na' => 'probably a container on',
+        'ten adres ma teraz kontener {name} (inny MAC – kontener odtworzony)' => 'container {name} has this address now (different MAC – container recreated)',
+        'adres w sieci Dockera {network} na tym hoście' => 'address in the Docker network {network} on this host',
+        'To prawie na pewno kontener – zapisz go poniżej jako kontener na podpowiedzianym hoście.' => 'This is almost certainly a container – save it below as a container on the suggested host.',
         'Adres MAC jest lokalnie administrowany – mają takie kontenery i maszyny wirtualne, ale też telefony z losowym MAC.' => 'The MAC address is locally administered – containers and virtual machines have such addresses, but so do phones with a random MAC.',
         'Adres MAC zaczyna się od 02:42 – taki nadaje Docker. To prawie na pewno kontener z własnym adresem w sieci (macvlan).' => 'The MAC address starts with 02:42 – Docker assigns such addresses. This is almost certainly a container with its own network address (macvlan).',
         'Bez projektu compose' => 'Without a compose project',

@@ -11,7 +11,7 @@ A container is not a separate device: it runs on a host (a virtual machine, a se
 | SSH scan of the host (root account or sudo) | the same – the scan runs the same code on the host as the agent |
 | discovered hosts | a container with its own network address (macvlan, ipvlan) shows up in `Network → Discovered hosts` like an ordinary host |
 
-Works with Docker and with Podman compatible with the `docker` command. A container leaves the current list when the host report stops listing it; it then goes to “Removed” and is deleted after 30 days.
+Works with Docker and with Podman compatible with the `docker` command. A container the host report no longer lists is removed from the portal together with the discovered host entries of its addresses; the host history (the “Containers” tab) keeps a “removed” event. A container recreated under the same name (`docker compose up`, a new image) gets a new ID and usually a new MAC – the portal recognises it by name and updates the existing entry, so the application, logs to SIEM and links stay, and the discovered host with the same IP gets the new MAC. Discovered host entries from this host's internal Docker networks that no container uses any more are removed (only with a locally administered MAC, without the `.1` gateway and without inventory elements). An empty report removes nothing.
 
 ## The “Containers” tab on a host
 
@@ -45,9 +45,10 @@ When a container that was running stops with an exit code other than 0, or resta
 
 A container in a macvlan network has its own IP and MAC address, so the neighborhood scan finds it like any other host. The portal recognises it like this:
 
-- **a MAC starting with `02:42`** is assigned by Docker – in the discovered hosts list such an entry is marked “probably a container”,
+- **a MAC starting with `02:42`** is assigned by older Docker versions (newer ones pick a random locally administered address) – in the discovered hosts list such an entry is marked “probably a container”,
 - **a locally administered MAC** (second bit of the first byte) is used by containers and virtual machines, but also by phones with a random MAC – it is only a hint,
 - when the host's agent reports a container with **the same MAC**, the discovered host is linked to it automatically,
+- when the MAC does not match, but a container on a host with an agent now has **the same IP address** (a recreated container – Docker then assigns a new MAC), or the address lies in a **Docker network** of one host (a subnet without routers and servers from the inventory), the list shows “probably a container on” with the host name and the discovered host page suggests it in the assignment field,
 - when a switch sees this MAC on the same port as a single known host, the discovered host page suggests that host (“Probably runs on”).
 
 Without an agent you assign it manually: on the discovered host page, in the **Container** section, choose the host in the “Assign as a container on host” field, type the container name and save. There you can also move it to another host or unlink it. Requires the permission to manage the inventory.

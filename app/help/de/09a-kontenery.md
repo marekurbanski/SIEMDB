@@ -11,7 +11,7 @@ Ein Container ist kein eigenes Gerät: Er läuft auf einem Host (virtuelle Masch
 | SSH-Scan des Hosts (Konto root oder sudo) | dasselbe – der Scan führt auf dem Host denselben Code aus wie der Agent |
 | entdeckte Hosts | ein Container mit eigener Netzwerkadresse (macvlan, ipvlan) erscheint in `Netzwerk → Entdeckte Hosts` wie ein gewöhnlicher Host |
 
-Funktioniert mit Docker und mit Podman, das zum Befehl `docker` kompatibel ist. Ein Container verschwindet aus der Liste der aktuellen, wenn der Hostbericht ihn nicht mehr meldet; er kommt dann unter „Entfernt“ und wird nach 30 Tagen gelöscht.
+Funktioniert mit Docker und mit Podman, das zum Befehl `docker` kompatibel ist. Ein Container, den der Hostbericht nicht mehr meldet, wird zusammen mit den Einträgen entdeckter Hosts seiner Adressen aus dem Portal entfernt; in der Hosthistorie (Reiter „Container“) bleibt das Ereignis „entfernt“. Ein unter demselben Namen neu erstellter Container (`docker compose up`, neues Image) bekommt eine neue ID und meist eine neue MAC – das Portal erkennt ihn am Namen und aktualisiert den vorhandenen Eintrag, sodass Anwendung, Logs an das SIEM und Verknüpfungen bleiben, und der entdeckte Host mit derselben IP bekommt die neue MAC. Einträge entdeckter Hosts aus den internen Docker-Netzwerken dieses Hosts, die kein Container mehr nutzt, werden entfernt (nur mit lokal verwalteter MAC, ohne das Gateway `.1` und ohne Inventarelemente). Ein leerer Bericht entfernt nichts.
 
 ## Der Reiter „Container“ am Host
 
@@ -45,9 +45,10 @@ Wenn ein zuvor laufender Container mit einem Exit-Code ungleich 0 stoppt oder zw
 
 Ein Container in einem macvlan-Netz hat eine eigene IP- und MAC-Adresse, daher findet ihn der Umgebungsscan wie jeden anderen Host. Das Portal erkennt ihn so:
 
-- **eine MAC, die mit `02:42` beginnt**, vergibt Docker – in der Liste der entdeckten Hosts trägt ein solcher Eintrag den Vermerk „wahrscheinlich ein Container“,
+- **eine MAC, die mit `02:42` beginnt**, vergeben ältere Docker-Versionen (neuere wählen eine zufällige, lokal verwaltete Adresse) – in der Liste der entdeckten Hosts trägt ein solcher Eintrag den Vermerk „wahrscheinlich ein Container“,
 - **eine lokal verwaltete MAC** (zweites Bit des ersten Bytes) haben Container und virtuelle Maschinen, aber auch Telefone mit zufälliger MAC – das ist nur ein Hinweis,
 - meldet der Agent des Hosts einen Container mit **derselben MAC**, wird der entdeckte Host ihm automatisch zugeordnet,
+- passt die MAC nicht, hat aber ein Container auf einem Host mit Agent jetzt **dieselbe IP-Adresse** (neu erstellter Container – Docker vergibt dann eine neue MAC) oder liegt die Adresse in einem **Docker-Netzwerk** eines Hosts (Subnetz ohne Router und Server aus dem Inventar), zeigt die Liste „wahrscheinlich ein Container auf“ mit dem Hostnamen, und die Seite des entdeckten Hosts schlägt ihn im Zuordnungsfeld vor,
 - sieht ein Switch diese MAC am selben Port wie einen einzigen bekannten Host, schlägt die Seite des entdeckten Hosts diesen Host vor („Läuft wahrscheinlich auf“).
 
 Ohne Agent ordnest du ihn manuell zu: auf der Seite des entdeckten Hosts im Abschnitt **Container** im Feld „Als Container auf Host zuordnen“ den Host wählen, den Containernamen eingeben und speichern. Dort kannst du ihn auch auf einen anderen Host verschieben oder lösen. Erfordert das Recht zur Verwaltung des Inventars.

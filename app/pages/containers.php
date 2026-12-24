@@ -98,9 +98,8 @@ if (permission_block_restricted(t('Kontenery'), 'containers')) {
     return;
 }
 
-$filter = (string) ($_GET['state'] ?? 'active');
 $q = trim((string) ($_GET['q'] ?? ''));
-$where = $filter === 'all' ? '1' : ($filter === 'gone' ? 'gone_at IS NOT NULL' : 'gone_at IS NULL');
+$where = 'gone_at IS NULL';
 $params = [];
 if ($q !== '') {
     $where .= ' AND (name LIKE ? OR image LIKE ? OR project LIKE ? OR networks LIKE ?)';
@@ -110,7 +109,8 @@ if ($q !== '') {
 $stmt = $pdo->prepare('SELECT * FROM host_containers WHERE ' . $where . ' ORDER BY host_type, host_id, COALESCE(project, ""), name LIMIT 3000');
 $stmt->execute($params);
 $rows = array_values(array_filter($stmt->fetchAll(), fn ($r) => user_can('view', (string) $r['host_type'], (int) $r['host_id'])));
-$counts = $pdo->query('SELECT SUM(gone_at IS NULL) AS active, SUM(gone_at IS NOT NULL) AS gone, SUM(gone_at IS NULL AND state = "running") AS running, COUNT(DISTINCT CONCAT(host_type, host_id)) AS hosts FROM host_containers')->fetch();
+$counts = $pdo->query('SELECT SUM(gone_at IS NULL) AS active, SUM(gone_at IS NULL AND state = "running") AS running, COUNT(DISTINCT CONCAT(host_type, host_id)) AS hosts FROM host_containers')->fetch();
+$counts['gone'] = (int) $pdo->query('SELECT COUNT(*) FROM host_container_events WHERE event = "gone" AND created_at > NOW() - INTERVAL 30 DAY')->fetchColumn();
 $apps = $pdo->query('SELECT id, name FROM applications')->fetchAll(PDO::FETCH_KEY_PAIR);
 
 ob_start();
@@ -129,14 +129,9 @@ ob_start();
 </div>
 <div class="card">
     <div class="card-header">
-        <ul class="nav nav-pills">
-            <?php foreach (['active' => t('Obecne'), 'gone' => t('Usunięte'), 'all' => t('Wszystkie')] as $key => $label): ?>
-                <li class="nav-item"><a class="nav-link py-1 <?= $filter === $key ? 'active' : '' ?>" href="index.php?page=containers&state=<?= e($key) ?><?= $q !== '' ? '&q=' . rawurlencode($q) : '' ?>"><?= e($label) ?></a></li>
-            <?php endforeach; ?>
-        </ul>
         <div class="card-tools">
             <form method="get" class="form-inline">
-                <input type="hidden" name="page" value="containers"><input type="hidden" name="state" value="<?= e($filter) ?>">
+                <input type="hidden" name="page" value="containers">
                 <input class="form-control form-control-sm" name="q" value="<?= e($q) ?>" placeholder="<?= te('nazwa, obraz, projekt, IP') ?>" aria-label="<?= te('nazwa, obraz, projekt, IP') ?>">
             </form>
         </div>

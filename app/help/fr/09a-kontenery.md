@@ -11,7 +11,7 @@ Un conteneur n'est pas un équipement distinct : il fonctionne sur un hôte (mac
 | analyse SSH de l'hôte (compte root ou sudo) | la même chose – l'analyse exécute sur l'hôte le même code que l'agent |
 | hôtes découverts | un conteneur avec sa propre adresse réseau (macvlan, ipvlan) apparaît dans `Réseau → Hôtes découverts` comme un hôte ordinaire |
 
-Fonctionne avec Docker et avec Podman compatible avec la commande `docker`. Un conteneur quitte la liste des actuels quand le rapport de l'hôte ne le mentionne plus ; il passe alors dans « Supprimés » et est effacé au bout de 30 jours.
+Fonctionne avec Docker et avec Podman compatible avec la commande `docker`. Un conteneur que le rapport de l'hôte ne mentionne plus est supprimé du portail avec les entrées d'hôtes découverts de ses adresses ; l'historique de l'hôte (onglet « Conteneurs ») garde l'événement « supprimé ». Un conteneur recréé sous le même nom (`docker compose up`, nouvelle image) reçoit un nouvel ID et généralement une nouvelle MAC – le portail le reconnaît à son nom et met à jour l'entrée existante : l'application, les logs vers le SIEM et les liens restent, et l'hôte découvert avec la même IP reçoit la nouvelle MAC. Les entrées d'hôtes découverts des réseaux Docker internes de cet hôte qu'aucun conteneur n'utilise plus sont supprimées (seulement avec une MAC administrée localement, sans la passerelle `.1` et sans éléments de l'inventaire). Un rapport vide ne supprime rien.
 
 ## L'onglet « Conteneurs » d'un hôte
 
@@ -45,9 +45,10 @@ Quand un conteneur qui fonctionnait s'arrête avec un code différent de 0, ou r
 
 Un conteneur dans un réseau macvlan a sa propre adresse IP et MAC : l'analyse de l'environnement le trouve donc comme n'importe quel autre hôte. Le portail le reconnaît ainsi :
 
-- **une MAC commençant par `02:42`** est attribuée par Docker – dans la liste des hôtes découverts, une telle entrée porte la mention « probablement un conteneur »,
+- **une MAC commençant par `02:42`** est attribuée par les anciennes versions de Docker (les récentes choisissent une adresse aléatoire administrée localement) – dans la liste des hôtes découverts, une telle entrée porte la mention « probablement un conteneur »,
 - **une MAC administrée localement** (deuxième bit du premier octet) est utilisée par les conteneurs et les machines virtuelles, mais aussi par les téléphones à MAC aléatoire – ce n'est qu'un indice,
 - quand l'agent de l'hôte signale un conteneur avec **la même MAC**, l'hôte découvert lui est rattaché automatiquement,
+- quand la MAC ne correspond pas, mais qu'un conteneur d'un hôte avec agent a maintenant **la même adresse IP** (conteneur recréé – Docker lui attribue alors une nouvelle MAC), ou que l'adresse se trouve dans un **réseau Docker** d'un seul hôte (sous-réseau sans routeurs ni serveurs de l'inventaire), la liste affiche « probablement un conteneur sur » avec le nom de l'hôte et la fiche de l'hôte découvert le propose dans le champ d'attribution,
 - quand un commutateur voit cette MAC sur le même port qu'un seul hôte connu, la fiche de l'hôte découvert propose cet hôte (« Fonctionne probablement sur »).
 
 Sans agent, vous l'attribuez manuellement : sur la fiche de l'hôte découvert, dans la section **Conteneur**, choisissez l'hôte dans le champ « Attribuer comme conteneur sur l'hôte », saisissez le nom du conteneur et enregistrez. Vous pouvez aussi l'y déplacer vers un autre hôte ou le détacher. Nécessite le droit de gérer l'inventaire.

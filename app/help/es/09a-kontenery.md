@@ -11,7 +11,7 @@ Un contenedor no es un dispositivo aparte: funciona en un host (máquina virtual
 | escaneo SSH del host (cuenta root o sudo) | lo mismo: el escaneo ejecuta en el host el mismo código que el agente |
 | hosts descubiertos | un contenedor con dirección propia en la red (macvlan, ipvlan) aparece en `Red → Hosts descubiertos` como un host normal |
 
-Funciona con Docker y con Podman compatible con el comando `docker`. Un contenedor sale de la lista de actuales cuando el informe del host deja de incluirlo; pasa entonces a «Eliminados» y se borra a los 30 días.
+Funciona con Docker y con Podman compatible con el comando `docker`. Un contenedor que el informe del host ya no incluye se elimina del portal junto con las entradas de hosts descubiertos de sus direcciones; en el historial del host (pestaña «Contenedores») queda el evento «eliminado». Un contenedor recreado con el mismo nombre (`docker compose up`, imagen nueva) recibe un ID nuevo y normalmente una MAC nueva: el portal lo reconoce por el nombre y actualiza la entrada existente, así que la aplicación, los logs al SIEM y los vínculos se mantienen, y el host descubierto con la misma IP recibe la MAC nueva. Las entradas de hosts descubiertos de las redes internas de Docker de este host que ya no usa ningún contenedor se eliminan (solo con MAC administrada localmente, sin la puerta de enlace `.1` y sin elementos del inventario). Un informe vacío no elimina nada.
 
 ## La pestaña «Contenedores» de un host
 
@@ -45,9 +45,10 @@ Cuando un contenedor que estaba en marcha se detiene con un código distinto de 
 
 Un contenedor en una red macvlan tiene su propia dirección IP y MAC, así que el escaneo del entorno lo encuentra como cualquier otro host. El portal lo reconoce así:
 
-- **una MAC que empieza por `02:42`** la asigna Docker: en la lista de hosts descubiertos esa entrada lleva la nota «probablemente un contenedor»,
+- **una MAC que empieza por `02:42`** la asignan las versiones antiguas de Docker (las nuevas eligen una dirección aleatoria administrada localmente): en la lista de hosts descubiertos esa entrada lleva la nota «probablemente un contenedor»,
 - **una MAC administrada localmente** (segundo bit del primer byte) la tienen contenedores y máquinas virtuales, pero también teléfonos con MAC aleatoria: es solo una pista,
 - cuando el agente del host notifica un contenedor con **la misma MAC**, el host descubierto se vincula a él automáticamente,
+- cuando la MAC no coincide, pero un contenedor de un host con agente tiene ahora **la misma dirección IP** (contenedor recreado: Docker le asigna entonces una MAC nueva), o la dirección está en una **red de Docker** de un único host (subred sin routers ni servidores del inventario), la lista muestra «probablemente un contenedor en» con el nombre del host y la ficha del host descubierto lo sugiere en el campo de asignación,
 - cuando un switch ve esa MAC en el mismo puerto que un único host conocido, la ficha del host descubierto sugiere ese host («Probablemente funciona en»).
 
 Sin agente lo asignas manualmente: en la ficha del host descubierto, en la sección **Contenedor**, elige el host en el campo «Asignar como contenedor en el host», escribe el nombre del contenedor y guarda. Ahí también puedes moverlo a otro host o desvincularlo. Requiere el permiso para gestionar el inventario.

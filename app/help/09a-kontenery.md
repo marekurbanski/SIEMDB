@@ -11,7 +11,7 @@ Kontener nie jest osobnym urządzeniem: działa na hoście (maszynie wirtualnej,
 | skan SSH hosta (konto root albo sudo) | to samo – skan uruchamia na hoście ten sam kod co agent |
 | wykryte hosty | kontener z własnym adresem w sieci (macvlan, ipvlan) widać w `Sieć → Wykryte hosty` jak zwykły host |
 
-Działa z Dockerem i z Podmanem zgodnym z poleceniem `docker`. Kontener znika z listy obecnych, gdy przestaje go zgłaszać raport hosta; trafia wtedy do „Usunięte” i po 30 dniach jest kasowany.
+Działa z Dockerem i z Podmanem zgodnym z poleceniem `docker`. Kontener, którego raport hosta już nie zgłasza, jest usuwany z portalu razem z wpisami wykrytych hostów jego adresów; w historii hosta (zakładka „Kontenery”) zostaje zdarzenie „usunięty”. Kontener odtworzony pod tą samą nazwą (`docker compose up`, nowy obraz) dostaje nowy identyfikator i zwykle nowy MAC – portal rozpoznaje go po nazwie i aktualizuje istniejący wpis, więc aplikacja, logi do SIEM i powiązania zostają, a wykryty host z tym samym IP dostaje nowy MAC. Wpisy wykrytych hostów z wewnętrznych sieci Dockera tego hosta, których nie ma już żaden kontener, są usuwane (tylko z MAC lokalnie administrowanym, bez bramy `.1` i bez elementów ewidencji). Pusty raport niczego nie usuwa.
 
 ## Zakładka „Kontenery” na hoście
 
@@ -45,9 +45,10 @@ Gdy kontener działający wcześniej zatrzyma się z kodem różnym od 0 albo zr
 
 Kontener w sieci macvlan ma własny adres IP i MAC, więc skan otoczenia znajduje go jak każdy inny host. Portal rozpoznaje go tak:
 
-- **MAC zaczynający się od `02:42`** nadaje Docker – na liście wykrytych hostów taki wpis ma dopisek „prawdopodobnie kontener”,
+- **MAC zaczynający się od `02:42`** nadają starsze wersje Dockera (nowsze losują adres lokalnie administrowany) – na liście wykrytych hostów taki wpis ma dopisek „prawdopodobnie kontener”,
 - **MAC lokalnie administrowany** (drugi bit pierwszego bajtu) mają kontenery i maszyny wirtualne, ale też telefony z losowym MAC – to tylko wskazówka,
 - gdy agent hosta zgłosi kontener z **tym samym MAC**, wykryty host zostaje do niego przypięty automatycznie,
+- gdy MAC się nie zgadza, ale **ten sam adres IP** ma teraz kontener na hoście z agentem (kontener odtworzony – Docker nadaje wtedy nowy MAC), albo adres leży w **sieci Dockera** jednego hosta (podsieć bez routerów i serwerów z ewidencji), lista pokazuje „prawdopodobnie kontener na” z nazwą hosta, a karta wykrytego hosta podpowiada go w polu przypisania,
 - gdy przełącznik widzi ten MAC na tym samym porcie co jeden znany host, karta wykrytego hosta podpowiada ten host („Prawdopodobnie działa na”).
 
 Bez agenta przypiszesz go ręcznie: na karcie wykrytego hosta, w sekcji **Kontener**, wybierz host w polu „Przypisz jako kontener na hoście”, wpisz nazwę kontenera i zapisz. Tam też przeniesiesz go na inny host albo odepniesz. Wymaga uprawnienia do zarządzania ewidencją.
