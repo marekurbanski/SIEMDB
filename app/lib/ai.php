@@ -104,6 +104,18 @@ function ai_configured(): bool
     return ai_api_key() !== '';
 }
 
+/**
+ * Przycisk AI: z kluczem bez zmian; bez klucza wyszarzony, z dymkiem (wyłączony przycisk nie łapie myszy, więc dymek ma otoczka).
+ */
+function ai_button(string $buttonHtml): string
+{
+    if (ai_configured()) {
+        return $buttonHtml;
+    }
+    $buttonHtml = (string) preg_replace('/<button\b/', '<button disabled tabindex="-1" style="pointer-events:none"', $buttonHtml, 1);
+    return '<span class="d-inline-block ai-off" tabindex="0" title="' . te('Nie ma podpiętego klucza API AI (Ustawienia → Asystent AI).') . '">' . $buttonHtml . '</span>';
+}
+
 function ai_model(): string
 {
     $model = (string) setting_get('ai_model', AI_DEFAULT_MODEL);
@@ -1119,14 +1131,6 @@ function ai_render_graph(array $graph, array $map): string
 /** Początek tekstu wpisanego przez AI, w języku zlecenia. Pole z innym początkiem napisał człowiek - AI go nie nadpisuje. */
 const INCIDENT_AI_PREFIX = ['pl' => 'Analiza AI:', 'en' => 'AI analysis:', 'de' => 'KI-Analyse:', 'es' => 'Análisis de IA:', 'fr' => 'Analyse IA :'];
 const INCIDENT_AI_FIELDS = ['root_cause', 'mitigation', 'lessons'];
-/** Automatycznie: incydent musi mieć tyle minut (zbierają się kolejne zdarzenia), najwyżej tyle analiz na godzinę. */
-const INCIDENT_AI_DELAY_MINUTES = 10;
-const INCIDENT_AI_HOURLY_LIMIT = 20;
-
-function incident_ai_enabled(): bool
-{
-    return setting_get('ai_incident_wrapup', '0') === '1' && ai_configured();
-}
 
 function incident_ai_written(?string $text): bool
 {
@@ -1166,39 +1170,6 @@ function incident_ai_queue(int $incidentId, bool $auto = false): int
     ai_spawn('--incident=' . $id);
     log_event('ai', 'incident', ($auto ? 'Automatycznie zlecono' : 'Zlecono') . ' AI analizę przyczyny incydentu #' . $incidentId);
     return $id;
-}
-
-/**
- * Co minutę (cli/siem-sync.php): nowe incydenty z wykryć, starsze niż INCIDENT_AI_DELAY_MINUTES, bez wpisów człowieka.
- * Liczą się tylko incydenty utworzone po włączeniu opcji. Limit na godzinę chroni przed kosztami przy fali incydentów.
- */
-function incident_ai_auto(): int
-{
-    if (!incident_ai_enabled()) {
-        return 0;
-    }
-    $pdo = db();
-    $done = (int) $pdo->query('SELECT COUNT(*) FROM incident_ai WHERE auto = 1 AND created_at > NOW() - INTERVAL 1 HOUR')->fetchColumn();
-    $room = min(3, INCIDENT_AI_HOURLY_LIMIT - $done);
-    if ($room <= 0) {
-        return 0;
-    }
-    $stmt = $pdo->prepare("SELECT i.* FROM siem_incidents i WHERE i.id > ? AND i.source <> 'manual' AND i.status IN ('open', 'ack')
-        AND i.first_seen < NOW() - INTERVAL " . INCIDENT_AI_DELAY_MINUTES . " MINUTE
-        AND NOT EXISTS (SELECT 1 FROM incident_ai a WHERE a.incident_id = i.id) ORDER BY i.id LIMIT 20");
-    $stmt->execute([setting_int('ai_incident_wrapup_from', 0)]);
-    $queued = 0;
-    foreach ($stmt->fetchAll() as $incident) {
-        if ($queued >= $room) {
-            break;
-        }
-        if (array_filter(INCIDENT_AI_FIELDS, fn ($f) => !incident_ai_written($incident[$f]))) {
-            continue;   // człowiek już coś wpisał
-        }
-        incident_ai_queue((int) $incident['id'], true);
-        $queued++;
-    }
-    return $queued;
 }
 
 /** Ciąg zdarzeń dla AI: incydent, element, logi z SIEM z tego czasu i poprzednie incydenty tego samego elementu. */
@@ -1283,6 +1254,41 @@ function incident_ai_context(array $incident): string
 }
 
 /** Worker: zapytanie do API i wpis do pól, których nie zmienił człowiek. */
+/** Schemat odpowiedzi analizy incydentu (structured outputs). */
+function incident_ai_schema(bool $plan): array
+{
+    $str = ['type' => 'string'];
+    $props = ['root_cause' => $str, 'mitigation' => $str, 'lessons' => $str];
+    if ($plan) {
+        $step = ['type' => 'object', 'properties' => ['title' => $str, 'description' => $str, 'days' => ['type' => 'integer'], 'after' => ['type' => 'array', 'items' => ['type' => 'integer']], 'role' => $str],
+            'required' => ['title', 'description', 'days', 'after', 'role'], 'additionalProperties' => false];
+        $props['plan'] = ['type' => 'object', 'properties' => ['steps' => ['type' => 'array', 'items' => $step], 'notes' => $str], 'required' => ['steps', 'notes'], 'additionalProperties' => false];
+    }
+    return ['type' => 'object', 'properties' => $props, 'required' => array_keys($props), 'additionalProperties' => false];
+}
+
+/** JSON z odpowiedzi: całość, blok ```json albo od pierwszej { do ostatniej }. */
+function incident_ai_parse(string $text): ?array
+{
+    $text = trim($text);
+    $tries = [$text];
+    if (preg_match('/```(?:json)?\s*(.+?)```/s', $text, $m)) {
+        $tries[] = $m[1];
+    }
+    $start = strpos($text, '{');
+    $end = strrpos($text, '}');
+    if ($start !== false && $end > $start) {
+        $tries[] = substr($text, $start, $end - $start + 1);
+    }
+    foreach ($tries as $try) {
+        $data = json_decode(trim($try), true);
+        if (is_array($data)) {
+            return $data;
+        }
+    }
+    return null;
+}
+
 function incident_ai_run(int $id): void
 {
     $pdo = db();
@@ -1318,21 +1324,26 @@ function incident_ai_run(int $id): void
                     . implode("\n", remediation_ai_baseline(remediation_templates()[remediation_template_key('incident', $incident)])) . "\n"
                     . 'Reply with one JSON object only: {"root_cause":"","mitigation":"","lessons":"","plan":{"steps":[{"title":"","description":"","days":1,"after":[],"role":"handler"}],"notes":""}}'
                 : 'Reply with one JSON object only: {"root_cause":"","mitigation":"","lessons":""}') . "\n\n" . $context;
+        // Wymuszony format JSON (structured outputs): bez niego długi tekst z niezaescapowanym cudzysłowem psuł JSON.
+        // Limit z zapasem - myślenie modelu liczy się do maxTokens i przy 16 tys. potrafiło uciąć odpowiedź.
         $message = ai_stream([
             'model' => (string) $job['model'],
-            'maxTokens' => 16000,
+            'maxTokens' => 32000,
             'system' => [['type' => 'text', 'text' => 'You are the security incident analyst built into SIEMDB (CMDB, monitoring and SIEM portal of a small IT team). You write the first draft of an incident wrap-up; a person will verify it. Be concrete and factual. Reply with the requested JSON only.']],
             'messages' => [['role' => 'user', 'content' => $request]],
             'thinking' => ['type' => 'adaptive'],
-            'outputConfig' => ['effort' => ai_effort()],
+            'outputConfig' => ['effort' => ai_effort(), 'format' => ['type' => 'json_schema', 'schema' => incident_ai_schema($planWanted)]],
             'fallbacks' => 'default',
             'betas' => ['server-side-fallback-2026-07-01'],
         ]);
+        if ((string) ($message->stopReason ?? '') === 'max_tokens') {
+            throw new RuntimeException(t('Odpowiedź przekroczyła limit długości.') . ' ' . t('Spróbuj ponownie albo ustaw niższą dokładność analizy (Ustawienia → Asystent AI).'));
+        }
         $text = ai_unmask(ai_message_text($message), $map);
-        $start = strpos($text, '{');
-        $end = strrpos($text, '}');
-        $data = $start !== false && $end !== false ? json_decode(substr($text, $start, $end - $start + 1), true) : null;
+        $data = incident_ai_parse($text);
         if (!is_array($data) || !array_filter(INCIDENT_AI_FIELDS, fn ($f) => trim((string) ($data[$f] ?? '')) !== '')) {
+            // Początek odpowiedzi do dziennika zdarzeń portalu - żeby przy kolejnym błędzie było widać, co model zwrócił.
+            log_event('ai', 'incident', 'AI: odpowiedź bez analizy dla incydentu #' . $incidentId . ' (stop: ' . ($message->stopReason ?? '?') . ', ' . mb_strlen($text) . ' znaków): ' . mb_substr($text, 0, 300), 'error');
             throw new RuntimeException(t('Odpowiedź AI nie zawiera analizy.'));
         }
         // Między zleceniem a odpowiedzią ktoś mógł wpisać swoje - czytamy pola jeszcze raz.
@@ -1370,16 +1381,13 @@ function incident_ai_run(int $id): void
 /** Pasek nad polami zakładki „Przyczyna i wnioski”: stan analizy AI i przycisk. */
 function render_incident_ai_status(array $incident, bool $canEdit): string
 {
-    if (!ai_configured()) {
-        return '';
-    }
-    $latest = incident_ai_latest((int) $incident['id']);
+    $latest = ai_configured() ? incident_ai_latest((int) $incident['id']) : null;
     $html = '<div class="d-flex align-items-center flex-wrap mb-3">';
     $busy = $latest && in_array($latest['status'], ['queued', 'running'], true) && strtotime((string) $latest['created_at']) > time() - 900;
     if ($canEdit && !$busy) {
         $html .= '<form method="post" action="index.php?page=incidents" class="mr-2 mb-1"><input type="hidden" name="csrf" value="' . e(sysmon_csrf()) . '">'
             . '<input type="hidden" name="action" value="wrapup_ai"><input type="hidden" name="id" value="' . (int) $incident['id'] . '">'
-            . '<button class="btn btn-sm btn-default"><i class="fas fa-robot mr-1"></i>' . ($latest ? te('Analizuj ponownie (AI)') : te('Analizuj przyczynę (AI)')) . '</button></form>';
+            . ai_button('<button class="btn btn-sm btn-default"><i class="fas fa-robot mr-1"></i>' . ($latest ? te('Analizuj ponownie (AI)') : te('Analizuj przyczynę (AI)')) . '</button>') . '</form>';
     }
     if ($busy) {
         $html .= '<span class="text-muted small mb-1"><i class="fas fa-spinner fa-spin mr-1"></i>' . te('AI analizuje ciąg zdarzeń…') . '</span>'

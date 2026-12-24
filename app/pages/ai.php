@@ -88,17 +88,16 @@ ob_start();
             </select>
         </form>
     <?php endif; ?>
-    <?php if (ai_configured()): ?>
+    <?php /* Bez klucza przycisk zostaje, wyszarzony z dymkiem (ai_button). */ ?>
         <form method="post" class="mb-1">
             <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
             <input type="hidden" name="action" value="refresh">
             <div class="custom-control custom-checkbox d-inline-block mr-2 align-middle" title="<?= te('Plan naprawczy krok po kroku, priorytety CVE, ryzyko zadań, zasięg i ścieżki ataku, schemat zależności, jakość danych. Dłużej i drożej.') ?>">
-                <input type="checkbox" class="custom-control-input" id="ai-detail" name="detail" value="1" <?= $pending ? 'disabled' : '' ?>>
+                <input type="checkbox" class="custom-control-input" id="ai-detail" name="detail" value="1" <?= $pending || !ai_configured() ? 'disabled' : '' ?>>
                 <label class="custom-control-label small" for="ai-detail"><?= te('Raport szczegółowy') ?></label>
             </div>
-            <button type="submit" class="btn btn-primary btn-sm" <?= $pending ? 'disabled' : '' ?>><i class="fas fa-sync-alt mr-1 <?= $pending ? 'fa-spin' : '' ?>"></i><?= te('Odśwież sugestie') ?></button>
+            <?= ai_button('<button type="submit" class="btn btn-primary btn-sm"' . ($pending ? ' disabled' : '') . '><i class="fas fa-sync-alt mr-1' . ($pending ? ' fa-spin' : '') . '"></i>' . te('Odśwież sugestie') . '</button>') ?>
         </form>
-    <?php endif; ?>
 </div>
 
 <?php if (!ai_configured()): ?>

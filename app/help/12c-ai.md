@@ -40,7 +40,7 @@ To samo zapytanie przygotowuje **plan naprawczy**: kroki z opisem, czasem trwani
 
 AI wpisuje tylko do pustych pól i do pól, które sama wypełniła wcześniej. Gdy po sprawdzeniu usuniesz dopisek „Analiza AI:” albo wpiszesz własny tekst, pole jest Twoje i AI go już nie zmieni. Kolejna analiza poprawia tylko pola AI.
 
-Z zaznaczonym **Używaj AI do tworzenia przyczyn w Incydentach i tworzenia planu naprawczego** analiza rusza sama dla nowych incydentów z wykryć (nie dla dodanych ręcznie), 10 minut po pierwszym zdarzeniu, żeby zebrał się ciąg zdarzeń. Najwyżej 20 analiz na godzinę i tylko incydenty utworzone po włączeniu opcji. Każda analiza to osobne zapytanie do API; koszt widać w zakładce. Ukrywanie adresów IP działa tak samo jak w analizie.
+Analiza rusza tylko przyciskiem – sama, w tle, się nie uruchamia. Przyciski AI (**Analizuj przyczynę (AI)**, **Zaproponuj z AI**, **Odśwież sugestie**, **Zbuduj schemat** w edytorze automatyzacji) działają, gdy w Ustawieniach jest klucz API; bez klucza są wyszarzone, a dymek mówi, że nie ma podpiętego klucza API AI. Każda analiza to osobne zapytanie do API; koszt widać w zakładce. Ukrywanie adresów IP działa tak samo jak w analizie.
 
 ## Ustawienia
 
@@ -53,7 +53,6 @@ Z zaznaczonym **Używaj AI do tworzenia przyczyn w Incydentach i tworzenia planu
 | Dokładność analizy | od niskiej (szybko, tanio) do maksymalnej (wolno, drogo); zalecana wysoka |
 | Ukrywaj adresy IP | patrz wyżej |
 | Dodatkowa wiedza dla AI | stałe informacje: krytyczne systemy, okna serwisowe, historia awarii, czego nie restartować w godzinach pracy |
-| Używaj AI do tworzenia przyczyn w Incydentach i tworzenia planu naprawczego | AI sama wypełnia zakładkę „Przyczyna i wnioski” nowych incydentów i proponuje plan naprawczy (patrz niżej) |
 
 Przycisk **Zapisz i sprawdź połączenie** sprawdza klucz w API. Jedna analiza to zwykle kilkadziesiąt tysięcy tokenów wejścia; koszt każdej analizy i odpowiedzi jest pokazany przy wyniku. Opłaty nalicza Anthropic na koncie, do którego należy klucz.
 

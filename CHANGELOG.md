@@ -1,5 +1,11 @@
 # Zmiany
 
+## 3.2.1
+
+- **Przyciski AI zależą od klucza API.** Usunięta opcja „Używaj AI do tworzenia przyczyn w Incydentach i tworzenia planu naprawczego”. Przyciski AI („Analizuj przyczynę (AI)”, „Zaproponuj z AI”, „Odśwież sugestie”, „Zbuduj schemat” w edytorze automatyzacji) są aktywne, gdy w Ustawieniach jest klucz API; bez klucza są widoczne, ale wyszarzone, z dymkiem „Nie ma podpiętego klucza API AI”.
+- **Naprawiony błąd „Analiza AI nie powiodła się: Odpowiedź AI nie zawiera analizy.”** Analiza przyczyny incydentu wymusza teraz po stronie API poprawny format JSON (wcześniej długi tekst z cudzysłowem potrafił zepsuć odpowiedź), ma dwa razy większy limit długości (myślenie modelu wliczało się do limitu i ucinało odpowiedź), przy ucięciu podaje czytelny powód, a gdy odpowiedź mimo to nie da się odczytać – jej początek trafia do dziennika zdarzeń.
+- Analiza przyczyny incydentu rusza tylko przyciskiem – automatyczna analiza nowych incydentów w tle (dawniej włączana tą opcją) została usunięta, żeby AI nie generowało kosztów bez kliknięcia.
+
 ## 3.2.0
 
 - **Agent AI w edytorze automatyzacji.** Rozwijana sekcja „Agent AI” po prawej: opisujesz zwykłymi słowami, co ma się dziać (np. „nowy incydent → raport PDF e-mailem → ping na urządzeniu z incydentu”), a agent buduje cały schemat – dobiera bloki, strzałki i dane między krokami (kto z kim, jakie pola, pętle po urządzeniach). AI dostaje opis wszystkich bloków i listę istniejących skryptów RCE, powiadomień i projektów; jego odpowiedź jest sprawdzana z katalogiem bloków – nieznane bloki, pola, wartości i identyfikatory wypadają, a lista „Do sprawdzenia” mówi, co poprawić. Szkic trafia na schemat i nic się nie zapisuje ani nie uruchamia bez „Zapisz”; skrypty RCE i wiadomości ze szkicu mają zaznaczoną zgodę przed wykonaniem.

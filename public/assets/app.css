@@ -697,3 +697,7 @@ body.dark-mode .risk-cell a { color: #f8f9fa; }
 
 /* Dwie puste linie pod ostatnią pozycją menu (Pomoc): przy pełnej wysokości okna podpowiedzi przeglądarki nie zasłaniają końca menu. */
 .nav-sidebar { padding-bottom: 5rem; }
+
+/* Przycisk AI bez klucza API: wyszarzony, dymek na otoczce (ai_button). */
+.ai-off { cursor: not-allowed; }
+.fe-agent .ai-off { display: block !important; }

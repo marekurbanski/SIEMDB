@@ -40,7 +40,7 @@ The same request prepares a **remediation plan**: steps with a description, dura
 
 AI writes only to empty fields and to fields it filled itself before. Once you remove the “AI analysis:” prefix after checking, or write your own text, the field is yours and AI will not change it again. A new analysis updates only the AI fields.
 
-With **Use AI to draft causes in Incidents and the remediation plan** ticked, the analysis starts by itself for new incidents from detections (not for incidents added by hand), 10 minutes after the first event so that the chain of events can build up. At most 20 analyses per hour, and only incidents created after the option was switched on. Each analysis is a separate API request; its cost is shown on the tab. Hiding IP addresses works the same as in the analysis.
+The analysis starts only with a button – it never runs by itself in the background. The AI buttons (**Analyse the cause (AI)**, **Propose with AI**, **Refresh suggestions**, **Build diagram** in the automation editor) work when an API key is set in Settings; without a key they are greyed out and a tooltip says that no AI API key is connected. Each analysis is a separate API request; its cost is shown on the tab. Hiding IP addresses works the same as in the analysis.
 
 ## Settings
 
@@ -53,7 +53,6 @@ With **Use AI to draft causes in Incidents and the remediation plan** ticked, th
 | Analysis depth | from low (fast, cheap) to maximum (slow, expensive); high is recommended |
 | Hide IP addresses | see above |
 | Additional knowledge for the AI | permanent information: critical systems, maintenance windows, outage history, what must not be restarted during working hours |
-| Use AI to draft causes in Incidents and the remediation plan | AI fills in the “Root cause and lessons” tab of new incidents by itself and proposes a remediation plan (see below) |
 
 The **Save and test the connection** button checks the key against the API. One analysis is usually several tens of thousands of input tokens; the cost of each analysis and answer is shown with the result. Anthropic charges the account the key belongs to.
 

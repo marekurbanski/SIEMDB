@@ -247,15 +247,13 @@ $activeTab = $view === 'run' ? 'runs' : $view;
         <aside class="fe-panel">
             <details class="fe-agent" id="fe-agent">
                 <summary><i class="fas fa-magic mr-1"></i><?= te('Agent AI') ?></summary>
-                <?php if (!ai_configured()): ?>
-                <p class="small text-muted mb-0 mt-2"><?= te('Agent potrzebuje klucza AI (Ustawienia → Asystent AI).') ?></p>
-                <?php elseif (!user_is_admin_role() && !menu_allowed('ai')): ?>
+                <?php if (ai_configured() && !user_is_admin_role() && !menu_allowed('ai')): ?>
                 <p class="small text-muted mb-0 mt-2"><?= te('Twój profil nie ma dostępu do Asystenta AI.') ?></p>
                 <?php else: ?>
                 <p class="small text-muted mt-2 mb-1"><?= te('Opisz zwykłymi słowami, co ma się dziać - agent sam dobierze bloki, połączenia i dane między krokami. Szkic trafia na schemat; nic się nie zapisuje ani nie uruchamia.') ?></p>
-                <textarea class="form-control form-control-sm" id="fe-agent-prompt" rows="5" maxlength="4000" aria-label="<?= te('Opis automatyzacji dla agenta AI') ?>"
+                <textarea class="form-control form-control-sm" id="fe-agent-prompt" rows="5" maxlength="4000"<?= ai_configured() ? '' : ' disabled' ?> aria-label="<?= te('Opis automatyzacji dla agenta AI') ?>"
                     placeholder="<?= te('Np. Gdy pojawi się nowy incydent o wysokiej ważności: niech AI go przeanalizuje, wyślij mi raport PDF e-mailem i zrób ping 8.8.8.8 na urządzeniu z incydentu.') ?>"></textarea>
-                <button type="button" class="btn btn-primary btn-sm btn-block mt-2" id="fe-agent-go"><i class="fas fa-magic mr-1"></i><?= te('Zbuduj schemat') ?></button>
+                <div class="mt-2"><?= ai_button('<button type="button" class="btn btn-primary btn-sm btn-block" id="fe-agent-go"><i class="fas fa-magic mr-1"></i>' . te('Zbuduj schemat') . '</button>') ?></div>
                 <div class="small mt-2" id="fe-agent-status" role="status"></div>
                 <?php endif; ?>
             </details>

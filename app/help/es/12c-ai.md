@@ -40,7 +40,7 @@ La misma petición prepara un **plan de corrección**: pasos con descripción, d
 
 La IA solo escribe en campos vacíos y en los que ella misma rellenó antes. Si tras revisarlo quita el prefijo «Análisis de IA:» o escribe su propio texto, el campo es suyo y la IA ya no lo cambiará. Un nuevo análisis solo actualiza los campos de la IA.
 
-Con **Usar IA para redactar las causas en Incidentes y el plan de corrección** marcado, el análisis empieza solo para los incidentes nuevos procedentes de detecciones (no para los añadidos a mano), 10 minutos después del primer evento para que se forme la cadena de eventos. Como máximo 20 análisis por hora y solo incidentes creados después de activar la opción. Cada análisis es una petición aparte a la API; su coste se ve en la pestaña. La ocultación de direcciones IP funciona igual que en el análisis.
+El análisis solo empieza con un botón: nunca se ejecuta solo en segundo plano. Los botones de IA (**Analizar la causa (IA)**, **Proponer con IA**, **Actualizar sugerencias**, **Crear esquema** en el editor de automatizaciones) funcionan cuando hay una clave API en Ajustes; sin clave aparecen en gris y una información emergente indica que no hay ninguna clave API de IA conectada. Cada análisis es una consulta aparte a la API; su coste se ve en la pestaña. La ocultación de direcciones IP funciona igual que en el análisis.
 
 ## Ajustes
 
@@ -53,7 +53,6 @@ Con **Usar IA para redactar las causas en Incidentes y el plan de corrección** 
 | Profundidad del análisis | de baja (rápida, barata) a máxima (lenta, cara); se recomienda alta |
 | Ocultar direcciones IP | véase arriba |
 | Conocimiento adicional para la IA | información permanente: sistemas críticos, ventanas de mantenimiento, historial de averías, qué no debe reiniciarse en horario laboral |
-| Usar IA para redactar las causas en Incidentes y el plan de corrección | la IA rellena sola la pestaña «Causa y lecciones» de los incidentes nuevos y propone un plan de corrección (ver abajo) |
 
 El botón **Guardar y probar la conexión** comprueba la clave en la API. Un análisis suele ocupar varias decenas de miles de tokens de entrada; el coste de cada análisis y respuesta se muestra junto al resultado. Anthropic lo cobra a la cuenta a la que pertenece la clave.
 

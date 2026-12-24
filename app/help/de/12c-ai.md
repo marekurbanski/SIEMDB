@@ -40,7 +40,7 @@ Dieselbe Anfrage erstellt einen **Behebungsplan**: Schritte mit Beschreibung, Da
 
 Die KI schreibt nur in leere Felder und in Felder, die sie selbst ausgefüllt hat. Wenn Sie nach der Prüfung den Vorsatz „KI-Analyse:“ entfernen oder eigenen Text schreiben, gehört das Feld Ihnen und die KI ändert es nicht mehr. Eine neue Analyse aktualisiert nur die KI-Felder.
 
-Mit aktiviertem **KI zum Erstellen der Ursachen in Vorfällen und des Behebungsplans verwenden** startet die Analyse von selbst für neue Vorfälle aus Erkennungen (nicht für manuell angelegte), 10 Minuten nach dem ersten Ereignis, damit sich die Ereigniskette aufbauen kann. Höchstens 20 Analysen pro Stunde und nur Vorfälle, die nach dem Einschalten der Option entstanden sind. Jede Analyse ist eine eigene API-Anfrage; die Kosten stehen im Tab. Das Ausblenden von IP-Adressen funktioniert wie bei der Analyse.
+Die Analyse startet nur per Schaltfläche – sie läuft nie selbstständig im Hintergrund. Die KI-Schaltflächen (**Ursache analysieren (KI)**, **Mit KI vorschlagen**, **Vorschläge aktualisieren**, **Diagramm erstellen** im Automatisierungseditor) funktionieren, wenn in den Einstellungen ein API-Schlüssel hinterlegt ist; ohne Schlüssel sind sie ausgegraut und ein Tooltip meldet, dass kein KI-API-Schlüssel verbunden ist. Jede Analyse ist eine eigene API-Anfrage; die Kosten stehen im Reiter. Das Ausblenden von IP-Adressen wirkt wie bei der Analyse.
 
 ## Einstellungen
 
@@ -53,7 +53,6 @@ Mit aktiviertem **KI zum Erstellen der Ursachen in Vorfällen und des Behebungsp
 | Analysetiefe | von niedrig (schnell, günstig) bis maximal (langsam, teuer); empfohlen ist hoch |
 | IP-Adressen verbergen | siehe oben |
 | Zusätzliches Wissen für die KI | dauerhafte Informationen: kritische Systeme, Wartungsfenster, Ausfallhistorie, was während der Arbeitszeit nicht neu gestartet werden darf |
-| KI zum Erstellen der Ursachen in Vorfällen und des Behebungsplans verwenden | Die KI füllt den Tab „Ursache und Erkenntnisse“ neuer Vorfälle selbst aus und schlägt einen Behebungsplan vor (siehe unten) |
 
 Die Schaltfläche **Speichern und Verbindung prüfen** prüft den Schlüssel bei der API. Eine Analyse umfasst meist einige Zehntausend Eingabe-Tokens; die Kosten jeder Analyse und Antwort stehen beim Ergebnis. Anthropic berechnet sie dem Konto, zu dem der Schlüssel gehört.
 

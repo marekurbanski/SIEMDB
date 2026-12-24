@@ -40,7 +40,7 @@ La même requête prépare un **plan de remédiation** : des étapes avec descri
 
 L'IA n'écrit que dans les champs vides et dans ceux qu'elle a remplis elle-même. Si, après vérification, vous supprimez le préfixe « Analyse IA : » ou écrivez votre propre texte, le champ est à vous et l'IA ne le modifiera plus. Une nouvelle analyse ne met à jour que les champs de l'IA.
 
-Avec **Utiliser l'IA pour rédiger les causes dans les incidents et le plan de remédiation** coché, l'analyse démarre seule pour les nouveaux incidents issus des détections (pas pour ceux ajoutés à la main), 10 minutes après le premier événement pour que la chaîne d'événements se constitue. Au maximum 20 analyses par heure, et seulement pour les incidents créés après l'activation de l'option. Chaque analyse est une requête distincte à l'API ; son coût est affiché dans l'onglet. Le masquage des adresses IP fonctionne comme pour l'analyse.
+L'analyse ne démarre que par un bouton – elle ne se lance jamais seule en arrière-plan. Les boutons IA (**Analyser la cause (IA)**, **Proposer avec l'IA**, **Actualiser les suggestions**, **Construire le schéma** dans l'éditeur d'automatisations) fonctionnent quand une clé API est définie dans les Paramètres ; sans clé, ils sont grisés et une infobulle indique qu'aucune clé API IA n'est connectée. Chaque analyse est une requête API distincte ; son coût apparaît dans l'onglet. Le masquage des adresses IP fonctionne comme dans l'analyse.
 
 ## Paramètres
 
@@ -53,7 +53,6 @@ Avec **Utiliser l'IA pour rédiger les causes dans les incidents et le plan de r
 | Profondeur de l'analyse | de faible (rapide, peu coûteuse) à maximale (lente, coûteuse) ; élevée est recommandée |
 | Masquer les adresses IP | voir ci-dessus |
 | Connaissances supplémentaires pour l'IA | informations permanentes : systèmes critiques, fenêtres de maintenance, historique des pannes, ce qui ne doit pas être redémarré pendant les heures de travail |
-| Utiliser l'IA pour rédiger les causes dans les incidents et le plan de remédiation | l'IA remplit elle-même l'onglet « Cause et enseignements » des nouveaux incidents et propose un plan de remédiation (voir ci-dessous) |
 
 Le bouton **Enregistrer et tester la connexion** vérifie la clé auprès de l'API. Une analyse représente en général quelques dizaines de milliers de tokens d'entrée ; le coût de chaque analyse et réponse est affiché avec le résultat. Anthropic le facture au compte auquel appartient la clé.
 

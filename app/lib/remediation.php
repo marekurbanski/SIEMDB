@@ -640,10 +640,8 @@ function render_remediation_panel(string $kind, string $ref): string
         . '<h6 class="mb-0 mr-3"><i class="fas fa-route mr-1 text-muted"></i>' . ($tasks ? te('Kolejny plan (szkic)') : te('Proponowany plan naprawczy (szkic)')) . '</h6>'
         . '<label class="small mb-0 mr-1" for="rem-template-' . e($kind . $ref) . '">' . te('Szablon') . '</label>'
         . '<select class="form-control form-control-sm w-auto mr-2 js-rem-template" id="rem-template-' . e($kind . $ref) . '">' . $templateOptions . '</select>';
-    if (ai_configured()) {
-        $html .= '<button type="button" class="btn btn-sm btn-outline-info js-rem-ai"><i class="fas fa-robot mr-1"></i>' . te('Zaproponuj z AI') . '</button>'
-            . '<span class="small text-muted ml-2 js-rem-ai-state"></span>';
-    }
+    $html .= ai_button('<button type="button" class="btn btn-sm btn-outline-info js-rem-ai"><i class="fas fa-robot mr-1"></i>' . te('Zaproponuj z AI') . '</button>')
+        . '<span class="small text-muted ml-2 js-rem-ai-state"></span>';
     $html .= '</div><p class="small text-muted mb-2">' . te('Osoby dobrano z powiązań (prowadzący, właściciel usługi, osoba utrzymująca urządzenie, kontakt u dostawcy). Puste pole = nie ma kogo zaproponować, wybierz sam. Przesuwaj paski na wykresie albo zmieniaj daty w tabeli.') . '</p>'
         . render_gantt_draft($subject['deadline'] ? date('Y-m-d', $subject['deadline']) : null, t('termin sprawozdania końcowego'))
         . '<div class="table-responsive"><table class="table table-sm rem-table mb-2"><thead></thead><tbody></tbody></table></div>'
