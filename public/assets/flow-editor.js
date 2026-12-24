@@ -27,7 +27,19 @@
         canvas.innerHTML = '<div class="alert alert-warning m-3">Drawflow: cdn.jsdelivr.net</div>';
         return;
     }
+    // Drawflow zaczyna przesuwanie schematu tylko, gdy PIERWSZA klasa klikniętego tła to parent-drawflow albo drawflow.
+    // Wewnętrzne .drawflow kurczy się przy pomniejszeniu, więc większość tła to sam kontener - musi mieć parent-drawflow na początku.
+    canvas.className = 'parent-drawflow ' + canvas.className.replace(/\bparent-drawflow\b/g, '').trim();
     var editor = new Drawflow(canvas);
+    // Kursor: otwarta dłoń nad tłem, zamknięta podczas przesuwania.
+    canvas.addEventListener('mousedown', function (e) {
+        var first = e.target.classList ? e.target.classList[0] : '';
+        if (e.button === 0 && (first === 'parent-drawflow' || first === 'drawflow')) {
+            canvas.classList.add('fe-panning');
+        }
+    });
+    window.addEventListener('mouseup', function () { canvas.classList.remove('fe-panning'); });
+    window.addEventListener('blur', function () { canvas.classList.remove('fe-panning'); });
     editor.reroute = false;
     editor.curvature = 0.45;
     editor.zoom_min = 0.3;

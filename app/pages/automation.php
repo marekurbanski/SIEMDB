@@ -190,9 +190,9 @@ $activeTab = $view === 'run' ? 'runs' : $view;
             ],
         ];
         layout_add_style('https://cdn.jsdelivr.net/npm/drawflow@0.0.60/dist/drawflow.min.css');
-        layout_add_style('assets/flow-editor.css?v=3');
+        layout_add_style('assets/flow-editor.css?v=4');
         layout_add_script('https://cdn.jsdelivr.net/npm/drawflow@0.0.60/dist/drawflow.min.js');
-        layout_add_script('assets/flow-editor.js?v=5');
+        layout_add_script('assets/flow-editor.js?v=6');
 ?>
 <div id="flow-editor" class="fe">
     <div class="fe-toolbar">
@@ -219,7 +219,7 @@ $activeTab = $view === 'run' ? 'runs' : $view;
     <div class="fe-body">
         <aside class="fe-palette" id="fe-palette"></aside>
         <div class="fe-canvas-wrap">
-            <div id="fe-canvas" class="fe-canvas"></div>
+            <div id="fe-canvas" class="parent-drawflow fe-canvas"></div>
             <div class="fe-empty" id="fe-empty"></div>
         </div>
         <aside class="fe-panel" id="fe-panel"></aside>

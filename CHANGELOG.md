@@ -1,5 +1,9 @@
 # Zmiany
 
+## 3.1.1
+
+- **Przesuwanie schematu automatyzacji z każdego miejsca tła.** Wcześniej przeciąganie tła działało tylko blisko bloków (przy pomniejszeniu na niewielkiej części okna). Nad tłem kursor otwartej dłoni, podczas przesuwania zamkniętej; nad blokiem kursor przenoszenia, nad kropkami celownik.
+
 ## 3.1.0
 
 - **Schemat automatyzacji z góry na dół.** Wejście bloku jest u góry, wyjścia na dole (przy kilku wyjściach podpis pod kropką), strzałki biegną w dół, a nowy blok z palety staje pod zaznaczonym. Przycisk „Ułóż schemat z góry na dół” układa bloki od wyzwalacza (gałęzie obok siebie); schematy z 3.0 układają się tak same przy otwarciu.

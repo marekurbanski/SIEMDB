@@ -10,6 +10,12 @@
 .fe-canvas-wrap { flex: 1; position: relative; min-width: 0; }
 .fe-canvas { position: absolute; inset: 0; background-color: #fff;
     background-image: radial-gradient(#dfe3e8 1px, transparent 1px); background-size: 18px 18px; }
+/* Kursory: dłoń nad tłem (zamknięta przy przesuwaniu), przenoszenie nad blokiem, celownik nad kropkami. */
+.fe .parent-drawflow, .fe .parent-drawflow .drawflow { cursor: grab; }
+.fe .parent-drawflow.fe-panning, .fe .parent-drawflow.fe-panning .drawflow { cursor: grabbing; }
+.fe .drawflow .drawflow-node { cursor: move; }
+.fe .drawflow .drawflow-node .input, .fe .drawflow .drawflow-node .output { cursor: crosshair; }
+.fe .drawflow .drawflow-node input, .fe .drawflow .drawflow-node select, .fe .drawflow .drawflow-node textarea { cursor: auto; }
 .fe-empty { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); max-width: 420px; text-align: center; color: #6c757d; pointer-events: none; font-size: .9rem; }
 .fe-defs { position: absolute; width: 0; height: 0; }
 
