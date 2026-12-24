@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /*
- * Przykładowe automatyzacje (n8n) na koncie administratorów:
+ * Przykładowe automatyzacje na koncie administratorów:
  *  1. Incydent bezpieczeństwa (ważność od wysokiej) → tablica połączeń na routerze MikroTik (skrypt RCE) → e-mail.
  *  2. Codzienny raport podatności (PDF w załączniku) → e-mail.
  * Zakłada też brakujący skrypt RCE i powiadomienie e-mail. Istniejących automatyzacji o tych nazwach nie rusza.
@@ -10,6 +10,7 @@ declare(strict_types=1);
  * Użycie (w kontenerze portalu):
  *   php app/cli/automation-examples.php --email=adres@firma.pl [--router=ID] [--hour=7] [--min-level=high] [--no-activate]
  *   --no-activate: zakłada wyłączone (do przejrzenia w edytorze przed włączeniem)
+ *   --hour: godzina raportu (0-23), --min-level: ważność incydentu od (medium, high, critical; pusta = każda)
  *   --router: id urządzenia sieciowego (domyślnie pierwszy MikroTik w ewidencji)
  */
 
@@ -40,17 +41,6 @@ if (!$router) {
     fwrite(STDERR, "Nie ma routera MikroTik w ewidencji (albo urządzenia o podanym --router).\n");
     exit(2);
 }
-
-try {
-    $account = automation_owner_ensure();
-    $cookie = automation_owner_cookie();
-    automation_credential_ensure($account, $cookie);
-    $account = automation_account(0);
-} catch (Throwable $e) {
-    fwrite(STDERR, 'Automatyzacja (n8n) nie odpowiada: ' . $e->getMessage() . "\n");
-    exit(1);
-}
-$credential = ['siemdbApi' => ['id' => (string) $account['credential_id'], 'name' => 'SIEMDB']];
 
 // Skrypt RCE: tablica połączeń (tylko odczyt).
 $scriptName = 'Tablica połączeń (MikroTik)';
@@ -83,62 +73,54 @@ if (mail_config()['host'] === '') {
     echo "UWAGA: poczta nie jest skonfigurowana (Ustawienia → E-mail i SMS) - wiadomości poczekają w kolejce i nie wyjdą.\n";
 }
 
-$uuid = fn () => vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex(random_bytes(16)), 4));
-$siemdb = fn (string $name, array $position, array $parameters, array $extra = []) => [
-    'id' => $uuid(), 'name' => $name, 'type' => 'CUSTOM.siemdb', 'typeVersion' => 1, 'position' => $position, 'parameters' => $parameters, 'credentials' => $credential,
-] + $extra;
-$t = "\$('SIEMDB Trigger').item.json";
 $routerName = (string) $router['name'];
+// Schemat jak z edytora: bloki w jednym rzędzie, strzałki od wyjścia 1 do wejścia następnego.
+$chain = function (array $blocks): array {
+    $data = [];
+    foreach ($blocks as $i => [$type, $label, $cfg]) {
+        $id = $i + 1;
+        $data[$id] = ['id' => $id, 'name' => $type, 'data' => ['_label' => $label] + $cfg, 'pos_x' => 60 + $i * 300, 'pos_y' => 120,
+            'outputs' => ['output_1' => ['connections' => isset($blocks[$i + 1]) ? [['node' => (string) ($id + 1), 'output' => 'input_1']] : []]]];
+    }
+    return ['drawflow' => ['Home' => ['data' => $data]]];
+};
 
-$workflows = [
+$flows = [
     [
         'name' => 'Przykład: włamanie → tablica połączeń na routerze → e-mail',
-        'nodes' => [
-            ['id' => $uuid(), 'name' => 'SIEMDB Trigger', 'type' => 'CUSTOM.siemdbTrigger', 'typeVersion' => 1, 'position' => [0, 0], 'webhookId' => $uuid(),
-                'parameters' => ['events' => ['incident.created'], 'min_level' => $minLevel], 'credentials' => $credential],
-            $siemdb('Tablica połączeń na routerze', [260, 0], ['resource' => 'rce', 'operation' => 'run', 'script_id' => (string) $scriptId,
-                'element_type' => 'network_devices', 'element_id' => (int) $router['id'], 'wait' => true, 'wait_minutes' => 5], ['onError' => 'continueRegularOutput']),
-            $siemdb('E-mail: ktoś się włamuje', [520, 0], ['resource' => 'notify', 'operation' => 'send', 'notification_id' => (string) $notifyId,
-                'subject' => "=SIEMDB: ktoś się włamuje - {{ {$t}.title }}",
-                'body' => "=Wykryto incydent bezpieczeństwa - ktoś może próbować się włamać.\n\n"
-                    . "Incydent: {{ {$t}.title }}\nWażność: {{ {$t}.level }}\n"
-                    . "Element: {{ {$t}.element || {$t}.host_name || '-' }}\nAdres źródłowy: {{ {$t}.source_ip || '-' }}\n"
-                    . "Wykryto: {{ {$t}.first_seen || {$t}.time }}\nSzczegóły: {{ {$t}.link || '-' }}\n\n"
-                    . "Tablica połączeń na routerze {$routerName} (wynik skryptu: {{ \$json.status || 'błąd' }}):\n"
-                    . "{{ String(\$json.output || \$json.message || \$json.error || 'brak wyniku').slice(0, 15000) }}"]),
-        ],
-        'connections' => [
-            'SIEMDB Trigger' => ['main' => [[['node' => 'Tablica połączeń na routerze', 'type' => 'main', 'index' => 0]]]],
-            'Tablica połączeń na routerze' => ['main' => [[['node' => 'E-mail: ktoś się włamuje', 'type' => 'main', 'index' => 0]]]],
-        ],
+        'graph' => $chain([
+            ['trigger.incident', 'Incydent bezpieczeństwa', ['events' => ['created'], 'min_level' => $minLevel, 'match' => '']],
+            ['act.rce', 'Tablica połączeń na routerze', ['element_type' => 'network_devices', 'element_id' => (string) $router['id'], 'script_mode' => 'fixed',
+                'script_id' => (string) $scriptId, 'wait' => 5, 'on_error' => 'continue']],
+            ['act.notify', 'E-mail: ktoś się włamuje', ['notification_id' => (string) $notifyId,
+                'subject' => 'SIEMDB: ktoś się włamuje - {{ trigger.title }}',
+                'body' => "Wykryto incydent bezpieczeństwa - ktoś może próbować się włamać.\n\n"
+                    . "Incydent: {{ trigger.title }}\nWażność: {{ trigger.level }}\n"
+                    . "Element: {{ trigger.element | default:'-' }} {{ trigger.host_name }}\nAdres źródłowy: {{ trigger.source_ip | default:'-' }}\n"
+                    . "Wykryto: {{ trigger.first_seen }}\nSzczegóły: {{ trigger.link | default:'-' }}\n\n"
+                    . "Tablica połączeń na routerze {$routerName} (wynik skryptu: {{ prev.status | default:'błąd' }}):\n"
+                    . "{{ prev.message }} {{ prev.error }}\n{{ prev.output | default:'brak wyniku' | slice:0:15000 }}"]],
+        ]),
     ],
     [
         'name' => 'Przykład: codzienny raport podatności (PDF) → e-mail',
-        'nodes' => [
-            ['id' => $uuid(), 'name' => 'Codziennie', 'type' => 'n8n-nodes-base.scheduleTrigger', 'typeVersion' => 1.2, 'position' => [0, 0],
-                'parameters' => ['rule' => ['interval' => [['triggerAtHour' => $hour]]]]],
-            $siemdb('Raport podatności (PDF)', [260, 0], ['resource' => 'vulnerability', 'operation' => 'report', 'report_title' => 'Raport podatności', 'report_status' => '']),
-            $siemdb('E-mail z raportem', [520, 0], ['resource' => 'notify', 'operation' => 'send', 'notification_id' => (string) $notifyId,
-                'subject' => "=SIEMDB: raport podatności {{ \$now.toFormat('yyyy-MM-dd') }} - alert: {{ \$json.alert }}, ostrzeżenie: {{ \$json.warning }}",
-                'body' => "={{ \$json.text }}\n\nPełny raport jest w załączniku (PDF).", 'attachments' => 'data']),
-        ],
-        'connections' => [
-            'Codziennie' => ['main' => [[['node' => 'Raport podatności (PDF)', 'type' => 'main', 'index' => 0]]]],
-            'Raport podatności (PDF)' => ['main' => [[['node' => 'E-mail z raportem', 'type' => 'main', 'index' => 0]]]],
-        ],
+        'graph' => $chain([
+            ['trigger.schedule', 'Codziennie', ['mode' => 'daily', 'time' => sprintf('%02d:00', $hour)]],
+            ['data.report', 'Raport podatności (PDF)', ['title' => 'Raport podatności', 'status' => '']],
+            ['act.notify', 'E-mail z raportem', ['notification_id' => (string) $notifyId,
+                'subject' => 'SIEMDB: raport podatności {{ today }} - alert: {{ prev.alert }}, ostrzeżenie: {{ prev.warning }}',
+                'body' => "{{ prev.text }}\n\nPełny raport jest w załączniku (PDF).", 'attachments' => '{{ prev.file }}']],
+        ]),
     ],
 ];
 
-$existing = array_column(automation_workflows($cookie), 'id', 'name');
-foreach ($workflows as $wf) {
-    if (isset($existing[$wf['name']])) {
-        echo "Automatyzacja: jest „{$wf['name']}” - bez zmian\n";
+$existing = array_column(flow_list(), 'id', 'name');
+foreach ($flows as $f) {
+    if (isset($existing[$f['name']])) {
+        echo "Automatyzacja: jest „{$f['name']}” (#{$existing[$f['name']]}) - bez zmian\n";
         continue;
     }
-    $created = automation_ok(automation_request('POST', '/rest/workflows', $wf + ['settings' => ['executionOrder' => 'v1'], 'active' => false], $cookie), t('zapis automatyzacji'));
-    if ($activate) {
-        automation_workflow_toggle($cookie, (string) $created['id'], true);
-    }
-    echo 'Automatyzacja: dodano ' . ($activate ? 'i włączono' : '(wyłączoną)') . " „{$wf['name']}”\n";
+    $id = flow_save(null, $f['name'], $activate, $f['graph']);
+    echo 'Automatyzacja: dodano ' . ($activate ? 'i włączono' : '(wyłączoną)') . " „{$f['name']}” (#{$id})\n";
 }
-echo "Router: {$routerName} (#{$router['id']}), e-mail: {$email}, raport codziennie o {$hour}:00, incydenty od ważności: " . ($minLevel ?: 'każdej') . "\n";
+echo "Router: {$routerName} (#{$router['id']}), raport codziennie o {$hour}:00, incydenty od ważności: " . ($minLevel ?: 'każdej') . "\n";

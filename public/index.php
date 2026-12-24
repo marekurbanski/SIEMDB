@@ -34,7 +34,6 @@ if ($page === 'lang') {
 }
 
 if ($page === 'logout') {
-    automation_session_end();
     logout();
     redirect('index.php?page=login');
 }

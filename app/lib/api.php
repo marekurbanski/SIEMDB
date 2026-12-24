@@ -85,7 +85,7 @@ function api_scopes(): array
         'ingest' => t('Wysyłanie wyników skanów (agenty)'),
         'probe' => t('Sonda: pobiera urządzenia do skanu (z danymi logowania) i odsyła wyniki'),
         'relay' => t('Łańcuch agentów: przyjmuje paczki wyników od innych agentów'),
-        'automation' => t('Automatyzacja: bloki SIEMDB w n8n (działają z uprawnieniami przypisanej osoby)'),
+        'automation' => t('Automatyzacja: lista przepływów i uruchamianie tych z wyzwalaczem API'),
     ];
 }
 

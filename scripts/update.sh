@@ -73,10 +73,8 @@ start_app() {
         [ -z "$tunnel" ] || { tunnel_ports; compose_app up -d --no-deps tunnel >> "$OUT/update.log" 2>&1 || log "Tunel agentów relay nie wystartował - szczegóły w logu."; }
     fi
     compose_app up -d --no-deps --force-recreate app scheduler term >> "$OUT/update.log" 2>&1 || return 1
-    # Automatyzacja (n8n): przy pierwszej aktualizacji do 2.9 pobiera obraz (ok. 2 GB). Nowy kontener wczytuje też nowe bloki SIEMDB.
-    if compose_app config --services 2>/dev/null | grep -qx automation; then
-        compose_app up -d --no-deps --force-recreate automation >> "$OUT/update.log" 2>&1 || log "Automatyzacja (n8n) nie wystartowała - szczegóły w logu. Portal działa bez niej."
-    fi
+    # 3.0: wbudowany edytor automatyzacji zastąpił n8n - stary kontener znika (dane n8n zostają w wolumenie Dockera).
+    docker rm -f "$(prefix)_automation" >/dev/null 2>&1 || true
 }
 
 # Składniki SIEM z tego katalogu (siem/logstash, siem/rsyslog) startują od nowa, gdy zmieniły się ich pliki -

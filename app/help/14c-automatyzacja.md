@@ -1,38 +1,95 @@
 # Automatyzacja
 
-<!-- grupa: Skrypty | strony: automation, automation_runs, automation_approvals, automation_new | opis: Przepływy n8n w portalu: bloki SIEMDB (incydenty, filtr AI, dane urządzeń, RCE, powiadomienia, zadania, raporty NIS2 / DORA), zdarzenia, zgody, historia. -->
+<!-- grupa: Skrypty | strony: automation, automation_runs, automation_approvals, automation_new | opis: Wbudowany edytor przepływów: wyzwalacze, warunki, pętle, parsowanie danych, AI, skrypty RCE, e-mail / SMS, zgody, historia uruchomień. -->
 
-Menu **Automatyzacja** łączy kroki w przepływy: coś się dzieje w portalu (nowy incydent, alarm, koniec skryptu RCE) albo przychodzi pora z harmonogramu, a dalej bloki po kolei pobierają dane, filtrują je, wysyłają wiadomości i zmieniają stan w portalu. Każdy blok dostaje wynik poprzedniego.
+Menu **Automatyzacja** łączy kroki w przepływy: coś się dzieje (nowy incydent, alarm, wynik skanu, urządzenie przestaje odpowiadać, koniec skryptu RCE, wywołanie API) albo przychodzi pora z harmonogramu, a dalej strzałki prowadzą przez kolejne bloki. Każdy blok widzi wynik poprzedniego i wszystkich wcześniejszych.
 
-Edytor to n8n działający w osobnym kontenerze, otwierany w oknie portalu (bez drugiego logowania). Dostęp: administratorzy zawsze, inne osoby po zaznaczeniu **Automatyzacja** w ich profilu uprawnień (Ustawienia → Profile uprawnień).
+Edytor jest częścią portalu (bez osobnej usługi i logowania). Dostęp: administratorzy zawsze, inne osoby po zaznaczeniu **Automatyzacja** w ich profilu uprawnień (Ustawienia → Profile uprawnień).
 
 ## Podstrony
 
-- **Automatyzacje** – lista przepływów: włącz / wyłącz, edytuj, historia, usuń. Administratorzy widzą wszystkie, inne osoby tylko swoje.
-- **Historia uruchomień** – ostatnie wykonania z wynikiem i czasem; **Szczegóły** otwierają wykonanie w edytorze (dane na wejściu i wyjściu każdego bloku).
-- **Do zatwierdzenia** – kroki czekające na zgodę oraz ostatnie decyzje. Gdy coś czeka, w górnym pasku jest ikona z liczbą.
-- **Nowa automatyzacja** i zakładka **Edytor** – edytor n8n.
+- **Automatyzacje** – lista: włącz / wyłącz, **Uruchom** (start jak ręczny), **Kopiuj**, **Historia**, **Usuń**. Administratorzy widzą wszystkie, inne osoby tylko swoje.
+- **Historia uruchomień** – wynik, wyzwalacz, czas i liczba kroków; **Szczegóły** pokazują dane wyzwalacza i wynik każdego kroku, a **Pokaż w edytorze** – przebieg na schemacie.
+- **Do zatwierdzenia** – kroki czekające na zgodę i ostatnie decyzje. Gdy coś czeka, w górnym pasku jest ikona z liczbą.
+- **Nowa automatyzacja** – pusty edytor.
 
-## Bloki SIEMDB
+## Edytor
 
-W edytorze wyszukaj „SIEMDB”:
+- **Dodawanie bloków**: kliknij blok w palecie po lewej. Nowy blok staje za zaznaczonym (albo ostatnio dodanym) i od razu dostaje od niego strzałkę. Bloki można też przeciągać na schemat.
+- **Strzałki**: ciągnij od kropki wyjścia (prawa strona bloku) do wejścia innego bloku. Kolory: zielona – „tak” / „zgoda”, czerwona – „nie” / „odmowa”, fioletowa przerywana – „powtórz” w pętli. Kliknięta strzałka albo blok znika klawiszem **Delete** (blok także krzyżykiem).
+- **Ustawienia kroku**: kliknij blok – panel po prawej. Przycisk **{{ }}** przy polu wstawia dane z wyzwalacza, wcześniejszych kroków i zmiennych.
+- **Zapisz** zapisuje schemat; **Zapisz i testuj** zapisuje i od razu uruchamia przepływ z danymi testowymi bloku **Ręcznie** albo **Wywołanie API** (inne wyzwalacze startują z pustymi danymi). Wynik widać na schemacie: zielona ramka – udany krok, czerwona – błąd, żółta – czeka, wyblakły – krok, do którego nie doszło; przebyta droga to niebieskie, ruchome strzałki. Kliknięty blok pokazuje swój wynik.
+- Lista **Uruchomienia** w pasku pokazuje na schemacie każde z ostatnich uruchomień. Przyciski lupy zmieniają powiększenie, a ⤢ dopasowuje cały schemat do okna.
 
-- **SIEMDB Trigger** – start przepływu po zdarzeniu: nowy lub zmieniony incydent (z progiem ważności), początek lub koniec alarmu, koniec skryptu RCE. Rejestruje się w portalu przy włączeniu przepływu, a zdarzenia dochodzą w ciągu kilku sekund.
-- **SIEMDB** – działania:
-  - **Incident**: lista (status, minimalna ważność, ostatnie N minut, szukanie), szczegóły, dodanie, zmiana (status, ważność, przyczyna, mitygacja, wnioski), analiza AI, tekst raportu NIS2 / DORA dla etapów.
-  - **Alert**: aktywne alarmy.
-  - **Inventory Element** i **Device**: elementy ewidencji i wyszukiwanie urządzeń (producent, model, system, firmware).
-  - **Vulnerability**: podatności z bazy CVE. **Get Report (PDF)** daje liczby, krótki tekst do wiadomości i plik PDF z pełną listą (pole binarne `data`).
-  - **RCE Script**: uruchomienie skryptu na urządzeniu (opcjonalnie z zestawem Credentials) i czekanie na wynik.
-  - **Notification**: wysyłka przez powiadomienie z Ustawienia → Powiadomienia (e-mail, SMS, HTTP), z własnym tematem i treścią.
-  - **Task**: nowe zadanie w projekcie.
-  - **AI**: pytanie do AI o dane z poprzedniego bloku albo filtr AI, który zostawia tylko pasujące pozycje (np. „tylko prawdziwe ataki”). Używa klucza z Ustawienia → Asystent AI; adresy IP są maskowane jak w Asystencie.
+Automatyzacja ma jeden wyzwalacz. Włączyć można tylko automatyzację z wyzwalaczem.
 
-Pozostałe bloki n8n (harmonogram, warunki, pętle, HTTP, kod) działają normalnie.
+## Bloki
 
-## Załączniki w e-mailu
+**Wyzwalacze**
 
-W bloku **Notification → Send** pole **Attachments (Binary Properties)** podaje nazwy plików z poprzedniego kroku, np. `data` z raportu PDF. Załączniki działają tylko dla powiadomień e-mail (do 8 MB razem; PDF, CSV, tekst, JSON, obrazy PNG / JPEG, XLSX, ZIP).
+- **Ręcznie** – przycisk **Uruchom** albo test w edytorze; pole **Dane testowe (JSON)**.
+- **Harmonogram** – co N minut, codziennie o godzinie, w wybrane dni tygodnia albo wyrażenie cron (minuta godzina dzień miesiąc dzień-tygodnia, np. `0 7 * * 1-5`).
+- **Incydent bezpieczeństwa** – nowy lub zmieniony incydent, próg ważności, opcjonalnie tylko gdy zawiera tekst (nazwa, host, IP).
+- **Alarm z urządzenia lub serwera** – początek alarmu albo powrót do normy, rodzaj elementu.
+- **Wynik skanowania** – koniec skanu urządzenia (udany / z błędem).
+- **Dostępność urządzenia** – szybkie sprawdzenie (ping / port): przestało albo znów odpowiada.
+- **Koniec skryptu RCE** – wynik skryptu (udany / z błędem), opcjonalnie jednego skryptu.
+- **Wywołanie API** – start z zewnątrz (patrz niżej).
+
+**Przepływ**
+
+- **Warunek** – wszystkie albo którykolwiek z warunków (równa się, większe, zawiera, zaczyna się, wzorzec regex, puste…); wyjścia **tak** / **nie**.
+- **Wybór drogi** – porównuje wartość z listą przypadków (jeden w linii); każdy przypadek ma swoje wyjście, ostatnie to **inne**.
+- **Pętla** – N razy, dla każdej pozycji listy albo dopóki warunek jest spełniony. Wyjście **powtórz** prowadzi do kroków pętli – ostatni z nich połącz strzałką z powrotem z wejściem pętli; po ostatnim powtórzeniu idzie wyjście **gotowe**. W krokach pętli: `{{ loop.item }}`, `{{ loop.index }}` (od 0), `{{ loop.n }}` (od 1). Limit powtórzeń: pole **Najwięcej powtórzeń**, najwyżej 1000.
+- **Pauza** – czeka sekundy, minuty albo godziny.
+- **Zgoda człowieka** – czeka na decyzję w **Do zatwierdzenia**: wyjście **zgoda** albo **odmowa** (także po upływie czasu).
+- **Koniec** – kończy uruchomienie ze stanem udane albo błąd.
+
+**Dane**
+
+- **Pobierz dane SIEMDB** – incydenty, szczegóły incydentu, aktywne alarmy, elementy ewidencji, urządzenia, podatności, wynik uruchomienia RCE.
+- **Parsowanie danych** – JSON, CSV, linie, tabela tekstowa (np. wynik `print` z MikroTika), klucz: wartość albo wyrażenie regularne z grupami nazwanymi. Wynik: `items` (lista) i `count`.
+- **Filtr i sortowanie listy** – zostawia pozycje spełniające warunki (pole pozycji: `{{ item.nazwa }}`), sortuje i przycina.
+- **Ustaw zmienne** – zapisuje wartości jako `{{ vars.nazwa }}`; pole **Zwiększ o 1 zmienną** robi licznik.
+- **Tekst z szablonu** – składa tekst z danych (`{{ prev.text }}` dla następnych kroków).
+- **Raport podatności (PDF)** – liczby, krótki tekst do wiadomości i plik PDF z pełną listą.
+- **Utwórz plik** – PDF, TXT, CSV, JSON albo Markdown z tekstu, np. do załącznika.
+
+**AI** (klucz z Ustawienia → Asystent AI; adresy IP w poleceniu i danych są maskowane jak w Asystencie)
+
+- **AI: przetwórz** – polecenie i dane z poprzednich kroków; wynik jako tekst, dane JSON (pola dla następnych kroków, np. `{{ prev.data.level }}`), kod albo plik.
+- **AI: wybierz drogę** – przypisuje dane do jednej z kategorii; każda kategoria ma swoje wyjście, ostatnie to **inne**.
+- **AI: filtruj listę** – zostawia pozycje spełniające opisane kryterium (np. „tylko prawdziwe ataki”).
+
+**Działania**
+
+- **Skrypt RCE na urządzeniu** – skrypt na elemencie (opcjonalnie z zestawem Credentials), czekanie na wynik. Skrypt może być stały albo wskazany przez wcześniejszy krok (np. AI) – wtedy tylko z listy **Dozwolone skrypty**. Zmienne z automatyzacji trafiają do treści skryptu w miejsce `[FLOW:nazwa]`; każda zmienna ma regułę (adres IP, sieć, liczba, słowo, nazwa hosta, adres MAC, krótki tekst bez znaków powłoki) – wartość niezgodna z regułą zatrzymuje skrypt przed uruchomieniem. Skrypt z `[FLOW:…]` uruchomiony ręcznie z menu RCE nie wykona się.
+- **E-mail / SMS** – wysyłka przez powiadomienie z Ustawienia → Powiadomienia (odbiorcy i kanał stamtąd), własny temat i treść, załączniki z wcześniejszych kroków (np. `{{ prev.file }}`; tylko e-mail, do 8 MB razem).
+- **Incydent: dodaj / zmień**, **Zadanie w projekcie**, **Analiza AI incydentu**.
+
+Kod napisany przez AI nigdy nie wykonuje się sam: wychodzi jako tekst albo plik. Uruchomić można tylko skrypt RCE zapisany w portalu.
+
+Każdy blok z działaniem ma pole **Przy błędzie**: zatrzymaj automatyzację albo idź dalej (wynik kroku: `error`).
+
+## Dane między krokami
+
+W polach oznaczonych **{{ }}** wpisujesz wyrażenia:
+
+- `{{ trigger.title }}` – dane wyzwalacza, `{{ prev.output }}` – wynik poprzedniego kroku, `{{ steps.3.items }}` – wynik kroku #3 (numer widać na bloku), `{{ vars.n }}` – zmienne, `{{ now }}`, `{{ today }}`.
+- Filtry po kresce: `{{ prev.items | count }}`, `{{ prev.items | pluck:host | join:", " }}`, `{{ trigger.source_ip | default:"-" }}`, `{{ prev.output | slice:0:2000 }}`, `{{ trigger.time | date:"Y-m-d H:i" }}`. Dostępne: json, text, upper, lower, trim, count, first, last, keys, lines, join, default, number, round, replace, date, slice, pluck. Argument z dwukropkiem albo kreską pisz w cudzysłowie.
+- Pole zawierające samo jedno wyrażenie przekazuje wartość bez zamiany na tekst (np. listę do pętli albo plik do załącznika).
+
+## Zgoda przed krokiem
+
+Bloki, które coś zmieniają albo wysyłają, mają opcję **Wymagaj zgody przed wykonaniem**. Taki krok czeka (do ustawionego limitu minut) na decyzję w **Do zatwierdzenia**. **Zatwierdź** od razu wykonuje działanie i automatyzacja idzie dalej; **Odrzuć** albo upływ czasu kończy krok odmową (z **Przy błędzie: idź dalej** – wynik `error`). Bez tej opcji kroki wykonują się od razu.
+
+## Uprawnienia
+
+Automatyzacja działa z uprawnieniami osoby, do której należy: zwykła osoba nie zrobi w niej niczego, czego nie może w portalu (np. RCE wymaga uprawnienia „zarządzanie ewidencją”). Automatyzacje administratorów i założone poleceniem działają jak administrator.
+
+## Wywołanie z zewnątrz (API)
+
+Automatyzacja z wyzwalaczem **Wywołanie API** startuje przez `POST /api.php/v1/automation/flows/{id}/run` z tokenem API o zakresie **automation** (API i tokeny). Treść JSON trafia do `{{ trigger }}`. `GET /api.php/v1/automation/flows` zwraca listę, `GET /api.php/v1/automation/runs/{id}` – stan uruchomienia.
 
 ## Przykładowe automatyzacje
 
@@ -47,16 +104,10 @@ docker exec -u www-data sysmon_app php /var/www/app/cli/automation-examples.php 
 
 Opcje: `--router=ID` (urządzenie sieciowe; domyślnie pierwszy MikroTik), `--hour=7`, `--min-level=high|critical|medium`, `--no-activate` (założy wyłączone, do przejrzenia). Brakujący skrypt RCE i powiadomienie e-mail zakłada samo. Wiadomości wychodzą po ustawieniu poczty (Ustawienia → E-mail i SMS).
 
-## Uprawnienia bloków
+## Limity i działanie w tle
 
-Bloki SIEMDB działają z uprawnieniami osoby, do której należy przepływ: zwykła osoba nie zrobi w automatyzacji niczego, czego nie może w portalu (np. RCE wymaga uprawnienia „zarządzanie ewidencją”). Przepływy administratorów działają jak administrator. Gdy osoba straci dostęp do Automatyzacji albo jej konto zostanie wyłączone, jej bloki przestają działać, a po usunięciu konta przepływy przejmuje konto administratorów.
+Uruchomienia wykonują się w tle (harmonogram sprawdzany co ok. 10 s): najwyżej 5 naraz, 1000 kroków na uruchomienie, 200 bloków w automatyzacji, 50 czekających uruchomień jednej automatyzacji. Automatyzacja nie uruchamia sama siebie, a łańcuch zdarzeń (automatyzacja zakłada incydent, który startuje kolejną) ma najwyżej 3 poziomy. Historia trzyma 200 ostatnich uruchomień każdej automatyzacji.
 
-Konta n8n i dane logowania „SIEMDB” zakłada portal (token API z zakresem „automation”, widoczny w **API i tokeny**). Nie trzeba ich wpisywać.
+## Przejście z n8n (do wersji 2.9)
 
-## Zgoda przed krokiem
-
-Bloki, które coś zmieniają lub wysyłają, mają opcję **Require approval**. Taki krok czeka (do ustawionego limitu minut) na decyzję w **Do zatwierdzenia**. **Zatwierdź i wykonaj** uruchamia działanie od razu, a przepływ idzie dalej z jego wynikiem; **Odrzuć** albo upływ czasu kończy krok błędem. Bez tej opcji kroki wykonują się od razu.
-
-## Kopia i aktualizacja
-
-`./run.sh export` zapisuje też dane Automatyzacji (przepływy, historię, klucz n8n), a `./run.sh import` je odtwarza. Pierwsza aktualizacja do wersji z Automatyzacją pobiera obraz n8n (ok. 2 GB). Portal działa także bez kontenera n8n – wtedy strona Automatyzacji pokazuje, że usługa nie odpowiada.
+Od wersji 3.0 n8n nie jest używany: kontener znika przy aktualizacji, a konta i tokeny n8n są usuwane. Przepływy n8n nie są przenoszone – przykłady można założyć ponownie poleceniem wyżej. Dane n8n zostają w wolumenie Dockera `automation`, dopóki nie usuniesz go ręcznie.

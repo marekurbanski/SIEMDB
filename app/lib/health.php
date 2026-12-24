@@ -234,7 +234,7 @@ function health_classify(?float $ping, ?array $tcp, int $port, int|false|null $s
 function health_portal_targets(): array
 {
     return db()->query("SELECT id, name, host, port, connection_type, device_type, snmp_version, snmp_auth_proto, snmp_priv_proto, snmp_priv_enc,
-            username, secret_enc, linked_type, linked_id, health_uptime
+            username, secret_enc, linked_type, linked_id, health_uptime, health_state
         FROM scan_targets WHERE enabled = 1 AND probe_id IS NULL AND via_target_id IS NULL AND host <> '' ORDER BY id")->fetchAll(PDO::FETCH_ASSOC);
 }
 
@@ -346,6 +346,7 @@ function health_store(array $targets, array $results): void
     $at = (string) $pdo->query('SELECT NOW()')->fetchColumn();
     $byId = array_column($targets, null, 'id');
     $entity = [];
+    $changes = [];
     $pdo->beginTransaction();
     try {
         $upd = $pdo->prepare('UPDATE scan_targets SET health_at = ?, health_state = ?, health_ms = ?, health_detail = ?, health_uptime = COALESCE(?, health_uptime) WHERE id = ?');
@@ -356,6 +357,11 @@ function health_store(array $targets, array $results): void
                 $detail = health_text(tm('uruchomione ponownie, czas działania {uptime}'), ['uptime' => snmp_uptime_text($uptime)]);
             }
             $upd->execute([$at, $state, $ms, mb_substr((string) $detail, 0, 190), $uptime, (int) $id]);
+            if (!empty($t['health_state']) && $t['health_state'] !== $state) {
+                $changes[] = ['target_id' => (int) $id, 'name' => (string) ($t['name'] ?? ''), 'host' => (string) ($t['host'] ?? ''), 'state' => $state,
+                    'previous' => (string) $t['health_state'], 'detail' => (string) $detail, 'ms' => $ms, 'element_type' => ($t['linked_type'] ?? null) ?: null,
+                    'element_id' => (int) ($t['linked_id'] ?? 0) ?: null];
+            }
             $type = (string) ($t['linked_type'] ?? '');
             $lid = (int) ($t['linked_id'] ?? 0);
             if ($lid > 0 && availability_tracked($type)) {
@@ -383,6 +389,13 @@ function health_store(array $targets, array $results): void
     foreach ($entity as $type => $states) {
         availability_record_many($pdo, $type, $states, HEALTH_SOURCE, $at);
     }
+    // Automatyzacja: wyzwalacz "Dostępność urządzenia".
+    foreach ($changes as $change) {
+        if ($change['element_type'] && $change['element_id']) {
+            $change['element'] = entity_display_name((string) $change['element_type'], (int) $change['element_id']);
+        }
+        automation_emit('health.changed', $change);
+    }
 }
 
 /* ---------- Wyniki od agenta relay ---------- */
@@ -398,7 +411,7 @@ function health_store_relay(string $origin, array $record): int
         return 0;
     }
     $probe = relay_agent_probe($origin);
-    $stmt = db()->prepare('SELECT id, name, host, port, connection_type, linked_type, linked_id, health_uptime FROM scan_targets WHERE probe_id = ? AND enabled = 1');
+    $stmt = db()->prepare('SELECT id, name, host, port, connection_type, linked_type, linked_id, health_uptime, health_state FROM scan_targets WHERE probe_id = ? AND enabled = 1');
     $stmt->execute([(int) $probe['id']]);
     $targets = $stmt->fetchAll(PDO::FETCH_ASSOC);
     $index = [];

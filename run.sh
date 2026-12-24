@@ -61,11 +61,6 @@ export_backup() {
             'cd /siem && set -- && for f in opensearch/.env opensearch/secrets logstash/.env logstash/ca.crt rsyslog/.env rsyslog/docker-compose.override.yml; do [ ! -e "$f" ] || set -- "$@" "$f"; done; tar -cf - "$@"' \
             > "$work/siem-config.tar" || { rm -f "$work/siem-config.tar"; echo "UWAGA: nie udało się dołączyć konfiguracji SIEM." >&2; }
     fi
-    # Automatyzacja (n8n): przepływy, historia wykonań i klucz, którym n8n szyfruje swoje dane logowania.
-    if docker ps --format '{{.Names}}' | grep -qx "${P}_automation"; then
-        docker exec "${P}_automation" tar -cf - -C /home/node/.n8n . > "$work/automation.tar" 2>/dev/null \
-            || { rm -f "$work/automation.tar"; echo "UWAGA: nie udało się dołączyć danych Automatyzacji (n8n)." >&2; }
-    fi
     mkdir -p backups
     out="$(pwd)/backups/sysmon-backup-$stamp.tar.gz"
     (cd "$work" && tar -czf "$out" .)
@@ -128,12 +123,6 @@ import_backup() {
         docker exec -i "${P}_tunnel" tar -xf - -C /keys < "$work/tunnel-keys.tar"
         docker restart "${P}_tunnel" >/dev/null
         echo "Przywrócono klucze tunelu agentów relay."
-    fi
-    if [ -f "$work/automation.tar" ]; then
-        compose_app stop automation >/dev/null 2>&1 || true
-        compose_app run --rm --no-deps -T --entrypoint sh automation -c 'find /home/node/.n8n -mindepth 1 -delete && tar -xf - -C /home/node/.n8n' < "$work/automation.tar" \
-            && echo "Przywrócono Automatyzację (n8n)." || echo "UWAGA: nie udało się przywrócić danych Automatyzacji (n8n)." >&2
-        compose_app up -d --no-deps automation >/dev/null 2>&1 || true
     fi
     echo "Import zakończony. Sprawdź: ./run.sh status"
 }

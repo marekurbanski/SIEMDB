@@ -781,6 +781,16 @@ function scan_finish_run(PDO $pdo, array $target, int $runId, array &$ctx, array
         }
     }
 
+    // Automatyzacja: wyzwalacz "Wynik skanowania".
+    if (function_exists('automation_emit')) {
+        $linkedType = (string) ($result['linked_type'] ?? $target['linked_type'] ?? '');
+        $linkedId = (int) ($result['linked_id'] ?? $target['linked_id'] ?? 0);
+        automation_emit('scan.finished', ['target_id' => $id, 'name' => (string) ($target['name'] ?? ''), 'host' => (string) ($target['host'] ?? ''),
+            'type' => (string) ($target['device_type'] ?? ''), 'status' => (string) ($result['status'] ?? ''), 'message' => mb_substr((string) ($result['message'] ?? ''), 0, 2000),
+            'summary' => $result['summary'] ?? [], 'duration_ms' => $duration, 'element_type' => $linkedType ?: null, 'element_id' => $linkedId ?: null,
+            'element' => $linkedType && $linkedId ? entity_display_name($linkedType, $linkedId) : null]);
+    }
+
     // Historia: zostaje tyle ostatnich przebiegów na urządzenie, ile ustawiono w "Ustawienia" (domyślnie 20).
     $keepRuns = max(5, min(1000, function_exists('setting_int') ? setting_int('scan_runs_keep', 20) : 20));
     $pdo->prepare('DELETE FROM scan_runs WHERE scan_target_id = ? AND id < (SELECT min_id FROM (SELECT MIN(id) AS min_id FROM (SELECT id FROM scan_runs WHERE scan_target_id = ? ORDER BY id DESC LIMIT ' . $keepRuns . ') last_runs) x)')

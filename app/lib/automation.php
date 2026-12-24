@@ -1,63 +1,21 @@
 <?php
 
 /**
- * Automatyzacja: przepływy n8n jako część portalu.
+ * Automatyzacja: działania kroków (incydenty, ewidencja, podatności, RCE, powiadomienia, zadania, AI), zgody w portalu
+ * i API /v1/automation. Silnik przepływów i bloki: app/lib/flow.php, app/lib/flow_nodes.php.
  *
- *  - n8n działa w osobnym kontenerze (usługa "automation"), bez własnego portu na zewnątrz; portal udostępnia go pod /automation/.
- *  - Konta n8n zakłada portal: konto systemowe (właściciel n8n) dla administratorów portalu i osobne konto dla każdej
- *    innej osoby z dostępem do Automatyzacji. Hasła są losowe i zaszyfrowane w bazie; nikt ich nie wpisuje.
- *  - Po wejściu na stronę Automatyzacji portal loguje się do n8n w imieniu osoby i ustawia ciasteczko n8n-auth,
- *    więc edytor otwiera się w oknie portalu bez drugiego logowania. Wylogowanie z portalu kończy też sesję n8n.
- *  - Bloki SIEMDB w n8n (automation/nodes) wołają API portalu (/api.php/v1/automation/...) tokenem z zakresem
- *    "automation", przypisanym do osoby: blok może tylko to, co ta osoba może w portalu.
- *  - Zdarzenia portalu (nowy incydent, alarm, koniec skryptu RCE) trafiają do kolejki i są wysyłane do bloków
- *    "SIEMDB Trigger" (cli/notify.php). Działania z blokiem "Wymagaj potwierdzenia" czekają na decyzję w portalu.
+ *  - Kroki działają z uprawnieniami właściciela przepływu (automation_as_user); konto systemowe = administratorzy.
+ *  - Krok z "Wymagaj zgody" (i blok "Zgoda człowieka") zapisuje prośbę w automation_approvals; decyzja w portalu
+ *    wznawia uruchomienie (cli/flow-run.php).
+ *  - Do 2.9.x Automatyzacja działała na n8n (osobny kontener). 3.0.0 usuwa n8n: migracja kasuje konta n8n,
+ *    ich tokeny API i rejestracje zdarzeń.
  */
 
-const AUTOMATION_SYSTEM_EMAIL = 'system@siemdb.local';       // konto systemowe n8n (właściciel) - nie jest adresem do wysyłki
-const AUTOMATION_USER_DOMAIN = 'siemdb.local';
-const AUTOMATION_EVENTS = ['incident.created', 'incident.updated', 'alert.raised', 'alert.resolved', 'rce.finished'];
 const AUTOMATION_LEVELS = ['low' => 1, 'medium' => 2, 'high' => 3, 'critical' => 4];
 
 function migrate_automation(PDO $pdo): void
 {
     $charset = 'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci';
-    // user_id 0 = konto systemowe n8n (właściciel), którego używają administratorzy portalu.
-    $pdo->exec("CREATE TABLE IF NOT EXISTS automation_accounts (
-        user_id INT NOT NULL PRIMARY KEY,
-        n8n_id VARCHAR(64) NULL,
-        email VARCHAR(190) NOT NULL,
-        password_enc TEXT NOT NULL,
-        token_id INT NULL,
-        token_enc TEXT NULL,
-        credential_id VARCHAR(64) NULL,
-        created_at DATETIME NOT NULL,
-        synced_at DATETIME NULL
-    ) {$charset}");
-    $pdo->exec("CREATE TABLE IF NOT EXISTS automation_hooks (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        token_id INT NOT NULL,
-        user_id INT NULL,
-        workflow VARCHAR(190) NULL,
-        path VARCHAR(400) NOT NULL,
-        events VARCHAR(255) NOT NULL,
-        min_level VARCHAR(10) NULL,
-        secret_enc TEXT NOT NULL,
-        created_at DATETIME NOT NULL,
-        last_at DATETIME NULL,
-        last_status VARCHAR(190) NULL,
-        INDEX idx_automation_hooks_token (token_id)
-    ) {$charset}");
-    $pdo->exec("CREATE TABLE IF NOT EXISTS automation_events (
-        id BIGINT AUTO_INCREMENT PRIMARY KEY,
-        hook_id INT NOT NULL,
-        event VARCHAR(40) NOT NULL,
-        payload MEDIUMTEXT NOT NULL,
-        attempts INT NOT NULL DEFAULT 0,
-        created_at DATETIME NOT NULL,
-        next_at DATETIME NOT NULL,
-        INDEX idx_automation_events_next (next_at)
-    ) {$charset}");
     $pdo->exec("CREATE TABLE IF NOT EXISTS automation_approvals (
         id INT AUTO_INCREMENT PRIMARY KEY,
         token_id INT NULL,
@@ -74,258 +32,28 @@ function migrate_automation(PDO $pdo): void
         expires_at DATETIME NOT NULL,
         INDEX idx_automation_approvals_status (status)
     ) {$charset}");
-    // Token API przypisany do osoby (bloki SIEMDB działają z jej uprawnieniami); NULL = token ogólny.
+    foreach (['run_id' => 'BIGINT NULL', 'node_id' => 'INT NULL'] as $col => $ddl) {
+        $has = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'automation_approvals' AND COLUMN_NAME = '{$col}'")->fetchColumn();
+        if (!$has) {
+            $pdo->exec("ALTER TABLE automation_approvals ADD COLUMN {$col} {$ddl}");
+        }
+    }
+    // Token API przypisany do osoby (wywołania /v1/automation działają z jej uprawnieniami); NULL = token ogólny.
     if (!$pdo->query("SHOW COLUMNS FROM api_tokens LIKE 'user_id'")->fetch()) {
         try { $pdo->exec('ALTER TABLE api_tokens ADD COLUMN user_id INT NULL'); }
         catch (PDOException $e) { if ((int) ($e->errorInfo[1] ?? 0) !== 1060) { throw $e; } }
     }
-}
-
-/* ====================== Połączenie z n8n ====================== */
-
-function automation_url(): string
-{
-    return rtrim((string) (getenv('SYSMON_N8N_URL') ?: 'http://automation:5678'), '/');
-}
-
-/** Adres portalu widziany z kontenera n8n (bloki SIEMDB wołają pod niego API). */
-function automation_portal_url(): string
-{
-    return rtrim((string) (getenv('SYSMON_AUTOMATION_PORTAL_URL') ?: 'http://app'), '/');
-}
-
-/** Wywołanie REST n8n. Zwraca ['status', 'data', 'cookie' (nowe n8n-auth albo null), 'error']. */
-function automation_request(string $method, string $path, ?array $body = null, ?string $cookie = null, int $timeout = 20): array
-{
-    $setCookie = null;
-    $ch = curl_init(automation_url() . $path);
-    $headers = ['Accept: application/json'];
-    if ($body !== null) {
-        $headers[] = 'Content-Type: application/json';
-    }
-    if ($cookie !== null) {
-        $headers[] = 'Cookie: n8n-auth=' . $cookie;
-    }
-    curl_setopt_array($ch, [
-        CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => $timeout, CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_CUSTOMREQUEST => $method,
-        CURLOPT_HTTPHEADER => $headers, CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
-        CURLOPT_HEADERFUNCTION => function ($ch, string $line) use (&$setCookie): int {
-            if (preg_match('/^Set-Cookie:\s*n8n-auth=([^;]*)/i', $line, $m)) {
-                $setCookie = $m[1];
-            }
-            return strlen($line);
-        },
-    ]);
-    if ($body !== null) {
-        curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
-    }
-    $raw = curl_exec($ch);
-    $status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
-    $error = curl_error($ch);
-    curl_close($ch);
-    if ($status === 401 && $cookie !== null) {
-        automation_forget_cookie($cookie);
-    }
-    $json = is_string($raw) ? json_decode($raw, true) : null;
-    return ['status' => $status, 'data' => is_array($json) && array_key_exists('data', $json) ? $json['data'] : $json, 'cookie' => $setCookie,
-        'error' => $error !== '' ? $error : (is_array($json) && isset($json['message']) && $status >= 400 ? (string) $json['message'] : '')];
-}
-
-/** Rzuca czytelny błąd, gdy n8n odpowiedział inaczej niż 2xx. */
-function automation_ok(array $res, string $what): mixed
-{
-    if ($res['status'] < 200 || $res['status'] >= 300) {
-        throw new RuntimeException(t('Automatyzacja (n8n): {what} - {error}', ['what' => $what,
-            'error' => $res['status'] === 0 ? t('usługa nie odpowiada') : 'HTTP ' . $res['status'] . ($res['error'] !== '' ? ': ' . mb_substr($res['error'], 0, 300) : '')]));
-    }
-    return $res['data'];
-}
-
-/** Czy kontener n8n działa (sprawdzane raz na żądanie). */
-function automation_available(): bool
-{
-    static $up = null;
-    if ($up === null) {
-        $res = automation_request('GET', '/healthz', null, null, 4);
-        $up = $res['status'] === 200;
-    }
-    return $up;
-}
-
-/** Losowe hasło spełniające wymagania n8n (wielka litera, cyfra, 8-64 znaki). */
-function automation_password(): string
-{
-    return 'Sd' . bin2hex(random_bytes(16)) . 'A9';
-}
-
-/* ====================== Konta ====================== */
-
-function automation_account(int $userId): ?array
-{
-    $stmt = db()->prepare('SELECT * FROM automation_accounts WHERE user_id = ?');
-    $stmt->execute([$userId]);
-    $row = $stmt->fetch(PDO::FETCH_ASSOC);
-    if (!$row) {
-        return null;
-    }
-    $row['password'] = scan_decrypt($row['password_enc']);
-    $row['token'] = $row['token_enc'] ? scan_decrypt($row['token_enc']) : '';
-    return $row;
-}
-
-/**
- * Konto systemowe (właściciel n8n). Zakładane przy pierwszym uruchomieniu n8n - zanim ktoś inny zdąży, dlatego
- * woła je też proces w tle co kilka sekund (automation_tick).
- */
-function automation_owner_ensure(): array
-{
-    if ($row = automation_account(0)) {
-        return $row;
-    }
-    $settings = automation_ok(automation_request('GET', '/rest/settings'), t('odczyt ustawień'));
-    if (empty($settings['userManagement']['showSetupOnFirstLoad'])) {
-        throw new RuntimeException(t('Automatyzacja (n8n) ma już właściciela, którego portal nie zna (dane n8n z innej instalacji?). Usuń wolumen automation i uruchom usługę ponownie.'));
-    }
-    $password = automation_password();
-    $user = automation_ok(automation_request('POST', '/rest/owner/setup', [
-        'email' => AUTOMATION_SYSTEM_EMAIL, 'firstName' => 'SIEMDB', 'lastName' => 'Admin', 'password' => $password,
-    ]), t('zakładanie konta systemowego'));
-    db()->prepare('INSERT INTO automation_accounts (user_id, n8n_id, email, password_enc, created_at, synced_at) VALUES (0, ?, ?, ?, NOW(), NOW())')
-        ->execute([(string) ($user['id'] ?? ''), AUTOMATION_SYSTEM_EMAIL, scan_encrypt($password)]);
-    log_event('system', 'automation_owner', 'Automatyzacja: założono konto systemowe n8n');
-    return automation_account(0);
-}
-
-/**
- * Ciasteczko sesji n8n dla konta (logowanie serwerowe, bez przeglądarki - działa w każdej przeglądarce).
- * Sesja jest zapamiętana (zaszyfrowana) w ustawieniach i używana ponownie: n8n ogranicza liczbę logowań na minutę.
- */
-function automation_login(array $account): string
-{
-    $key = 'automation_session_' . (int) $account['user_id'];
-    $saved = json_decode(scan_decrypt(setting_get($key) ?: null) ?: 'null', true);
-    if (is_array($saved) && ($saved['until'] ?? 0) > time() + 900 && ($saved['cookie'] ?? '') !== '') {
-        return (string) $saved['cookie'];
-    }
-    $res = automation_request('POST', '/rest/login', ['emailOrLdapLoginId' => $account['email'], 'password' => $account['password']]);
-    automation_ok($res, t('logowanie'));
-    if (!$res['cookie']) {
-        throw new RuntimeException(t('Automatyzacja (n8n): logowanie nie zwróciło sesji.'));
-    }
-    setting_set($key, scan_encrypt(json_encode(['cookie' => $res['cookie'], 'until' => time() + 11 * 3600])));
-    return $res['cookie'];
-}
-
-/** Sesja n8n odrzucona (wygasła, konto zmienione) - przy następnym wywołaniu portal zaloguje się od nowa. */
-function automation_forget_cookie(string $cookie): void
-{
-    foreach (db()->query("SELECT name FROM app_settings WHERE name LIKE 'automation_session_%'")->fetchAll(PDO::FETCH_COLUMN) as $name) {
-        $saved = json_decode(scan_decrypt(setting_get((string) $name) ?: null) ?: 'null', true);
-        if (is_array($saved) && hash_equals((string) ($saved['cookie'] ?? ''), $cookie)) {
-            setting_set((string) $name, '');
+    // Po n8n (do 2.9.x): tokeny kont n8n odwołane, konta, rejestracje zdarzeń i zapamiętane sesje usunięte.
+    if ($pdo->query("SHOW TABLES LIKE 'automation_accounts'")->fetch()) {
+        foreach ($pdo->query('SELECT token_id FROM automation_accounts WHERE token_id IS NOT NULL')->fetchAll(PDO::FETCH_COLUMN) as $tokenId) {
+            $pdo->prepare('UPDATE api_tokens SET revoked_at = COALESCE(revoked_at, NOW()) WHERE id = ?')->execute([(int) $tokenId]);
         }
+        $pdo->exec('DROP TABLE automation_accounts');
     }
-    if (($_SESSION['automation']['cookie'] ?? '') === $cookie) {
-        unset($_SESSION['automation']);
-    }
-}
-
-function automation_owner_cookie(): string
-{
-    return automation_login(automation_owner_ensure());
-}
-
-/** Konto n8n, którego używa osoba: administratorzy portalu - konto systemowe, pozostali - własne. */
-function automation_account_for(array $user): array
-{
-    if (!empty(profile_for_user($user)['is_admin'])) {
-        return automation_owner_ensure();
-    }
-    $uid = (int) $user['id'];
-    if ($row = automation_account($uid)) {
-        return $row;
-    }
-    $owner = automation_owner_cookie();
-    $email = 'user-' . $uid . '@' . AUTOMATION_USER_DOMAIN;
-    $invite = automation_ok(automation_request('POST', '/rest/invitations', [['email' => $email, 'role' => 'global:member']], $owner), t('zakładanie konta'));
-    $entry = $invite[0]['user'] ?? [];
-    $token = '';
-    if (preg_match('/[?&]token=([^&"]+)/', (string) ($entry['inviteAcceptUrl'] ?? ''), $m)) {
-        $token = urldecode($m[1]);
-    }
-    if ($token === '') {
-        throw new RuntimeException(t('Automatyzacja (n8n): zaproszenie nie zwróciło tokenu{x}.', ['x' => !empty($invite[0]['error']) ? ' (' . $invite[0]['error'] . ')' : '']));
-    }
-    [$first, $last] = automation_name_parts((string) $user['name']);
-    $password = automation_password();
-    $accepted = automation_ok(automation_request('POST', '/rest/invitations/accept', ['token' => $token, 'firstName' => $first, 'lastName' => $last, 'password' => $password]), t('aktywacja konta'));
-    db()->prepare('INSERT INTO automation_accounts (user_id, n8n_id, email, password_enc, created_at, synced_at) VALUES (?, ?, ?, ?, NOW(), NOW())')
-        ->execute([$uid, (string) ($accepted['id'] ?? $entry['id'] ?? ''), $email, scan_encrypt($password)]);
-    log_event('system', 'automation_user', 'Automatyzacja: założono konto n8n dla ' . $user['name'], 'info', ['user_id' => $uid]);
-    return automation_account($uid);
-}
-
-function automation_name_parts(string $name): array
-{
-    $parts = preg_split('/\s+/', trim($name), 2) ?: [];
-    return [mb_substr($parts[0] ?? 'SIEMDB', 0, 32) ?: 'SIEMDB', mb_substr($parts[1] ?? '-', 0, 32) ?: '-'];
-}
-
-/**
- * Dane logowania "SIEMDB" w n8n dla konta: adres portalu i token API z zakresem "automation".
- * Token jest przypisany do osoby (konto systemowe: do nikogo - działa jak administrator).
- */
-function automation_credential_ensure(array $account, string $cookie): void
-{
-    // Blokada: dwa równoczesne wejścia nie mogą założyć dwóch tokenów (n8n dostałby ten starszy).
-    $pdo = db();
-    $uid = (int) $account['user_id'];
-    $lock = 'siemdb_automation_cred_' . $uid;
-    $pdo->query('SELECT GET_LOCK(' . $pdo->quote($lock) . ', 30)');
-    try {
-        $account = automation_account($uid) ?? $account;
-        if (!$account['token_id'] || api_token_find($account['token']) === null) {
-            if ($account['token_id']) {
-                api_token_revoke((int) $account['token_id']);
-            }
-            $label = $uid ? (string) (db_user_name($uid) ?: ('#' . $uid)) : t('administratorzy');
-            [$tokenId, $token] = api_token_create('Automatyzacja: ' . $label, ['automation'], 'automation', null, t('Bloki SIEMDB w Automatyzacji (n8n). Tworzony i odnawiany automatycznie.'), 'Automatyzacja');
-            $pdo->prepare('UPDATE api_tokens SET user_id = ? WHERE id = ?')->execute([$uid ?: null, $tokenId]);
-            $pdo->prepare('UPDATE automation_accounts SET token_id = ?, token_enc = ? WHERE user_id = ?')->execute([$tokenId, scan_encrypt($token), $uid]);
-            $account['token'] = $token;
-        }
-        $data = ['url' => automation_portal_url(), 'token' => $account['token']];
-        // Dane logowania SIEMDB w projekcie tego konta. Konto administratorów ma też te przejęte po usuniętych osobach -
-        // dostają jego token, żeby przejęte automatyzacje działały dalej.
-        $all = array_values(array_filter((array) (automation_request('GET', '/rest/credentials', null, $cookie)['data'] ?? []), fn ($c) => ($c['type'] ?? '') === 'siemdbApi'));
-        $own = null;
-        foreach ($all as $cred) {
-            if ((string) ($cred['id'] ?? '') === (string) $account['credential_id']) {
-                $own = $cred;
-            }
-        }
-        $update = [];
-        if ($own) {
-            $project = $own['homeProject']['id'] ?? null;
-            foreach ($all as $cred) {
-                // Administrator n8n widzi dane logowania wszystkich - ruszamy tylko te z projektu tego konta.
-                if ($cred === $own || ($uid === 0 && $project !== null && ($cred['homeProject']['id'] ?? null) === $project)) {
-                    $update[] = $cred;
-                }
-            }
-        }
-        foreach ($update as $cred) {
-            $id = (string) $cred['id'];
-            // n8n nie zwraca pól z hasłem (odczyt daje znacznik), więc nie da się porównać - token jest zapisywany przy każdym odnowieniu sesji.
-            automation_ok(automation_request('PATCH', '/rest/credentials/' . rawurlencode($id), ['name' => (string) ($cred['name'] ?? 'SIEMDB'), 'type' => 'siemdbApi', 'data' => $data], $cookie), t('zapis danych logowania SIEMDB'));
-        }
-        if (!$own) {
-            $created = automation_ok(automation_request('POST', '/rest/credentials', ['name' => 'SIEMDB', 'type' => 'siemdbApi', 'data' => $data], $cookie), t('zapis danych logowania SIEMDB'));
-            $pdo->prepare('UPDATE automation_accounts SET credential_id = ? WHERE user_id = ?')->execute([(string) ($created['id'] ?? ''), $uid]);
-        }
-    } finally {
-        $pdo->query('SELECT RELEASE_LOCK(' . $pdo->quote($lock) . ')');
-    }
+    $pdo->exec('DROP TABLE IF EXISTS automation_hooks');
+    $pdo->exec('DROP TABLE IF EXISTS automation_events');
+    $pdo->exec("DELETE FROM app_settings WHERE name LIKE 'automation\\_session\\_%'");
+    $pdo->exec("UPDATE automation_approvals SET status = 'expired' WHERE status IN ('pending', 'approved') AND run_id IS NULL");
 }
 
 function db_user_name(int $id): ?string
@@ -336,195 +64,13 @@ function db_user_name(int $id): ?string
     return $name === false ? null : (string) $name;
 }
 
-/**
- * Wejście do Automatyzacji: konto, dane logowania SIEMDB i ciasteczko n8n-auth w przeglądarce.
- * Zwraca ciasteczko (do wywołań REST w imieniu osoby).
- */
-function automation_session_start(): string
-{
-    $user = current_user_record();
-    if (!$user) {
-        throw new RuntimeException(t('Brak uprawnień.'));
-    }
-    $account = automation_account_for($user);
-    $kind = (int) $account['user_id'];
-    $cookie = (string) ($_SESSION['automation']['cookie'] ?? '');
-    $fresh = $cookie !== '' && (int) ($_SESSION['automation']['account'] ?? -1) === $kind && (int) ($_SESSION['automation']['until'] ?? 0) > time() + 1800
-        && ($_COOKIE['n8n-auth'] ?? '') === $cookie;
-    if (!$fresh) {
-        $cookie = automation_login($account);
-        $_SESSION['automation'] = ['cookie' => $cookie, 'account' => $kind, 'until' => time() + 3600];
-        setcookie('n8n-auth', $cookie, ['expires' => 0, 'path' => '/automation/', 'secure' => !empty($_SERVER['HTTPS']), 'httponly' => true, 'samesite' => 'Lax']);
-        $_COOKIE['n8n-auth'] = $cookie;
-        automation_credential_ensure($account, $cookie);
-    }
-    return $cookie;
-}
-
-/** Wylogowanie z portalu: przeglądarka traci ciasteczko n8n (bez sesji portalu nie dostanie nowego). */
-function automation_session_end(): void
-{
-    $cookie = (string) ($_SESSION['automation']['cookie'] ?? ($_COOKIE['n8n-auth'] ?? ''));
-    if ($cookie !== '') {
-        setcookie('n8n-auth', '', ['expires' => time() - 3600, 'path' => '/automation/', 'secure' => !empty($_SERVER['HTTPS']), 'httponly' => true, 'samesite' => 'Lax']);
-    }
-    unset($_SESSION['automation']);
-}
-
-/**
- * Porządki w tle: konto systemowe od razu po starcie n8n, a konta osób, które straciły dostęp
- * (wyłączone, usunięte), są usuwane z n8n - ich przepływy przejmuje konto systemowe.
- */
-function automation_tick(): void
-{
-    if (!automation_available()) {
-        return;
-    }
-    try {
-        automation_owner_ensure();
-    } catch (Throwable $e) {
-        return;
-    }
-    $pdo = db();
-    $stale = $pdo->query('SELECT a.user_id, a.n8n_id, a.token_id FROM automation_accounts a LEFT JOIN users u ON u.id = a.user_id AND u.active = 1
-        WHERE a.user_id > 0 AND u.id IS NULL')->fetchAll(PDO::FETCH_ASSOC);
-    if (!$stale) {
-        return;
-    }
-    $owner = automation_owner_cookie();
-    $project = automation_request('GET', '/rest/projects/personal', null, $owner);
-    $ownerProject = (string) ($project['data']['id'] ?? '');
-    foreach ($stale as $row) {
-        $res = automation_request('DELETE', '/rest/users/' . rawurlencode((string) $row['n8n_id']) . ($ownerProject !== '' ? '?transferId=' . rawurlencode($ownerProject) : ''), null, $owner);
-        if ($res['status'] >= 200 && $res['status'] < 300 || $res['status'] === 404) {
-            if ($row['token_id']) {
-                api_token_revoke((int) $row['token_id']);
-            }
-            $pdo->prepare('DELETE FROM automation_accounts WHERE user_id = ?')->execute([(int) $row['user_id']]);
-            $pdo->prepare('DELETE FROM automation_hooks WHERE token_id = ?')->execute([(int) $row['token_id']]);
-            log_event('system', 'automation_user_removed', 'Automatyzacja: usunięto konto n8n osoby #' . $row['user_id'] . ' (przepływy przejęło konto systemowe)');
-        }
-    }
-}
-
-/* ====================== Przepływy i wykonania ====================== */
-
-function automation_workflows(string $cookie): array
-{
-    $data = automation_ok(automation_request('GET', '/rest/workflows?includeScopes=true&sortBy=updatedAt:desc', null, $cookie), t('lista automatyzacji'));
-    $list = is_array($data) && array_is_list($data) ? $data : [];
-    return array_values(array_filter($list, fn ($w) => empty($w['isArchived'])));
-}
-
-function automation_workflow(string $cookie, string $id): array
-{
-    return (array) automation_ok(automation_request('GET', '/rest/workflows/' . rawurlencode($id), null, $cookie), t('odczyt automatyzacji'));
-}
-
-function automation_workflow_toggle(string $cookie, string $id, bool $active): void
-{
-    $wf = automation_workflow($cookie, $id);
-    $body = $active ? ['versionId' => $wf['versionId'] ?? null, 'expectedChecksum' => $wf['checksum'] ?? null] : ['expectedChecksum' => $wf['checksum'] ?? null];
-    automation_ok(automation_request('POST', '/rest/workflows/' . rawurlencode($id) . ($active ? '/activate' : '/deactivate'), array_filter($body, fn ($v) => $v !== null), $cookie),
-        $active ? t('włączenie automatyzacji') : t('wyłączenie automatyzacji'));
-}
-
-function automation_workflow_delete(string $cookie, string $id): void
-{
-    $wf = automation_workflow($cookie, $id);
-    if (!empty($wf['active'])) {
-        automation_workflow_toggle($cookie, $id, false);
-    }
-    // Po wyłączeniu n8n przez chwilę odpowiada 409 ("still being unpublished") - ponawiamy do ok. 15 s.
-    $retry = function (callable $call) {
-        for ($i = 0; ; $i++) {
-            $res = $call();
-            if ($res['status'] !== 409 || $i >= 15) {
-                return $res;
-            }
-            sleep(1);
-        }
-    };
-    $wf = automation_workflow($cookie, $id);
-    if (empty($wf['isArchived'])) {
-        automation_ok($retry(fn () => automation_request('POST', '/rest/workflows/' . rawurlencode($id) . '/archive', array_filter(['expectedChecksum' => automation_workflow($cookie, $id)['checksum'] ?? null]), $cookie)), t('usuwanie automatyzacji'));
-    }
-    automation_ok($retry(fn () => automation_request('DELETE', '/rest/workflows/' . rawurlencode($id), null, $cookie)), t('usuwanie automatyzacji'));
-}
-
-/** Ostatnie wykonania (całość albo jednego przepływu). */
-function automation_executions(string $cookie, ?string $workflowId = null, int $limit = 100): array
-{
-    $filter = $workflowId !== null ? '&filter=' . rawurlencode(json_encode(['workflowId' => $workflowId])) : '';
-    $data = automation_ok(automation_request('GET', '/rest/executions?limit=' . $limit . $filter, null, $cookie), t('historia wykonań'));
-    return (array) ($data['results'] ?? []);
-}
-
-function automation_execution_badge(string $status): string
-{
-    [$class, $label] = match ($status) {
-        'success' => ['success', t('udane')],
-        'error', 'crashed' => ['danger', t('błąd')],
-        'running', 'new' => ['info', t('trwa')],
-        'waiting' => ['warning', t('czeka')],
-        'canceled' => ['secondary', t('przerwane')],
-        default => ['secondary', $status],
-    };
-    return '<span class="badge badge-' . $class . '">' . e($label) . '</span>';
-}
-
-/* ====================== Zdarzenia dla bloku "SIEMDB Trigger" ====================== */
-
-/** Odkłada zdarzenie dla zarejestrowanych bloków. Nigdy nie przerywa działania, które je wywołało. */
+/** Zdarzenie portalu dla wyzwalaczy automatyzacji. Nigdy nie przerywa działania, które je wywołało. */
 function automation_emit(string $event, array $data, ?string $level = null): void
 {
-    try {
-        $pdo = db();
-        $hooks = $pdo->query('SELECT id, events, min_level FROM automation_hooks')->fetchAll(PDO::FETCH_ASSOC);
-        if (!$hooks) {
-            return;
-        }
-        $payload = json_encode(['event' => $event, 'time' => date('c'), 'data' => $data], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR);
-        $insert = $pdo->prepare('INSERT INTO automation_events (hook_id, event, payload, created_at, next_at) VALUES (?, ?, ?, NOW(), NOW())');
-        foreach ($hooks as $hook) {
-            if (!in_array($event, explode(',', (string) $hook['events']), true)) {
-                continue;
-            }
-            if ($level !== null && $hook['min_level'] && (AUTOMATION_LEVELS[$level] ?? 0) < (AUTOMATION_LEVELS[$hook['min_level']] ?? 0)) {
-                continue;
-            }
-            $insert->execute([(int) $hook['id'], $event, $payload]);
-        }
-    } catch (Throwable $e) {
-        error_log('SIEMDB automation_emit: ' . $e->getMessage());
-    }
+    flow_dispatch($event, $data, $level);
 }
 
-/** Wysyła zaległe zdarzenia do n8n (cli/notify.php). Ponawia 5 razy, potem porzuca. Zwraca liczbę wysłanych. */
-function automation_deliver(int $limit = 50): int
-{
-    $pdo = db();
-    $rows = $pdo->query('SELECT e.*, h.path, h.secret_enc FROM automation_events e JOIN automation_hooks h ON h.id = e.hook_id WHERE e.next_at <= NOW() ORDER BY e.id LIMIT ' . $limit)->fetchAll(PDO::FETCH_ASSOC);
-    $pdo->exec('DELETE e FROM automation_events e LEFT JOIN automation_hooks h ON h.id = e.hook_id WHERE h.id IS NULL');
-    $sent = 0;
-    foreach ($rows as $row) {
-        [$status, , $error] = http_call('POST', automation_url() . '/' . ltrim((string) $row['path'], '/'), (string) $row['payload'],
-            ['Content-Type: application/json', 'X-Siemdb-Secret: ' . scan_decrypt($row['secret_enc']), 'X-Siemdb-Event: ' . $row['event']], 15);
-        $ok = $status >= 200 && $status < 300;
-        $pdo->prepare('UPDATE automation_hooks SET last_at = NOW(), last_status = ? WHERE id = ?')
-            ->execute([mb_substr($ok ? 'OK' : ($status ? 'HTTP ' . $status : $error), 0, 190), (int) $row['hook_id']]);
-        if ($ok || (int) $row['attempts'] >= 4) {
-            $pdo->prepare('DELETE FROM automation_events WHERE id = ?')->execute([(int) $row['id']]);
-            $sent += $ok ? 1 : 0;
-        } else {
-            $pdo->prepare('UPDATE automation_events SET attempts = attempts + 1, next_at = DATE_ADD(NOW(), INTERVAL ? MINUTE) WHERE id = ?')->execute([2 ** (int) $row['attempts'], (int) $row['id']]);
-        }
-    }
-    $pdo->exec("UPDATE automation_approvals SET status = 'expired' WHERE status = 'pending' AND expires_at < NOW()");
-    return $sent;
-}
-
-/* ====================== Potwierdzenia ====================== */
+/* ====================== Zgody ====================== */
 
 function automation_approval(int $id): ?array
 {
@@ -545,10 +91,7 @@ function automation_pending_approvals(): array
     return array_values(array_filter($rows, 'automation_can_decide'));
 }
 
-/**
- * Decyzja w portalu. Zgoda uruchamia działanie w osobnym procesie (cli/automation-run.php) - z uprawnieniami osoby,
- * do której należy automatyzacja, a nie osoby zatwierdzającej.
- */
+/** Decyzja w portalu: zapis i natychmiastowe wznowienie uruchomienia, które czeka na tę zgodę. */
 function automation_approval_decide(int $id, bool $approve): array
 {
     $approval = automation_approval($id);
@@ -564,31 +107,11 @@ function automation_approval_decide(int $id, bool $approve): array
         throw new RuntimeException(t('Ta prośba została już rozstrzygnięta albo wygasła.'));
     }
     log_event('data', 'automation_approval', 'Automatyzacja: ' . ($approve ? 'zgoda' : 'odmowa') . ' #' . $id . ' (' . $approval['operation'] . ')');
-    if ($approve) {
-        exec('php ' . escapeshellarg(dirname(__DIR__) . '/cli/automation-run.php') . ' ' . $id . ' > /dev/null 2>&1 &');
+    if ($approval['run_id']) {
+        db()->prepare("UPDATE flow_runs SET wait_until = NOW() WHERE id = ? AND status = 'waiting'")->execute([(int) $approval['run_id']]);
+        flow_run_spawn((int) $approval['run_id']);
     }
     return ['status' => $approve ? 'approved' : 'rejected'];
-}
-
-/** Wykonuje zatwierdzone działanie (proces w tle - świeże uprawnienia osoby z tokenu). */
-function automation_approval_execute(int $id): void
-{
-    $claim = db()->prepare("UPDATE automation_approvals SET status = 'running' WHERE id = ? AND status = 'approved'");
-    $claim->execute([$id]);
-    if (!$claim->rowCount()) {
-        return;
-    }
-    $approval = automation_approval($id);
-    try {
-        $result = automation_as_user($approval['user_id'] !== null ? (int) $approval['user_id'] : null,
-            fn () => automation_perform((string) $approval['operation'], (array) json_decode((string) $approval['params'], true)));
-        $status = 'done';
-    } catch (Throwable $e) {
-        $result = ['error' => $e->getMessage()];
-        $status = 'error';
-    }
-    db()->prepare('UPDATE automation_approvals SET status = ?, result = ? WHERE id = ?')
-        ->execute([$status, json_encode($result, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR), $id]);
 }
 
 function automation_operation_labels(): array
@@ -599,7 +122,7 @@ function automation_operation_labels(): array
         'element.list' => t('Elementy: lista'), 'element.get' => t('Elementy: szczegóły'), 'device.list' => t('Urządzenia: wyszukaj'),
         'vulnerability.list' => t('Podatności: lista'), 'vulnerability.report' => t('Podatności: raport PDF'), 'rce.run' => t('RCE: uruchom skrypt'), 'rce.result' => t('RCE: wynik'),
         'notify.send' => t('Powiadomienie: wyślij'), 'task.create' => t('Zadania: dodaj'), 'ai.prompt' => t('AI: zapytaj'), 'ai.filter' => t('AI: filtruj'),
-        'alert.list' => t('Alarmy: aktywne'),
+        'alert.list' => t('Alarmy: aktywne'), 'flow.approval' => t('Zgoda w automatyzacji'),
     ];
 }
 
@@ -991,7 +514,13 @@ function automation_perform(string $operation, array $p): array
             $type = automation_param_str($p, 'element_type', 40);
             $id = automation_param_int($p, 'element_id');
             automation_require(user_can('edit', $type, $id));
-            $summary = rce_queue([automation_param_int($p, 'script_id')], [[$type, $id]], automation_actor(), automation_param_int($p, 'credential_id'));
+            $vars = [];
+            foreach ((array) ($p['variables'] ?? []) as $name => $value) {
+                if (is_string($name) && preg_match('/^[A-Za-z0-9_]{1,40}$/', $name) && is_scalar($value)) {
+                    $vars[$name] = (string) $value;
+                }
+            }
+            $summary = rce_queue([automation_param_int($p, 'script_id')], [[$type, $id]], automation_actor(), automation_param_int($p, 'credential_id'), $vars);
             $stmt = $pdo->prepare('SELECT id FROM rce_runs WHERE element_type = ? AND element_id = ? AND script_id = ? ORDER BY id DESC LIMIT 1');
             $stmt->execute([$type, $id, automation_param_int($p, 'script_id')]);
             $runId = $summary['queued'] ? (int) $stmt->fetchColumn() : 0;
@@ -1133,23 +662,18 @@ function automation_ai(string $operation, array $p): array
     return ['items' => $kept, 'kept' => count($kept), 'total' => count($items), 'cost_usd' => round($cost, 4)];
 }
 
-/** Listy do pól wyboru w blokach (skrypty, powiadomienia, projekty, zestawy danych logowania, rodzaje elementów). */
-function automation_options(string $what): array
-{
-    $pdo = db();
-    $rows = match ($what) {
-        'scripts' => $pdo->query('SELECT id, name, device_kind AS hint FROM rce_scripts WHERE enabled = 1 ORDER BY name')->fetchAll(PDO::FETCH_ASSOC),
-        'notifications' => array_map(fn ($n) => ['id' => $n['id'], 'name' => $n['name'], 'hint' => $n['channel']], array_values(array_filter(notifications_all(true), fn ($n) => $n['active']))),
-        'projects' => $pdo->query('SELECT id, name, NULL AS hint FROM projects ORDER BY name')->fetchAll(PDO::FETCH_ASSOC),
-        'credentials' => $pdo->query('SELECT id, name, username AS hint FROM rce_credentials ORDER BY name')->fetchAll(PDO::FETCH_ASSOC),
-        'types' => array_map(fn ($t) => ['id' => $t['type'], 'name' => $t['label'] ?? $t['type'], 'hint' => null], api_describe_types()),
-        default => throw new ApiError(404, 'not_found', 'Nieznana lista.'),
-    };
-    return ['items' => array_map(fn ($r) => ['value' => (string) $r['id'], 'name' => (string) $r['name'] . ($r['hint'] ? ' (' . $r['hint'] . ')' : '')], $rows)];
-}
-
 /* ====================== API: /v1/automation/... ====================== */
 
+function automation_flow_out(array $flow): array
+{
+    return ['id' => (int) $flow['id'], 'name' => (string) $flow['name'], 'enabled' => (bool) $flow['enabled'], 'trigger' => (string) $flow['trigger_type'],
+        'last_run_at' => $flow['last_run_at'], 'last_status' => $flow['last_status'], 'updated_at' => $flow['updated_at']];
+}
+
+/**
+ * GET /v1/automation/flows, POST /v1/automation/flows/{id}/run (treść JSON = dane wyzwalacza),
+ * GET /v1/automation/runs/{id}. Token z zakresem "automation"; token osoby widzi tylko jej automatyzacje.
+ */
 function automation_api_route(string $method, array $segments, array $query, array &$ctx): array
 {
     $ctx['token'] = api_authenticate('automation');
@@ -1161,83 +685,44 @@ function automation_api_route(string $method, array $segments, array $query, arr
             throw new ApiError(405, 'method_not_allowed', 'Ta ścieżka obsługuje: ' . implode(', ', $allowed) . '.');
         }
     };
-    $ctx['skip_log'] = in_array($what, ['approvals', 'options', 'ping'], true) && $method === 'GET';
-    return automation_as_user($userId, function () use ($what, $segments, $method, $only, $token, $userId, &$ctx): array {
-        if ($what === 'ping' || $what === '') {
-            return [200, ['user' => $userId ? (string) ($_SESSION['user']['name'] ?? '') : 'Automatyzacja', 'time' => date('c')]];
-        }
-        if ($what === 'options') {
+    return automation_as_user($userId, function () use ($what, $segments, $method, $only, $token, &$ctx): array {
+        if ($what === 'flows' && !isset($segments[2])) {
             $only('GET');
-            return [200, automation_options((string) ($segments[2] ?? ''))];
+            return [200, ['items' => array_map('automation_flow_out', flow_list())]];
         }
-        if ($what === 'run') {
+        if ($what === 'flows' && ctype_digit((string) $segments[2]) && ($segments[3] ?? '') === 'run') {
             $only('POST');
+            $flow = flow_get((int) $segments[2]);
+            if (!$flow || !flow_visible($flow)) {
+                throw new ApiError(404, 'not_found', 'Nie ma takiej automatyzacji.');
+            }
+            if (!in_array($flow['trigger_type'], ['trigger.api', 'trigger.manual'], true)) {
+                throw new ApiError(409, 'wrong_trigger', 'Przez API można uruchomić automatyzację z wyzwalaczem "Wywołanie API" albo "Ręcznie".');
+            }
+            if ($flow['trigger_type'] === 'trigger.api' && !$flow['enabled']) {
+                throw new ApiError(409, 'disabled', 'Ta automatyzacja jest wyłączona.');
+            }
             $body = api_json_body();
-            $operation = (string) ($body['operation'] ?? '');
-            $params = is_array($body['params'] ?? null) ? $body['params'] : [];
-            $ctx['summary'] = $operation;
-            if (!isset(automation_operation_labels()[$operation])) {
-                throw new ApiError(404, 'not_found', 'Nieznane działanie: ' . $operation);
+            $ctx['summary'] = 'flow #' . $flow['id'];
+            $runId = flow_run_create($flow, (string) $flow['trigger_type'], $body, 'API: ' . (string) $token['name'], false, 0, 'API: ' . (string) $token['name']);
+            if (!$runId) {
+                throw new ApiError(429, 'too_many', 'Za dużo czekających uruchomień tej automatyzacji.');
             }
-            if (!empty($body['approval'])) {
-                $minutes = max(1, min(7 * 24 * 60, (int) ($body['approval_minutes'] ?? 60)));
-                db()->prepare('INSERT INTO automation_approvals (token_id, user_id, workflow, operation, params, summary, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, NOW(), DATE_ADD(NOW(), INTERVAL ? MINUTE))')
-                    ->execute([(int) $token['id'], $userId, mb_substr((string) ($body['workflow'] ?? ''), 0, 190) ?: null, $operation,
-                        json_encode($params, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE), mb_substr((string) ($body['summary'] ?? ''), 0, 500) ?: null, $minutes]);
-                $id = (int) db()->lastInsertId();
-                log_event('data', 'automation_approval_wait', 'Automatyzacja czeka na zgodę #' . $id . ': ' . $operation);
-                return [202, ['approval_id' => $id, 'status' => 'pending', 'link' => portal_url() !== '' ? portal_url() . '/index.php?page=automation&view=approvals' : '']];
-            }
-            return [200, automation_perform($operation, $params)];
+            flow_run_spawn($runId);
+            return [202, ['run_id' => $runId, 'status' => 'queued']];
         }
-        if ($what === 'approvals' && ctype_digit((string) ($segments[2] ?? ''))) {
+        if ($what === 'runs' && ctype_digit((string) ($segments[2] ?? ''))) {
             $only('GET');
-            $approval = automation_approval((int) $segments[2]);
-            if (!$approval || (int) $approval['token_id'] !== (int) $token['id']) {
-                throw new ApiError(404, 'not_found', 'Nie ma takiej prośby o zgodę.');
+            $run = flow_run_get((int) $segments[2]);
+            $flow = $run ? flow_get((int) $run['flow_id']) : null;
+            if (!$run || !$flow || !flow_visible($flow)) {
+                throw new ApiError(404, 'not_found', 'Nie ma takiego uruchomienia.');
             }
-            if ($approval['status'] === 'pending' && strtotime((string) $approval['expires_at']) < time()) {
-                $approval['status'] = 'expired';
-            }
-            return [200, ['status' => $approval['status'], 'decided_by' => $approval['decided_by'], 'decided_at' => $approval['decided_at'],
-                'result' => $approval['result'] !== null ? json_decode((string) $approval['result'], true) : null]];
+            $stmt = db()->prepare('SELECT node_id, node_type, node_label, status, port, error, started_at, finished_at, ms FROM flow_run_steps WHERE run_id = ? ORDER BY id');
+            $stmt->execute([(int) $run['id']]);
+            return [200, ['id' => (int) $run['id'], 'flow_id' => (int) $run['flow_id'], 'status' => $run['status'], 'error' => $run['error'], 'created_at' => $run['created_at'],
+                'finished_at' => $run['finished_at'], 'steps' => $stmt->fetchAll(PDO::FETCH_ASSOC)]];
         }
-        if ($what === 'hooks') {
-            $id = $segments[2] ?? '';
-            if ($id === '') {
-                $only('POST');
-                $body = api_json_body();
-                $path = ltrim((string) ($body['path'] ?? ''), '/');
-                if (!preg_match('~^webhook(-test)?/[A-Za-z0-9._/-]{1,350}$~', $path) || str_contains($path, '..')) {
-                    throw new ApiError(422, 'validation_failed', 'Adres zdarzeń musi być ścieżką webhooka n8n (webhook/...).');
-                }
-                $events = array_values(array_intersect(AUTOMATION_EVENTS, array_map('strval', (array) ($body['events'] ?? []))));
-                $secret = (string) ($body['secret'] ?? '');
-                if (!$events || strlen($secret) < 16) {
-                    throw new ApiError(422, 'validation_failed', 'Podaj zdarzenia i sekret (min. 16 znaków).');
-                }
-                $min = isset(AUTOMATION_LEVELS[$body['min_level'] ?? '']) ? (string) $body['min_level'] : null;
-                db()->prepare('DELETE FROM automation_hooks WHERE token_id = ? AND path = ?')->execute([(int) $token['id'], $path]);
-                db()->prepare('INSERT INTO automation_hooks (token_id, user_id, workflow, path, events, min_level, secret_enc, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, NOW())')
-                    ->execute([(int) $token['id'], $userId, mb_substr((string) ($body['workflow'] ?? ''), 0, 190) ?: null, $path, implode(',', $events), $min, scan_encrypt($secret)]);
-                return [201, ['id' => (int) db()->lastInsertId(), 'events' => $events]];
-            }
-            if (!ctype_digit((string) $id)) {
-                throw new ApiError(404, 'not_found', 'Nieznana ścieżka.');
-            }
-            $only('GET', 'DELETE');
-            $stmt = db()->prepare('SELECT id, path, events, min_level, last_at, last_status FROM automation_hooks WHERE id = ? AND token_id = ?');
-            $stmt->execute([(int) $id, (int) $token['id']]);
-            $hook = $stmt->fetch(PDO::FETCH_ASSOC);
-            if ($method === 'DELETE') {
-                db()->prepare('DELETE FROM automation_hooks WHERE id = ? AND token_id = ?')->execute([(int) $id, (int) $token['id']]);
-                return [200, ['deleted' => (bool) $hook]];
-            }
-            if (!$hook) {
-                throw new ApiError(404, 'not_found', 'Nie ma takiej rejestracji zdarzeń.');
-            }
-            return [200, ['hook' => $hook]];
-        }
-        throw new ApiError(404, 'not_found', 'Dostępne: /v1/automation/run, /approvals/{id}, /hooks, /options/{lista}.');
+        throw new ApiError(404, 'not_found', 'Dostępne: GET /v1/automation/flows, POST /v1/automation/flows/{id}/run, GET /v1/automation/runs/{id}.');
     });
 }

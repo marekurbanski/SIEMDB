@@ -1,129 +1,337 @@
 <?php
 
 /**
- * Automatyzacja: lista przepływów n8n (włącz / wyłącz / edytuj / usuń), historia uruchomień, prośby o zgodę
- * i edytor n8n w oknie portalu (ramka pod /automation/, logowanie przez portal - patrz app/lib/automation.php).
+ * Automatyzacja: lista przepływów, edytor (Drawflow - public/assets/flow-editor.js), historia uruchomień ze szczegółami
+ * kroków i prośby o zgodę. Silnik: app/lib/flow.php, bloki: app/lib/flow_nodes.php.
  */
 
 $view = (string) ($_GET['view'] ?? 'list');
 $back = 'index.php?page=automation' . ($view !== 'list' ? '&view=' . rawurlencode($view) : '');
 
+/* ---------- Edytor: zapis, test i stan uruchomienia (JSON) ---------- */
+$json = function (array $data, int $code = 200): never {
+    http_response_code($code);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR);
+    exit;
+};
+if (isset($_GET['run_state'])) {
+    $run = flow_run_get((int) $_GET['run_state']);
+    $flow = $run ? flow_get((int) $run['flow_id']) : null;
+    if (!$run || !$flow || !flow_visible($flow)) {
+        $json(['error' => t('Nie ma takiego uruchomienia.')], 404);
+    }
+    $stmt = db()->prepare('SELECT node_id, node_label, status, port, error, ms, output FROM flow_run_steps WHERE run_id = ? ORDER BY id');
+    $stmt->execute([(int) $run['id']]);
+    $steps = [];
+    foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $s) {
+        $s['output'] = $s['output'] !== null ? mb_substr((string) $s['output'], 0, 20000) : null;
+        $s['error'] = $s['error'] !== null ? td((string) $s['error']) : null;
+        $steps[] = $s;
+    }
+    $ctx = (array) json_decode((string) $run['context'], true);
+    $json(['id' => (int) $run['id'], 'status' => $run['status'], 'error' => $run['error'] !== null ? td((string) $run['error']) : null, 'steps' => $steps,
+        'path' => $ctx['path'] ?? [], 'trigger' => mb_substr(flow_json($ctx['trigger'] ?? []), 0, 20000)]);
+}
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST['ajax'])) {
+    if (!sysmon_csrf_ok($_POST['csrf'] ?? null)) {
+        $json(['error' => t('Formularz wygasł - odśwież stronę i spróbuj ponownie.')], 400);
+    }
+    try {
+        $action = (string) ($_POST['action'] ?? '');
+        $id = (int) ($_POST['id'] ?? 0) ?: null;
+        if ($action === 'save' || $action === 'test') {
+            $graph = json_decode((string) ($_POST['graph'] ?? ''), true);
+            if (!is_array($graph)) {
+                throw new RuntimeException(t('Uszkodzony zapis schematu.'));
+            }
+            $id = flow_save($id, (string) ($_POST['name'] ?? ''), !empty($_POST['enabled']), $graph);
+            $out = ['id' => $id, 'message' => t('Zapisano.')];
+            if ($action === 'test') {
+                $sample = json_decode((string) ($_POST['sample'] ?? '{}'), true);
+                $out['run_id'] = flow_run_manual(flow_get($id), is_array($sample) ? $sample : [], true);
+                $out['message'] = t('Zapisano i uruchomiono test.');
+            }
+            $json($out);
+        }
+        throw new RuntimeException(t('Nieznana akcja.'));
+    } catch (Throwable $e) {
+        $json(['error' => td($e->getMessage())], 422);
+    }
+}
+
+/* ---------- Formularze ---------- */
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     page_action($back, function (string $action): array {
-        if (in_array($action, ['approve', 'reject'], true)) {
-            automation_approval_decide((int) ($_POST['id'] ?? 0), $action === 'approve');
-            if ($action === 'reject') {
-                return [t('Odrzucono - automatyzacja dostanie odmowę.'), 'index.php?page=automation&view=approvals'];
-            }
-            return [t('Zatwierdzono - działanie wykonuje się w tle, automatyzacja pójdzie dalej za kilka sekund.'), 'index.php?page=automation&view=approvals'];
-        }
-        $cookie = automation_session_start();
-        $id = (string) ($_POST['id'] ?? '');
-        if (!preg_match('/^[A-Za-z0-9_-]{1,64}$/', $id)) {
-            throw new RuntimeException(t('Nieznana automatyzacja.'));
-        }
-        if ($action === 'toggle') {
-            $on = !empty($_POST['active']);
-            automation_workflow_toggle($cookie, $id, $on);
-            log_event('data', 'automation_toggle', 'Automatyzacja ' . $id . ($on ? ' włączona' : ' wyłączona'));
-            return [$on ? t('Automatyzacja włączona.') : t('Automatyzacja wyłączona.')];
-        }
-        if ($action === 'delete') {
-            $name = (string) (automation_workflow($cookie, $id)['name'] ?? $id);
-            automation_workflow_delete($cookie, $id);
-            log_event('data', 'automation_delete', 'Usunięto automatyzację „' . $name . '”');
-            return [t('Usunięto automatyzację „{name}”.', ['name' => $name])];
+        $id = (int) ($_POST['id'] ?? 0);
+        switch ($action) {
+            case 'approve':
+            case 'reject':
+                automation_approval_decide($id, $action === 'approve');
+                return [$action === 'approve' ? t('Zatwierdzono - automatyzacja idzie dalej.') : t('Odrzucono - krok kończy się odmową.'), 'index.php?page=automation&view=approvals'];
+            case 'toggle':
+                flow_toggle($id, !empty($_POST['enabled']));
+                return [!empty($_POST['enabled']) ? t('Automatyzacja włączona.') : t('Automatyzacja wyłączona.')];
+            case 'delete':
+                flow_delete($id);
+                return [t('Usunięto automatyzację.')];
+            case 'duplicate':
+                $new = flow_duplicate($id);
+                return [t('Utworzono kopię (wyłączoną).'), 'index.php?page=automation&view=editor&id=' . $new];
+            case 'run':
+                $flow = flow_get($id);
+                if (!$flow || !flow_visible($flow)) {
+                    throw new RuntimeException(t('Nie ma takiej automatyzacji.'));
+                }
+                $runId = flow_run_manual($flow);
+                return [t('Uruchomiono.'), 'index.php?page=automation&view=run&id=' . $runId];
+            case 'cancel':
+                flow_run_cancel($id);
+                return [t('Przerwano uruchomienie.'), 'index.php?page=automation&view=run&id=' . $id];
         }
         throw new RuntimeException(t('Nieznana akcja.'));
     });
 }
 
-if (isset($_GET['relogin'])) {
-    unset($_SESSION['automation']);      // edytor trafił na ekran logowania n8n - nowa sesja
-}
+$statusBadge = function (?string $status): string {
+    [$class, $label] = match ((string) $status) {
+        'ok' => ['success', t('udane')],
+        'error' => ['danger', t('błąd')],
+        'running' => ['info', t('trwa')],
+        'queued' => ['secondary', t('w kolejce')],
+        'waiting' => ['warning', t('czeka')],
+        'cancelled' => ['secondary', t('przerwane')],
+        '' => ['light', '-'],
+        default => ['secondary', (string) $status],
+    };
+    return '<span class="badge badge-' . $class . '">' . e($label) . '</span>';
+};
+$catalog = flow_catalog();
+$triggerText = function (array $flow) use ($catalog): string {
+    $type = (string) $flow['trigger_type'];
+    if ($type === '') {
+        return '<span class="text-muted">' . te('brak wyzwalacza') . '</span>';
+    }
+    $cfg = (array) json_decode((string) $flow['trigger_config'], true);
+    $label = (string) ($catalog[$type]['label'] ?? $type);
+    $extra = '';
+    if ($type === 'trigger.schedule') {
+        $extra = match ($cfg['mode'] ?? '') {
+            'interval' => t('co {n} min', ['n' => (int) ($cfg['every'] ?? 60)]),
+            'daily' => t('codziennie {time}', ['time' => (string) ($cfg['time'] ?? '')]),
+            'weekly' => t('w wybrane dni {time}', ['time' => (string) ($cfg['time'] ?? '')]),
+            default => (string) ($cfg['cron'] ?? ''),
+        };
+        if ($flow['enabled'] && $flow['next_run_at']) {
+            $extra .= ' · ' . t('następnie {time}', ['time' => substr((string) $flow['next_run_at'], 0, 16)]);
+        }
+    } elseif ($type === 'trigger.incident' && ($cfg['min_level'] ?? '') !== '') {
+        $extra = t('ważność od: {level}', ['level' => (string) $cfg['min_level']]);
+    }
+    return '<i class="fas ' . e((string) ($catalog[$type]['icon'] ?? 'fa-bolt')) . ' mr-1 text-muted"></i>' . e($label) . ($extra !== '' ? '<div class="small text-muted">' . e($extra) . '</div>' : '');
+};
+
 ob_start();
 echo flash_render();
-
-$error = null;
-$cookie = '';
-if (!automation_available()) {
-    $error = t('Usługa Automatyzacji (kontener n8n) nie odpowiada. Na serwerze portalu uruchom: ./run.sh start - albo poczekaj chwilę, jeśli właśnie startuje.');
-} else {
-    try {
-        $cookie = automation_session_start();
-    } catch (Throwable $e) {
-        $error = td($e->getMessage());
-    }
-}
-
 $pending = automation_pending_approvals();
 $tabs = [
     'list' => [t('Automatyzacje'), 'fa-list'],
     'runs' => [t('Historia uruchomień'), 'fa-history'],
     'approvals' => [t('Do zatwierdzenia'), 'fa-user-check'],
 ];
-$editorPath = '';
-if ($view === 'editor') {
-    $path = (string) ($_GET['path'] ?? '');
-    if (!empty($_GET['new'])) {
-        $editorPath = 'workflow/new';
-    } elseif (preg_match('~^(workflow/[A-Za-z0-9_-]{1,64}(/executions/[0-9]{1,20})?|home/(workflows|credentials|executions))$~', $path)) {
-        $editorPath = $path;
-    } else {
-        $editorPath = 'home/workflows';
-    }
-}
+$activeTab = $view === 'run' ? 'runs' : $view;
 ?>
 <ul class="nav nav-tabs sysmon-tabs mb-3">
     <?php foreach ($tabs as $key => [$label, $icon]): ?>
-    <li class="nav-item"><a class="nav-link <?= $view === $key ? 'active' : '' ?>" href="index.php?page=automation<?= $key !== 'list' ? '&view=' . $key : '' ?>"><i class="fas <?= $icon ?> mr-1"></i><?= e($label) ?><?php if ($key === 'approvals' && $pending): ?> <span class="badge badge-warning"><?= count($pending) ?></span><?php endif; ?></a></li>
+    <li class="nav-item"><a class="nav-link <?= $activeTab === $key ? 'active' : '' ?>" href="index.php?page=automation<?= $key !== 'list' ? '&view=' . $key : '' ?>"><i class="fas <?= $icon ?> mr-1"></i><?= e($label) ?><?php if ($key === 'approvals' && $pending): ?> <span class="badge badge-warning"><?= count($pending) ?></span><?php endif; ?></a></li>
     <?php endforeach; ?>
-    <li class="nav-item"><a class="nav-link <?= $view === 'editor' ? 'active' : '' ?>" href="index.php?page=automation&amp;view=editor&amp;path=home/workflows"><i class="fas fa-project-diagram mr-1"></i><?= te('Edytor') ?></a></li>
+    <?php if ($view === 'editor'): ?><li class="nav-item"><a class="nav-link active" href="#"><i class="fas fa-project-diagram mr-1"></i><?= te('Edytor') ?></a></li><?php endif; ?>
     <li class="nav-item ml-auto"><a class="btn btn-primary btn-sm" href="index.php?page=automation&amp;view=editor&amp;new=1"><i class="fas fa-plus mr-1"></i><?= te('Nowa automatyzacja') ?></a></li>
 </ul>
-<?php if ($error && $view !== 'approvals'): ?>
-<div class="alert alert-warning"><i class="fas fa-exclamation-triangle mr-1"></i><?= e($error) ?></div>
-<?php elseif ($view === 'editor'): ?>
-<div class="automation-frame-wrap">
-    <iframe class="automation-frame" src="/automation/<?= e($editorPath) ?>" title="<?= te('Edytor automatyzacji') ?>"></iframe>
-</div>
-<?php elseif ($view === 'runs'): ?>
-<?php
-    $workflowFilter = preg_match('/^[A-Za-z0-9_-]{1,64}$/', (string) ($_GET['workflow'] ?? '')) ? (string) $_GET['workflow'] : null;
-    try {
-        $runs = automation_executions($cookie, $workflowFilter, 100);
-        $names = array_column(automation_workflows($cookie), 'name', 'id');
-    } catch (Throwable $e) {
-        $runs = [];
-        $names = [];
-        echo '<div class="alert alert-warning">' . e(td($e->getMessage())) . '</div>';
+<?php if ($view === 'editor'):
+    $flow = null;
+    if (!empty($_GET['id'])) {
+        $flow = flow_get((int) $_GET['id']);
+        if (!$flow || !flow_visible($flow)) {
+            echo '<div class="alert alert-warning">' . te('Nie ma takiej automatyzacji.') . '</div>';
+            $flow = false;
+        }
     }
+    if ($flow !== false):
+        $runs = [];
+        if ($flow) {
+            $stmt = db()->prepare('SELECT id, status, trigger_label, created_at FROM flow_runs WHERE flow_id = ? ORDER BY id DESC LIMIT 15');
+            $stmt->execute([(int) $flow['id']]);
+            $runs = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        }
+        $config = [
+            'csrf' => sysmon_csrf(),
+            'flow' => $flow ? ['id' => (int) $flow['id'], 'name' => (string) $flow['name'], 'enabled' => (bool) $flow['enabled'], 'graph' => json_decode((string) $flow['graph'], true)] : null,
+            'catalog' => $catalog,
+            'categories' => flow_categories(),
+            'options' => flow_options(),
+            'operators' => flow_operators(),
+            'varRules' => array_map(fn ($r) => $r[0], flow_var_rules()),
+            'runs' => array_map(fn ($r) => ['id' => (int) $r['id'], 'status' => $r['status'], 'label' => substr((string) $r['created_at'], 0, 16) . ' · ' . $r['trigger_label']], $runs),
+            'openRun' => (int) ($_GET['run'] ?? 0),
+            'apiUrl' => (portal_url() !== '' ? portal_url() : '') . '/api.php/v1/automation/flows/' . ($flow ? (int) $flow['id'] : '{id}') . '/run',
+            't' => [
+                'newName' => t('Nowa automatyzacja'), 'saved' => t('Zapisano.'), 'search' => t('Szukaj bloku…'),
+                'empty' => t('Kliknij wyzwalacz po lewej stronie, potem kolejne bloki - każdy staje za zaznaczonym i dostaje od niego strzałkę. Bloki można też przeciągać. Strzałkę dodasz, ciągnąc od kropki wyjścia (prawa strona bloku) do wejścia innego bloku; kliknięta strzałka znika klawiszem Delete.'),
+                'settings' => t('Ustawienia kroku'), 'noSelection' => t('Kliknij blok, żeby zobaczyć jego ustawienia. Blok usuniesz klawiszem Delete albo krzyżykiem.'),
+                'label' => t('Nazwa kroku'), 'insertVar' => t('Wstaw dane'), 'addRow' => t('Dodaj'), 'remove' => t('Usuń'), 'stepId' => t('Krok'),
+                'noRun' => t('Uruchomienia: wybierz, żeby pokazać przebieg'), 'output' => t('Wynik w wybranym uruchomieniu'), 'error' => t('Błąd'),
+                'running' => t('Test trwa…'), 'runDone' => t('Uruchomienie zakończone'), 'unsaved' => t('Masz niezapisane zmiany.'),
+                'oneTrigger' => t('Automatyzacja może mieć tylko jeden wyzwalacz.'), 'details' => t('Szczegóły uruchomienia'),
+                'name_' => t('nazwa'), 'value_' => t('wartość'), 'apiHint' => t('Adres wywołania (POST, nagłówek Authorization: Bearer TOKEN)'),
+                'prevStep' => t('wynik poprzedniego kroku'), 'loopItem' => t('bieżąca pozycja pętli'), 'loopIndex' => t('numer powtórzenia (od 0)'), 'now' => t('teraz (data i godzina)'),
+                'today' => t('dzisiejsza data'), 'variables' => t('zmienne'), 'triggerData' => t('dane wyzwalacza'), 'item' => t('pozycja listy (w filtrze)'),
+                'statusLabels' => ['ok' => t('udane'), 'error' => t('błąd'), 'running' => t('trwa'), 'queued' => t('w kolejce'), 'waiting' => t('czeka'), 'cancelled' => t('przerwane')],
+            ],
+        ];
+        layout_add_style('https://cdn.jsdelivr.net/npm/drawflow@0.0.60/dist/drawflow.min.css');
+        layout_add_style('assets/flow-editor.css?v=1');
+        layout_add_script('https://cdn.jsdelivr.net/npm/drawflow@0.0.60/dist/drawflow.min.js');
+        layout_add_script('assets/flow-editor.js?v=4');
+?>
+<div id="flow-editor" class="fe">
+    <div class="fe-toolbar">
+        <input type="text" class="form-control form-control-sm fe-name" id="fe-name" maxlength="190" aria-label="<?= te('Nazwa automatyzacji') ?>">
+        <div class="custom-control custom-switch ml-2">
+            <input type="checkbox" class="custom-control-input" id="fe-enabled"><label class="custom-control-label" for="fe-enabled"><?= te('Włączona') ?></label>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm ml-2" id="fe-save"><i class="fas fa-save mr-1"></i><?= te('Zapisz') ?></button>
+        <button type="button" class="btn btn-outline-success btn-sm ml-1" id="fe-test"><i class="fas fa-play mr-1"></i><?= te('Zapisz i testuj') ?></button>
+        <span class="fe-status small ml-2" id="fe-status" role="status"></span>
+        <div class="ml-auto d-flex align-items-center">
+            <select class="custom-select custom-select-sm fe-runs" id="fe-runs" aria-label="<?= te('Uruchomienia') ?>"></select>
+            <a class="btn btn-outline-secondary btn-sm ml-1 d-none" id="fe-run-link" href="#" title="<?= te('Szczegóły uruchomienia') ?>"><i class="fas fa-list-ol"></i></a>
+            <div class="btn-group btn-group-sm ml-2">
+                <button type="button" class="btn btn-outline-secondary" id="fe-zoom-out" title="<?= te('Pomniejsz') ?>"><i class="fas fa-search-minus"></i></button>
+                <button type="button" class="btn btn-outline-secondary" id="fe-zoom-reset" title="100%">100%</button>
+                <button type="button" class="btn btn-outline-secondary" id="fe-zoom-in" title="<?= te('Powiększ') ?>"><i class="fas fa-search-plus"></i></button>
+                <button type="button" class="btn btn-outline-secondary" id="fe-zoom-fit" title="<?= te('Dopasuj do okna') ?>"><i class="fas fa-expand"></i></button>
+            </div>
+            <a class="btn btn-outline-secondary btn-sm ml-2" href="index.php?page=help&amp;topic=automatyzacja" title="<?= te('Pomoc') ?>"><i class="fas fa-question-circle"></i></a>
+        </div>
+    </div>
+    <div class="fe-body">
+        <aside class="fe-palette" id="fe-palette"></aside>
+        <div class="fe-canvas-wrap">
+            <div id="fe-canvas" class="fe-canvas"></div>
+            <div class="fe-empty" id="fe-empty"></div>
+        </div>
+        <aside class="fe-panel" id="fe-panel"></aside>
+    </div>
+    <svg class="fe-defs" width="0" height="0" aria-hidden="true" focusable="false">
+        <defs>
+            <?php foreach (['' => '#6c757d', '-yes' => '#28a745', '-no' => '#dc3545', '-loop' => '#6f42c1', '-walked' => '#007bff'] as $suffix => $color): ?>
+            <marker id="fe-arrow<?= $suffix ?>" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" markerUnits="strokeWidth" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="<?= $color ?>"></path></marker>
+            <?php endforeach; ?>
+        </defs>
+    </svg>
+</div>
+<script type="application/json" id="fe-config"><?= str_replace('</', '<\/', (string) json_encode($config, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE)) ?></script>
+<?php endif; ?>
+<?php elseif ($view === 'run'):
+    $run = flow_run_get((int) ($_GET['id'] ?? 0));
+    $flow = $run ? flow_get((int) $run['flow_id']) : null;
+    if (!$run || ($flow && !flow_visible($flow)) || (!$flow && !user_is_admin_role())):
+        echo '<div class="alert alert-warning">' . te('Nie ma takiego uruchomienia.') . '</div>';
+    else:
+        $stmt = db()->prepare('SELECT * FROM flow_run_steps WHERE run_id = ? ORDER BY id');
+        $stmt->execute([(int) $run['id']]);
+        $steps = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        $ctx = (array) json_decode((string) $run['context'], true);
+        $live = in_array($run['status'], ['queued', 'running', 'waiting'], true);
+?>
+<div class="card">
+    <div class="card-header d-flex flex-wrap align-items-center">
+        <h3 class="card-title mr-3"><?= te('Uruchomienie') ?> #<?= (int) $run['id'] ?> · <?= e((string) $run['flow_name']) ?></h3>
+        <?= $statusBadge($run['status']) ?>
+        <?php if ($run['test']): ?><span class="badge badge-light ml-1"><?= te('test') ?></span><?php endif; ?>
+        <div class="ml-auto">
+            <?php if ($flow): ?><a class="btn btn-sm btn-outline-primary" href="index.php?page=automation&amp;view=editor&amp;id=<?= (int) $flow['id'] ?>&amp;run=<?= (int) $run['id'] ?>"><i class="fas fa-project-diagram mr-1"></i><?= te('Pokaż w edytorze') ?></a><?php endif; ?>
+            <?php if ($live): ?>
+            <form method="post" class="d-inline"><input type="hidden" name="csrf" value="<?= e(sysmon_csrf()) ?>"><input type="hidden" name="id" value="<?= (int) $run['id'] ?>">
+                <button class="btn btn-sm btn-outline-danger" name="action" value="cancel"><i class="fas fa-stop mr-1"></i><?= te('Przerwij') ?></button></form>
+            <?php endif; ?>
+        </div>
+    </div>
+    <div class="card-body">
+        <dl class="row mb-2">
+            <dt class="col-sm-2"><?= te('Wyzwalacz') ?></dt><dd class="col-sm-10"><?= e((string) ($catalog[$run['trigger_type']]['label'] ?? $run['trigger_type'])) ?> · <?= e((string) $run['trigger_label']) ?></dd>
+            <dt class="col-sm-2"><?= te('Start') ?></dt><dd class="col-sm-10"><?= e((string) ($run['started_at'] ?? $run['created_at'])) ?><?php if ($run['finished_at']): ?> → <?= e((string) $run['finished_at']) ?><?php endif; ?></dd>
+            <?php if ($run['requested_by']): ?><dt class="col-sm-2"><?= te('Kto') ?></dt><dd class="col-sm-10"><?= e((string) $run['requested_by']) ?></dd><?php endif; ?>
+            <?php if ($run['status'] === 'waiting' && $run['wait_until']): ?><dt class="col-sm-2"><?= te('Wznowienie') ?></dt><dd class="col-sm-10"><?= e((string) $run['wait_until']) ?></dd><?php endif; ?>
+        </dl>
+        <?php if ($run['error']): ?><div class="alert alert-danger"><i class="fas fa-exclamation-circle mr-1"></i><?= e(td((string) $run['error'])) ?></div><?php endif; ?>
+        <details class="mb-3"><summary><?= te('Dane wyzwalacza') ?></summary><pre class="fe-pre mt-2"><?= e(mb_strimwidth(flow_json($ctx['trigger'] ?? []), 0, 50000, '…')) ?></pre></details>
+        <div class="table-responsive">
+            <table class="table table-sm">
+                <thead><tr><th>#</th><th><?= te('Krok') ?></th><th><?= te('Wynik') ?></th><th><?= te('Wyjście') ?></th><th><?= te('Czas') ?></th><th></th></tr></thead>
+                <tbody>
+                <?php foreach ($steps as $i => $s):
+                    $def = $catalog[$s['node_type']] ?? [];
+                    $outs = $def && empty($def['dynamic']) ? array_column($def['outputs'], 'label') : [];
+                    $hasDetail = $s['output'] !== null || $s['error'];
+                ?>
+                    <tr>
+                        <td class="text-muted"><?= $i + 1 ?></td>
+                        <td><i class="fas <?= e((string) ($def['icon'] ?? 'fa-square')) ?> mr-1 text-muted"></i><?= e((string) $s['node_label']) ?> <span class="text-muted small">#<?= (int) $s['node_id'] ?></span></td>
+                        <td><?= $statusBadge($s['status']) ?></td>
+                        <td><?= $s['port'] !== null ? e((string) (($outs[(int) $s['port'] - 1] ?? '') ?: (string) $s['port'])) : '' ?></td>
+                        <td><?= $s['ms'] !== null ? e(number_format((int) $s['ms'] / 1000, 1, ',', ' ') . ' s') : '' ?></td>
+                        <td class="text-right"><?php if ($hasDetail): ?><button type="button" class="btn btn-xs btn-outline-secondary" data-toggle="collapse" data-target="#step-<?= (int) $s['id'] ?>"><?= te('Szczegóły') ?></button><?php endif; ?></td>
+                    </tr>
+                    <?php if ($hasDetail): ?>
+                    <tr class="collapse <?= $s['status'] === 'error' ? 'show' : '' ?>" id="step-<?= (int) $s['id'] ?>"><td></td><td colspan="5">
+                        <?php if ($s['error']): ?><div class="text-danger mb-1"><?= e(td((string) $s['error'])) ?></div><?php endif; ?>
+                        <?php if ($s['output'] !== null): ?><pre class="fe-pre"><?= e(mb_strimwidth((string) $s['output'], 0, 100000, '…')) ?></pre><?php endif; ?>
+                    </td></tr>
+                    <?php endif; ?>
+                <?php endforeach; ?>
+                <?php if (!$steps): ?><tr><td colspan="6" class="text-muted"><?= te('Jeszcze bez kroków.') ?></td></tr><?php endif; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+<?php if ($live): ?><script>setTimeout(function () { location.reload(); }, 4000);</script><?php endif; ?>
+<?php endif; ?>
+<?php elseif ($view === 'runs'):
+    $flowFilter = (int) ($_GET['flow'] ?? 0);
+    $visible = array_column(flow_list(), null, 'id');
+    $stmt = db()->prepare('SELECT id, flow_id, flow_name, trigger_type, trigger_label, test, status, steps, error, created_at, started_at, finished_at FROM flow_runs'
+        . ($flowFilter ? ' WHERE flow_id = ?' : '') . ' ORDER BY id DESC LIMIT 300');
+    $stmt->execute($flowFilter ? [$flowFilter] : []);
+    $runs = array_values(array_filter($stmt->fetchAll(PDO::FETCH_ASSOC), fn ($r) => isset($visible[(int) $r['flow_id']]) || user_is_admin_role()));
 ?>
 <div class="card">
     <div class="card-body">
-        <?php if ($workflowFilter): ?>
-        <p><?= te('Tylko automatyzacja') ?> <strong><?= e($names[$workflowFilter] ?? $workflowFilter) ?></strong> · <a href="index.php?page=automation&amp;view=runs"><?= te('pokaż wszystkie') ?></a></p>
+        <?php if ($flowFilter): ?>
+        <p><?= te('Tylko automatyzacja') ?> <strong><?= e((string) ($visible[$flowFilter]['name'] ?? '#' . $flowFilter)) ?></strong> · <a href="index.php?page=automation&amp;view=runs"><?= te('pokaż wszystkie') ?></a></p>
         <?php endif; ?>
         <?php if (!$runs): ?>
-        <p class="text-muted mb-0"><?= te('Nie ma jeszcze uruchomień. Pojawią się tu po pierwszym starcie automatyzacji (ręcznym, z harmonogramu albo ze zdarzenia SIEMDB).') ?></p>
+        <p class="text-muted mb-0"><?= te('Nie ma jeszcze uruchomień. Pojawią się tu po pierwszym starcie automatyzacji (ręcznym, z harmonogramu albo ze zdarzenia).') ?></p>
         <?php else: ?>
         <div class="table-responsive">
-            <table class="table table-sm table-striped sysmon-data-table" data-page-size="50" data-view="automation:runs">
-                <thead><tr><th>#</th><th><?= te('Automatyzacja') ?></th><th><?= te('Wynik') ?></th><th><?= te('Start') ?></th><th><?= te('Czas') ?></th><th><?= te('Wywołanie') ?></th><th></th></tr></thead>
+            <table class="table table-sm table-striped sysmon-data-table" data-page-size="50" data-view="automation:runs2">
+                <thead><tr><th>#</th><th><?= te('Automatyzacja') ?></th><th><?= te('Wynik') ?></th><th><?= te('Wyzwalacz') ?></th><th><?= te('Start') ?></th><th><?= te('Czas') ?></th><th><?= te('Kroki') ?></th><th></th></tr></thead>
                 <tbody>
-                <?php foreach ($runs as $run):
-                    $wfId = (string) ($run['workflowId'] ?? '');
-                    $start = !empty($run['startedAt']) ? strtotime((string) $run['startedAt']) : null;
-                    $stop = !empty($run['stoppedAt']) ? strtotime((string) $run['stoppedAt']) : null;
+                <?php foreach ($runs as $r):
+                    $start = $r['started_at'] ? strtotime((string) $r['started_at']) : null;
+                    $stop = $r['finished_at'] ? strtotime((string) $r['finished_at']) : null;
                 ?>
                     <tr>
-                        <td><?= e((string) ($run['id'] ?? '')) ?></td>
-                        <td><?= e((string) ($run['workflowName'] ?? ($names[$wfId] ?? $wfId))) ?></td>
-                        <td><?= automation_execution_badge((string) ($run['status'] ?? '')) ?></td>
-                        <td data-order="<?= (int) $start ?>"><?= $start ? e(date('Y-m-d H:i:s', $start)) : '' ?></td>
+                        <td><?= (int) $r['id'] ?></td>
+                        <td><?= e((string) $r['flow_name']) ?><?php if ($r['test']): ?> <span class="badge badge-light"><?= te('test') ?></span><?php endif; ?></td>
+                        <td><?= $statusBadge($r['status']) ?><?php if ($r['error']): ?><div class="small text-danger"><?= e(mb_strimwidth(td((string) $r['error']), 0, 140, '…')) ?></div><?php endif; ?></td>
+                        <td><?= e((string) $r['trigger_label']) ?></td>
+                        <td data-order="<?= (int) strtotime((string) $r['created_at']) ?>"><?= e(substr((string) ($r['started_at'] ?? $r['created_at']), 0, 19)) ?></td>
                         <td><?= $start && $stop ? e(number_format(max(0, $stop - $start), 0, ',', ' ') . ' s') : '' ?></td>
-                        <td><?= e((string) ($run['mode'] ?? '')) ?></td>
-                        <td class="text-right"><?php if ($wfId !== ''): ?><a class="btn btn-xs btn-outline-secondary" href="index.php?page=automation&amp;view=editor&amp;path=<?= e(rawurlencode('workflow/' . $wfId . '/executions/' . $run['id'])) ?>"><i class="fas fa-search mr-1"></i><?= te('Szczegóły') ?></a><?php endif; ?></td>
+                        <td><?= (int) $r['steps'] ?></td>
+                        <td class="text-right"><a class="btn btn-xs btn-outline-secondary" href="index.php?page=automation&amp;view=run&amp;id=<?= (int) $r['id'] ?>"><i class="fas fa-search mr-1"></i><?= te('Szczegóły') ?></a></td>
                     </tr>
                 <?php endforeach; ?>
                 </tbody>
@@ -132,27 +340,23 @@ if ($view === 'editor') {
         <?php endif; ?>
     </div>
 </div>
-<?php elseif ($view === 'approvals'): ?>
-<?php
+<?php elseif ($view === 'approvals'):
     $labels = automation_operation_labels();
     $recent = array_values(array_filter(db()->query("SELECT * FROM automation_approvals WHERE status <> 'pending' OR expires_at < NOW() ORDER BY id DESC LIMIT 100")->fetchAll(PDO::FETCH_ASSOC), 'automation_can_decide'));
-    $statusBadge = fn (string $s, string $expires) => match (true) {
+    $approvalBadge = fn (string $s, string $expires) => match (true) {
         $s === 'pending' && strtotime($expires) < time(), $s === 'expired' => '<span class="badge badge-secondary">' . te('wygasła') . '</span>',
         $s === 'done' => '<span class="badge badge-success">' . te('zatwierdzone i wykonane') . '</span>',
-        $s === 'running', $s === 'approved' => '<span class="badge badge-info">' . te('wykonuje się') . '</span>',
+        $s === 'approved' => '<span class="badge badge-info">' . te('zatwierdzone') . '</span>',
         $s === 'rejected' => '<span class="badge badge-danger">' . te('odrzucone') . '</span>',
         $s === 'error' => '<span class="badge badge-danger">' . te('błąd po zgodzie') . '</span>',
         default => '<span class="badge badge-warning">' . te('czeka') . '</span>',
     };
-    $params = function (string $json): string {
-        $data = json_decode($json, true);
-        return e(mb_strimwidth((string) json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT), 0, 1500, '…'));
-    };
+    $params = fn (string $j) => e(mb_strimwidth((string) json_encode(json_decode($j, true), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT), 0, 3000, '…'));
 ?>
 <div class="card">
     <div class="card-header"><h3 class="card-title"><i class="fas fa-user-check mr-1"></i><?= te('Czekają na zgodę') ?></h3></div>
     <div class="card-body">
-        <p class="form-help"><?= te('Kroki z zaznaczonym „Require approval” zatrzymują automatyzację do decyzji. Zgoda od razu wykonuje działanie z uprawnieniami osoby, do której należy automatyzacja; odmowa kończy ten krok błędem.') ?></p>
+        <p class="form-help"><?= te('Kroki z zaznaczonym „Wymagaj zgody” i bloki „Zgoda człowieka” zatrzymują automatyzację do decyzji. Zgoda od razu wznawia automatyzację (działanie wykonuje się z uprawnieniami właściciela automatyzacji); odmowa kończy krok odmową.') ?></p>
         <?php if (!$pending): ?>
         <p class="text-muted mb-0"><?= te('Nic nie czeka na zgodę.') ?></p>
         <?php endif; ?>
@@ -162,12 +366,13 @@ if ($view === 'editor') {
                 <div>
                     <strong><?= e($labels[$a['operation']] ?? $a['operation']) ?></strong>
                     <?php if ($a['workflow']): ?><span class="text-muted"> · <?= e($a['workflow']) ?></span><?php endif; ?>
-                    <div class="small text-muted"><?= te('Prośba') ?> #<?= (int) $a['id'] ?> · <?= e($a['created_at']) ?> · <?= te('wygasa') ?> <?= e($a['expires_at']) ?> · <?= e($a['user_id'] ? (db_user_name((int) $a['user_id']) ?? '#' . $a['user_id']) : t('konto administratorów')) ?></div>
+                    <div class="small text-muted"><?= te('Prośba') ?> #<?= (int) $a['id'] ?> · <?= e($a['created_at']) ?> · <?= te('wygasa') ?> <?= e($a['expires_at']) ?> · <?= e($a['user_id'] ? (db_user_name((int) $a['user_id']) ?? '#' . $a['user_id']) : t('konto administratorów')) ?>
+                        <?php if ($a['run_id']): ?> · <a href="index.php?page=automation&amp;view=run&amp;id=<?= (int) $a['run_id'] ?>"><?= te('uruchomienie') ?> #<?= (int) $a['run_id'] ?></a><?php endif; ?></div>
                 </div>
                 <div class="mt-2 mt-md-0">
                     <form method="post" class="d-inline">
                         <input type="hidden" name="csrf" value="<?= e(sysmon_csrf()) ?>"><input type="hidden" name="id" value="<?= (int) $a['id'] ?>">
-                        <button class="btn btn-success btn-sm" name="action" value="approve"><i class="fas fa-check mr-1"></i><?= te('Zatwierdź i wykonaj') ?></button>
+                        <button class="btn btn-success btn-sm" name="action" value="approve"><i class="fas fa-check mr-1"></i><?= te('Zatwierdź') ?></button>
                         <button class="btn btn-outline-danger btn-sm" name="action" value="reject"><i class="fas fa-times mr-1"></i><?= te('Odrzuć') ?></button>
                     </form>
                 </div>
@@ -190,8 +395,8 @@ if ($view === 'editor') {
                     <tr>
                         <td><?= (int) $a['id'] ?></td>
                         <td><?= e($labels[$a['operation']] ?? $a['operation']) ?><?php if ($a['summary']): ?><div class="small text-muted"><?= e(mb_strimwidth((string) $a['summary'], 0, 160, '…')) ?></div><?php endif; ?></td>
-                        <td><?= e((string) $a['workflow']) ?></td>
-                        <td><?= $statusBadge((string) $a['status'], (string) $a['expires_at']) ?></td>
+                        <td><?= e((string) $a['workflow']) ?><?php if ($a['run_id']): ?> <a class="small" href="index.php?page=automation&amp;view=run&amp;id=<?= (int) $a['run_id'] ?>">#<?= (int) $a['run_id'] ?></a><?php endif; ?></td>
+                        <td><?= $approvalBadge((string) $a['status'], (string) $a['expires_at']) ?></td>
                         <td><?= e((string) $a['decided_by']) ?></td>
                         <td><?= e((string) ($a['decided_at'] ?: $a['expires_at'])) ?></td>
                     </tr>
@@ -202,59 +407,46 @@ if ($view === 'editor') {
     </div>
 </div>
 <?php endif; ?>
-<?php else: ?>
-<?php
-    try {
-        $workflows = automation_workflows($cookie);
-        $lastRuns = [];
-        foreach (automation_executions($cookie, null, 100) as $run) {
-            $lastRuns[(string) ($run['workflowId'] ?? '')] ??= $run;
-        }
-    } catch (Throwable $e) {
-        $workflows = [];
-        $lastRuns = [];
-        echo '<div class="alert alert-warning">' . e(td($e->getMessage())) . '</div>';
-    }
+<?php else:
+    $flows = flow_list();
     $admin = user_is_admin_role();
 ?>
 <div class="card">
     <div class="card-body">
-        <?php if (!$workflows): ?>
+        <?php if (!$flows): ?>
         <div class="text-center py-4">
             <p class="text-muted"><?= te('Nie ma jeszcze automatyzacji.') ?></p>
             <a class="btn btn-primary" href="index.php?page=automation&amp;view=editor&amp;new=1"><i class="fas fa-plus mr-1"></i><?= te('Utwórz pierwszą automatyzację') ?></a>
-            <p class="form-help mt-3 mb-0"><?= te('W edytorze dodaj blok „SIEMDB Trigger” (start po nowym incydencie, alarmie albo końcu skryptu RCE) albo harmonogram, a dalej bloki „SIEMDB”: incydenty, filtr AI, dane urządzeń, RCE, powiadomienia, zadania, raporty NIS2 / DORA.') ?></p>
+            <p class="form-help mt-3 mb-0"><?= te('Automatyzacja zaczyna się od wyzwalacza (harmonogram, incydent, alarm, wynik skanu, dostępność, koniec skryptu RCE, API), a dalej łączysz strzałkami kroki: warunki, pętle, parsowanie danych, AI, skrypty RCE, e-mail i SMS.') ?></p>
         </div>
         <?php else: ?>
         <div class="table-responsive">
-            <table class="table table-sm table-striped sysmon-data-table" data-page-size="50" data-view="automation:list">
-                <thead><tr><th><?= te('Nazwa') ?></th><th><?= te('Włączona') ?></th><?php if ($admin): ?><th><?= te('Właściciel') ?></th><?php endif; ?><th><?= te('Ostatnie uruchomienie') ?></th><th><?= te('Zmieniona') ?></th><th></th></tr></thead>
+            <table class="table table-sm table-striped sysmon-data-table" data-page-size="50" data-view="automation:flows">
+                <thead><tr><th><?= te('Nazwa') ?></th><th><?= te('Wyzwalacz') ?></th><th><?= te('Włączona') ?></th><?php if ($admin): ?><th><?= te('Właściciel') ?></th><?php endif; ?><th><?= te('Ostatnie uruchomienie') ?></th><th><?= te('Zmieniona') ?></th><th></th></tr></thead>
                 <tbody>
-                <?php foreach ($workflows as $wf):
-                    $id = (string) $wf['id'];
-                    $last = $lastRuns[$id] ?? null;
-                    $owner = (string) ($wf['homeProject']['name'] ?? '');
-                    $owner = preg_replace('/\s*<[^>]*>$/', '', $owner);
-                ?>
+                <?php foreach ($flows as $f): $id = (int) $f['id']; ?>
                     <tr>
-                        <td><a href="index.php?page=automation&amp;view=editor&amp;path=<?= e(rawurlencode('workflow/' . $id)) ?>"><strong><?= e((string) $wf['name']) ?></strong></a>
-                            <?php foreach ((array) ($wf['tags'] ?? []) as $tag): ?><span class="badge badge-light ml-1"><?= e((string) ($tag['name'] ?? '')) ?></span><?php endforeach; ?></td>
+                        <td><a href="index.php?page=automation&amp;view=editor&amp;id=<?= $id ?>"><strong><?= e((string) $f['name']) ?></strong></a></td>
+                        <td><?= $triggerText($f) ?></td>
                         <td>
                             <form method="post" class="d-inline">
-                                <input type="hidden" name="csrf" value="<?= e(sysmon_csrf()) ?>"><input type="hidden" name="action" value="toggle"><input type="hidden" name="id" value="<?= e($id) ?>">
-                                <input type="hidden" name="active" value="<?= !empty($wf['active']) ? '' : '1' ?>">
-                                <button class="btn btn-xs <?= !empty($wf['active']) ? 'btn-success' : 'btn-outline-secondary' ?>" title="<?= !empty($wf['active']) ? te('Wyłącz') : te('Włącz') ?>">
-                                    <i class="fas <?= !empty($wf['active']) ? 'fa-toggle-on' : 'fa-toggle-off' ?> mr-1"></i><?= !empty($wf['active']) ? te('tak') : te('nie') ?></button>
+                                <input type="hidden" name="csrf" value="<?= e(sysmon_csrf()) ?>"><input type="hidden" name="action" value="toggle"><input type="hidden" name="id" value="<?= $id ?>">
+                                <input type="hidden" name="enabled" value="<?= $f['enabled'] ? '' : '1' ?>">
+                                <button class="btn btn-xs <?= $f['enabled'] ? 'btn-success' : 'btn-outline-secondary' ?>" title="<?= $f['enabled'] ? te('Wyłącz') : te('Włącz') ?>">
+                                    <i class="fas <?= $f['enabled'] ? 'fa-toggle-on' : 'fa-toggle-off' ?> mr-1"></i><?= $f['enabled'] ? te('tak') : te('nie') ?></button>
                             </form>
                         </td>
-                        <?php if ($admin): ?><td><?= e($owner === 'SIEMDB Admin' ? t('administratorzy') : $owner) ?></td><?php endif; ?>
-                        <td><?php if ($last): ?><?= automation_execution_badge((string) ($last['status'] ?? '')) ?> <span class="small text-muted"><?= e(date('Y-m-d H:i', strtotime((string) $last['startedAt']))) ?></span><?php else: ?><span class="text-muted">-</span><?php endif; ?></td>
-                        <td data-order="<?= (int) strtotime((string) ($wf['updatedAt'] ?? '')) ?>"><?= e(date('Y-m-d H:i', strtotime((string) ($wf['updatedAt'] ?? 'now')))) ?></td>
+                        <?php if ($admin): ?><td><?= e($f['owner_user_id'] ? (db_user_name((int) $f['owner_user_id']) ?? '#' . $f['owner_user_id']) : t('administratorzy')) ?></td><?php endif; ?>
+                        <td><?= $statusBadge($f['last_status']) ?><?php if ($f['last_run_at']): ?> <span class="small text-muted"><?= e(substr((string) $f['last_run_at'], 0, 16)) ?></span><?php endif; ?></td>
+                        <td data-order="<?= (int) strtotime((string) $f['updated_at']) ?>"><?= e(substr((string) $f['updated_at'], 0, 16)) ?></td>
                         <td class="text-right text-nowrap">
-                            <a class="btn btn-xs btn-outline-primary" href="index.php?page=automation&amp;view=editor&amp;path=<?= e(rawurlencode('workflow/' . $id)) ?>"><i class="fas fa-pen mr-1"></i><?= te('Edytuj') ?></a>
-                            <a class="btn btn-xs btn-outline-secondary" href="index.php?page=automation&amp;view=runs&amp;workflow=<?= e(rawurlencode($id)) ?>"><i class="fas fa-history mr-1"></i><?= te('Historia') ?></a>
+                            <a class="btn btn-xs btn-outline-primary" href="index.php?page=automation&amp;view=editor&amp;id=<?= $id ?>"><i class="fas fa-pen mr-1"></i><?= te('Edytuj') ?></a>
+                            <form method="post" class="d-inline"><input type="hidden" name="csrf" value="<?= e(sysmon_csrf()) ?>"><input type="hidden" name="id" value="<?= $id ?>">
+                                <button class="btn btn-xs btn-outline-success" name="action" value="run" title="<?= te('Uruchom teraz (jak ręcznie)') ?>"><i class="fas fa-play mr-1"></i><?= te('Uruchom') ?></button>
+                                <button class="btn btn-xs btn-outline-secondary" name="action" value="duplicate"><i class="fas fa-copy mr-1"></i><?= te('Kopiuj') ?></button></form>
+                            <a class="btn btn-xs btn-outline-secondary" href="index.php?page=automation&amp;view=runs&amp;flow=<?= $id ?>"><i class="fas fa-history mr-1"></i><?= te('Historia') ?></a>
                             <form method="post" class="d-inline" onsubmit="return confirm(<?= tj('Usunąć automatyzację? Jej historia uruchomień też zniknie.') ?>);">
-                                <input type="hidden" name="csrf" value="<?= e(sysmon_csrf()) ?>"><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="<?= e($id) ?>">
+                                <input type="hidden" name="csrf" value="<?= e(sysmon_csrf()) ?>"><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="<?= $id ?>">
                                 <button class="btn btn-xs btn-outline-danger"><i class="fas fa-trash mr-1"></i><?= te('Usuń') ?></button>
                             </form>
                         </td>
@@ -268,4 +460,4 @@ if ($view === 'editor') {
 </div>
 <?php endif; ?>
 <?php
-render_layout(t('Automatyzacja'), (string) ob_get_clean(), $view === 'runs' ? 'automation_runs' : ($view === 'approvals' ? 'automation_approvals' : ($view === 'editor' && !empty($_GET['new']) ? 'automation_new' : 'automation')));
+render_layout(t('Automatyzacja'), (string) ob_get_clean(), $activeTab === 'runs' ? 'automation_runs' : ($view === 'approvals' ? 'automation_approvals' : ($view === 'editor' && !empty($_GET['new']) ? 'automation_new' : 'automation')));

@@ -260,7 +260,7 @@ function rce_route_with_credential(string $ip, string $connection, ?string $elem
  * Ustawia w kolejce skrypty na wybranych elementach. Zwraca liczby i powody pominięć (do komunikatu dla użytkownika).
  * $elements: lista [type, id]. Niepasujące (rodzaj, wersja, brak drogi) są pomijane z powodem.
  */
-function rce_queue(array $scriptIds, array $elements, string $user, int $credentialId = 0): array
+function rce_queue(array $scriptIds, array $elements, string $user, int $credentialId = 0, array $flowVars = []): array
 {
     $pdo = db();
     $cred = rce_credential($credentialId);
@@ -319,12 +319,22 @@ function rce_queue(array $scriptIds, array $elements, string $user, int $credent
                 $summary['skipped'][] = [$label, $vars['reason']];
                 continue;
             }
+            // Zmienne z automatyzacji: [FLOW:nazwa] w treści skryptu (wartości sprawdzone wzorcem w bloku automatyzacji).
+            $body = (string) $script['body'];
+            if (preg_match_all('/\[FLOW:([A-Za-z0-9_]{1,40})\]/', $body, $fm)) {
+                $missing = array_values(array_diff(array_unique($fm[1]), array_keys($flowVars)));
+                if ($missing) {
+                    $summary['skipped'][] = [$label, t('skrypt wymaga zmiennych z automatyzacji: {names}', ['names' => implode(', ', $missing)])];
+                    continue;
+                }
+                $body = preg_replace_callback('/\[FLOW:([A-Za-z0-9_]{1,40})\]/', fn ($x) => (string) $flowVars[$x[1]], $body);
+            }
             $dupe->execute([(int) $script['id'], $type, $id]);
             if ($dupe->fetchColumn()) {
                 $summary['skipped'][] = [$label, t('ten skrypt już czeka w kolejce albo działa')];
                 continue;
             }
-            $insert->execute([(int) $script['id'], $script['name'], $script['body'], $script['connection'], $kind, $type, $id, $label, $ip, $version ?: null,
+            $insert->execute([(int) $script['id'], $script['name'], $body, $script['connection'], $kind, $type, $id, $label, $ip, $version ?: null,
                 $route['route'], $route['via_agent'], $route['target_id'], $route['port'], $vars['row'], $cred ? (int) $cred['id'] : null, $user, $batch]);
             $summary['queued']++;
             $summary['queued_by_route'][$route['route']]++;

@@ -139,13 +139,13 @@ Powstają dwa niezależne zestawy:
 | Zestaw | Plik | Kontenery |
 |---|---|---|
 | baza | `docker-compose.db.yml` | `sysmon_db` (port 3307 tylko na tym hoście; zmiana: `SYSMON_DB_PORT` w `.env`); może stać na innym serwerze (`install-sql.sh`) |
-| portal | `docker-compose.yml` | `sysmon_app`, `sysmon_scheduler` (skany), `sysmon_term` (konsola), `sysmon_tunnel` (tunel SSH do agentów relay, port 2222; zmiana: `SYSMON_TUNNEL_PORT` w `.env`), `sysmon_automation` (Automatyzacja – n8n, bez własnego portu: dostępne tylko przez portal pod `/automation/`), `sysmon_updater` (aktualizacje) |
+| portal | `docker-compose.yml` | `sysmon_app`, `sysmon_scheduler` (skany), `sysmon_term` (konsola), `sysmon_tunnel` (tunel SSH do agentów relay, port 2222; zmiana: `SYSMON_TUNNEL_PORT` w `.env`), `sysmon_updater` (aktualizacje) |
 
 Instalacja sprzed tego podziału: `./run.sh` sam robi kopię bazy i przenosi ją do osobnego zestawu; dane zostają w tym samym wolumenie.
 
-### Automatyzacja (n8n)
+### Automatyzacja
 
-Menu **Automatyzacja** to edytor przepływów n8n (obraz `n8nio/n8n`, kontener `sysmon_automation`) otwierany w oknie portalu. Portal sam zakłada konta n8n (konto systemowe dla administratorów, osobne dla innych osób z dostępem), loguje do nich bez drugiego hasła i tworzy dane logowania „SIEMDB” z tokenem API (zakres `automation`). Bloki SIEMDB leżą w `automation/nodes` (zwykły JavaScript, wczytywany przy starcie kontenera): **SIEMDB Trigger** (zdarzenia portalu: incydent, alarm, koniec skryptu RCE) i **SIEMDB** (incydenty, alarmy, ewidencja, urządzenia, podatności, RCE, powiadomienia, zadania, AI, raporty NIS2 / DORA). Działania mogą czekać na zgodę w portalu (**Require approval**). Dane n8n są w wolumenie `automation` i w kopii `./run.sh export`. Portal działa też bez tego kontenera. Szczegóły: Pomoc → Automatyzacja.
+Menu **Automatyzacja** to wbudowany edytor przepływów (Drawflow, bez osobnego kontenera i logowania). Przepływ zaczyna się od wyzwalacza (ręcznie, harmonogram, incydent, alarm, wynik skanu, zmiana dostępności, koniec skryptu RCE, API), a dalej strzałki prowadzą przez kroki: warunek, rozgałęzienie, pętla, czekanie, zgoda człowieka, dane z SIEMDB, parsowanie, filtr, zmienne, szablon, raport PDF, plik, AI (tekst, JSON, kod, plik, klasyfikacja) i działania (skrypt RCE ze zmiennymi `[FLOW:nazwa]`, powiadomienie e-mail / SMS, incydent, zadanie, analiza AI). Każdy krok z działaniem może czekać na zgodę w portalu. Uruchomienia wykonuje `app/cli/flow-run.php` (start z harmonogramu co ~10 s), historia z wynikiem każdego kroku jest w menu. Szczegóły: Pomoc → Automatyzacja.
 
 ## Co jest poza repozytorium
 

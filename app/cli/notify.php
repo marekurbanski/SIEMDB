@@ -46,17 +46,11 @@ if (!is_file($stamp) || time() - (int) filemtime($stamp) >= 60 || in_array('--no
         printf("[%s] zgodność: %s\n", date('Y-m-d H:i:s'), $e->getMessage());
     }
 }
-// Automatyzacja: konto systemowe n8n zaraz po starcie usługi, porządki w kontach i zdarzenia dla bloków "SIEMDB Trigger".
+// Automatyzacja: harmonogramy, start czekających uruchomień (pauza, zgoda, wynik RCE) i porządki.
 try {
-    $stamp = $storage . '/automation-tick';
-    clearstatcache(true, $stamp);
-    if (!is_file($stamp) || time() - (int) filemtime($stamp) >= 30) {
-        touch($stamp);
-        automation_tick();
-    }
-    $delivered = automation_deliver();
-    if ($delivered > 0) {
-        printf("[%s] automatyzacja: wysłano zdarzeń: %d\n", date('Y-m-d H:i:s'), $delivered);
+    $started = flow_tick($storage);
+    if ($started > 0) {
+        printf("[%s] automatyzacja: uruchomiono przebiegów: %d\n", date('Y-m-d H:i:s'), $started);
     }
 } catch (Throwable $e) {
     printf("[%s] automatyzacja: %s\n", date('Y-m-d H:i:s'), $e->getMessage());

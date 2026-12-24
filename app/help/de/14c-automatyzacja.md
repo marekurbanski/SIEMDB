@@ -1,62 +1,113 @@
 # Automatisierung
 
-<!-- grupa: Skripte | opis: n8n-Workflows im Portal: SIEMDB-Blöcke (Vorfälle, KI-Filter, Gerätedaten, RCE, Benachrichtigungen, Aufgaben, NIS2-/DORA-Meldungen), Ereignisse, Freigaben, Verlauf. -->
+<!-- grupa: Skripte | opis: Eingebauter Ablauf-Editor: Auslöser, Bedingungen, Schleifen, Datenanalyse, KI, RCE-Skripte, E-Mail / SMS, Freigaben, Ausführungsverlauf. -->
 
-Das Menü **Automatisierung** verbindet Schritte zu Workflows: Im Portal passiert etwas (ein neuer Vorfall, ein Alarm, ein beendetes RCE-Skript) oder ein Zeitplan startet, und die folgenden Blöcke holen Daten, filtern sie, senden Nachrichten und ändern Dinge im Portal. Jeder Block erhält das Ergebnis des vorherigen.
+Das Menü **Automatisierung** verbindet Schritte zu Abläufen: Etwas passiert (ein neuer Vorfall, ein Alarm, ein Scanergebnis, ein Gerät antwortet nicht mehr, ein RCE-Skript endet, ein API-Aufruf) oder ein geplanter Zeitpunkt kommt, und Pfeile führen durch die nächsten Blöcke. Jeder Block sieht das Ergebnis des vorherigen und aller früheren.
 
-Der Editor ist n8n in einem eigenen Container und öffnet sich im Portalfenster (ohne zweite Anmeldung). Zugriff: Administratoren immer, andere Personen, wenn **Automatisierung** in ihrem Berechtigungsprofil angehakt ist (Einstellungen → Berechtigungsprofile).
+Der Editor ist Teil des Portals (kein eigener Dienst, keine eigene Anmeldung). Zugriff: Administratoren immer, andere Personen, wenn **Automatisierung** in ihrem Rechteprofil angehakt ist (Einstellungen → Rechteprofile).
 
-## Unterseiten
+## Seiten
 
-- **Automatisierungen** – Liste der Workflows: ein-/ausschalten, bearbeiten, Verlauf, löschen. Administratoren sehen alle, andere Personen nur ihre eigenen.
-- **Ausführungsverlauf** – letzte Ausführungen mit Ergebnis und Dauer; **Details** öffnet die Ausführung im Editor (Ein- und Ausgabedaten jedes Blocks).
-- **Zur Freigabe** – Schritte, die auf Freigabe warten, und letzte Entscheidungen. Wartet etwas, zeigt die obere Leiste ein Symbol mit Anzahl.
-- **Neue Automatisierung** und der Reiter **Editor** – der n8n-Editor.
+- **Automatisierungen** – die Liste: ein- / ausschalten, **Starten** (wie manuell), **Kopieren**, **Verlauf**, **Löschen**. Administratoren sehen alle, andere Personen nur ihre eigenen.
+- **Ausführungsverlauf** – Ergebnis, Auslöser, Zeit und Anzahl der Schritte; **Details** zeigen die Auslöserdaten und das Ergebnis jedes Schritts, **Im Editor zeigen** den Weg im Diagramm.
+- **Zur Freigabe** – Schritte, die auf Freigabe warten, und letzte Entscheidungen. Wartet etwas, zeigt die obere Leiste ein Symbol mit einer Zahl.
+- **Neue Automatisierung** – ein leerer Editor.
 
-## SIEMDB-Blöcke
+## Editor
 
-Suchen Sie im Editor nach „SIEMDB“:
+- **Blöcke hinzufügen**: Klicken Sie links in der Palette auf einen Block. Der neue Block wird hinter den markierten (oder zuletzt hinzugefügten) Block gesetzt und erhält sofort einen Pfeil von ihm. Blöcke lassen sich auch ins Diagramm ziehen.
+- **Pfeile**: Ziehen Sie vom Ausgangspunkt (rechte Seite eines Blocks) zum Eingang eines anderen Blocks. Farben: grün – „ja“ / „Freigabe“, rot – „nein“ / „abgelehnt“, violett gestrichelt – „wiederholen“ in einer Schleife. Ein angeklickter Pfeil oder Block wird mit der **Entf**-Taste entfernt (ein Block auch über sein Kreuz).
+- **Schritteinstellungen**: Block anklicken – Bereich rechts. Die Schaltfläche **{{ }}** neben einem Feld fügt Daten aus dem Auslöser, früheren Schritten und Variablen ein.
+- **Speichern** speichert das Diagramm; **Speichern und testen** speichert und startet den Ablauf sofort mit den Testdaten des Blocks **Manuell** oder **API-Aufruf** (andere Auslöser starten mit leeren Daten). Das Ergebnis erscheint im Diagramm: grüner Rahmen – erfolgreicher Schritt, rot – Fehler, gelb – wartet, blass – nicht erreichter Schritt; der genommene Weg wird durch bewegte blaue Pfeile gezeigt. Ein angeklickter Block zeigt sein Ergebnis.
+- Die Liste **Ausführungen** in der Leiste zeigt jeden der letzten Läufe im Diagramm. Die Lupen ändern die Vergrößerung, ⤢ passt das ganze Diagramm ans Fenster an.
 
-- **SIEMDB Trigger** – startet den Workflow bei einem Ereignis: neuer oder geänderter Vorfall (mit Mindestschwere), Beginn oder Ende eines Alarms, beendetes RCE-Skript. Er registriert sich im Portal, wenn der Workflow eingeschaltet wird; Ereignisse kommen innerhalb von Sekunden an.
-- **SIEMDB** – Aktionen:
-  - **Incident**: Liste (Status, Mindestschwere, letzte N Minuten, Suche), Details, anlegen, ändern (Status, Schwere, Ursache, Eindämmung, Erkenntnisse), KI-Analyse, Text der NIS2-/DORA-Meldung für die Phasen.
-  - **Alert**: aktive Alarme.
-  - **Inventory Element** und **Device**: Inventarelemente und Gerätesuche (Hersteller, Modell, Betriebssystem, Firmware).
-  - **Vulnerability**: Schwachstellen aus der CVE-Datenbank.
-  - **RCE Script**: Skript auf einem Gerät ausführen (optional mit einem Credentials-Satz) und auf das Ergebnis warten.
-  - **Notification**: Versand über eine Benachrichtigung aus Einstellungen → Benachrichtigungen (E-Mail, SMS, HTTP), mit eigenem Betreff und Text.
-  - **Task**: neue Aufgabe in einem Projekt.
-  - **AI**: KI zu den Daten des vorherigen Blocks fragen oder ein KI-Filter, der nur passende Einträge behält (z. B. „nur echte Angriffe“). Verwendet den Schlüssel aus Einstellungen → KI-Assistent; IP-Adressen werden wie im Assistenten maskiert.
+Eine Automatisierung hat einen Auslöser. Nur eine Automatisierung mit Auslöser kann eingeschaltet werden.
 
-Alle anderen n8n-Blöcke (Zeitplan, Bedingungen, Schleifen, HTTP, Code) funktionieren wie gewohnt.
+## Blöcke
 
-## E-Mail-Anhänge
+**Auslöser**
 
-Im Block **Notification → Send** nennt das Feld **Attachments (Binary Properties)** Dateien aus dem vorherigen Schritt, z. B. `data` aus dem PDF-Bericht (**Vulnerability → Get Report (PDF)**). Anhänge gibt es nur für E-Mail-Benachrichtigungen (zusammen bis 8 MB; PDF, CSV, Text, JSON, PNG / JPEG, XLSX, ZIP).
+- **Manuell** – Schaltfläche **Starten** oder Test im Editor; Feld **Testdaten (JSON)**.
+- **Zeitplan** – alle N Minuten, täglich zu einer Uhrzeit, an ausgewählten Wochentagen oder Cron-Ausdruck (Minute Stunde Tag Monat Wochentag, z. B. `0 7 * * 1-5`).
+- **Sicherheitsvorfall** – neuer oder geänderter Vorfall, Schweregrad-Schwelle, optional nur wenn ein Text enthalten ist (Name, Host, IP).
+- **Alarm von Gerät oder Server** – Alarm ausgelöst oder wieder normal, Elementtyp.
+- **Scanergebnis** – ein Gerätescan ist beendet (erfolgreich / mit Fehler).
+- **Geräteverfügbarkeit** – Schnellprüfung (Ping / Port): antwortet nicht mehr oder wieder.
+- **Ende eines RCE-Skripts** – Skriptergebnis (erfolgreich / mit Fehler), optional nur ein Skript.
+- **API-Aufruf** – Start von außen (siehe unten).
+
+**Ablauf**
+
+- **Bedingung** – alle oder irgendeine der Bedingungen (ist gleich, größer, enthält, beginnt mit, Regex-Muster, leer…); Ausgänge **ja** / **nein**.
+- **Wegauswahl** – vergleicht einen Wert mit einer Liste von Fällen (einer pro Zeile); jeder Fall hat einen eigenen Ausgang, der letzte ist **Sonstiges**.
+- **Schleife** – N-mal, für jeden Listeneintrag oder solange eine Bedingung erfüllt ist. Der Ausgang **wiederholen** führt zu den Schritten der Schleife – verbinden Sie den letzten davon mit einem Pfeil zurück mit dem Eingang der Schleife; nach der letzten Wiederholung geht es über den Ausgang **bereit** weiter. In der Schleife: `{{ loop.item }}`, `{{ loop.index }}` (ab 0), `{{ loop.n }}` (ab 1). Grenze: Feld **Höchstens Wiederholungen**, maximal 1000.
+- **Pause** – wartet Sekunden, Minuten oder Stunden.
+- **Freigabe durch Menschen** – wartet auf eine Entscheidung unter **Zur Freigabe**: Ausgang **Freigabe** oder **abgelehnt** (auch bei Zeitablauf).
+- **Ende** – beendet den Lauf als erfolgreich oder als Fehler.
+
+**Daten**
+
+- **SIEMDB-Daten abrufen** – Vorfälle, Vorfalldetails, aktive Alarme, Inventarelemente, Geräte, Schwachstellen, Ergebnis eines RCE-Laufs.
+- **Daten zerlegen** – JSON, CSV, Zeilen, Texttabelle (z. B. MikroTik-`print`-Ausgabe), Schlüssel: Wert oder regulärer Ausdruck mit benannten Gruppen. Ergebnis: `items` (Liste) und `count`.
+- **Liste filtern und sortieren** – behält Einträge, die die Bedingungen erfüllen (Feld des Eintrags: `{{ item.name }}`), sortiert und kürzt.
+- **Variablen setzen** – speichert Werte als `{{ vars.name }}`; das Feld **Variable um 1 erhöhen** ergibt einen Zähler.
+- **Text aus Vorlage** – setzt Text aus Daten zusammen (`{{ prev.text }}` für die nächsten Schritte).
+- **Schwachstellenbericht (PDF)** – Zahlen, ein kurzer Text für die Nachricht und eine PDF-Datei mit der vollständigen Liste.
+- **Datei erstellen** – PDF, TXT, CSV, JSON oder Markdown aus Text, z. B. als Anhang.
+
+**KI** (Schlüssel aus Einstellungen → KI-Assistent; IP-Adressen in Anweisung und Daten werden wie im Assistenten maskiert)
+
+- **KI: verarbeiten** – Anweisung und Daten aus vorherigen Schritten; Ergebnis als Text, JSON-Daten (Felder für die nächsten Schritte, z. B. `{{ prev.data.level }}`), Code oder Datei.
+- **KI: Weg wählen** – ordnet die Daten einer Kategorie zu; jede Kategorie hat einen eigenen Ausgang, der letzte ist **Sonstiges**.
+- **KI: Liste filtern** – behält Einträge, die das beschriebene Kriterium erfüllen (z. B. „nur echte Angriffe“).
+
+**Aktionen**
+
+- **RCE-Skript auf einem Gerät** – ein Skript auf einem Element (optional mit einem Credentials-Satz), Warten auf das Ergebnis. Das Skript ist fest oder wird von einem vorherigen Schritt (z. B. KI) gewählt – dann nur aus der Liste **Erlaubte Skripte**. Variablen der Automatisierung ersetzen `[FLOW:name]` im Skripttext; jede Variable hat eine Regel (IP-Adresse, Netz, Zahl, Wort, Hostname, MAC-Adresse, kurzer Text ohne Shell-Zeichen) – ein Wert, der nicht passt, stoppt das Skript vor dem Start. Ein Skript mit `[FLOW:…]`, das manuell im RCE-Menü gestartet wird, läuft nicht.
+- **E-Mail / SMS** – Versand über eine Benachrichtigung aus Einstellungen → Benachrichtigungen (Empfänger und Kanal von dort), eigener Betreff und Text, Anhänge aus früheren Schritten (z. B. `{{ prev.file }}`; nur E-Mail, zusammen bis 8 MB).
+- **Vorfall: hinzufügen / ändern**, **Aufgabe im Projekt**, **KI-Analyse des Vorfalls**.
+
+Von der KI geschriebener Code läuft nie von selbst: Er kommt als Text oder Datei heraus. Ausführen lässt sich nur ein im Portal gespeichertes RCE-Skript.
+
+Jeder Aktionsblock hat das Feld **Bei Fehler**: Automatisierung anhalten oder weitermachen (Ergebnis des Schritts: `error`).
+
+## Daten zwischen Schritten
+
+In mit **{{ }}** markierten Feldern schreiben Sie Ausdrücke:
+
+- `{{ trigger.title }}` – Auslöserdaten, `{{ prev.output }}` – Ergebnis des vorherigen Schritts, `{{ steps.3.items }}` – Ergebnis von Schritt #3 (die Nummer steht am Block), `{{ vars.n }}` – Variablen, `{{ now }}`, `{{ today }}`.
+- Filter nach einem Strich: `{{ prev.items | count }}`, `{{ prev.items | pluck:host | join:", " }}`, `{{ trigger.source_ip | default:"-" }}`, `{{ prev.output | slice:0:2000 }}`, `{{ trigger.time | date:"Y-m-d H:i" }}`. Verfügbar: json, text, upper, lower, trim, count, first, last, keys, lines, join, default, number, round, replace, date, slice, pluck. Ein Argument mit Doppelpunkt oder Strich in Anführungszeichen setzen.
+- Ein Feld mit nur einem Ausdruck gibt den Wert unverändert weiter, ohne ihn in Text umzuwandeln (z. B. eine Liste für eine Schleife oder eine Datei für einen Anhang).
+
+## Freigabe vor einem Schritt
+
+Blöcke, die etwas ändern oder senden, haben die Option **Vor der Ausführung Freigabe verlangen**. Ein solcher Schritt wartet (bis zur eingestellten Minutenzahl) auf eine Entscheidung unter **Zur Freigabe**. **Freigeben** führt die Aktion sofort aus und die Automatisierung geht weiter; **Ablehnen** oder Zeitablauf beendet den Schritt mit einer Absage (mit **Bei Fehler: weitermachen** – Ergebnis `error`). Ohne diese Option laufen Schritte sofort.
+
+## Rechte
+
+Eine Automatisierung läuft mit den Rechten der Person, der sie gehört: Eine normale Person kann darin nichts tun, was sie im Portal nicht darf (z. B. braucht RCE das Recht „Inventarverwaltung“). Automatisierungen der Administratoren und per Befehl angelegte laufen als Administrator.
+
+## Aufruf von außen (API)
+
+Eine Automatisierung mit dem Auslöser **API-Aufruf** startet über `POST /api.php/v1/automation/flows/{id}/run` mit einem API-Token mit dem Bereich **automation** (API und Tokens). Der JSON-Inhalt landet in `{{ trigger }}`. `GET /api.php/v1/automation/flows` liefert die Liste, `GET /api.php/v1/automation/runs/{id}` den Zustand eines Laufs.
 
 ## Beispiel-Automatisierungen
 
-Ein Befehl im Portal-Container legt zwei fertige Beispiele im Administratorkonto an:
+Ein Befehl im Portal-Container legt zwei fertige Beispiele im Administratorenkonto an:
 
-- **Einbruch → Verbindungstabelle auf dem Router → E-Mail**: ein neuer Vorfall (ab hoher Schwere) startet auf einem MikroTik-Router das RCE-Skript „Tablica połączeń (MikroTik)“ (nur Lesen) und sendet eine E-Mail mit dem Vorfall und der Skriptausgabe;
-- **täglicher Schwachstellenbericht (PDF) → E-Mail**: jeden Tag um 7:00 ein Bericht mit PDF-Anhang.
+- **Einbruch → Verbindungstabelle am Router → E-Mail**: Ein neuer Vorfall (ab hohem Schweregrad) startet auf einem MikroTik-Router das RCE-Skript „Tablica połączeń (MikroTik)“ (nur lesend) und sendet eine E-Mail mit Vorfallbeschreibung und Skriptergebnis;
+- **täglicher Schwachstellenbericht (PDF) → E-Mail**: jeden Tag um 7:00 ein Bericht mit der PDF-Datei im Anhang.
 
 ```
 docker exec -u www-data sysmon_app php /var/www/app/cli/automation-examples.php --email=adresse@firma.de
 ```
 
-Optionen: `--router=ID` (Netzwerkgerät; Standard: der erste MikroTik), `--hour=7`, `--min-level=high|critical|medium`, `--no-activate` (deaktiviert anlegen, zur Prüfung). Fehlendes RCE-Skript und E-Mail-Benachrichtigung werden automatisch angelegt. Nachrichten gehen raus, sobald E-Mail eingerichtet ist (Einstellungen → E-Mail und SMS).
+Optionen: `--router=ID` (Netzwerkgerät; standardmäßig der erste MikroTik), `--hour=7`, `--min-level=high|critical|medium`, `--no-activate` (legt sie ausgeschaltet an, zur Durchsicht). Fehlendes RCE-Skript und E-Mail-Benachrichtigung legt der Befehl selbst an. Nachrichten gehen hinaus, sobald E-Mail eingerichtet ist (Einstellungen → E-Mail und SMS).
 
-## Rechte der Blöcke
+## Grenzen und Hintergrundbetrieb
 
-SIEMDB-Blöcke handeln mit den Rechten der Person, der der Workflow gehört: Eine normale Person kann in einer Automatisierung nichts tun, was sie im Portal nicht darf (z. B. braucht RCE das Recht „Inventar verwalten“). Workflows der Administratoren handeln als Administrator. Verliert eine Person den Zugriff auf die Automatisierung oder wird ihr Konto deaktiviert, funktionieren ihre Blöcke nicht mehr; nach dem Löschen des Kontos übernimmt das Administratorenkonto die Workflows.
+Läufe werden im Hintergrund ausgeführt (der Zeitplan wird etwa alle 10 s geprüft): höchstens 5 gleichzeitig, 1000 Schritte pro Lauf, 200 Blöcke pro Automatisierung, 50 wartende Läufe einer Automatisierung. Eine Automatisierung startet sich nicht selbst, und eine Ereigniskette (eine Automatisierung legt einen Vorfall an, der eine weitere startet) hat höchstens 3 Ebenen. Der Verlauf behält die letzten 200 Läufe jeder Automatisierung.
 
-Die n8n-Konten und die Zugangsdaten „SIEMDB“ legt das Portal an (ein API-Token mit dem Bereich „automation“, sichtbar unter **API und Token**). Es muss nichts eingegeben werden.
+## Umstieg von n8n (bis Version 2.9)
 
-## Freigabe vor einem Schritt
-
-Blöcke, die etwas ändern oder senden, haben die Option **Require approval**. Ein solcher Schritt wartet (bis zur eingestellten Minutenzahl) auf eine Entscheidung unter **Zur Freigabe**. **Freigeben und ausführen** führt die Aktion sofort aus, und der Workflow läuft mit ihrem Ergebnis weiter; **Ablehnen** oder der Zeitablauf beendet den Schritt mit einem Fehler. Ohne diese Option laufen Schritte sofort.
-
-## Sicherung und Aktualisierung
-
-`./run.sh export` sichert auch die Daten der Automatisierung (Workflows, Verlauf, n8n-Schlüssel), `./run.sh import` stellt sie wieder her. Die erste Aktualisierung auf eine Version mit Automatisierung lädt das n8n-Image (ca. 2 GB). Das Portal funktioniert auch ohne den n8n-Container – die Seite Automatisierung meldet dann, dass der Dienst nicht antwortet.
+Ab Version 3.0 wird n8n nicht mehr verwendet: Sein Container wird beim Update entfernt, n8n-Konten und -Tokens werden gelöscht. n8n-Workflows werden nicht übernommen – die Beispiele lassen sich mit dem Befehl oben neu anlegen. Die n8n-Daten bleiben im Docker-Volume `automation`, bis Sie es manuell entfernen.

@@ -1,5 +1,16 @@
 # Zmiany
 
+## 3.0.0
+
+- **Automatyzacja bez n8n: własny edytor przepływów w portalu.** Bloki łączy się strzałkami (kierunek od wyjścia do wejścia; zielona „tak”, czerwona „nie”, fioletowa przerywana „powtórz”). Kliknięcie bloku w palecie stawia go za zaznaczonym i od razu łączy; bloki można też przeciągać. Panel ustawień kroku z podpowiedzią danych z wcześniejszych kroków, test jednym przyciskiem z przebiegiem na schemacie (wynik każdego kroku, przebyta droga), dopasowanie schematu do okna. Bez osobnego kontenera, rejestracji i drugiego logowania – działa szybko.
+- **Wyzwalacze:** ręcznie, harmonogram (co N minut, codziennie, wybrane dni tygodnia, cron), incydent (nowy / zmieniony, próg ważności, tekst), alarm z urządzenia lub serwera, wynik skanowania, dostępność urządzenia (szybkie sprawdzenie), koniec skryptu RCE, wywołanie API (`POST /api.php/v1/automation/flows/{id}/run`).
+- **Przepływ:** warunek (tak / nie), wybór drogi (wiele wyjść), pętla (N razy, dla każdej pozycji, dopóki warunek), pauza, zgoda człowieka, koniec.
+- **Dane:** pobieranie z SIEMDB, parsowanie (JSON, CSV, linie, tabela tekstowa np. z MikroTika, klucz: wartość, regex), filtr i sortowanie, zmienne z licznikiem, szablon tekstu, raport podatności PDF, tworzenie pliku (PDF, TXT, CSV, JSON, Markdown). Wyrażenia `{{ trigger.x }}`, `{{ prev.x }}`, `{{ steps.N.x }}`, `{{ vars.x }}` z filtrami.
+- **AI:** przetwarzanie danych z poprzednich kroków (tekst, JSON dla następnych kroków, kod, plik), wybór drogi według kategorii, filtr listy. Adresy IP w poleceniu i danych są maskowane. Kod od AI wychodzi tylko jako tekst albo plik.
+- **Działania:** skrypt RCE (stały albo wskazany przez AI – tylko z listy dozwolonych; zmienne `[FLOW:nazwa]` sprawdzane regułą: IP, sieć, liczba, słowo, host, MAC, krótki tekst), e-mail / SMS przez Powiadomienia z załącznikami, incydent, zadanie, analiza AI incydentu. Każdy krok z działaniem może czekać na zgodę; przy błędzie zatrzymuje automatyzację albo idzie dalej.
+- Historia uruchomień z wynikiem każdego kroku, przerywanie trwającego uruchomienia, kopiowanie automatyzacji.
+- **Usunięto n8n:** kontener `sysmon_automation`, proxy w Apache, bloki n8n i ich konta. Aktualizacja usuwa stary kontener i odwołuje tokeny kont n8n; przepływy n8n nie są przenoszone (dane zostają w wolumenie Dockera `automation`). Przykłady zakłada ponownie `php app/cli/automation-examples.php --email=…`.
+
 ## 2.9.1
 
 - **Raport podatności w PDF.** Blok SIEMDB „Vulnerability → Get Report (PDF)” daje liczby (alert, ostrzeżenie, aktywnie wykorzystywane, urządzenia), krótki tekst do wiadomości i plik PDF z pełną listą: tabela z ważnością, CVSS, urządzeniem, składnikiem i poprawką, z numerami stron. Filtry: tylko alerty albo ostrzeżenia, tylko aktywnie wykorzystywane (KEV), z przejrzanymi lub bez.

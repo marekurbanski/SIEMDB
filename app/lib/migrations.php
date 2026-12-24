@@ -316,6 +316,7 @@ function run_migration_steps(PDO $pdo): void
     migrate_ai($pdo);
     migrate_containers($pdo);
     migrate_automation($pdo);
+    migrate_flows($pdo);
     migrate_vendor_backfill($pdo);
 
     // Przykładowe dane tylko na wyraźne życzenie (SYSMON_DEMO_DATA=1 w .env) - zwykła instalacja startuje pusta.
