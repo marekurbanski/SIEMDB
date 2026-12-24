@@ -12,8 +12,6 @@ case "${SIEMDB_WAF:-}" in
     *) SIEMDB_WAF=DetectionOnly ;;
 esac
 export SIEMDB_WAF
-# Automatyzacja (n8n): adres usługi, do której Apache przekazuje /automation/.
-export SIEMDB_N8N="${SYSMON_N8N_URL:-http://automation:5678}"
 umask 022
 mkdir -p "$DIR" && chmod 700 "$DIR"
 

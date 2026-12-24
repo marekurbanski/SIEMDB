@@ -1,5 +1,9 @@
 # Zmiany
 
+## 3.0.1
+
+- Aktualizacja do 3.0 w trybie sieci hosta (`SYSMON_NETWORK=host`) kończyła się wycofaniem: nakładka `docker-compose.host.yml` wciąż opisywała usunięty kontener n8n. Usunięte też ostatnie ustawienia n8n z uruchamiania serwera WWW.
+
 ## 3.0.0
 
 - **Automatyzacja bez n8n: własny edytor przepływów w portalu.** Bloki łączy się strzałkami (kierunek od wyjścia do wejścia; zielona „tak”, czerwona „nie”, fioletowa przerywana „powtórz”). Kliknięcie bloku w palecie stawia go za zaznaczonym i od razu łączy; bloki można też przeciągać. Panel ustawień kroku z podpowiedzią danych z wcześniejszych kroków, test jednym przyciskiem z przebiegiem na schemacie (wynik każdego kroku, przebyta droga), dopasowanie schematu do okna. Bez osobnego kontenera, rejestracji i drugiego logowania – działa szybko.
