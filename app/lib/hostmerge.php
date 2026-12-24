@@ -533,14 +533,27 @@ function hostmerge_selected(PDO $pdo, array $ids): array
  * wpis główny zostaje z nim powiązany. Hosty powiązane wcześniej z innym elementem są od niego odpinane - wybór
  * użytkownika wygrywa; sam element ewidencji zostaje nietknięty.
  */
-function hostmerge_manual(PDO $pdo, int $primaryId, array $ids, string $elementType, int $elementId): array
+function hostmerge_manual(PDO $pdo, int $primaryId, array $ids, string $elementType, int $elementId, array $dupElements = []): array
 {
+    // Elementy ewidencji zaznaczone jako duble wybranego: ten sam rodzaj, inny numer.
+    $dups = [];
+    foreach ($dupElements as $key) {
+        [$dupType, $dupId] = array_pad(explode(':', (string) $key, 2), 2, '0');
+        if ($dupType === $elementType && (int) $dupId > 0 && (int) $dupId !== $elementId) {
+            $dups[(int) $dupId] = true;
+        } elseif ($dupType !== '' && (int) $dupId > 0 && (int) $dupId !== $elementId) {
+            throw new RuntimeException(t('Scalić można tylko elementy tego samego rodzaju co wybrany element główny.'));
+        }
+    }
     $ids = array_values(array_unique(array_filter(array_map('intval', $ids), fn ($id) => $id > 0)));
     if ($primaryId <= 0 || !in_array($primaryId, $ids, true)) {
         $primaryId = $ids[0] ?? 0;
     }
     $element = $elementType !== '' && isset(hostmerge_element_types()[$elementType]) && $elementId > 0;
-    if (!$ids || (count($ids) < 2 && !$element)) {
+    if ($dups && !$element) {
+        throw new RuntimeException(t('Wskaż element ewidencji, który ma zostać - duble zostaną w niego scalone.'));
+    }
+    if ((!$ids && !$dups) || ($ids && count($ids) < 2 && !$element)) {
         throw new RuntimeException(t('Wybierz przynajmniej dwa wykryte hosty albo host i element ewidencji.'));
     }
     if ($element) {
@@ -552,6 +565,13 @@ function hostmerge_manual(PDO $pdo, int $primaryId, array $ids, string $elementT
         if (!$stmt->fetchColumn()) {
             throw new RuntimeException(t('Wybranego elementu ewidencji już nie ma.'));
         }
+    }
+    $mergedElements = [];
+    foreach (array_keys($dups) as $dupId) {
+        $mergedElements[] = entitymerge_run($pdo, $elementType, $elementId, $dupId)['label'];
+    }
+    if (!$ids) {
+        return ['merged' => 0, 'notes' => [], 'aliases' => [], 'ip' => '', 'released' => [], 'elements' => $mergedElements];
     }
     $released = [];
     if ($element) {
@@ -577,6 +597,7 @@ function hostmerge_manual(PDO $pdo, int $primaryId, array $ids, string $elementT
     }
     $result['ip'] = (string) $primary['ip'];
     $result['released'] = $released;
+    $result['elements'] = $mergedElements;
     return $result;
 }
 

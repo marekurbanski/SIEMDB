@@ -52,15 +52,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $flash($done ? 'success' : 'info', $done ? t('Scalono pewne grupy: {done}, usunięte duble', ['done' => $done]) . ': ' . $removed . '.' : t('Nie ma pewnych grup do scalenia.'));
             } elseif ($action === 'merge_manual') {
                 [$elType, $elId] = array_pad(explode(':', (string) ($_POST['element'] ?? ''), 2), 2, '0');
-                $result = hostmerge_manual($pdo, (int) ($_POST['primary'] ?? 0), (array) ($_POST['ids'] ?? []), $elType, (int) $elId);
-                $text = $result['merged'] ? t('Scalono {merged} wpisy w jeden: {ip}. Adresy dodatkowe', ['merged' => ($result['merged'] + 1), 'ip' => $result['ip']]) . ': ' . implode(', ', $result['aliases']) . '.' : t('Host {ip}', ['ip' => $result['ip']]) . '.';
-                if ($elType !== '' && (int) $elId > 0) {
-                    $text .= ' ' . t('Powiązano z elementem ewidencji') . ': ' . strip_tags(entity_link($elType, (int) $elId)) . '.';
+                $result = hostmerge_manual($pdo, (int) ($_POST['primary'] ?? 0), (array) ($_POST['ids'] ?? []), $elType, (int) $elId, (array) ($_POST['dup_elements'] ?? []));
+                $text = $result['ip'] === '' ? '' : ($result['merged'] ? t('Scalono {merged} wpisy w jeden: {ip}. Adresy dodatkowe', ['merged' => ($result['merged'] + 1), 'ip' => $result['ip']]) . ': ' . implode(', ', $result['aliases']) . '.' : t('Host {ip}', ['ip' => $result['ip']]) . '.');
+                if ($result['elements']) {
+                    $text .= ' ' . t('Scalono elementy ewidencji (duble usunięte)') . ': ' . implode(', ', $result['elements']) . '.';
+                }
+                if ($elType !== '' && (int) $elId > 0 && $result['ip'] !== '') {
+                    $text .= ' ' . t('Powiązano z elementem ewidencji') . ': ' . trim(strip_tags(entity_link($elType, (int) $elId))) . '.';
                 }
                 if ($result['released']) {
                     $text .= ' ' . t('Odpięto od poprzednich elementów') . ': ' . implode(', ', $result['released']) . '.';
                 }
-                $flash('success', $text);
+                $flash('success', trim($text));
             } elseif ($action === 'split') {
                 $ip = hostmerge_split($pdo, (int) ($_POST['alias_id'] ?? 0));
                 $flash('info', $ip !== null ? t('Odłączono adres {ip}. Pojawi się jako osobny wpis, gdy któreś urządzenie znów go zobaczy.', ['ip' => $ip]) : t('Tego adresu już nie ma na liście.'));
@@ -79,6 +82,7 @@ $q = trim((string) ($_GET['q'] ?? ''));
 $picked = array_filter(array_map('intval', explode(',', (string) ($_GET['ids'] ?? ''))));
 [$foundHosts, $foundElements] = $picked ? hostmerge_selected($pdo, $picked) : ($q !== '' && mb_strlen($q) >= 2 ? hostmerge_search($pdo, $q) : [[], []]);
 $linkedEl = $picked ? (array_values(array_filter($foundHosts, fn ($r) => $r['entity_type']))[0] ?? null) : null;
+$linkedKeys = array_values(array_unique(array_map(fn ($r) => $r['entity_type'] . ':' . $r['entity_id'], array_filter($foundHosts, fn ($r) => $r['entity_type']))));
 
 $groups = hostmerge_groups($pdo);
 $certain = count(array_filter($groups, fn ($g) => $g['certain']));
@@ -108,7 +112,7 @@ ob_start();
         </form>
         <?php if ($picked): ?><p class="mb-2"><?= te('Zaznaczone na liście wykrytych hostów') ?>: <strong><?= count($foundHosts) ?></strong>. <a href="index.php?page=discovery"><?= te('wróć do listy') ?></a></p><?php endif; ?>
         <?php if ($q !== '' || $picked): ?>
-        <form method="post" onsubmit="return confirm(<?= tj('Scalić zaznaczone wpisy? Duble zostaną usunięte, a wpis główny zostanie powiązany z wybranym elementem ewidencji.') ?>)">
+        <form method="post" onsubmit="return confirm(<?= tj('Scalić zaznaczone wpisy? Duble zostaną usunięte, a wpis główny zostanie powiązany z wybranym elementem ewidencji. Elementy ewidencji zaznaczone jako dubel zostaną usunięte, a ich dane przejdą na element, który zostaje.') ?>)">
             <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
             <input type="hidden" name="action" value="merge_manual">
             <div class="row">
@@ -134,15 +138,27 @@ ob_start();
                 </div>
                 <div class="col-12 mb-2">
                     <h6><?= te('Element ewidencji') ?> <span class="badge badge-light border"><?= count($foundElements) ?></span></h6>
-                    <div class="form-check"><input class="form-check-input" type="radio" name="element" value="" id="el-none"<?= $linkedEl ? '' : ' checked' ?>><label class="form-check-label" for="el-none"><?= te('bez zmiany powiązania') ?></label></div>
-                    <?php foreach ($foundElements as $el): $key = $el['type'] . ':' . $el['id']; ?>
-                        <div class="form-check"><input class="form-check-input" type="radio" name="element" value="<?= e($key) ?>" id="el-<?= e(str_replace(':', '-', $key)) ?>"<?= $linkedEl && $key === $linkedEl['entity_type'] . ':' . $linkedEl['entity_id'] ? ' checked' : '' ?>>
-                            <label class="form-check-label" for="el-<?= e(str_replace(':', '-', $key)) ?>"><span class="badge badge-light border mr-1"><?= e(t(entity_definition($el['type'])['singular'] ?? $el['type'])) ?></span><?= e($el['label']) ?> <span class="text-muted small"><?= e($el['ip']) ?></span></label></div>
-                    <?php endforeach; ?>
+                    <p class="small text-muted mb-1"><?= te('„Zostaje” – element, z którym wpis główny ma być powiązany. „Dubel” – ten sam sprzęt zapisany w ewidencji drugi raz: zostanie usunięty, a jego powiązania, historia, dostępy i wykryte hosty przejdą na element, który zostaje (puste pola uzupełnią się z dubla). Dzięki temu urządzenie jest wszędzie tylko raz.') ?></p>
+                    <div class="table-responsive"><table class="table table-sm mb-0">
+                        <thead><tr><th><?= te('Zostaje') ?></th><th><?= te('Dubel') ?></th><th><?= te('Rodzaj') ?></th><th><?= te('Element') ?></th><th><?= te('Adres IP') ?></th><th><?= te('Wpisy, które przejdą') ?></th></tr></thead>
+                        <tbody>
+                        <tr><td><input type="radio" name="element" value="" id="el-none"<?= $linkedEl ? '' : ' checked' ?>></td><td></td><td colspan="4"><label class="mb-0 font-weight-normal" for="el-none"><?= te('bez zmiany powiązania') ?></label></td></tr>
+                        <?php foreach ($foundElements as $el): $key = $el['type'] . ':' . $el['id']; $isKeep = $linkedEl && $key === $linkedEl['entity_type'] . ':' . $linkedEl['entity_id']; $isDup = !$isKeep && $linkedEl && $el['type'] === $linkedEl['entity_type'] && in_array($key, $linkedKeys, true); ?>
+                            <tr>
+                                <td><input type="radio" name="element" value="<?= e($key) ?>" id="el-<?= e(str_replace(':', '-', $key)) ?>"<?= $isKeep ? ' checked' : '' ?> aria-label="<?= te('Zostaje') ?> <?= e($el['label']) ?>"></td>
+                                <td><input type="checkbox" name="dup_elements[]" value="<?= e($key) ?>"<?= $isDup ? ' checked' : '' ?> aria-label="<?= te('Dubel') ?> <?= e($el['label']) ?>"></td>
+                                <td><span class="badge badge-light border"><?= e(t(entity_definition($el['type'])['singular'] ?? $el['type'])) ?></span></td>
+                                <td><label class="mb-0 font-weight-normal" for="el-<?= e(str_replace(':', '-', $key)) ?>"><?= entity_link($el['type'], $el['id']) ?></label></td>
+                                <td class="text-nowrap small"><?= e($el['ip']) ?></td>
+                                <td class="small text-muted"><?php if ($linkedEl && !$isKeep && $el['type'] === $linkedEl['entity_type']): $pv = entitymerge_preview($pdo, $el['type'], (int) $linkedEl['entity_id'], $el['id']); ?><?= array_sum($pv['moves']) ?><?= $pv['fill'] ? ' · ' . te('uzupełni pola') . ': ' . e(implode(', ', array_keys($pv['fill']))) : '' ?><?php endif; ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                        </tbody>
+                    </table></div>
                 </div>
             </div>
             <button class="btn btn-sm btn-primary"><i class="fas fa-compress-arrows-alt mr-1"></i><?= te('Scal zaznaczone') ?></button>
-            <span class="small text-muted ml-2"><?= te('Hosty powiązane wcześniej z innym elementem zostaną od niego odpięte; sam element zostaje w ewidencji.') ?></span>
+            <span class="small text-muted ml-2"><?= te('Hosty powiązane wcześniej z innym elementem zostaną od niego odpięte; sam element zostaje w ewidencji, chyba że zaznaczysz go jako dubel.') ?></span>
         </form>
         <?php endif; ?>
     </div>

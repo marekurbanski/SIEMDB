@@ -119,6 +119,7 @@ require_once __DIR__ . '/lib/discovery_neighbors.php';
 require_once __DIR__ . '/lib/deepscan.php';
 require_once __DIR__ . '/lib/discovery_sync.php';
 require_once __DIR__ . '/lib/hostmerge.php';
+require_once __DIR__ . '/lib/entitymerge.php';
 require_once __DIR__ . '/lib/vmmerge.php';
 require_once __DIR__ . '/lib/host_nets.php';
 require_once __DIR__ . '/lib/scan_hosts.php';

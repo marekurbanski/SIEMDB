@@ -171,7 +171,9 @@ When the system did not build a group by itself (different MAC, different name),
 3. If needed, choose the **inventory item** (network device, virtual machine, physical server or hypervisor) the main entry should be linked to.
 4. Click **Merge selected**.
 
-Two discovered hosts are enough, or one host and an inventory item – then the host is only linked. Hosts previously linked to another item are unlinked from it; the item itself stays in the inventory. This card does not merge two inventory items with each other.
+Two discovered hosts are enough, or one host and an inventory item – then the host is only linked. Hosts previously linked to another item are unlinked from it; the item itself stays in the inventory. Hosts and items marked as a **duplicate** are not unlinked but merged.
+
+**Duplicate in the inventory.** When the same device is in the inventory twice (e.g. two network devices), select the item that **stays** and mark the other one as a **duplicate**. The duplicate is deleted, and everything that pointed to it – discovered hosts, projects, tags, people, documents, accesses and scans, history, charts, incidents, child items – moves to the item that stays. Empty fields are filled from the duplicate. Details read by scans (interfaces, partitions, accounts, packages) stay with the item that already has them. The **Entries that will move** column shows how much data will move. It is enough to search for both items by name – selecting hosts is not needed then. When you come here from the discovered hosts list and the selected hosts were linked to different items of the same kind, the duplicate is already marked. The merge is written to the action log; it cannot be undone.
 
 You can also tick several hosts in the **discovered hosts** list and choose **Merge – this is one device** in **Bulk changes**. The same card opens with the hosts already ticked and suggested inventory items (linked to them or matching their address or name); the host linked to the inventory is preselected as the main entry. Nothing changes until you click **Merge selected**.
 

@@ -1,5 +1,9 @@
 # Zmiany
 
+## 2.8.6
+
+- **Scalanie dubli w ewidencji.** Na karcie „Scal ręcznie” element ewidencji można zaznaczyć jako „dubel” elementu, który zostaje (ten sam rodzaj: urządzenie sieciowe, maszyna VM, serwer fizyczny, wirtualizator). Dubel jest usuwany, a wszystko, co na niego wskazywało – wykryte hosty, projekty, tagi, osoby, dokumenty, dostępy, skany, historia, wykresy, incydenty, elementy podrzędne – przechodzi na element główny; puste pola uzupełniają się z dubla, a szczegóły ze skanu zostają z elementu, który je ma. Przed scaleniem widać, ile wpisów przejdzie. Po scaleniu urządzenie jest we wszystkich widokach tylko raz. Scalenie trafia do dziennika działań.
+
 ## 2.8.5
 
 - **Scalanie zaznaczonych hostów z listy wykrytych hostów.** W „Zmianach hurtowych” jest operacja „Scal – to jedno urządzenie”: otwiera kartę „Scal ręcznie” z zaznaczonymi już hostami i podpowiedzianymi elementami ewidencji (powiązanymi z nimi albo pasującymi do ich adresu lub nazwy). Wpisem głównym jest od razu host powiązany z ewidencją. Nic nie zmienia się przed potwierdzeniem.

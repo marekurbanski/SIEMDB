@@ -171,7 +171,9 @@ Gdy system nie złożył grupy sam (inny MAC, inna nazwa), użyj karty **Scal r�
 3. Jeśli trzeba, wybierz **element ewidencji** (urządzenie sieciowe, maszynę wirtualną, serwer fizyczny albo wirtualizator), z którym wpis główny ma zostać powiązany.
 4. Kliknij **Scal zaznaczone**.
 
-Wystarczą dwa wykryte hosty albo jeden host i element ewidencji – wtedy host zostaje tylko powiązany. Hosty powiązane wcześniej z innym elementem zostaną od niego odpięte; sam element zostaje w ewidencji. Scalenia dwóch elementów ewidencji ze sobą ta karta nie robi.
+Wystarczą dwa wykryte hosty albo jeden host i element ewidencji – wtedy host zostaje tylko powiązany. Hosty powiązane wcześniej z innym elementem zostaną od niego odpięte; sam element zostaje w ewidencji. Hosty i elementy zaznaczone jako **dubel** nie zostają odpięte, tylko scalone.
+
+**Dubel w ewidencji.** Gdy to samo urządzenie jest w ewidencji dwa razy (np. dwa urządzenia sieciowe), zaznacz element, który **zostaje**, i drugi jako **dubel**. Dubel zostanie usunięty, a wszystko, co na niego wskazywało – wykryte hosty, projekty, tagi, osoby, dokumenty, dostępy i skany, historia, wykresy, incydenty, elementy podrzędne – przejdzie na element, który zostaje. Puste pola uzupełnią się z dubla. Szczegóły odczytane skanem (interfejsy, partycje, konta, pakiety) zostają z elementu, który je już ma. Kolumna **Wpisy, które przejdą** pokazuje, ile danych się przeniesie. Wystarczy wyszukać oba elementy po nazwie – zaznaczanie hostów nie jest wtedy potrzebne. Gdy wejdziesz tu z listy wykrytych hostów, a zaznaczone hosty były powiązane z różnymi elementami tego samego rodzaju, dubel jest zaznaczony od razu. Scalenie zapisuje się w dzienniku działań; nie da się go cofnąć.
 
 Kilka hostów naraz możesz też zaznaczyć na liście **wykrytych hostów** i wybrać w **Zmianach hurtowych** operację **Scal – to jedno urządzenie**. Otworzy się ta sama karta z zaznaczonymi już hostami i podpowiedzianymi elementami ewidencji (powiązanymi z nimi albo pasującymi do ich adresu lub nazwy); wpisem głównym jest od razu host powiązany z ewidencją. Nic nie zmienia się przed kliknięciem **Scal zaznaczone**.
 
