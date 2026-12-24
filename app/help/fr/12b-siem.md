@@ -19,6 +19,10 @@ L’onglet **Sécurité** d’un serveur ou d’une machine virtuelle montre ce 
 
 Sur un hôte avec l’agent cron, la collecte s’active une fois avec la commande affichée dans cet onglet (en root). Un hôte scanné par SSH (depuis le portail, une sonde ou un agent relay) n’a besoin de rien : à chaque scan, l’agent vérifie ses droits dans l’ordre **compte root → sudo sans mot de passe → sudo avec le mot de passe du compte de scan**, rapporte l’état des outils et installe ceux qui sont cochés en arrière-plan (le scan suivant affiche le résultat). L’enregistrement des modifications demande aussitôt un scan SSH. Sans root et sans sudo fonctionnel, rien n’est installé et le scan signale un avertissement. Le mot de passe ne va qu’à l’entrée de sudo : il n’est ni dans la commande, ni dans le journal du scan, ni sur le disque de l’hôte ; une tentative échouée n’est pas répétée pendant ce scan (protection contre le blocage du compte). Fonctionne sous Linux (Proxmox aussi), pas sous ESXi ni Windows.
 
+### Logs système de l'hôte
+
+Les outils ne suffisent pas : les règles de détection Linux (connexions SSH, sudo, modifications de comptes) ont besoin des logs système de l'hôte. Le même onglet **Sécurité** indique s'ils arrivent (dernière entrée dans la journée – « reçus ») et, sinon, donne les commandes à exécuter sur l'hôte en tant que root : elles installent rsyslog s'il manque et envoient tous les logs en TCP à l'adresse du rsyslog du portail, avec une file d'attente sur le disque de l'hôte (jusqu'à 256 Mo) quand le portail est injoignable. La dernière commande envoie une entrée de test. L'hôte est reconnu par l'adresse d'envoi et, si elle ne correspond pas (NAT, plusieurs adresses), par son nom. Le portail le vérifie à chaque récupération des détections.
+
 ## Routeurs, commutateurs et pare-feu
 
 Rien n’est installé sur ces équipements. Le portail les surveille de trois façons et affiche le résultat dans `Réseau → Sécurité du réseau` et dans l’onglet **Sécurité** de l’équipement.

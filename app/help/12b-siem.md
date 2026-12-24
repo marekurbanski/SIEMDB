@@ -19,6 +19,10 @@ Zakładka **Bezpieczeństwo** serwera lub maszyny wirtualnej pokazuje, co jest n
 
 Na hoście z agentem z crona zbieranie trzeba raz włączyć poleceniem pokazanym w tej zakładce (jako root). Host skanowany przez SSH (z portalu, sondy albo agenta relay) nie potrzebuje niczego: przy każdym skanie agent sprawdza uprawnienia w kolejności **konto root → sudo bez hasła → sudo z hasłem konta skanu**, oddaje stan narzędzi i instaluje zaznaczone w tle (wynik pokaże następny skan). Zapisanie zmian zleca od razu skan SSH. Bez roota i bez działającego sudo narzędzia nie są instalowane, a skan zgłasza ostrzeżenie. Hasło trafia tylko na wejście sudo – nie ma go w poleceniu, w logu skanu ani na dysku hosta; nieudana próba nie jest w tym skanie powtarzana (ochrona przed blokadą konta). Działa na Linuksie (także Proxmox); nie działa na ESXi ani w Windows.
 
+### Logi systemowe hosta
+
+Narzędzia to nie wszystko: reguły detekcji Linuksa (logowania SSH, sudo, zmiany kont) potrzebują logów systemowych hosta. Ta sama zakładka **Bezpieczeństwo** pokazuje, czy przychodzą (ostatni wpis w ciągu doby – „przychodzą”), a jeśli nie, podaje polecenia do uruchomienia na hoście jako root: instalują rsyslog, gdy go nie ma, i wysyłają wszystkie logi po TCP na adres rsysloga portalu, z kolejką na dysku hosta (do 256 MB) na czas, gdy portal jest niedostępny. Ostatnie polecenie wysyła wpis testowy. Host jest rozpoznawany po adresie nadawcy, a gdy ten się nie zgadza (NAT, kilka adresów) – po nazwie hosta. Portal sprawdza to przy każdym pobraniu wykryć.
+
 ## Routery, przełączniki i zapory
 
 Na tych urządzeniach nic się nie instaluje. Portal pilnuje ich na trzy sposoby, a wynik pokazuje w menu `Sieć → Bezpieczeństwo sieci` i w zakładce **Bezpieczeństwo** urządzenia.

@@ -19,6 +19,10 @@ Der Reiter **Sicherheit** eines Servers oder einer virtuellen Maschine zeigt, wa
 
 Auf einem Host mit dem Cron-Agenten muss die Erfassung einmal mit dem im Reiter gezeigten Befehl (als root) eingeschaltet werden. Ein per SSH gescannter Host (vom Portal, einer Sonde oder einem Relay-Agenten) braucht nichts: Bei jedem Scan prüft der Agent die Berechtigungen in der Reihenfolge **root-Konto → sudo ohne Passwort → sudo mit dem Passwort des Scan-Kontos**, meldet die Werkzeuge und installiert die ausgewählten im Hintergrund (das Ergebnis zeigt der nächste Scan). Das Speichern von Änderungen fordert sofort einen SSH-Scan an. Ohne root und ohne funktionierendes sudo werden keine Werkzeuge installiert, und der Scan meldet eine Warnung. Das Passwort geht nur an die Eingabe von sudo – es steht nicht im Befehl, nicht im Scan-Log und nicht auf der Festplatte des Hosts; ein fehlgeschlagener Versuch wird in diesem Scan nicht wiederholt (Schutz vor Kontosperre). Funktioniert unter Linux (auch Proxmox), nicht unter ESXi oder Windows.
 
+### Systemlogs des Hosts
+
+Werkzeuge sind nicht alles: Die Linux-Erkennungsregeln (SSH-Anmeldungen, sudo, Kontoänderungen) brauchen die Systemlogs des Hosts. Derselbe Reiter **Sicherheit** zeigt, ob sie ankommen (letzter Eintrag innerhalb eines Tages – „kommen an“), und gibt sonst Befehle an, die auf dem Host als root auszuführen sind: Sie installieren rsyslog, falls es fehlt, und senden alle Logs per TCP an die rsyslog-Adresse des Portals, mit einer Warteschlange auf der Festplatte des Hosts (bis 256 MB) für die Zeit, in der das Portal nicht erreichbar ist. Der letzte Befehl sendet einen Testeintrag. Der Host wird an der Absenderadresse erkannt und, wenn diese nicht passt (NAT, mehrere Adressen), am Hostnamen. Das Portal prüft das bei jedem Abruf der Erkennungen.
+
 ## Router, Switches und Firewalls
 
 Auf diesen Geräten wird nichts installiert. Das Portal überwacht sie auf drei Arten und zeigt das Ergebnis unter `Netzwerk → Netzwerksicherheit` und im Reiter **Sicherheit** des Geräts.

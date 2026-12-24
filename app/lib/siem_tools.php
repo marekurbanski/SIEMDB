@@ -38,6 +38,98 @@ function migrate_siem_tools(PDO $pdo): void
     if (!$pdo->query("SHOW COLUMNS FROM agent_hosts LIKE 'security_at'")->fetch()) {
         $pdo->exec('ALTER TABLE agent_hosts ADD COLUMN security_at DATETIME NULL');
     }
+    if (!$pdo->query("SHOW COLUMNS FROM agent_hosts LIKE 'syslog_at'")->fetch()) {
+        $pdo->exec('ALTER TABLE agent_hosts ADD COLUMN syslog_at DATETIME NULL');
+    }
+}
+
+/**
+ * Przy każdym pobraniu wykryć: kiedy serwer ostatnio przysłał własne logi systemowe (rsyslog → SIEM).
+ * Dopasowanie po adresie nadawcy, potem po nazwie hosta z nagłówka syslog. Dokumenty z wynikami narzędzi agenta się nie liczą.
+ */
+function siem_host_log_sync(): void
+{
+    $pdo = db();
+    $since = max(strtotime((string) setting_get('siem_hostlog_at', '')) ?: 0, time() - 7 * 86400);
+    $started = time();
+    $result = siem_request('POST', 'siem-linux,siem-network/_search', ['size' => 0, 'query' => ['bool' => [
+        'filter' => [['range' => ['@timestamp' => ['gte' => gmdate('Y-m-d\\TH:i:s\\Z', $since - 300)]]]],
+        'must_not' => [['term' => ['program' => 'siemdb-agent']]],
+    ]], 'aggs' => [
+        'ip' => ['terms' => ['field' => 'host.ip', 'size' => 2000], 'aggs' => ['at' => ['max' => ['field' => '@timestamp']]]],
+        'name' => ['terms' => ['field' => 'host.name', 'size' => 2000], 'aggs' => ['at' => ['max' => ['field' => '@timestamp']]]],
+    ]]);
+    $byIp = $byName = [];
+    $hosts = $pdo->query('SELECT a.id, a.hostname, a.ip_address, v.ip_address AS vm_ip, p.management_ip AS ps_ip FROM agent_hosts a
+        LEFT JOIN virtual_machines v ON v.id = a.virtual_machine_id LEFT JOIN physical_servers p ON p.id = a.physical_server_id')->fetchAll();
+    foreach ($hosts as $host) {
+        foreach (preg_split('/[\\s,;]+/', $host['ip_address'] . ' ' . $host['vm_ip'] . ' ' . $host['ps_ip']) as $ip) {
+            $ip = explode('/', $ip)[0];
+            if (filter_var($ip, FILTER_VALIDATE_IP) && !str_starts_with($ip, '127.')) {
+                $byIp[$ip][(int) $host['id']] = true;
+            }
+        }
+        $name = strtolower(trim((string) $host['hostname']));
+        if ($name !== '') {
+            $byName[$name][(int) $host['id']] = true;
+            $byName[explode('.', $name)[0]][(int) $host['id']] = true;
+        }
+    }
+    $mark = $pdo->prepare('UPDATE agent_hosts SET syslog_at = GREATEST(COALESCE(syslog_at, ?), ?) WHERE id = ?');
+    $apply = function (array $ids, array $bucket) use ($mark): void {
+        if (count($ids) === 1 && !empty($bucket['at']['value'])) {
+            $at = date('Y-m-d H:i:s', (int) ($bucket['at']['value'] / 1000));
+            $mark->execute([$at, $at, (int) array_key_first($ids)]);
+        }
+    };
+    foreach ($result['aggregations']['ip']['buckets'] ?? [] as $bucket) {
+        $apply($byIp[(string) ($bucket['key_as_string'] ?? $bucket['key'])] ?? [], $bucket);
+    }
+    foreach ($result['aggregations']['name']['buckets'] ?? [] as $bucket) {
+        $name = strtolower((string) $bucket['key']);
+        $apply($byName[$name] ?? $byName[explode('.', $name)[0]] ?? [], $bucket);
+    }
+    setting_set('siem_hostlog_at', date('Y-m-d H:i:s', $started));
+}
+
+/** Polecenia włączające wysyłkę logów systemowych serwera Linux do SIEM (rsyslog, TCP, z kolejką na dysku). */
+function siem_host_syslog_commands(array $endpoint): string
+{
+    $host = $endpoint['host'] !== '' ? $endpoint['host'] : 'ADRES';
+    $port = (int) $endpoint['port'];
+    return "command -v rsyslogd >/dev/null || { apt-get install -y rsyslog || dnf install -y rsyslog || yum install -y rsyslog; }\n"
+        . "cat > /etc/rsyslog.d/90-siemdb.conf <<'EOF'\n"
+        . "*.* action(type=\"omfwd\" target=\"{$host}\" port=\"{$port}\" protocol=\"tcp\"\n"
+        . "    queue.type=\"LinkedList\" queue.filename=\"siemdb_fwd\" queue.maxDiskSpace=\"256m\"\n"
+        . "    queue.saveOnShutdown=\"on\" action.resumeRetryCount=\"-1\")\n"
+        . "EOF\n"
+        . "rsyslogd -N1 && systemctl enable rsyslog && systemctl restart rsyslog\n"
+        . "logger -t siemdbtest \"SIEMDB: test wysyłki logów\"\n";
+}
+
+/** Część „Logi systemowe do SIEM” w zakładce Bezpieczeństwo. */
+function render_host_syslog_status(array $host): string
+{
+    if (!siem_configured()) {
+        return '';
+    }
+    $endpoint = syslog_portal_endpoint();
+    $at = $host['syslog_at'] ?? null;
+    $fresh = $at && strtotime((string) $at) > time() - 86400;
+    $siem = user_is_admin_role() ? ' <a href="index.php?page=siem#endpoints">' . te('Ustawienia → SIEM') . '</a>' : '';
+    ob_start(); ?>
+    <h5 class="mt-3"><i class="fas fa-stream mr-1"></i><?= te('Logi systemowe do SIEM') ?></h5>
+    <p class="mb-2"><?= $fresh ? badge(t('przychodzą'), 'success') . ' ' . te('ostatni') . ': ' . e((string) $at)
+        : badge(t('nie przychodzą'), 'warning') . ($at ? ' ' . te('ostatni') . ': ' . e((string) $at) : '') . ' ' . ($host['security_at'] !== null
+            ? te('Agent przysyła tylko logowania SSH, sudo i zmiany kont. Reszta logów systemu (systemd, jądro, usługi), którą sprawdzają reguły detekcji Linuksa, do SIEM nie trafia.')
+            : te('Bez nich SIEM nie zobaczy logowań SSH, sudo ani błędów systemu tego hosta – reguły detekcji nie mają czego sprawdzać.')) ?></p>
+    <?php if ($endpoint['host'] === ''): ?><p class="text-warning mb-2"><?= te('Portal nie zna swojego adresu w sieci. Administrator wpisuje go w ustawieniach.') ?><?= $siem ?></p><?php endif; ?>
+    <details<?= $fresh ? '' : ' open' ?>><summary><?= te('Polecenia do uruchomienia na tym hoście jako root') ?></summary>
+        <pre class="code-box js-copy mt-2 mb-1" title="<?= te('Kliknij, aby skopiować') ?>"><?= e(siem_host_syslog_commands($endpoint)) ?></pre>
+        <p class="small text-muted mb-0"><?= te('Wysyła wszystkie logi systemu do rsysloga portalu ({addr}) po TCP. Gdy portal jest niedostępny, logi czekają na dysku hosta (do 256 MB). Ostatnie polecenie wysyła wpis testowy – stan zmieni się na „przychodzą” po kilku minutach. Logi idą bez szyfrowania, więc tylko siecią wewnętrzną albo przez VPN.', ['addr' => ($endpoint['host'] !== '' ? $endpoint['host'] : t('adres nieustawiony')) . ':' . $endpoint['port']]) ?></p>
+    </details>
+    <?php
+    return (string) ob_get_clean();
 }
 
 /** Co robi narzędzie i co się stanie po włączeniu - pokazywane przy polu wyboru. */
@@ -557,6 +649,7 @@ function render_security_tab(string $type, int $id): string
     ob_start(); ?>
     <?= siem_render_incident_rows($incidents) ?>
     <?= render_security_status($host) ?>
+    <?= render_host_syslog_status($host) ?>
     <form method="post" action="index.php?page=siem" onsubmit="return this.dataset.ok || confirm(this.dataset.confirm)" data-confirm="<?= te('Agent doinstaluje na tym hoście pakiety zaznaczonych narzędzi. Zapisać?') ?>">
         <input type="hidden" name="csrf" value="<?= e(sysmon_csrf()) ?>"><input type="hidden" name="action" value="host_tools">
         <input type="hidden" name="entity_type" value="<?= e($type) ?>"><input type="hidden" name="entity_id" value="<?= $id ?>">

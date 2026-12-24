@@ -1,5 +1,10 @@
 # Zmiany
 
+## 2.8.4
+
+- **Poprawka: zdarzenia kontenerów zapisywane podwójnie.** Gdy dwa raporty tego samego hosta przychodziły naraz (np. równoległe skany), każde zdarzenie („odtworzony”, „zmiana obrazu”, „nowy”) trafiało do historii dwa razy. Import listy kontenerów jednego hosta jest teraz blokowany na czas zapisu.
+- **Logi systemowe hosta w zakładce Bezpieczeństwo.** Serwer i maszyna wirtualna z agentem pokazują, czy ich logi systemowe przychodzą do SIEM (dopasowanie po adresie nadawcy albo nazwie hosta, sprawdzane przy każdym pobraniu wykryć). Gdy nie przychodzą, zakładka podaje gotowe polecenia: instalacja rsysloga, wysyłka wszystkich logów po TCP do rsysloga portalu z kolejką na dysku i wpis testowy.
+
 ## 2.8.3
 
 - **Kontener na liście wykrytych hostów** (powiązany ręcznie albo po MAC) ma nazwę „Docker: nazwa kontenera” – nazwa z DNS, jeśli jest, zostaje pod spodem – i pokazuje projekty oraz tagi hosta, na którym działa, z dopiskiem „z hosta”. Działa to też w filtrze zakresu. Formularz przypisania na karcie wykrytego hosta zmienia tylko jego własne przypisania.

@@ -19,6 +19,10 @@ The **Security** tab of a server or virtual machine shows what is on the host. A
 
 On a host with the cron agent, collection has to be switched on once with the command shown in that tab (as root). A host scanned over SSH (from the portal, a probe or a relay agent) needs nothing: at every scan the agent checks its privileges in the order **root account → sudo without a password → sudo with the scan account password**, reports the tools and installs the selected ones in the background (the next scan shows the result). Saving changes requests an SSH scan at once. Without root and without working sudo the tools are not installed and the scan reports a warning. The password goes only to sudo's input – it is not in the command, in the scan log or on the host's disk; a failed attempt is not repeated within that scan (protection against account lockout). It works on Linux (Proxmox too); not on ESXi or Windows.
 
+### Host system logs
+
+Tools are not everything: the Linux detection rules (SSH logins, sudo, account changes) need the host's system logs. The same **Security** tab shows whether they arrive (latest entry within a day – “received”) and, if not, gives commands to run on the host as root: they install rsyslog if it is missing and send all logs over TCP to the portal's rsyslog address, with a queue on the host's disk (up to 256 MB) for when the portal is unreachable. The last command sends a test entry. The host is recognised by the sender address and, when that does not match (NAT, several addresses), by its host name. The portal checks this at every detection fetch.
+
 ## Routers, switches and firewalls
 
 Nothing is installed on these devices. The portal watches them in three ways and shows the result in `Network → Network security` and in the device’s **Security** tab.

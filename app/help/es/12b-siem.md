@@ -19,6 +19,10 @@ La pestaña **Seguridad** de un servidor o máquina virtual muestra lo que hay e
 
 En un host con el agente de cron, la recogida se activa una vez con la orden que muestra esa pestaña (como root). Un host escaneado por SSH (desde el portal, una sonda o un agente relay) no necesita nada: en cada escaneo el agente comprueba los permisos en el orden **cuenta root → sudo sin contraseña → sudo con la contraseña de la cuenta de escaneo**, informa del estado de las herramientas e instala las marcadas en segundo plano (el siguiente escaneo muestra el resultado). Guardar los cambios solicita al momento un escaneo SSH. Sin root y sin un sudo que funcione no se instala nada y el escaneo muestra un aviso. La contraseña solo va a la entrada de sudo: no está en la orden, ni en el registro del escaneo ni en el disco del host; un intento fallido no se repite en ese escaneo (protección contra el bloqueo de la cuenta). Funciona en Linux (también Proxmox); no en ESXi ni en Windows.
 
+### Logs del sistema del host
+
+Las herramientas no lo son todo: las reglas de detección de Linux (inicios de sesión SSH, sudo, cambios de cuentas) necesitan los logs del sistema del host. La misma pestaña **Seguridad** muestra si llegan (última entrada en un día: «llegan») y, si no, da los comandos para ejecutar en el host como root: instalan rsyslog si falta y envían todos los logs por TCP a la dirección del rsyslog del portal, con una cola en el disco del host (hasta 256 MB) para cuando el portal no está disponible. El último comando envía una entrada de prueba. El host se reconoce por la dirección del remitente y, si no coincide (NAT, varias direcciones), por su nombre. El portal lo comprueba en cada descarga de detecciones.
+
 ## Routers, switches y cortafuegos
 
 En estos dispositivos no se instala nada. El portal los vigila de tres formas y muestra el resultado en `Red → Seguridad de red` y en la pestaña **Seguridad** del dispositivo.

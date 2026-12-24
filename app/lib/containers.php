@@ -284,6 +284,18 @@ function containers_import(PDO $pdo, int $agentHostId, string $hostType, int $ho
     if (!in_array($hostType, CONTAINER_HOST_TYPES, true) || $hostId <= 0) {
         return 0;
     }
+    // Dwa raporty tego samego hosta naraz (agent i skan, równoległe skany) zapisałyby każde zdarzenie dwa razy.
+    $lock = 'sysmon_containers_' . $hostType . '_' . $hostId;
+    $pdo->prepare('SELECT GET_LOCK(?, 30)')->execute([$lock]);
+    try {
+        return containers_import_locked($pdo, $agentHostId, $hostType, $hostId, $list, $hostName, $hostIp);
+    } finally {
+        $pdo->prepare('SELECT RELEASE_LOCK(?)')->execute([$lock]);
+    }
+}
+
+function containers_import_locked(PDO $pdo, int $agentHostId, string $hostType, int $hostId, array $list, string $hostName, string $hostIp): int
+{
     $stmt = $pdo->prepare('SELECT * FROM host_containers WHERE host_type = ? AND host_id = ? AND source = "agent"');
     $stmt->execute([$hostType, $hostId]);
     $existing = $byName = [];

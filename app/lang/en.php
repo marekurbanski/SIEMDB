@@ -5,6 +5,11 @@ return [
     'name' => 'English',
     'flag' => '<rect width="16" height="11" fill="#012169"/><path d="M0 0l16 11M16 0L0 11" stroke="#fff" stroke-width="2.2"/><path d="M0 0l16 11M16 0L0 11" stroke="#c8102e" stroke-width=".9"/><path d="M8 0v11M0 5.5h16" stroke="#fff" stroke-width="3.6"/><path d="M8 0v11M0 5.5h16" stroke="#c8102e" stroke-width="2.1"/>',
     'phrases' => [
+        'Agent przysyła tylko logowania SSH, sudo i zmiany kont. Reszta logów systemu (systemd, jądro, usługi), którą sprawdzają reguły detekcji Linuksa, do SIEM nie trafia.' => 'The agent sends only SSH logins, sudo and account changes. The rest of the system logs (systemd, kernel, services), which the Linux detection rules check, does not reach the SIEM.',
+        'Bez nich SIEM nie zobaczy logowań SSH, sudo ani błędów systemu tego hosta – reguły detekcji nie mają czego sprawdzać.' => 'Without them the SIEM will not see SSH logins, sudo or system errors on this host – the detection rules have nothing to check.',
+        'Logi systemowe do SIEM' => 'System logs to SIEM',
+        'Polecenia do uruchomienia na tym hoście jako root' => 'Commands to run on this host as root',
+        'Wysyła wszystkie logi systemu do rsysloga portalu ({addr}) po TCP. Gdy portal jest niedostępny, logi czekają na dysku hosta (do 256 MB). Ostatnie polecenie wysyła wpis testowy – stan zmieni się na „przychodzą” po kilku minutach. Logi idą bez szyfrowania, więc tylko siecią wewnętrzną albo przez VPN.' => 'Sends all system logs to the portal\'s rsyslog ({addr}) over TCP. When the portal is unreachable, logs wait on the host\'s disk (up to 256 MB). The last command sends a test entry – the status changes to “arriving” within a few minutes. Logs are not encrypted, so send them only over the internal network or a VPN.',
         'Kontener ma przypisania hosta, na którym działa.' => 'The container has the assignments of the host it runs on.',
         'z hosta' => 'from host',
         'odtworzony' => 'recreated',

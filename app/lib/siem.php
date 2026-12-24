@@ -355,6 +355,7 @@ function siem_sync(): int
         }
     }
     netsec_log_sync();
+    siem_host_log_sync();
     setting_set('siem_sync_at', date('Y-m-d H:i:s'));
     setting_set('siem_sync_error', null);
     return $new;
