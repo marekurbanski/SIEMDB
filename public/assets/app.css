@@ -699,7 +699,7 @@ body.dark-mode .risk-cell a { color: #f8f9fa; }
 .rem-gantt-scale { position: relative; height: 18px; font-size: .7rem; color: #6c757d; }
 .rem-gantt-scale span { position: absolute; top: 0; white-space: nowrap; }
 .rem-gantt-row { display: flex; align-items: center; height: 26px; }
-.rem-gantt-label { width: 200px; flex: 0 0 200px; padding: 0 8px; }
+.rem-gantt-label { width: 400px; flex: 0 0 400px; padding: 0 8px; }
 .rem-gantt-track { position: relative; flex: 1 1 auto; height: 100%; }
 .rem-gantt-bar { position: absolute; top: 4px; height: 18px; border-radius: 4px; background: #3c8dbc; cursor: grab; touch-action: none; }
 .rem-gantt-bar.late { background: #dc3545; }

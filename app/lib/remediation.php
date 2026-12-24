@@ -653,6 +653,6 @@ function render_remediation_panel(string $kind, string $ref): string
         . '<button type="button" class="btn btn-sm btn-default mr-2 js-rem-add"><i class="fas fa-plus mr-1"></i>' . te('Dodaj krok') . '</button>'
         . '<label class="small mr-1" for="rem-project-' . e($kind . $ref) . '">' . te('Zadania w projekcie') . '</label><select class="form-control form-control-sm mr-2" id="rem-project-' . e($kind . $ref) . '" name="project_id" required>' . $projectOptions . '</select>'
         . '<button class="btn btn-sm btn-success"><i class="fas fa-check mr-1"></i>' . te('Zaakceptuj plan i utwórz zadania') . '</button></form></div>'
-        . '<script src="assets/remediation.js?v=5" defer></script>';
+        . '<script src="assets/remediation.js?v=6" defer></script>';
     return $html;
 }

@@ -1,5 +1,9 @@
 # Zmiany
 
+## 2.8.13
+
+- Plan naprawczy: nazwy zadań na wykresie Gantta mają dwa razy więcej miejsca (400 zamiast 200 pikseli), więc dłuższe tytuły nie są ucinane.
+
 ## 2.8.12
 
 - **AI proponuje też plan naprawczy.** Opcja nazywa się teraz „Używaj AI do tworzenia przyczyn w Incydentach i tworzenia planu naprawczego”. Ta sama analiza incydentu (jedno zapytanie do API) przygotowuje kroki planu z opisem, czasem trwania, rolą osoby i zależnościami między zadaniami. Plan pojawia się na zakładce „Plan naprawczy” jako szkic „Propozycja AI”; zadania powstają dopiero po akceptacji. Gdy plan jest już zaakceptowany, AI nie proponuje kolejnego.

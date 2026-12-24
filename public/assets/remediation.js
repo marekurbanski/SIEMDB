@@ -7,6 +7,7 @@
     'use strict';
 
     var DAY = 86400000;
+    var LABEL = 400; // szerokość opisów zadań na wykresie (px), jak .rem-gantt-label w app.css
 
     function parseDate(value) {
         var p = String(value || '').split('-');
@@ -126,10 +127,10 @@
             var min = Math.min.apply(null, rows.map(function (r) { return parseDate(r.start); }));
             var max = Math.max.apply(null, rows.map(endOf).concat(deadline !== null ? [deadline] : []));
             var span = Math.round((max - min) / DAY) + 2;
-            var width = Math.max(gantt.clientWidth - 200, 300);
+            var width = Math.max(gantt.clientWidth - LABEL, 300);
             var dayWidth = Math.max(8, Math.min(40, width / span));
-            var inner = el('div', { 'class': 'rem-gantt-inner', style: 'width:' + (200 + span * dayWidth) + 'px' });
-            var scale = el('div', { 'class': 'rem-gantt-scale', style: 'margin-left:200px' });
+            var inner = el('div', { 'class': 'rem-gantt-inner', style: 'width:' + (LABEL + span * dayWidth) + 'px' });
+            var scale = el('div', { 'class': 'rem-gantt-scale', style: 'margin-left:' + LABEL + 'px' });
             for (var d = 0; d < span; d += Math.max(1, Math.round(60 / dayWidth))) {
                 scale.appendChild(el('span', { style: 'left:' + (d * dayWidth) + 'px' }, formatDate(min + d * DAY).slice(5)));
             }
@@ -150,7 +151,7 @@
                 inner.appendChild(line);
             });
             if (deadline !== null) {
-                inner.appendChild(el('div', { 'class': 'rem-gantt-deadline', style: 'left:' + (200 + Math.round((deadline - min) / DAY + 1) * dayWidth) + 'px', title: t.deadline + ' ' + cfg.deadline }));
+                inner.appendChild(el('div', { 'class': 'rem-gantt-deadline', style: 'left:' + (LABEL + Math.round((deadline - min) / DAY + 1) * dayWidth) + 'px', title: t.deadline + ' ' + cfg.deadline }));
             }
             gantt.appendChild(inner);
         }
