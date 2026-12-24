@@ -855,10 +855,9 @@
 
     /* ---------- Start ---------- */
     buildPalette();
-    if (C.flow) {
-        nameEl.value = C.flow.name;
-        enabledEl.checked = !!C.flow.enabled;
-        var g = C.flow.graph && C.flow.graph.drawflow ? C.flow.graph : { drawflow: { Home: { data: {} } } };
+    // Wczytanie schematu na płótno (zapisany albo szkic od agenta AI). forceLayout: układ od wyzwalacza w dół.
+    function loadGraph(graph, forceLayout) {
+        var g = graph && graph.drawflow ? graph : { drawflow: { Home: { data: {} } } };
         if (Array.isArray(g.drawflow.Home.data)) {
             g.drawflow.Home.data = {};
         }
@@ -871,12 +870,68 @@
         editor.import(g);
         Object.keys(g.drawflow.Home.data).forEach(function (k) { labelOutputs(g.drawflow.Home.data[k].id); });
         setTimeout(function () {
-            if (looksHorizontal()) {
+            if (forceLayout || looksHorizontal()) {
                 autoLayout();
             } else {
                 fit();
             }
         }, 50);
+    }
+
+    /* ---------- Agent AI: szkic schematu z opisu ---------- */
+    var agentGo = document.getElementById('fe-agent-go');
+    if (agentGo) {
+        var agentPrompt = document.getElementById('fe-agent-prompt');
+        var agentStatus = document.getElementById('fe-agent-status');
+        agentGo.addEventListener('click', function () {
+            if (agentPrompt.value.trim() === '') {
+                agentPrompt.focus();
+                return;
+            }
+            var nodes = editor.export().drawflow.Home.data;
+            if (Object.keys(nodes).length && !window.confirm(T.agentReplace)) {
+                return;
+            }
+            agentGo.disabled = true;
+            agentStatus.className = 'small mt-2 text-muted';
+            agentStatus.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i>' + esc(T.agentBusy);
+            post('ai_build', { prompt: agentPrompt.value }).then(function (res) {
+                agentGo.disabled = false;
+                if (res.error) {
+                    agentStatus.className = 'small mt-2 text-danger';
+                    agentStatus.textContent = res.error;
+                    return;
+                }
+                editor.clear();
+                loadGraph(res.graph, true);
+                if (!flowId || nameEl.value === T.newName || nameEl.value.trim() === '') {
+                    nameEl.value = res.name;
+                }
+                updateEmpty();
+                showPanel(null);
+                markDirty();
+                var html = '<div class="text-success"><i class="fas fa-check mr-1"></i>' + esc(T.agentDone) + '</div>';
+                if (res.notes && res.notes.length) {
+                    html += '<div class="mt-1"><strong>' + esc(T.agentNotes) + ':</strong><ul class="fe-agent-notes">' +
+                        res.notes.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') + '</ul></div>';
+                }
+                if (res.cost_usd) {
+                    html += '<div class="text-muted">' + esc(T.agentCost.replace('{cost}', res.cost_usd)) + '</div>';
+                }
+                agentStatus.className = 'small mt-2';
+                agentStatus.innerHTML = html;
+            }).catch(function (e) {
+                agentGo.disabled = false;
+                agentStatus.className = 'small mt-2 text-danger';
+                agentStatus.textContent = String(e);
+            });
+        });
+    }
+
+    if (C.flow) {
+        nameEl.value = C.flow.name;
+        enabledEl.checked = !!C.flow.enabled;
+        loadGraph(C.flow.graph, false);
     } else {
         nameEl.value = T.newName;
     }

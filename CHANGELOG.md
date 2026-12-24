@@ -1,5 +1,15 @@
 # Zmiany
 
+## 3.2.0
+
+- **Agent AI w edytorze automatyzacji.** Rozwijana sekcja „Agent AI” po prawej: opisujesz zwykłymi słowami, co ma się dziać (np. „nowy incydent → raport PDF e-mailem → ping na urządzeniu z incydentu”), a agent buduje cały schemat – dobiera bloki, strzałki i dane między krokami (kto z kim, jakie pola, pętle po urządzeniach). AI dostaje opis wszystkich bloków i listę istniejących skryptów RCE, powiadomień i projektów; jego odpowiedź jest sprawdzana z katalogiem bloków – nieznane bloki, pola, wartości i identyfikatory wypadają, a lista „Do sprawdzenia” mówi, co poprawić. Szkic trafia na schemat i nic się nie zapisuje ani nie uruchamia bez „Zapisz”; skrypty RCE i wiadomości ze szkicu mają zaznaczoną zgodę przed wykonaniem.
+- Pomoc: poprawiony zdublowany punkt w opisie edytora.
+
+## 3.1.2
+
+- **Test automatyzacji z prawdziwym zdarzeniem.** „Zapisz i testuj” przy wyzwalaczu incydentu, alarmu, wyniku skanowania, dostępności albo końca skryptu RCE dostaje teraz prawdziwe zdarzenie – wybrane w nowym polu bloku „Dane do testu z edytora” albo najnowsze (dla incydentów: najnowszy nierozwiązany). Wcześniej takie testy startowały bez danych i np. krok z numerem incydentu kończył się błędem „Nie ma takiego incydentu”.
+- W teście z edytora skrypty RCE i wiadomości (e-mail, SMS) zawsze czekają na zgodę w „Do zatwierdzenia”, nawet gdy blok nie wymaga zgody – test na prawdziwych danych nie uruchomi niczego na urządzeniach ani nie wyśle wiadomości bez decyzji.
+
 ## 3.1.1
 
 - **Przesuwanie schematu automatyzacji z każdego miejsca tła.** Wcześniej przeciąganie tła działało tylko blisko bloków (przy pomniejszeniu na niewielkiej części okna). Nad tłem kursor otwartej dłoni, podczas przesuwania zamkniętej; nad blokiem kursor przenoszenia, nad kropkami celownik.

@@ -78,27 +78,32 @@ function flow_catalog(): array
             ['name' => 'events', 'type' => 'multiselect', 'label' => t('Zdarzenia'), 'default' => ['created'], 'options' => [['created', t('nowy incydent')], ['updated', t('zmiana incydentu')]]],
             ['name' => 'min_level', 'type' => 'select', 'label' => t('Ważność od'), 'default' => 'high', 'options' => flow_level_options()],
             ['name' => 'match', 'type' => 'text', 'label' => t('Tylko gdy zawiera (nazwa, host, IP)'), 'default' => ''],
+            flow_test_field('test_incident'),
         ]];
     $c['trigger.alert'] = ['cat' => 'trigger', 'icon' => 'fa-bell', 'label' => t('Alarm z urządzenia lub serwera'), 'help' => t('Monitorowana wartość przekroczyła próg albo wróciła do normy.'),
         'inputs' => 0, 'outputs' => $one, 'out' => ['monitor_id', 'entity_type', 'entity_id', 'element', 'label', 'param', 'value', 'reason', 'event'], 'sum' => ['events', 'entity_type', 'match'], 'fields' => [
             ['name' => 'events', 'type' => 'multiselect', 'label' => t('Zdarzenia'), 'default' => ['raised'], 'options' => [['raised', t('alarm')], ['resolved', t('powrót do normy')]]],
             ['name' => 'entity_type', 'type' => 'select', 'label' => t('Rodzaj elementu'), 'default' => '', 'opts' => 'element_types_any'],
             ['name' => 'match', 'type' => 'text', 'label' => t('Tylko gdy zawiera (element, parametr)'), 'default' => ''],
+            flow_test_field('test_alert'),
         ]];
     $c['trigger.scan'] = ['cat' => 'trigger', 'icon' => 'fa-satellite-dish', 'label' => t('Wynik skanowania'), 'help' => t('Koniec skanu urządzenia (udany albo z błędem).'),
         'inputs' => 0, 'outputs' => $one, 'out' => ['target_id', 'name', 'host', 'type', 'status', 'message', 'summary', 'duration_ms', 'element', 'element_type', 'element_id'], 'sum' => ['status', 'match'], 'fields' => [
             ['name' => 'status', 'type' => 'select', 'label' => t('Wynik'), 'default' => '', 'options' => [['', t('dowolny')], ['ok', t('udany')], ['error', t('błąd')]]],
             ['name' => 'match', 'type' => 'text', 'label' => t('Tylko urządzenia zawierające (nazwa, adres)'), 'default' => ''],
+            flow_test_field('test_scan'),
         ]];
     $c['trigger.health'] = ['cat' => 'trigger', 'icon' => 'fa-heartbeat', 'label' => t('Dostępność urządzenia'), 'help' => t('Szybkie sprawdzenie (ping / port) zmieniło stan: urządzenie przestało albo zaczęło odpowiadać.'),
         'inputs' => 0, 'outputs' => $one, 'out' => ['target_id', 'name', 'host', 'state', 'previous', 'detail', 'element'], 'sum' => ['state', 'match'], 'fields' => [
             ['name' => 'state', 'type' => 'select', 'label' => t('Nowy stan'), 'default' => 'down', 'options' => [['', t('dowolna zmiana')], ['down', t('nie odpowiada')], ['up', t('znów odpowiada')]]],
             ['name' => 'match', 'type' => 'text', 'label' => t('Tylko urządzenia zawierające (nazwa, adres)'), 'default' => ''],
+            flow_test_field('test_health'),
         ]];
     $c['trigger.rce'] = ['cat' => 'trigger', 'icon' => 'fa-terminal', 'label' => t('Koniec skryptu RCE'), 'help' => t('Skrypt RCE skończył się na urządzeniu.'),
         'inputs' => 0, 'outputs' => $one, 'out' => ['id', 'script_id', 'script_name', 'element_type', 'element_id', 'element_name', 'status', 'output', 'message'], 'sum' => ['status', 'script_id'], 'fields' => [
             ['name' => 'status', 'type' => 'select', 'label' => t('Wynik'), 'default' => '', 'options' => [['', t('dowolny')], ['ok', t('udany')], ['error', t('błąd')]]],
             ['name' => 'script_id', 'type' => 'select', 'label' => t('Skrypt'), 'default' => '0', 'opts' => 'scripts_any'],
+            flow_test_field('test_rce'),
         ]];
     $c['trigger.api'] = ['cat' => 'trigger', 'icon' => 'fa-plug', 'label' => t('Wywołanie API'), 'help' => t('Start z zewnątrz: POST /api.php/v1/automation/flows/{id}/run z tokenem API (zakres automation). Treść JSON trafia do {{ trigger }}.'),
         'inputs' => 0, 'outputs' => $one, 'out' => [], 'fields' => [
@@ -296,6 +301,120 @@ function flow_categories(): array
 }
 
 /** Listy do pól wyboru w edytorze. */
+/** Wyzwalacze zdarzeń, dla których test z edytora bierze prawdziwe zdarzenie; wartość: czego brakuje, gdy nie ma żadnego. */
+function flow_test_triggers(): array
+{
+    return ['trigger.incident' => t('incydentu'), 'trigger.alert' => t('alarmu'), 'trigger.scan' => t('wyniku skanowania'),
+        'trigger.health' => t('sprawdzenia dostępności'), 'trigger.rce' => t('zakończonego skryptu RCE')];
+}
+
+/** Blok wyzwalacza w zapisie schematu z edytora. */
+function flow_test_trigger_node(array $graph): ?array
+{
+    foreach ((array) ($graph['drawflow']['Home']['data'] ?? []) as $node) {
+        if (str_starts_with((string) ($node['name'] ?? ''), 'trigger.')) {
+            return $node;
+        }
+    }
+    return null;
+}
+
+/** Pole wyzwalacza: zdarzenie, które dostanie test z edytora. */
+function flow_test_field(string $opts): array
+{
+    return ['name' => 'test_id', 'type' => 'select', 'label' => t('Dane do testu z edytora'), 'default' => '', 'opts' => $opts,
+        'help' => t('Test z edytora dostaje to zdarzenie jako {{ trigger }}, tak jak prawdziwe. W teście skrypty RCE i wiadomości zawsze czekają na zgodę.')];
+}
+
+/** Ostatnie zdarzenia do wyboru w polu „Dane do testu” (najwyżej 30 na rodzaj). */
+function flow_test_options(): array
+{
+    $pdo = db();
+    $latest = [['', t('najnowsze')]];
+    $inc = $pdo->query("SELECT * FROM siem_incidents ORDER BY (status IN ('open', 'ack')) DESC, id DESC LIMIT 30")->fetchAll(PDO::FETCH_ASSOC);
+    $alerts = $pdo->query("SELECT id, entity_type, entity_id, label, state, created_at FROM alert_events ORDER BY id DESC LIMIT 30")->fetchAll(PDO::FETCH_ASSOC);
+    $scans = $pdo->query("SELECT r.id, r.status, r.finished_at, t.name FROM scan_runs r JOIN scan_targets t ON t.id = r.scan_target_id WHERE r.status <> 'running' ORDER BY r.id DESC LIMIT 30")->fetchAll(PDO::FETCH_ASSOC);
+    $health = $pdo->query("SELECT id, name, host, health_state FROM scan_targets WHERE health_state IS NOT NULL AND health_state <> '' ORDER BY (health_state = 'down') DESC, health_at DESC, id DESC LIMIT 30")->fetchAll(PDO::FETCH_ASSOC);
+    $rce = $pdo->query("SELECT id, script_name, element_name, status FROM rce_runs WHERE finished_at IS NOT NULL ORDER BY id DESC LIMIT 30")->fetchAll(PDO::FETCH_ASSOC);
+    return [
+        'test_incident' => array_merge([['', t('najnowszy nierozwiązany incydent')]], array_map(fn ($r) => [(string) $r['id'], mb_strimwidth(automation_incident_line($r), 0, 110, '…')], $inc)),
+        'test_alert' => array_merge($latest, array_map(fn ($r) => [(string) $r['id'], substr((string) $r['created_at'], 0, 16) . ' ' . entity_display_name((string) $r['entity_type'], (int) $r['entity_id'])
+            . ' - ' . $r['label'] . ' (' . ($r['state'] === 'alert' ? t('alarm') : t('powrót do normy')) . ')'], $alerts)),
+        'test_scan' => array_merge($latest, array_map(fn ($r) => [(string) $r['id'], substr((string) $r['finished_at'], 0, 16) . ' ' . $r['name'] . ' (' . $r['status'] . ')'], $scans)),
+        'test_health' => array_merge($latest, array_map(fn ($r) => [(string) $r['id'], $r['name'] . ' ' . $r['host'] . ' (' . ($r['health_state'] === 'down' ? t('nie odpowiada') : t('znów odpowiada')) . ')'], $health)),
+        'test_rce' => array_merge($latest, array_map(fn ($r) => [(string) $r['id'], '#' . $r['id'] . ' ' . $r['script_name'] . ' - ' . $r['element_name'] . ' (' . $r['status'] . ')'], $rce)),
+    ];
+}
+
+/**
+ * Dane wyzwalacza dla testu z edytora - takie same, jakie daje prawdziwe zdarzenie. Puste id = najnowsze zdarzenie.
+ * Zwraca [dane, opis] albo null, gdy nie ma żadnego zdarzenia tego rodzaju.
+ */
+function flow_test_trigger(string $type, string $id): ?array
+{
+    $pdo = db();
+    $id = (int) $id;
+    $one = function (string $sql, string $fallback) use ($pdo, $id): ?array {
+        $stmt = $pdo->prepare($id > 0 ? $sql : $fallback);
+        $stmt->execute($id > 0 ? [$id] : []);
+        return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+    };
+    $portal = portal_url();
+    switch ($type) {
+        case 'trigger.incident':
+            $row = $one('SELECT id FROM siem_incidents WHERE id = ?', "SELECT id FROM siem_incidents ORDER BY (status IN ('open', 'ack')) DESC, id DESC LIMIT 1");
+            $incident = $row ? siem_incident((int) $row['id']) : null;
+            if (!$incident) {
+                return null;
+            }
+            $data = automation_incident_out($incident);
+            return [$data, flow_trigger_label('incident.created', $data)];
+        case 'trigger.alert':
+            $r = $one('SELECT * FROM alert_events WHERE id = ?', "SELECT * FROM alert_events ORDER BY (state = 'alert') DESC, id DESC LIMIT 1");
+            if (!$r) {
+                return null;
+            }
+            $data = ['monitor_id' => (int) $r['monitor_id'], 'entity_type' => $r['entity_type'], 'entity_id' => (int) $r['entity_id'],
+                'element' => entity_display_name((string) $r['entity_type'], (int) $r['entity_id']), 'label' => $r['label'], 'param' => $r['label'], 'value' => $r['value'],
+                'reason' => $r['reason'], 'condition' => $r['reason'], 'event' => $r['state'] === 'alert' ? 'raised' : 'resolved',
+                'link' => $portal !== '' ? $portal . '/index.php?page=entity&type=' . $r['entity_type'] . '&action=edit&id=' . (int) $r['entity_id'] : ''];
+            return [$data, flow_trigger_label('alert.raised', $data)];
+        case 'trigger.scan':
+            $r = $one('SELECT r.*, t.name, t.host, t.device_type, t.linked_type, t.linked_id FROM scan_runs r JOIN scan_targets t ON t.id = r.scan_target_id WHERE r.id = ?',
+                "SELECT r.*, t.name, t.host, t.device_type, t.linked_type, t.linked_id FROM scan_runs r JOIN scan_targets t ON t.id = r.scan_target_id WHERE r.status <> 'running' ORDER BY r.id DESC LIMIT 1");
+            if (!$r) {
+                return null;
+            }
+            $type = (string) ($r['linked_type'] ?? '');
+            $lid = (int) ($r['linked_id'] ?? 0);
+            $data = ['target_id' => (int) $r['scan_target_id'], 'name' => (string) $r['name'], 'host' => (string) $r['host'], 'type' => (string) $r['device_type'],
+                'status' => (string) $r['status'], 'message' => mb_substr((string) $r['message'], 0, 2000), 'summary' => json_decode((string) $r['summary_json'], true) ?: [],
+                'duration_ms' => $r['started_at'] && $r['finished_at'] ? max(0, (strtotime((string) $r['finished_at']) - strtotime((string) $r['started_at'])) * 1000) : 0,
+                'element_type' => $type ?: null, 'element_id' => $lid ?: null, 'element' => $type && $lid ? entity_display_name($type, $lid) : null];
+            return [$data, flow_trigger_label('scan.finished', $data)];
+        case 'trigger.health':
+            $r = $one("SELECT * FROM scan_targets WHERE id = ? AND health_state IS NOT NULL", "SELECT * FROM scan_targets WHERE health_state IS NOT NULL AND health_state <> '' ORDER BY (health_state = 'down') DESC, health_at DESC, id DESC LIMIT 1");
+            if (!$r) {
+                return null;
+            }
+            $type = (string) ($r['linked_type'] ?? '');
+            $lid = (int) ($r['linked_id'] ?? 0);
+            $data = ['target_id' => (int) $r['id'], 'name' => (string) $r['name'], 'host' => (string) $r['host'], 'state' => (string) $r['health_state'],
+                'previous' => $r['health_state'] === 'down' ? 'up' : 'down', 'detail' => (string) $r['health_detail'], 'ms' => $r['health_ms'] !== null ? (int) $r['health_ms'] : null,
+                'element_type' => $type ?: null, 'element_id' => $lid ?: null, 'element' => $type && $lid ? entity_display_name($type, $lid) : null];
+            return [$data, flow_trigger_label('health.changed', $data)];
+        case 'trigger.rce':
+            $r = $one('SELECT id, script_id, script_name, element_type, element_id, element_name, ip, status, message, requested_by, finished_at, output FROM rce_runs WHERE id = ?',
+                'SELECT id, script_id, script_name, element_type, element_id, element_name, ip, status, message, requested_by, finished_at, output FROM rce_runs WHERE finished_at IS NOT NULL ORDER BY id DESC LIMIT 1');
+            if (!$r) {
+                return null;
+            }
+            $r['output'] = rce_clip((string) $r['output']);
+            return [$r, flow_trigger_label('rce.finished', $r)];
+    }
+    return null;
+}
+
 function flow_options(): array
 {
     $pdo = db();
@@ -330,7 +449,7 @@ function flow_options(): array
         'projects' => array_merge([['', '-']], array_map(fn ($r) => [(string) $r['id'], $r['name']], $pdo->query('SELECT id, name FROM projects ORDER BY name')->fetchAll(PDO::FETCH_ASSOC))),
         'api_types' => $apiTypes,
         'incident_status' => $status,
-    ];
+    ] + flow_test_options();
 }
 
 function entity_label(string $type): string
@@ -431,8 +550,13 @@ function flow_as_list(mixed $v): array
 /** Krok z "Wymagaj zgody": najpierw prośba i czekanie, po zgodzie działanie z parametrami z chwili prośby. */
 function flow_with_approval(array $cfg, ?array $state, array $run, array $node, string $operation, array $params, string $summary, callable $do): array
 {
-    if (empty($cfg['approval'])) {
+    // Test z edytora działa na prawdziwych danych - skrypt RCE i wiadomość wychodzą dopiero po zgodzie, nawet bez zaznaczonej zgody w bloku.
+    $forced = !empty($run['test']) && in_array($operation, ['rce.run', 'notify.send'], true);
+    if (empty($cfg['approval']) && !$forced) {
         return ['done' => $do($params)];
+    }
+    if ($forced && empty($cfg['approval'])) {
+        $summary = t('Test z edytora:') . ' ' . $summary;
     }
     if (empty($state['approval'])) {
         $minutes = max(1, min(7 * 24 * 60, (int) ($cfg['approval_minutes'] ?? 60)));

@@ -56,6 +56,7 @@ require_once __DIR__ . '/lib/pdf.php';
 require_once __DIR__ . '/lib/automation.php';
 require_once __DIR__ . '/lib/flow.php';
 require_once __DIR__ . '/lib/flow_nodes.php';
+require_once __DIR__ . '/lib/flow_agent.php';
 require_once __DIR__ . '/lib/packages.php';
 require_once __DIR__ . '/lib/discovery.php';
 require_once __DIR__ . '/lib/power.php';

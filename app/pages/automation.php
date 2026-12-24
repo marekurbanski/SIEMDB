@@ -40,6 +40,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST['ajax'])) {
     try {
         $action = (string) ($_POST['action'] ?? '');
         $id = (int) ($_POST['id'] ?? 0) ?: null;
+        if ($action === 'ai_build') {
+            // Agent AI: szkic schematu z opisu. Nic nie zapisuje - wynik trafia do edytora do przejrzenia.
+            set_time_limit(300);
+            $json(flow_agent_build((string) ($_POST['prompt'] ?? '')));
+        }
         if ($action === 'save' || $action === 'test') {
             $graph = json_decode((string) ($_POST['graph'] ?? ''), true);
             if (!is_array($graph)) {
@@ -48,8 +53,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST['ajax'])) {
             $id = flow_save($id, (string) ($_POST['name'] ?? ''), !empty($_POST['enabled']), $graph);
             $out = ['id' => $id, 'message' => t('Zapisano.')];
             if ($action === 'test') {
-                $sample = json_decode((string) ($_POST['sample'] ?? '{}'), true);
-                $out['run_id'] = flow_run_manual(flow_get($id), is_array($sample) ? $sample : [], true);
+                // Wyzwalacz zdarzenia (incydent, alarm, skan, dostępność, RCE): test dostaje wybrane albo najnowsze prawdziwe zdarzenie.
+                $flow = flow_get($id);
+                $trigger = flow_test_trigger_node($graph);
+                if ($trigger && isset(flow_test_triggers()[$trigger['name']])) {
+                    $sampleData = flow_test_trigger((string) $trigger['name'], (string) ($trigger['data']['test_id'] ?? ''));
+                    if (!$sampleData) {
+                        throw new RuntimeException(t('Zapisano, ale nie ma zdarzenia do testu: {what}.', ['what' => flow_test_triggers()[$trigger['name']]]));
+                    }
+                    $user = current_user();
+                    $out['run_id'] = flow_run_create($flow, (string) $trigger['name'], $sampleData[0], t('Test z edytora') . ': ' . $sampleData[1], true, 0, (string) ($user['name'] ?? ''));
+                    flow_run_spawn($out['run_id']);
+                } else {
+                    $sample = json_decode((string) ($_POST['sample'] ?? '{}'), true);
+                    $out['run_id'] = flow_run_manual($flow, is_array($sample) ? $sample : [], true);
+                }
                 $out['message'] = t('Zapisano i uruchomiono test.');
             }
             $json($out);
@@ -174,8 +192,12 @@ $activeTab = $view === 'run' ? 'runs' : $view;
             'varRules' => array_map(fn ($r) => $r[0], flow_var_rules()),
             'runs' => array_map(fn ($r) => ['id' => (int) $r['id'], 'status' => $r['status'], 'label' => substr((string) $r['created_at'], 0, 16) . ' · ' . $r['trigger_label']], $runs),
             'openRun' => (int) ($_GET['run'] ?? 0),
+            'aiReady' => ai_configured() && (user_is_admin_role() || menu_allowed('ai')),
             'apiUrl' => (portal_url() !== '' ? portal_url() : '') . '/api.php/v1/automation/flows/' . ($flow ? (int) $flow['id'] : '{id}') . '/run',
             't' => [
+                'agentBusy' => t('Agent AI układa schemat… (zwykle 20-90 s)'), 'agentDone' => t('Gotowe - szkic jest na schemacie. Sprawdź bloki i zapisz.'),
+                'agentReplace' => t('Zastąpić obecny schemat szkicem od agenta? Niezapisane zmiany przepadną.'), 'agentNotes' => t('Do sprawdzenia'),
+                'agentCost' => t('koszt AI: {cost} USD'),
                 'newName' => t('Nowa automatyzacja'), 'saved' => t('Zapisano.'), 'search' => t('Szukaj bloku…'),
                 'empty' => t('Kliknij wyzwalacz po lewej stronie, potem kolejne bloki - każdy staje za zaznaczonym i dostaje od niego strzałkę. Bloki można też przeciągać. Strzałkę dodasz, ciągnąc od kropki wyjścia (prawa strona bloku) do wejścia innego bloku; kliknięta strzałka znika klawiszem Delete.'),
                 'settings' => t('Ustawienia kroku'), 'noSelection' => t('Kliknij blok, żeby zobaczyć jego ustawienia. Blok usuniesz klawiszem Delete albo krzyżykiem.'),
@@ -190,9 +212,9 @@ $activeTab = $view === 'run' ? 'runs' : $view;
             ],
         ];
         layout_add_style('https://cdn.jsdelivr.net/npm/drawflow@0.0.60/dist/drawflow.min.css');
-        layout_add_style('assets/flow-editor.css?v=4');
+        layout_add_style('assets/flow-editor.css?v=5');
         layout_add_script('https://cdn.jsdelivr.net/npm/drawflow@0.0.60/dist/drawflow.min.js');
-        layout_add_script('assets/flow-editor.js?v=6');
+        layout_add_script('assets/flow-editor.js?v=7');
 ?>
 <div id="flow-editor" class="fe">
     <div class="fe-toolbar">
@@ -222,7 +244,23 @@ $activeTab = $view === 'run' ? 'runs' : $view;
             <div id="fe-canvas" class="parent-drawflow fe-canvas"></div>
             <div class="fe-empty" id="fe-empty"></div>
         </div>
-        <aside class="fe-panel" id="fe-panel"></aside>
+        <aside class="fe-panel">
+            <details class="fe-agent" id="fe-agent">
+                <summary><i class="fas fa-magic mr-1"></i><?= te('Agent AI') ?></summary>
+                <?php if (!ai_configured()): ?>
+                <p class="small text-muted mb-0 mt-2"><?= te('Agent potrzebuje klucza AI (Ustawienia → Asystent AI).') ?></p>
+                <?php elseif (!user_is_admin_role() && !menu_allowed('ai')): ?>
+                <p class="small text-muted mb-0 mt-2"><?= te('Twój profil nie ma dostępu do Asystenta AI.') ?></p>
+                <?php else: ?>
+                <p class="small text-muted mt-2 mb-1"><?= te('Opisz zwykłymi słowami, co ma się dziać - agent sam dobierze bloki, połączenia i dane między krokami. Szkic trafia na schemat; nic się nie zapisuje ani nie uruchamia.') ?></p>
+                <textarea class="form-control form-control-sm" id="fe-agent-prompt" rows="5" maxlength="4000" aria-label="<?= te('Opis automatyzacji dla agenta AI') ?>"
+                    placeholder="<?= te('Np. Gdy pojawi się nowy incydent o wysokiej ważności: niech AI go przeanalizuje, wyślij mi raport PDF e-mailem i zrób ping 8.8.8.8 na urządzeniu z incydentu.') ?>"></textarea>
+                <button type="button" class="btn btn-primary btn-sm btn-block mt-2" id="fe-agent-go"><i class="fas fa-magic mr-1"></i><?= te('Zbuduj schemat') ?></button>
+                <div class="small mt-2" id="fe-agent-status" role="status"></div>
+                <?php endif; ?>
+            </details>
+            <div id="fe-panel"></div>
+        </aside>
     </div>
     <svg class="fe-defs" width="0" height="0" aria-hidden="true" focusable="false">
         <defs>
