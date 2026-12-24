@@ -1,5 +1,9 @@
 # Zmiany
 
+## 2.8.2
+
+- **Wykryte hosty: „System / rodzaj” bez powtórzeń.** Gdy system to to samo co rodzaj, nie jest powtarzany („Linux / Unix” zamiast „Linux / Unix · Linux / Unix”), a host rozpoznany jako kontener ma dopisek Docker („Linux / Unix · Docker”) – na liście i na karcie hosta.
+
 ## 2.8.1
 
 - **Poprawka agenta: wszystkie kontenery.** Przy Dockerze 29 agent i skan SSH zgłaszały tylko kontenery z healthcheckiem – pozostałe wypadały z raportu przez błąd szablonu `docker inspect`. Teraz zgłaszane są wszystkie. Agenta na hostach trzeba pobrać ponownie (skan SSH korzysta z nowej wersji od razu).

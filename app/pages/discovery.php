@@ -523,6 +523,21 @@ foreach ($pdo->query('SELECT * FROM discovered_host_observations ORDER BY checke
 $sources = $pdo->query('SELECT id, name FROM scan_targets ORDER BY name')->fetchAll();
 
 $selected = isset($_GET['host']) ? discovery_load_host((int) $_GET['host']) : null;
+/** „Rodzaj · system” bez powtórzeń (rodzaj „Linux / Unix” i system „Linux / Unix”), z dopiskiem Docker dla kontenera. */
+function discovery_kind_text(array $host, array $kinds, ?array $container = null): string
+{
+    $parts = [];
+    foreach ([$kinds[(string) $host['device_kind']] ?? '', $host['os_guess'] ? td((string) $host['os_guess']) : ''] as $part) {
+        if ($part !== '' && !in_array(mb_strtolower($part), array_map('mb_strtolower', $parts), true)) {
+            $parts[] = $part;
+        }
+    }
+    if ($container && in_array($container['how'], ['manual', 'mac'], true) && stripos(implode(' ', $parts), 'docker') === false) {
+        $parts[] = 'Docker';
+    }
+    return implode(' · ', $parts);
+}
+
 // Wykryte hosty, które są kontenerami (ręcznie, po MAC z raportu agenta) albo prawdopodobnie nimi są (IP, sieć Dockera).
 $containerOf = containers_lookup_discovered($selected ? array_merge($hosts, [$selected]) : $hosts);
 if ($selected && user_has('manage_inventory')) {
@@ -569,7 +584,7 @@ ob_start();
                         'MAC' => $selected['mac'] ? '<code>' . e($selected['mac']) . '</code>' . ($selected['vendor'] ? ' <span class="text-muted">' . e(td($selected['vendor'])) . '</span>' : '') : '',
                         t('Nazwa hosta') => $selected['hostname'] ? e($selected['hostname']) . ' <span class="badge badge-light border font-weight-normal">' . e(td((string) $selected['hostname_source'])) . '</span>' : '',
                         t('Opis w urządzeniu') => e((string) $selected['description']),
-                        t('System / rodzaj') => e(trim(($kinds[(string) $selected['device_kind']] ?? '') . ($selected['os_guess'] ? ' · ' . td($selected['os_guess']) : ''), ' ·')) . ' ' . discovery_confidence_badge($selected),
+                        t('System / rodzaj') => e(discovery_kind_text($selected, $kinds, $containerOf[(int) $selected['id']] ?? null)) . ' ' . discovery_confidence_badge($selected),
                         t('Producent') => trim((string) ($selected['device_vendor'] ?? '')) !== '' ? e((string) $selected['device_vendor']) : '<span class="text-muted">' . te('nie wiadomo (wykryje skan głęboki albo wpisz w ewidencji)') . '</span>',
                         t('Model') => trim((string) ($selected['device_model'] ?? '')) !== '' ? e(td((string) $selected['device_model'])) : '<span class="text-muted">' . te('nie wiadomo') . '</span>',
                         t('Skąd wniosek') => e(td((string) $selected['guess_reason'])),
@@ -845,7 +860,7 @@ ob_start();
                     <td class="text-wrap"><?= zones_badges('discovered_hosts', (int) $host['id']) ?></td>
                     <td class="text-wrap"><?= found_by_badges('discovered_hosts', (int) $host['id']) ?></td>
                     <td class="text-wrap small"><?= e((string) $host['description']) ?></td>
-                    <td<?= $guessAttr ?>><?= e(trim(($kinds[(string) $host['device_kind']] ?? '') . ($host['os_guess'] ? ' · ' . td($host['os_guess']) : ''), ' ·')) ?></td>
+                    <td<?= $guessAttr ?>><?= e(discovery_kind_text($host, $kinds, $containerOf[(int) $host['id']] ?? null)) ?></td>
                     <td><?= trim((string) ($host['device_vendor'] ?? '')) !== '' ? e((string) $host['device_vendor']) : '<span class="text-muted">–</span>' ?><?= trim((string) ($host['device_model'] ?? '')) !== '' ? '<br><span class="small text-muted">' . e(td((string) $host['device_model'])) . '</span>' : '' ?></td>
                     <td<?= $guessAttr ?>><?= discovery_confidence_badge($host) ?: ($canManage ? '<span class="badge badge-light border font-weight-normal">' . te('nie wiem') . '</span>' : '') ?></td>
                     <td class="text-nowrap">
