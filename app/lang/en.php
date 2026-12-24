@@ -5,6 +5,8 @@ return [
     'name' => 'English',
     'flag' => '<rect width="16" height="11" fill="#012169"/><path d="M0 0l16 11M16 0L0 11" stroke="#fff" stroke-width="2.2"/><path d="M0 0l16 11M16 0L0 11" stroke="#c8102e" stroke-width=".9"/><path d="M8 0v11M0 5.5h16" stroke="#fff" stroke-width="3.6"/><path d="M8 0v11M0 5.5h16" stroke="#c8102e" stroke-width="2.1"/>',
     'phrases' => [
+        'Kontener ma przypisania hosta, na którym działa.' => 'The container has the assignments of the host it runs on.',
+        'z hosta' => 'from host',
         'odtworzony' => 'recreated',
         'Ten adres ma teraz kontener {name}, ale MAC się różni – kontener został odtworzony albo adres przejął inny kontener.' => 'Container {name} has this address now, but the MAC differs – the container was recreated or another container took the address.',
         'Adres w sieci Dockera {network} na tym hoście – kontenera o tym adresie już nie ma albo nie zgłosił go agent.' => 'Address in the Docker network {network} on this host – the container with this address no longer exists or the agent has not reported it.',

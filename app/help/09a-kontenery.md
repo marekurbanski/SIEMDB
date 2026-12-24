@@ -13,6 +13,8 @@ Kontener nie jest osobnym urządzeniem: działa na hoście (maszynie wirtualnej,
 
 Działa z Dockerem i z Podmanem zgodnym z poleceniem `docker`. Kontener, którego raport hosta już nie zgłasza, jest usuwany z portalu razem z wpisami wykrytych hostów jego adresów; w historii hosta (zakładka „Kontenery”) zostaje zdarzenie „usunięty”. Kontener odtworzony pod tą samą nazwą (`docker compose up`, nowy obraz) dostaje nowy identyfikator i zwykle nowy MAC – portal rozpoznaje go po nazwie i aktualizuje istniejący wpis, więc aplikacja, logi do SIEM i powiązania zostają, a wykryty host z tym samym IP dostaje nowy MAC. Wpisy wykrytych hostów z wewnętrznych sieci Dockera tego hosta, których nie ma już żaden kontener, są usuwane (tylko z MAC lokalnie administrowanym, bez bramy `.1` i bez elementów ewidencji). Pusty raport niczego nie usuwa.
 
+Na liście wykrytych hostów kontener powiązany ręcznie albo po MAC ma nazwę „Docker: nazwa kontenera” (nazwa z DNS, jeśli jest, zostaje pod spodem) oraz projekty i tagi hosta, na którym działa, z dopiskiem „z hosta”. Te przypisania są tylko widoczne i działają w filtrze zakresu – formularz przypisania na karcie wykrytego hosta zmienia wyłącznie jego własne.
+
 ## Zakładka „Kontenery” na hoście
 
 Na karcie hosta zakładka **Kontenery** pokazuje kontenery pogrupowane według projektu compose:

@@ -13,6 +13,8 @@ Un conteneur n'est pas un équipement distinct : il fonctionne sur un hôte (mac
 
 Fonctionne avec Docker et avec Podman compatible avec la commande `docker`. Un conteneur que le rapport de l'hôte ne mentionne plus est supprimé du portail avec les entrées d'hôtes découverts de ses adresses ; l'historique de l'hôte (onglet « Conteneurs ») garde l'événement « supprimé ». Un conteneur recréé sous le même nom (`docker compose up`, nouvelle image) reçoit un nouvel ID et généralement une nouvelle MAC – le portail le reconnaît à son nom et met à jour l'entrée existante : l'application, les logs vers le SIEM et les liens restent, et l'hôte découvert avec la même IP reçoit la nouvelle MAC. Les entrées d'hôtes découverts des réseaux Docker internes de cet hôte qu'aucun conteneur n'utilise plus sont supprimées (seulement avec une MAC administrée localement, sans la passerelle `.1` et sans éléments de l'inventaire). Un rapport vide ne supprime rien.
 
+Dans la liste des hôtes découverts, un conteneur rattaché manuellement ou par MAC s'appelle « Docker: nom du conteneur » (le nom DNS, s'il existe, reste en dessous) et affiche les projets et tags de l'hôte sur lequel il tourne, avec la mention « de l'hôte ». Ces attributions sont seulement affichées et agissent dans le filtre de périmètre – le formulaire d'attribution de la fiche de l'hôte découvert ne change que les siennes.
+
 ## L'onglet « Conteneurs » d'un hôte
 
 Sur la fiche de l'hôte, l'onglet **Conteneurs** affiche les conteneurs regroupés par projet compose :

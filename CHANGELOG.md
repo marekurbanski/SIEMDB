@@ -1,5 +1,9 @@
 # Zmiany
 
+## 2.8.3
+
+- **Kontener na liście wykrytych hostów** (powiązany ręcznie albo po MAC) ma nazwę „Docker: nazwa kontenera” – nazwa z DNS, jeśli jest, zostaje pod spodem – i pokazuje projekty oraz tagi hosta, na którym działa, z dopiskiem „z hosta”. Działa to też w filtrze zakresu. Formularz przypisania na karcie wykrytego hosta zmienia tylko jego własne przypisania.
+
 ## 2.8.2
 
 - **Wykryte hosty: „System / rodzaj” bez powtórzeń.** Gdy system to to samo co rodzaj, nie jest powtarzany („Linux / Unix” zamiast „Linux / Unix · Linux / Unix”), a host rozpoznany jako kontener ma dopisek Docker („Linux / Unix · Docker”) – na liście i na karcie hosta.

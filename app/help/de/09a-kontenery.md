@@ -13,6 +13,8 @@ Ein Container ist kein eigenes Gerät: Er läuft auf einem Host (virtuelle Masch
 
 Funktioniert mit Docker und mit Podman, das zum Befehl `docker` kompatibel ist. Ein Container, den der Hostbericht nicht mehr meldet, wird zusammen mit den Einträgen entdeckter Hosts seiner Adressen aus dem Portal entfernt; in der Hosthistorie (Reiter „Container“) bleibt das Ereignis „entfernt“. Ein unter demselben Namen neu erstellter Container (`docker compose up`, neues Image) bekommt eine neue ID und meist eine neue MAC – das Portal erkennt ihn am Namen und aktualisiert den vorhandenen Eintrag, sodass Anwendung, Logs an das SIEM und Verknüpfungen bleiben, und der entdeckte Host mit derselben IP bekommt die neue MAC. Einträge entdeckter Hosts aus den internen Docker-Netzwerken dieses Hosts, die kein Container mehr nutzt, werden entfernt (nur mit lokal verwalteter MAC, ohne das Gateway `.1` und ohne Inventarelemente). Ein leerer Bericht entfernt nichts.
 
+In der Liste der entdeckten Hosts heißt ein manuell oder per MAC verknüpfter Container „Docker: Containername“ (der DNS-Name, falls vorhanden, bleibt darunter) und zeigt die Projekte und Tags des Hosts, auf dem er läuft, mit dem Vermerk „vom Host“. Diese Zuordnungen werden nur angezeigt und wirken im Bereichsfilter – das Zuordnungsformular auf der Seite des entdeckten Hosts ändert nur dessen eigene.
+
 ## Der Reiter „Container“ am Host
 
 Auf der Seite des Hosts zeigt der Reiter **Container** die Container nach Compose-Projekt gruppiert:

@@ -452,7 +452,7 @@ foreach ($pdo->query('SELECT status, COUNT(*) AS n FROM discovered_hosts GROUP B
 if (scope_filter_active()) {
     // Filtr globalny: liczniki zakładek liczone z hostów pasujących do filtra.
     $scopeHosts = $pdo->query('SELECT * FROM discovered_hosts')->fetchAll();
-    $scopeMap = discovery_assign_map($pdo, $scopeHosts);
+    $scopeMap = discovery_assign_map($pdo, $scopeHosts, containers_lookup_discovered($scopeHosts));
     $counts = ['all' => 0, 'new' => 0, 'known' => 0, 'ignored' => 0];
     foreach ($scopeHosts as $scopeHost) {
         if (scope_filter_host($scopeHost, $scopeMap[(int) $scopeHost['id']] ?? [])) {
@@ -482,7 +482,9 @@ $stmt = $pdo->prepare('SELECT h.* FROM discovered_hosts h' . ($where ? ' WHERE '
 $stmt->execute($params);
 $hosts = $stmt->fetchAll();
 discovery_assign_sync($pdo);    // hosty dopasowane przez skan do elementu oddają mu przypisania trzymane "na zapas"
-$assignMap = discovery_assign_map($pdo, $hosts);
+// Wykryte hosty, które są kontenerami (ręcznie, po MAC z raportu agenta) albo prawdopodobnie nimi są (IP, sieć Dockera).
+$containerOf = containers_lookup_discovered($hosts);
+$assignMap = discovery_assign_map($pdo, $hosts, $containerOf);
 $macCount = [];
 $aliasesByHost = [];
 foreach (hostmerge_alias_map() as $aliases) {
@@ -523,6 +525,12 @@ foreach ($pdo->query('SELECT * FROM discovered_host_observations ORDER BY checke
 $sources = $pdo->query('SELECT id, name FROM scan_targets ORDER BY name')->fetchAll();
 
 $selected = isset($_GET['host']) ? discovery_load_host((int) $_GET['host']) : null;
+/** Nazwa wyświetlana kontenera „Docker: nazwa” - tylko dla pewnego powiązania (ręcznie albo po MAC). */
+function discovery_container_name(?array $container): string
+{
+    return $container && in_array($container['how'], ['manual', 'mac'], true) ? 'Docker: ' . $container['row']['name'] : '';
+}
+
 /** „Rodzaj · system” bez powtórzeń (rodzaj „Linux / Unix” i system „Linux / Unix”), z dopiskiem Docker dla kontenera. */
 function discovery_kind_text(array $host, array $kinds, ?array $container = null): string
 {
@@ -538,8 +546,9 @@ function discovery_kind_text(array $host, array $kinds, ?array $container = null
     return implode(' · ', $parts);
 }
 
-// Wykryte hosty, które są kontenerami (ręcznie, po MAC z raportu agenta) albo prawdopodobnie nimi są (IP, sieć Dockera).
-$containerOf = containers_lookup_discovered($selected ? array_merge($hosts, [$selected]) : $hosts);
+if ($selected && !isset($containerOf[(int) $selected['id']])) {
+    $containerOf += containers_lookup_discovered([$selected]);
+}
 if ($selected && user_has('manage_inventory')) {
     // diagTerm: konsola SSH/Telnet (xterm.js lokalnie, bez CDN)
     layout_add_style('assets/vendor/xterm/xterm.css');
@@ -570,7 +579,8 @@ ob_start();
     $otherNets = implode(', ', array_map(fn ($o) => '<a href="' . e($baseUrl . '&host=' . (int) $o['id'] . '#host-form') . '">' . e((host_net_label((string) $o['net']) ?: t('sieć portalu')) . ($o['hostname'] ? ': ' . $o['hostname'] : '')) . '</a>', $stmt->fetchAll(PDO::FETCH_ASSOC)));
     $confirmed = $selected['os_confidence'] === 'confirmed';
     $suggestName = $selected['hostname'] ?: ($selected['description'] ?: 'host-' . str_replace('.', '-', $selected['ip']));
-    $selAssigned = discovery_assign_map($pdo, [$selected])[(int) $selected['id']];
+    $selAssigned = discovery_assign_map($pdo, [$selected], $containerOf)[(int) $selected['id']];
+    $selOwn = discovery_assign_map($pdo, [$selected])[(int) $selected['id']];   // formularz zmienia tylko własne przypisania, nie dziedziczone z hosta kontenera
     $inventoryFormsHtml = '';
     ob_start();
     ?>
@@ -582,7 +592,7 @@ ob_start();
                         t('Adres IP') => ip_link($selected['ip']) . ' ' . host_net_badge((string) $selected['net']),
                         t('Ten sam adres w innych sieciach') => $otherNets,
                         'MAC' => $selected['mac'] ? '<code>' . e($selected['mac']) . '</code>' . ($selected['vendor'] ? ' <span class="text-muted">' . e(td($selected['vendor'])) . '</span>' : '') : '',
-                        t('Nazwa hosta') => $selected['hostname'] ? e($selected['hostname']) . ' <span class="badge badge-light border font-weight-normal">' . e(td((string) $selected['hostname_source'])) . '</span>' : '',
+                        t('Nazwa hosta') => (discovery_container_name($containerOf[(int) $selected['id']] ?? null) !== '' ? '<i class="fab fa-docker mr-1 text-info"></i>' . e(discovery_container_name($containerOf[(int) $selected['id']])) . ($selected['hostname'] ? '<br>' : '') : '') . ($selected['hostname'] ? e($selected['hostname']) . ' <span class="badge badge-light border font-weight-normal">' . e(td((string) $selected['hostname_source'])) . '</span>' : ''),
                         t('Opis w urządzeniu') => e((string) $selected['description']),
                         t('System / rodzaj') => e(discovery_kind_text($selected, $kinds, $containerOf[(int) $selected['id']] ?? null)) . ' ' . discovery_confidence_badge($selected),
                         t('Producent') => trim((string) ($selected['device_vendor'] ?? '')) !== '' ? e((string) $selected['device_vendor']) : '<span class="text-muted">' . te('nie wiadomo (wykryje skan głęboki albo wpisz w ewidencji)') . '</span>',
@@ -669,8 +679,8 @@ ob_start();
                             <span class="small text-muted ml-2"><?= te('Potwierdzone dane są zapamiętane i kolejne skany ich nie zmieniają.') ?></span>
                         </form>
 
-                        <?= render_discovery_assign_form($selected, $selAssigned, $csrf, $status) ?>
-                        <?= render_discovery_scan_form($pdo, $selected, $selAssigned, array_values(array_unique(array_map(fn ($p) => (int) $p['port'], array_filter($selPorts, fn ($p) => $p['state'] !== 'closed')))), $csrf, $status) ?>
+                        <?= render_discovery_assign_form($selected, $selOwn, $csrf, $status) ?>
+                        <?= render_discovery_scan_form($pdo, $selected, $selOwn, array_values(array_unique(array_map(fn ($p) => (int) $p['port'], array_filter($selPorts, fn ($p) => $p['state'] !== 'closed')))), $csrf, $status) ?>
 
                         <?php if (!$selected['entity_type']): ?>
                             <?php ob_start(); ?>
@@ -853,7 +863,8 @@ ob_start();
                 <?php $guessAttr = $canManage ? ' class="text-wrap js-guess-edit" title="' . te('Kliknij dwukrotnie, żeby potwierdzić albo poprawić') . '"' : ' class="text-wrap"'; ?>
                 <tr data-id="<?= (int) $host['id'] ?>" data-host="<?= e($host['ip'] . ($host['hostname'] ? ' · ' . $host['hostname'] : '')) ?>" data-kind="<?= e((string) $host['device_kind']) ?>" data-os="<?= e((string) $host['os_guess']) ?>" data-confirmed="<?= $host['os_confidence'] === 'confirmed' ? 1 : 0 ?>" data-reason="<?= e((string) $host['guess_reason']) ?>" class="<?= $selected && (int) $selected['id'] === (int) $host['id'] ? 'table-active' : '' ?>">
                     <td><?= ip_link($host['ip'], false) ?><?php if ($host['net'] !== '' || isset($sameIp[$host['ip']])): ?><div><?= host_net_badge((string) $host['net']) ?: '<span class="badge badge-light border font-weight-normal">' . te('sieć portalu') . '</span>' ?></div><?php endif; ?><?php foreach (array_diff($aliasesByHost[(int) $host['id']] ?? [], [(string) $host['ip']]) as $aliasIp): ?><div class="small text-muted" title="<?= te('Adres dodatkowy - scalony z tym wpisem') ?>">+ <?= e($aliasIp) ?></div><?php endforeach; ?></td>
-                    <td class="text-wrap" data-order="<?= e((string) $host['hostname']) ?>"><?php if ($host['hostname']): ?><a href="<?= e($detailUrl) ?>"><?= e($host['hostname']) ?></a> <span class="badge badge-light border font-weight-normal"><?= e(td((string) $host['hostname_source'])) ?></span><?php else: ?><a class="text-muted" href="<?= e($detailUrl) ?>"><?= te('brak nazwy') ?></a><?php endif; ?></td>
+                    <?php $ctName = discovery_container_name($containerOf[(int) $host['id']] ?? null); ?>
+                    <td class="text-wrap" data-order="<?= e($ctName !== '' ? $ctName : (string) $host['hostname']) ?>"><?php if ($ctName !== ''): ?><a href="<?= e($detailUrl) ?>"><i class="fab fa-docker mr-1 text-info"></i><?= e($ctName) ?></a><?php if ($host['hostname'] && $host['hostname'] !== $ctName): ?><div class="small text-muted"><?= e($host['hostname']) ?></div><?php endif; ?><?php elseif ($host['hostname']): ?><a href="<?= e($detailUrl) ?>"><?= e($host['hostname']) ?></a> <span class="badge badge-light border font-weight-normal"><?= e(td((string) $host['hostname_source'])) ?></span><?php else: ?><a class="text-muted" href="<?= e($detailUrl) ?>"><?= te('brak nazwy') ?></a><?php endif; ?></td>
                     <td class="text-wrap"><?= render_discovery_company_cell($host, $assigned) ?></td>
                     <td class="text-wrap"><?= render_discovery_assign_cell($assigned) ?></td>
                     <td class="text-wrap"><?= render_discovery_tags_cell($assigned) ?></td>

@@ -13,6 +13,8 @@ A container is not a separate device: it runs on a host (a virtual machine, a se
 
 Works with Docker and with Podman compatible with the `docker` command. A container the host report no longer lists is removed from the portal together with the discovered host entries of its addresses; the host history (the “Containers” tab) keeps a “removed” event. A container recreated under the same name (`docker compose up`, a new image) gets a new ID and usually a new MAC – the portal recognises it by name and updates the existing entry, so the application, logs to SIEM and links stay, and the discovered host with the same IP gets the new MAC. Discovered host entries from this host's internal Docker networks that no container uses any more are removed (only with a locally administered MAC, without the `.1` gateway and without inventory elements). An empty report removes nothing.
 
+In the discovered hosts list, a container linked manually or by MAC is named “Docker: container name” (the DNS name, if any, stays below) and shows the projects and tags of the host it runs on, marked “from host”. These assignments are only displayed and work in the scope filter – the assignment form on the discovered host page changes only its own.
+
 ## The “Containers” tab on a host
 
 On the host page the **Containers** tab shows containers grouped by compose project:

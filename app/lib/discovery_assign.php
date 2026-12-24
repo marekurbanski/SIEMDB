@@ -130,7 +130,7 @@ function discovery_assign_current(PDO $pdo, array $host): array
 }
 
 /** Przypisania wielu hostów naraz (lista): [host_id => ['project' => [...], 'tag' => [...]]]. */
-function discovery_assign_map(PDO $pdo, array $hosts): array
+function discovery_assign_map(PDO $pdo, array $hosts, array $containerOf = []): array
 {
     $map = [];
     $byType = [];
@@ -157,6 +157,27 @@ function discovery_assign_map(PDO $pdo, array $hosts): array
                     'project' => array_map('intval', array_keys($badges['projects'][$elementId] ?? [])),
                     'tag' => $tags[$elementId] ?? [],
                 ];
+            }
+        }
+    }
+    // Kontener (pewne powiązanie) dziedziczy przypisania hosta, na którym działa - do widoku i filtra zakresu, bez zapisu.
+    $inherit = [];
+    foreach ($containerOf as $hostId => $hit) {
+        if (isset($map[$hostId]) && in_array($hit['how'] ?? '', ['manual', 'mac'], true) && !discovery_assign_linked($hit['row'] ?? [])) {
+            $inherit[$hit['host_type']][(int) $hit['host_id']][] = (int) $hostId;
+        }
+    }
+    foreach ($inherit as $type => $elements) {
+        if (!isset(sysmon_entity_types()[$type])) {
+            continue;
+        }
+        $badges = entity_list_badges($type);
+        $tags = entity_tags_map($type);
+        foreach ($elements as $elementId => $hostIds) {
+            foreach ($hostIds as $hostId) {
+                $map[$hostId]['project'] = array_values(array_unique(array_merge($map[$hostId]['project'], array_map('intval', array_keys($badges['projects'][$elementId] ?? [])))));
+                $map[$hostId]['tag'] = array_values(array_unique(array_merge($map[$hostId]['tag'], $tags[$elementId] ?? [])));
+                $map[$hostId]['via'] = [$type, $elementId];
             }
         }
     }
@@ -297,6 +318,9 @@ function render_discovery_assign_cell(array $assigned): string
                 $html[] = '<a class="badge ' . $class . ' font-weight-normal" href="' . e(entity_url($table, (int) $targetId)) . '"><i class="' . $icon . ' mr-1"></i>' . e((string) $names[$targetId]) . '</a>';
             }
         }
+    }
+    if ($html && !empty($assigned['via'])) {
+        $html[] = '<div class="small text-muted" title="' . te('Kontener ma przypisania hosta, na którym działa.') . '"><i class="fab fa-docker mr-1"></i>' . te('z hosta') . ' ' . entity_link($assigned['via'][0], (int) $assigned['via'][1]) . '</div>';
     }
     return implode(' ', $html);
 }

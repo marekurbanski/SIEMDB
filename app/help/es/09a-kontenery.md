@@ -13,6 +13,8 @@ Un contenedor no es un dispositivo aparte: funciona en un host (máquina virtual
 
 Funciona con Docker y con Podman compatible con el comando `docker`. Un contenedor que el informe del host ya no incluye se elimina del portal junto con las entradas de hosts descubiertos de sus direcciones; en el historial del host (pestaña «Contenedores») queda el evento «eliminado». Un contenedor recreado con el mismo nombre (`docker compose up`, imagen nueva) recibe un ID nuevo y normalmente una MAC nueva: el portal lo reconoce por el nombre y actualiza la entrada existente, así que la aplicación, los logs al SIEM y los vínculos se mantienen, y el host descubierto con la misma IP recibe la MAC nueva. Las entradas de hosts descubiertos de las redes internas de Docker de este host que ya no usa ningún contenedor se eliminan (solo con MAC administrada localmente, sin la puerta de enlace `.1` y sin elementos del inventario). Un informe vacío no elimina nada.
 
+En la lista de hosts descubiertos, un contenedor vinculado manualmente o por MAC se llama «Docker: nombre del contenedor» (el nombre DNS, si lo hay, queda debajo) y muestra los proyectos y etiquetas del host en el que se ejecuta, con la nota «del host». Estas asignaciones solo se muestran y funcionan en el filtro de ámbito: el formulario de asignación de la ficha del host descubierto cambia solo las suyas propias.
+
 ## La pestaña «Contenedores» de un host
 
 En la ficha del host, la pestaña **Contenedores** muestra los contenedores agrupados por proyecto compose:
