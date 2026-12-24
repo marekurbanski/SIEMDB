@@ -358,9 +358,9 @@ if ($id > 0) {
                 <?= render_incident_ai_status($incident, $canEdit) ?>
                 <form method="post" action="index.php?page=incidents">
                     <input type="hidden" name="csrf" value="<?= e(sysmon_csrf()) ?>"><input type="hidden" name="action" value="wrapup"><input type="hidden" name="id" value="<?= $id ?>">
-                    <div class="form-group"><label for="w-root"><?= te('Przyczyna źródłowa / rodzaj zagrożenia') ?></label><textarea class="form-control" id="w-root" name="root_cause" rows="6"<?= $canEdit ? '' : ' readonly' ?>><?= e((string) $incident['root_cause']) ?></textarea></div>
-                    <div class="form-group"><label for="w-mit"><?= te('Działania zastosowane i trwające') ?></label><textarea class="form-control" id="w-mit" name="mitigation" rows="6"<?= $canEdit ? '' : ' readonly' ?>><?= e((string) $incident['mitigation']) ?></textarea></div>
-                    <div class="form-group"><label for="w-les"><?= te('Wnioski na przyszłość') ?></label><textarea class="form-control" id="w-les" name="lessons" rows="6"<?= $canEdit ? '' : ' readonly' ?>><?= e((string) $incident['lessons']) ?></textarea></div>
+                    <div class="form-group"><label for="w-root"><?= te('Przyczyna źródłowa / rodzaj zagrożenia') ?></label><textarea class="form-control" id="w-root" name="root_cause" rows="7"<?= $canEdit ? '' : ' readonly' ?>><?= e((string) $incident['root_cause']) ?></textarea></div>
+                    <div class="form-group"><label for="w-mit"><?= te('Działania zastosowane i trwające') ?></label><textarea class="form-control" id="w-mit" name="mitigation" rows="7"<?= $canEdit ? '' : ' readonly' ?>><?= e((string) $incident['mitigation']) ?></textarea></div>
+                    <div class="form-group"><label for="w-les"><?= te('Wnioski na przyszłość') ?></label><textarea class="form-control" id="w-les" name="lessons" rows="7"<?= $canEdit ? '' : ' readonly' ?>><?= e((string) $incident['lessons']) ?></textarea></div>
                     <?php if ($canEdit): ?><button class="btn btn-primary"><i class="fas fa-save mr-1"></i><?= te('Zapisz') ?></button><?php endif; ?>
                 </form>
             </div>

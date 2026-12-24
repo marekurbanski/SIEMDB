@@ -694,3 +694,6 @@ th.sysmon-sort-desc::after { content: "\25BC"; opacity: .9; }
 body.dark-mode .risk-cell a { color: #f8f9fa; }
 
 /* Plan naprawczy: szkic na wykresie Gantta (public/assets/remediation.js). */
+
+/* Dwie puste linie pod ostatnią pozycją menu (Pomoc): przy pełnej wysokości okna podpowiedzi przeglądarki nie zasłaniają końca menu. */
+.nav-sidebar { padding-bottom: 5rem; }

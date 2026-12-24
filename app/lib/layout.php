@@ -202,7 +202,7 @@ function render_layout(string $title, string $content, ?string $active = null): 
         <title><?= e(app_name()) ?> | <?= e($title) ?></title>
         <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/admin-lte@3.2/dist/css/adminlte.min.css">
         <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@5.15.4/css/all.min.css">
-        <link rel="stylesheet" href="assets/app.css?v=20261224-gantt">
+        <link rel="stylesheet" href="assets/app.css?v=20261224-menu">
         <link rel="stylesheet" href="assets/faceplate.css?v=20261203-fp26">
         <link rel="stylesheet" href="assets/cve.css?v=20261202-2">
         <link rel="stylesheet" href="assets/lang.css?v=2">

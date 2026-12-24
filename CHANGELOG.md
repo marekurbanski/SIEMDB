@@ -1,5 +1,10 @@
 # Zmiany
 
+## 2.8.15
+
+- Przyczyna i wnioski: pola są o jeden wiersz wyższe (7 wierszy).
+- Menu boczne: pod ostatnią pozycją (Pomoc) jest wolne miejsce na dwie linie, żeby podpowiedzi przeglądarki nie zasłaniały końca menu.
+
 ## 2.8.14
 
 - Plan naprawczy: wykres Gantta jest teraz taki sam jak w Projektach – skala dni / tygodni / miesięcy, nazwa zadania z osobą i liczbą dni, paski na całą szerokość, strzałki zależności, linia „dziś” i przerywana linia terminu sprawozdania końcowego. Przeciąganie paska albo jego końca zmienia szkic (kolejne kroki przesuwają się same); do bazy nic nie trafia przed akceptacją planu.
