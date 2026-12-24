@@ -1,5 +1,9 @@
 # Zmiany
 
+## 2.8.7
+
+- **Duble w ewidencji wykrywane same.** Element, którego adres jest już adresem wykrytego hosta powiązanego z innym elementem tego samego rodzaju (np. po scaleniu hostów w starszej wersji), pokazuje się na stronie „Scalanie hostów” w karcie „Duble w ewidencji” i jako przycisk na liście elementów. „Sprawdź i scal” otwiera scalanie z zaznaczonym dublem. Wyszukiwanie w „Scal ręcznie” pokazuje też elementy powiązane ze znalezionymi hostami.
+
 ## 2.8.6
 
 - **Scalanie dubli w ewidencji.** Na karcie „Scal ręcznie” element ewidencji można zaznaczyć jako „dubel” elementu, który zostaje (ten sam rodzaj: urządzenie sieciowe, maszyna VM, serwer fizyczny, wirtualizator). Dubel jest usuwany, a wszystko, co na niego wskazywało – wykryte hosty, projekty, tagi, osoby, dokumenty, dostępy, skany, historia, wykresy, incydenty, elementy podrzędne – przechodzi na element główny; puste pola uzupełniają się z dubla, a szczegóły ze skanu zostają z elementu, który je ma. Przed scaleniem widać, ile wpisów przejdzie. Po scaleniu urządzenie jest we wszystkich widokach tylko raz. Scalenie trafia do dziennika działań.

@@ -176,3 +176,33 @@ function entitymerge_run(PDO $pdo, string $type, int $keepId, int $dupId): array
     }
     return ['moved' => $moved, 'filled' => array_keys($fill), 'label' => $dupLabel];
 }
+
+/**
+ * Podejrzane duble w ewidencji: element, którego adres jest adresem (głównym albo dodatkowym) wykrytego hosta
+ * powiązanego z innym elementem tego samego rodzaju - typowo po scaleniu wykrytych hostów, gdy każdy z nich
+ * miał wcześniej swój element. Zwraca [['type', 'keep', 'dup', 'ip', 'host_id'], ...].
+ */
+function entitymerge_suspects(PDO $pdo): array
+{
+    $out = [];
+    foreach (hostmerge_element_types() as $type => [, , $ipCol]) {
+        try {
+            $rows = $pdo->query("SELECT DISTINCT h.id AS host_id, h.entity_id AS keep_id, e.id AS dup_id, x.ip
+                FROM discovered_hosts h
+                JOIN (SELECT discovered_host_id AS hid, ip FROM discovered_host_aliases UNION SELECT id, ip FROM discovered_hosts) x ON x.hid = h.id
+                JOIN `{$type}` e ON e.`{$ipCol}` = x.ip AND e.id <> h.entity_id
+                JOIN `{$type}` k ON k.id = h.entity_id
+                WHERE h.entity_type = '{$type}' AND x.ip <> ''
+                ORDER BY h.entity_id, e.id")->fetchAll();
+        } catch (Throwable $e) {
+            continue;
+        }
+        foreach ($rows as $row) {
+            $key = $type . ':' . $row['dup_id'];
+            if (!isset($out[$key]) && user_can('view', $type, (int) $row['keep_id']) && user_can('view', $type, (int) $row['dup_id'])) {
+                $out[$key] = ['type' => $type, 'keep' => (int) $row['keep_id'], 'dup' => (int) $row['dup_id'], 'ip' => (string) $row['ip'], 'host_id' => (int) $row['host_id']];
+            }
+        }
+    }
+    return array_values($out);
+}

@@ -489,11 +489,23 @@ function hostmerge_search(PDO $pdo, string $q): array
         $stmt->execute([$like]);
         foreach ($stmt->fetchAll() as $row) {
             if (user_can('view', $type, (int) $row['id'])) {
-                $elements[] = ['type' => $type, 'id' => (int) $row['id'], 'label' => (string) $row['label'], 'ip' => (string) $row['ip']];
+                $elements[$type . ':' . $row['id']] = ['type' => $type, 'id' => (int) $row['id'], 'label' => (string) $row['label'], 'ip' => (string) $row['ip']];
             }
         }
     }
-    return [$hosts, $elements];
+    // elementy powiązane ze znalezionymi hostami - żeby dubel i element, który zostaje, były na jednej liście
+    $types = hostmerge_element_types();
+    foreach ($hosts as $host) {
+        $type = (string) $host['entity_type'];
+        if ($type !== '' && isset($types[$type]) && !isset($elements[$type . ':' . $host['entity_id']]) && user_can('view', $type, (int) $host['entity_id'])) {
+            $stmt = $pdo->prepare('SELECT ' . $types[$type][0] . ' AS label, ' . $types[$type][2] . ' AS ip FROM ' . $type . ' WHERE id = ?');
+            $stmt->execute([(int) $host['entity_id']]);
+            if ($row = $stmt->fetch()) {
+                $elements[$type . ':' . $host['entity_id']] = ['type' => $type, 'id' => (int) $host['entity_id'], 'label' => (string) $row['label'], 'ip' => (string) $row['ip']];
+            }
+        }
+    }
+    return [$hosts, array_values($elements)];
 }
 
 /**

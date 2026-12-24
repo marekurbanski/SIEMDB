@@ -5,6 +5,10 @@ return [
     'name' => 'English',
     'flag' => '<rect width="16" height="11" fill="#012169"/><path d="M0 0l16 11M16 0L0 11" stroke="#fff" stroke-width="2.2"/><path d="M0 0l16 11M16 0L0 11" stroke="#c8102e" stroke-width=".9"/><path d="M8 0v11M0 5.5h16" stroke="#fff" stroke-width="3.6"/><path d="M8 0v11M0 5.5h16" stroke="#c8102e" stroke-width="2.1"/>',
     'phrases' => [
+        'Adres tych elementów należy już do wykrytego hosta powiązanego z innym elementem tego samego rodzaju – zwykle po scaleniu hostów, z których każdy miał swój element. Sprawdź i scal, żeby urządzenie było w ewidencji tylko raz.' => 'The address of these items already belongs to a discovered host linked to another item of the same kind – usually after merging hosts that each had their own item. Check and merge so the device is in the inventory only once.',
+        'Duble w ewidencji' => 'Duplicates in the inventory',
+        'Sprawdź i scal' => 'Check and merge',
+        'Wspólny adres' => 'Shared address',
         'Do scalenia potrzebne jest prawo edycji elementu głównego i usuwania dubla.' => 'Merging requires the right to edit the main item and to delete the duplicate.',
         'Dubel' => 'Duplicate',
         'Hosty powiązane wcześniej z innym elementem zostaną od niego odpięte; sam element zostaje w ewidencji, chyba że zaznaczysz go jako dubel.' => 'Hosts previously linked to another item are unlinked from it; the item itself stays in the inventory unless you mark it as a duplicate.',

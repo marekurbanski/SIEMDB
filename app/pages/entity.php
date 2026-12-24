@@ -353,6 +353,7 @@ ob_start();
     <div class="card-header">
         <h3 class="card-title"><?= e($def['title']) ?></h3>
         <div class="card-tools">
+            <?php if (in_array($type, entitymerge_types(), true) && user_has('manage_inventory') && ($dupCount = count(array_filter(entitymerge_suspects(db()), fn ($sp) => $sp['type'] === $type)))): ?><a href="index.php?page=hostmerge" class="btn btn-sm btn-warning mr-1" title="<?= te('Adres tych elementów należy już do wykrytego hosta powiązanego z innym elementem tego samego rodzaju – zwykle po scaleniu hostów, z których każdy miał swój element. Sprawdź i scal, żeby urządzenie było w ewidencji tylko raz.') ?>"><i class="fas fa-clone mr-1"></i><?= te('Duble w ewidencji') ?>: <?= (int) $dupCount ?></a><?php endif; ?>
             <?php if ($type === 'tasks'): ?><a href="index.php?page=gantt" class="btn btn-sm btn-default mr-1"><i class="fas fa-stream mr-1"></i><?= te('Wykres Gantta') ?></a><?php endif; ?>
             <?php if ($canCreate): ?>
             <a href="index.php?page=entity&type=<?= e($type) ?>&action=new" class="btn btn-sm btn-primary">
