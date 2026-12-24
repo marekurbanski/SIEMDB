@@ -497,6 +497,38 @@ function hostmerge_search(PDO $pdo, string $q): array
 }
 
 /**
+ * Hosty zaznaczone na liście wykrytych hostów (zmiana hurtowa „Scal”) i elementy ewidencji, które do nich pasują:
+ * już powiązane z którymś z nich oraz znalezione po ich adresach i nazwach.
+ */
+function hostmerge_selected(PDO $pdo, array $ids): array
+{
+    $ids = array_slice(array_values(array_unique(array_filter(array_map('intval', $ids), fn ($id) => $id > 0))), 0, 60);
+    if (!$ids) {
+        return [[], []];
+    }
+    $hosts = $pdo->query('SELECT * FROM discovered_hosts WHERE id IN (' . implode(',', $ids) . ') ORDER BY entity_type IS NULL, INET_ATON(ip)')->fetchAll();
+    $elements = [];
+    $add = function (string $type, int $id, string $label, string $ip) use (&$elements): void {
+        if (isset(hostmerge_element_types()[$type]) && user_can('view', $type, $id)) {
+            $elements[$type . ':' . $id] ??= ['type' => $type, 'id' => $id, 'label' => $label, 'ip' => $ip];
+        }
+    };
+    foreach ($hosts as $host) {
+        if ($host['entity_type'] && isset(hostmerge_element_types()[$host['entity_type']])) {
+            $add((string) $host['entity_type'], (int) $host['entity_id'], strip_tags(entity_link((string) $host['entity_type'], (int) $host['entity_id'])), '');
+        }
+    }
+    foreach (array_slice($hosts, 0, 20) as $host) {
+        foreach (array_filter([(string) $host['ip'], (string) $host['hostname']], fn ($q) => mb_strlen($q) >= 3) as $q) {
+            foreach (hostmerge_search($pdo, $q)[1] as $el) {
+                $add($el['type'], $el['id'], $el['label'], $el['ip']);
+            }
+        }
+    }
+    return [$hosts, array_values($elements)];
+}
+
+/**
  * Ręczne scalenie: wybrane wykryte hosty łączą się w jeden (wpis główny), a gdy wskazano element ewidencji,
  * wpis główny zostaje z nim powiązany. Hosty powiązane wcześniej z innym elementem są od niego odpinane - wybór
  * użytkownika wygrywa; sam element ewidencji zostaje nietknięty.

@@ -154,6 +154,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     $listBack = $back . ((int) ($_POST['return_source'] ?? 0) !== 0 ? '&source=' . (int) $_POST['return_source'] : '');
+    if ($action === 'bulk' && ($_POST['op'] ?? '') === 'merge') {
+        $ids = array_slice(array_values(array_unique(array_filter(array_map('intval', explode(',', (string) ($_POST['ids'] ?? '')))))), 0, 60);
+        if (count($ids) < 2) {
+            discovery_flash('warning', t('Do scalenia zaznacz przynajmniej dwa hosty.'));
+            redirect($listBack);
+        }
+        redirect('index.php?page=hostmerge&ids=' . implode(',', $ids) . '#manual');
+    }
     if ($action === 'bulk') {
         $result = discovery_assign_bulk($pdo, explode(',', (string) ($_POST['ids'] ?? '')), (string) ($_POST['op'] ?? ''), $_POST);
         if ($result['error'] !== null) {

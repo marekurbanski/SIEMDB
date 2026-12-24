@@ -173,6 +173,8 @@ Wenn das System keine Gruppe selbst gebildet hat (andere MAC, anderer Name), nut
 
 Es genügen zwei entdeckte Hosts oder ein Host und ein Inventarelement – dann wird der Host nur verknüpft. Hosts, die bisher mit einem anderen Element verknüpft waren, werden davon gelöst; das Element selbst bleibt im Inventar. Zwei Inventarelemente miteinander führt diese Karte nicht zusammen.
 
+Du kannst auch mehrere Hosts in der Liste der **entdeckten Hosts** markieren und in den **Sammeländerungen** den Vorgang **Zusammenführen – das ist ein Gerät** wählen. Es öffnet sich dieselbe Karte mit den bereits markierten Hosts und vorgeschlagenen Inventarelementen (mit ihnen verknüpft oder passend zu ihrer Adresse oder ihrem Namen); der mit dem Inventar verknüpfte Host ist als Haupteintrag vorausgewählt. Bis zum Klick auf **Ausgewählte zusammenführen** ändert sich nichts.
+
 ## Zuweisung zu Firma und Projekt
 
 Ein unbekannter Host merkt sich seine Zuweisung; wenn Sie daraus ein Element erstellen oder ein Scan ihn einem vorhandenen zuordnet, geht die Zuweisung auf dieses Element über. Ein Host, der bereits im Inventar ist, zeigt die Zuweisungen seines Elements.

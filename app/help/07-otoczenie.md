@@ -173,6 +173,8 @@ Gdy system nie złożył grupy sam (inny MAC, inna nazwa), użyj karty **Scal r�
 
 Wystarczą dwa wykryte hosty albo jeden host i element ewidencji – wtedy host zostaje tylko powiązany. Hosty powiązane wcześniej z innym elementem zostaną od niego odpięte; sam element zostaje w ewidencji. Scalenia dwóch elementów ewidencji ze sobą ta karta nie robi.
 
+Kilka hostów naraz możesz też zaznaczyć na liście **wykrytych hostów** i wybrać w **Zmianach hurtowych** operację **Scal – to jedno urządzenie**. Otworzy się ta sama karta z zaznaczonymi już hostami i podpowiedzianymi elementami ewidencji (powiązanymi z nimi albo pasującymi do ich adresu lub nazwy); wpisem głównym jest od razu host powiązany z ewidencją. Nic nie zmienia się przed kliknięciem **Scal zaznaczone**.
+
 ## Przypisanie do firmy i projektu
 
 Host nieznany zapamiętuje przypisanie; gdy utworzysz z niego element albo skan dopasuje go do istniejącego, przypisanie przechodzi na ten element. Host będący już w ewidencji pokazuje przypisania swojego elementu.

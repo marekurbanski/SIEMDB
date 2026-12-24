@@ -173,6 +173,8 @@ Cuando el sistema no ha formado un grupo por sí solo (otra MAC, otro nombre), u
 
 Bastan dos hosts descubiertos, o un host y un elemento del inventario; en ese caso el host solo se vincula. Los hosts vinculados antes a otro elemento se desvinculan de él; el elemento sigue en el inventario. Esta tarjeta no fusiona dos elementos del inventario entre sí.
 
+También puedes marcar varios hosts en la lista de **hosts descubiertos** y elegir en **Cambios masivos** la operación **Unir – es un solo dispositivo**. Se abre la misma tarjeta con los hosts ya marcados y los elementos del inventario sugeridos (vinculados a ellos o que coinciden con su dirección o nombre); el host vinculado al inventario queda preseleccionado como entrada principal. Nada cambia hasta que pulses **Unir seleccionados**.
+
 ## Asignación a empresa y proyecto
 
 Un host desconocido recuerda su asignación; cuando se crea un elemento a partir de él o un escaneo lo relaciona con uno existente, la asignación pasa a ese elemento. Un host que ya está en el inventario muestra las asignaciones de su elemento.

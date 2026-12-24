@@ -75,7 +75,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $q = trim((string) ($_GET['q'] ?? ''));
-[$foundHosts, $foundElements] = $q !== '' && mb_strlen($q) >= 2 ? hostmerge_search($pdo, $q) : [[], []];
+// Zaznaczone na liście wykrytych hostów („Zmiany hurtowe” → „Scal”): od razu zaznaczone, główny = powiązany z ewidencją.
+$picked = array_filter(array_map('intval', explode(',', (string) ($_GET['ids'] ?? ''))));
+[$foundHosts, $foundElements] = $picked ? hostmerge_selected($pdo, $picked) : ($q !== '' && mb_strlen($q) >= 2 ? hostmerge_search($pdo, $q) : [[], []]);
+$linkedEl = $picked ? (array_values(array_filter($foundHosts, fn ($r) => $r['entity_type']))[0] ?? null) : null;
 
 $groups = hostmerge_groups($pdo);
 $certain = count(array_filter($groups, fn ($g) => $g['certain']));
@@ -103,7 +106,8 @@ ob_start();
             <input class="form-control form-control-sm mr-2" name="q" value="<?= e($q) ?>" minlength="2" placeholder="<?= te('IP, nazwa albo MAC') ?>" aria-label="<?= te('IP, nazwa albo MAC') ?>" style="min-width: 260px">
             <button class="btn btn-sm btn-default"><i class="fas fa-search mr-1"></i><?= te('Szukaj') ?></button>
         </form>
-        <?php if ($q !== ''): ?>
+        <?php if ($picked): ?><p class="mb-2"><?= te('Zaznaczone na liście wykrytych hostów') ?>: <strong><?= count($foundHosts) ?></strong>. <a href="index.php?page=discovery"><?= te('wróć do listy') ?></a></p><?php endif; ?>
+        <?php if ($q !== '' || $picked): ?>
         <form method="post" onsubmit="return confirm(<?= tj('Scalić zaznaczone wpisy? Duble zostaną usunięte, a wpis główny zostanie powiązany z wybranym elementem ewidencji.') ?>)">
             <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
             <input type="hidden" name="action" value="merge_manual">
@@ -115,7 +119,7 @@ ob_start();
                         <tbody>
                         <?php foreach ($foundHosts as $i => $row): ?>
                             <tr>
-                                <td><input type="checkbox" name="ids[]" value="<?= (int) $row['id'] ?>" aria-label="<?= te('Scal wpis') ?> <?= e($row['ip']) ?>"></td>
+                                <td><input type="checkbox" name="ids[]" value="<?= (int) $row['id'] ?>"<?= $picked ? ' checked' : '' ?> aria-label="<?= te('Scal wpis') ?> <?= e($row['ip']) ?>"></td>
                                 <td><input type="radio" name="primary" value="<?= (int) $row['id'] ?>" <?= $i === 0 ? 'checked' : '' ?> aria-label="<?= te('Wpis główny') ?> <?= e($row['ip']) ?>"></td>
                                 <td class="text-nowrap"><a href="index.php?page=discovery&status=all&host=<?= (int) $row['id'] ?>#host-form"><?= e($row['ip']) ?></a></td>
                                 <td><?= e((string) $row['hostname']) ?></td>
@@ -130,9 +134,9 @@ ob_start();
                 </div>
                 <div class="col-12 mb-2">
                     <h6><?= te('Element ewidencji') ?> <span class="badge badge-light border"><?= count($foundElements) ?></span></h6>
-                    <div class="form-check"><input class="form-check-input" type="radio" name="element" value="" id="el-none" checked><label class="form-check-label" for="el-none"><?= te('bez zmiany powiązania') ?></label></div>
+                    <div class="form-check"><input class="form-check-input" type="radio" name="element" value="" id="el-none"<?= $linkedEl ? '' : ' checked' ?>><label class="form-check-label" for="el-none"><?= te('bez zmiany powiązania') ?></label></div>
                     <?php foreach ($foundElements as $el): $key = $el['type'] . ':' . $el['id']; ?>
-                        <div class="form-check"><input class="form-check-input" type="radio" name="element" value="<?= e($key) ?>" id="el-<?= e(str_replace(':', '-', $key)) ?>">
+                        <div class="form-check"><input class="form-check-input" type="radio" name="element" value="<?= e($key) ?>" id="el-<?= e(str_replace(':', '-', $key)) ?>"<?= $linkedEl && $key === $linkedEl['entity_type'] . ':' . $linkedEl['entity_id'] ? ' checked' : '' ?>>
                             <label class="form-check-label" for="el-<?= e(str_replace(':', '-', $key)) ?>"><span class="badge badge-light border mr-1"><?= e(t(entity_definition($el['type'])['singular'] ?? $el['type'])) ?></span><?= e($el['label']) ?> <span class="text-muted small"><?= e($el['ip']) ?></span></label></div>
                     <?php endforeach; ?>
                 </div>

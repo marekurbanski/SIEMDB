@@ -53,6 +53,7 @@ function discovery_assign_ops(): array
         'deep_on' => t('Skan głęboki – włącz (Tak)'),
         'deep_off' => t('Skan głęboki – wyłącz (Nie)'),
         'deep_now' => t('Skan głęboki – wykonaj teraz (jednorazowo)'),
+        'merge' => t('Scal – to jedno urządzenie (wybór wpisu głównego i elementu w następnym kroku)'),
         'zone_set' => t('Strefa sieciowa – ustaw ręcznie'),
         'zone_clear' => t('Strefa sieciowa – licz z sieci (usuń ręczną)'),
     ] + (user_has('manage_inventory') ? ['scan_access' => t('Dostęp do skanowania – dodaj (SSH / Telnet / SNMP / API)')] : []);
@@ -344,7 +345,7 @@ function render_discovery_tags_cell(array $assigned): string
 function discovery_assign_bulk(PDO $pdo, array $ids, string $op, array $post): array
 {
     $result = ['changed' => 0, 'unchanged' => 0, 'skipped' => 0, 'error' => null, 'what' => ''];
-    if (!isset(discovery_assign_ops()[$op])) {
+    if (!isset(discovery_assign_ops()[$op]) || $op === 'merge') {
         return ['error' => t('Nieznana operacja.')] + $result;
     }
     $ids = array_values(array_unique(array_filter(array_map('intval', $ids), fn ($id) => $id > 0)));
@@ -621,6 +622,9 @@ function render_discovery_bulk_modal(string $csrf, string $returnStatus, int $so
                             <?php endforeach; ?>
                             <?php if (!$tags): ?><span class="text-muted"><?= te('Brak tagów do przypinania – zdefiniuj je w „Ustawienia → Słowniki → Tagi”.') ?></span><?php endif; ?>
                         </div>
+                    </div>
+                    <div class="bulk-section" data-bulk-ops="merge">
+                        <p class="text-muted small mb-0"><?= te('Otworzy się „Scal ręcznie” z zaznaczonymi hostami: wskażesz wpis główny i – jeśli trzeba – element ewidencji, z którym ma zostać powiązany. Nic nie zmienia się przed potwierdzeniem.') ?></p>
                     </div>
                     <?= zones_bulk_section() ?>
                     <?php if (user_has('manage_inventory')): ?><?= render_scan_access_bulk_section() ?><?php endif; ?>

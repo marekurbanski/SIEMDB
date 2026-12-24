@@ -5,6 +5,11 @@ return [
     'name' => 'English',
     'flag' => '<rect width="16" height="11" fill="#012169"/><path d="M0 0l16 11M16 0L0 11" stroke="#fff" stroke-width="2.2"/><path d="M0 0l16 11M16 0L0 11" stroke="#c8102e" stroke-width=".9"/><path d="M8 0v11M0 5.5h16" stroke="#fff" stroke-width="3.6"/><path d="M8 0v11M0 5.5h16" stroke="#c8102e" stroke-width="2.1"/>',
     'phrases' => [
+        'Do scalenia zaznacz przynajmniej dwa hosty.' => 'Select at least two hosts to merge.',
+        'Otworzy się „Scal ręcznie” z zaznaczonymi hostami: wskażesz wpis główny i – jeśli trzeba – element ewidencji, z którym ma zostać powiązany. Nic nie zmienia się przed potwierdzeniem.' => '“Merge manually” opens with the selected hosts: you choose the main entry and – if needed – the inventory item it should be linked to. Nothing changes before you confirm.',
+        'Scal – to jedno urządzenie (wybór wpisu głównego i elementu w następnym kroku)' => 'Merge – this is one device (main entry and item chosen in the next step)',
+        'Zaznaczone na liście wykrytych hostów' => 'Selected in the discovered hosts list',
+        'wróć do listy' => 'back to the list',
         'Agent przysyła tylko logowania SSH, sudo i zmiany kont. Reszta logów systemu (systemd, jądro, usługi), którą sprawdzają reguły detekcji Linuksa, do SIEM nie trafia.' => 'The agent sends only SSH logins, sudo and account changes. The rest of the system logs (systemd, kernel, services), which the Linux detection rules check, does not reach the SIEM.',
         'Bez nich SIEM nie zobaczy logowań SSH, sudo ani błędów systemu tego hosta – reguły detekcji nie mają czego sprawdzać.' => 'Without them the SIEM will not see SSH logins, sudo or system errors on this host – the detection rules have nothing to check.',
         'Logi systemowe do SIEM' => 'System logs to SIEM',

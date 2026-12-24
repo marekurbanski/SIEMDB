@@ -173,6 +173,8 @@ When the system did not build a group by itself (different MAC, different name),
 
 Two discovered hosts are enough, or one host and an inventory item – then the host is only linked. Hosts previously linked to another item are unlinked from it; the item itself stays in the inventory. This card does not merge two inventory items with each other.
 
+You can also tick several hosts in the **discovered hosts** list and choose **Merge – this is one device** in **Bulk changes**. The same card opens with the hosts already ticked and suggested inventory items (linked to them or matching their address or name); the host linked to the inventory is preselected as the main entry. Nothing changes until you click **Merge selected**.
+
 ## Assignment to a company and project
 
 An unknown host remembers its assignment; when you create an item from it or a scan matches it to an existing one, the assignment moves to that item. A host already in the inventory shows the assignments of its item.

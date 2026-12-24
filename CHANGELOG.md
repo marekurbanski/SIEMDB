@@ -1,5 +1,9 @@
 # Zmiany
 
+## 2.8.5
+
+- **Scalanie zaznaczonych hostów z listy wykrytych hostów.** W „Zmianach hurtowych” jest operacja „Scal – to jedno urządzenie”: otwiera kartę „Scal ręcznie” z zaznaczonymi już hostami i podpowiedzianymi elementami ewidencji (powiązanymi z nimi albo pasującymi do ich adresu lub nazwy). Wpisem głównym jest od razu host powiązany z ewidencją. Nic nie zmienia się przed potwierdzeniem.
+
 ## 2.8.4
 
 - **Poprawka: zdarzenia kontenerów zapisywane podwójnie.** Gdy dwa raporty tego samego hosta przychodziły naraz (np. równoległe skany), każde zdarzenie („odtworzony”, „zmiana obrazu”, „nowy”) trafiało do historii dwa razy. Import listy kontenerów jednego hosta jest teraz blokowany na czas zapisu.

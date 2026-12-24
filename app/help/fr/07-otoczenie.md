@@ -173,6 +173,8 @@ Lorsque le système n'a pas formé de groupe lui-même (autre MAC, autre nom), u
 
 Deux hôtes découverts suffisent, ou un hôte et un élément d'inventaire – l'hôte est alors seulement lié. Les hôtes liés auparavant à un autre élément en sont détachés ; l'élément lui-même reste dans l'inventaire. Cette carte ne fusionne pas deux éléments d'inventaire entre eux.
 
+Vous pouvez aussi cocher plusieurs hôtes dans la liste des **hôtes découverts** et choisir dans les **Modifications groupées** l'opération **Fusionner – c'est un seul appareil**. La même carte s'ouvre avec les hôtes déjà cochés et les éléments d'inventaire proposés (liés à eux ou correspondant à leur adresse ou à leur nom) ; l'hôte lié à l'inventaire est présélectionné comme entrée principale. Rien ne change avant le clic sur **Fusionner la sélection**.
+
 ## Affectation à une entreprise et à un projet
 
 Un hôte inconnu mémorise son affectation ; lorsque vous créez un élément à partir de lui ou qu'un scan l'associe à un élément existant, l'affectation passe à cet élément. Un hôte déjà présent dans l'inventaire affiche les affectations de son élément.
