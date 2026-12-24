@@ -43,7 +43,9 @@ $(function () {
         var $scroll = $root.find('.gantt-scroll');
         var $status = $root.find('.js-gantt-status-line');
         var loaded = Date.now();
-        var scale = storedScale();
+        // Szkic (plan naprawczy): zmiany myszą nie idą do bazy, tylko zdarzeniem gantt:change do strony; oś mieści cały plan na szerokość.
+        var draft = !!data.draft;
+        var scale = draft ? 'day' : storedScale();
         var from = 0;
         var to = 1;
         var px = 1;
@@ -68,7 +70,7 @@ $(function () {
         function taskById(id) { return data.tasks.filter(function (task) { return task.id === +id; })[0]; }
 
         function visible() {
-            var words = normalize($root.find('.js-gantt-search').val()).split(/\s+/).filter(Boolean);
+            var words = normalize($root.find('.js-gantt-search').val() || '').split(/\s+/).filter(Boolean);
             var project = $root.find('.js-gantt-project').val() || '';
             var status = $root.find('.js-gantt-status').val();
             return data.tasks.filter(function (task) {
@@ -79,7 +81,7 @@ $(function () {
         }
 
         function describe(task) {
-            var lines = [task.title, data.statuses[task.status] + ' · ' + task.progress + '%' + (task.late ? ' · ' + T('po terminie') : '')];
+            var lines = [task.title, draft ? task.sub : data.statuses[task.status] + ' · ' + task.progress + '%' + (task.late ? ' · ' + T('po terminie') : '')];
             lines.push((task.start || T('bez daty startu')) + ' – ' + (task.end || T('bezterminowo')));
             if (task.parentNames.length) { lines.push(T('Nadrzędne: {names}', { names: task.parentNames.join(', ') })); }
             if (task.people.length) { lines.push(T('Osoby: {names}', { names: task.people.join(', ') })); }
@@ -100,7 +102,7 @@ $(function () {
             place($bar, start, Math.max(end, start));
             var width = (end - start) * px;
             $bar.toggleClass('gantt-narrow', width < 30);
-            $bar.find('.gantt-label').text(width > 110 ? data.statuses[task.status] + ' · ' + task.progress + '%' : (width > 38 ? task.progress + '%' : ''));
+            $bar.find('.gantt-label').text(draft ? (width > 60 ? task.label : '') : width > 110 ? data.statuses[task.status] + ' · ' + task.progress + '%' : (width > 38 ? task.progress + '%' : ''));
         }
 
         function bar(task) {
@@ -126,7 +128,7 @@ $(function () {
         }
 
         function taskRow(task, width) {
-            var $sub = $('<span class="gantt-sub"></span>').text(data.statuses[task.status] + ' · ' + task.progress + '%');
+            var $sub = $('<span class="gantt-sub"></span>').text(draft ? task.sub : data.statuses[task.status] + ' · ' + task.progress + '%');
             if (task.late) { $sub.append(document.createTextNode(' · '), $('<span class="gantt-late">' + TE('po terminie') + '</span>')); }
             var more = task.people.concat(task.devices).join(', ');
             if (more) { $sub.append(document.createTextNode(' · ' + more)); }
@@ -143,7 +145,7 @@ $(function () {
                 if (scale === 'hour') { $('<button type="button" class="gantt-jump d-none"></button>').appendTo($track); }
             }
             var $name = $('<div class="gantt-name"></div>');
-            if (task.canEdit) {
+            if (task.canEdit && !draft) {
                 $name.append($('<button type="button" class="gantt-grip"><i class="fas fa-grip-vertical"></i></button>').attr({ title: T('Przeciągnij, aby zmienić kolejność'), 'aria-label': T('Zmień kolejność:') + ' ' + task.title + ' ' + T('(strzałki w górę i w dół)') }));
             }
             $name.append($('<div class="gantt-text"></div>').append($('<a></a>').attr({ href: task.url, title: task.title }).text(task.order + '. ' + task.title), $sub));
@@ -177,6 +179,8 @@ $(function () {
                     place($('<span class="gantt-tick"></span>'), day, Math.min(to, day + 7)).text(date.getUTCDate() + '.' + pad(date.getUTCMonth() + 1)).appendTo($track);
                 }
             }
+            var deadline = data.deadline ? parse(data.deadline, true) : null;
+            if (deadline !== null && deadline >= from && deadline < to) { $('<i class="deadline"></i>').attr('title', data.deadlineLabel || '').css('left', (deadline - from) * px).appendTo($lines); }
             if (now() >= from && now() < to) { $('<i class="today"></i>').css('left', (now() - from) * px).appendTo($lines); }
             return [$('<div class="gantt-head"></div>').append('<div class="gantt-name">' + TE('Zadanie') + '</div>', $track), $lines];
         }
@@ -281,6 +285,17 @@ $(function () {
                 hourStart = hourStart === null ? today - 2 : hourStart;
                 from = hourStart;
                 to = from + HOUR_DAYS;
+            } else if (draft) {
+                var firstDay = today;
+                var lastDay = today + 1;
+                tasks.forEach(function (task) {
+                    [task.from, task.to].forEach(function (value) {
+                        if (value !== null) { firstDay = Math.min(firstDay, Math.floor(value)); lastDay = Math.max(lastDay, Math.ceil(value)); }
+                    });
+                });
+                if (data.deadline) { lastDay = Math.max(lastDay, parse(data.deadline, true)); }
+                from = firstDay - 1;
+                to = lastDay + 1;
             } else {
                 var first = today;
                 var last = today;
@@ -346,6 +361,12 @@ $(function () {
             if (undo) { $('<button type="button" class="btn btn-sm btn-default ml-2"><i class="fas fa-undo mr-1"></i>' + TE('Cofnij') + '</button>').on('click', undo).appendTo($status); }
         }
         function send(fields, done) {
+            if (draft) {
+                // Szkic: daty zmienia strona (tabela planu, zależności), a potem rysuje wykres jeszcze raz przez api.set.
+                var task = taskById(fields.id);
+                if (fields.action === 'dates' && task) { $root.trigger('gantt:change', [task.id, fields.start, fields.end]); }
+                return;
+            }
             $.ajax({ url: 'index.php?page=gantt', method: 'POST', dataType: 'json', data: $.extend({ csrf: window.SYSMON.csrf }, fields) })
                 .done(done)
                 .fail(function (xhr) {
@@ -524,7 +545,7 @@ $(function () {
             var at = offset >= 0 && offset < $scroll.innerWidth() - nameWidth() ? now() : timeInView();
             scale = $(this).data('gantt-scale');
             extraLeft = extraRight = 0;
-            try { localStorage.setItem('sysmon-gantt-scale', scale); } catch (e) { /* tryb prywatny */ }
+            try { if (!draft) { localStorage.setItem('sysmon-gantt-scale', scale); } } catch (e) { /* tryb prywatny */ }
             hourStart = Math.floor(at) - 2;
             render(at);
         });
@@ -536,7 +557,7 @@ $(function () {
         $scroll.on('scroll', showDate);
         // Przy brzegu osi dochodzi kolejny ekran czasu, więc przesuwanie nie kończy się na pierwszym zadaniu.
         $scroll.on('scroll', function () {
-            if (scale === 'hour' || drag || extending) { return; }
+            if (scale === 'hour' || drag || extending || draft) { return; }
             var view = $scroll.innerWidth() - nameWidth();
             var screenDays = Math.ceil(view / px);
             var atLeft = $scroll.scrollLeft() < view / 2 && extraLeft < LIMIT;
@@ -550,6 +571,19 @@ $(function () {
                 extending = false;
             }, 0);
         });
+
+        if (draft) {
+            $scroll.on('click', 'a', function (e) { e.preventDefault(); });
+        }
+        $root.data('gantt', {
+            set: function (tasks, deadline) {
+                data.tasks = tasks;
+                data.tasks.forEach(prepare);
+                if (deadline !== undefined) { data.deadline = deadline; }
+                render(true);
+            }
+        });
+        $root.trigger('gantt:ready');
 
         new ResizeObserver(function () {
             var width = $scroll.innerWidth();

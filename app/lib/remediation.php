@@ -645,7 +645,7 @@ function render_remediation_panel(string $kind, string $ref): string
             . '<span class="small text-muted ml-2 js-rem-ai-state"></span>';
     }
     $html .= '</div><p class="small text-muted mb-2">' . te('Osoby dobrano z powiązań (prowadzący, właściciel usługi, osoba utrzymująca urządzenie, kontakt u dostawcy). Puste pole = nie ma kogo zaproponować, wybierz sam. Przesuwaj paski na wykresie albo zmieniaj daty w tabeli.') . '</p>'
-        . '<div class="rem-gantt mb-2"></div>'
+        . render_gantt_draft($subject['deadline'] ? date('Y-m-d', $subject['deadline']) : null, t('termin sprawozdania końcowego'))
         . '<div class="table-responsive"><table class="table table-sm rem-table mb-2"><thead></thead><tbody></tbody></table></div>'
         . '<form method="post" action="index.php?page=remediation" class="form-inline js-rem-accept">'
         . '<input type="hidden" name="csrf" value="' . e(sysmon_csrf()) . '"><input type="hidden" name="action" value="accept"><input type="hidden" name="kind" value="' . e($kind) . '"><input type="hidden" name="ref" value="' . e($ref) . '">'
@@ -653,6 +653,6 @@ function render_remediation_panel(string $kind, string $ref): string
         . '<button type="button" class="btn btn-sm btn-default mr-2 js-rem-add"><i class="fas fa-plus mr-1"></i>' . te('Dodaj krok') . '</button>'
         . '<label class="small mr-1" for="rem-project-' . e($kind . $ref) . '">' . te('Zadania w projekcie') . '</label><select class="form-control form-control-sm mr-2" id="rem-project-' . e($kind . $ref) . '" name="project_id" required>' . $projectOptions . '</select>'
         . '<button class="btn btn-sm btn-success"><i class="fas fa-check mr-1"></i>' . te('Zaakceptuj plan i utwórz zadania') . '</button></form></div>'
-        . '<script src="assets/remediation.js?v=6" defer></script>';
+        . '<script src="assets/remediation.js?v=7" defer></script>';
     return $html;
 }

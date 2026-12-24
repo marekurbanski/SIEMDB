@@ -7,7 +7,6 @@
     'use strict';
 
     var DAY = 86400000;
-    var LABEL = 400; // szerokość opisów zadań na wykresie (px), jak .rem-gantt-label w app.css
 
     function parseDate(value) {
         var p = String(value || '').split('-');
@@ -28,7 +27,7 @@
         var t = cfg.i18n;
         var rows = clone(cfg.drafts[cfg.template] || []);
         var deadline = cfg.deadline ? parseDate(cfg.deadline) : null;
-        var gantt = box.querySelector('.rem-gantt');
+        var gantt = box.querySelector('.js-gantt');
         var table = box.querySelector('.rem-table');
         var form = box.querySelector('.js-rem-accept');
         var aiState = box.querySelector('.js-rem-ai-state');
@@ -121,68 +120,34 @@
             });
         }
 
+        /* Wykres: ten sam co w Projektach (gantt.js) w trybie szkicu - przeciąganie zmienia tylko ten szkic. */
+        var ganttApi = null;
         function drawGantt() {
-            gantt.innerHTML = '';
-            if (!rows.length) { return; }
-            var min = Math.min.apply(null, rows.map(function (r) { return parseDate(r.start); }));
-            var max = Math.max.apply(null, rows.map(endOf).concat(deadline !== null ? [deadline] : []));
-            var span = Math.round((max - min) / DAY) + 2;
-            var width = Math.max(gantt.clientWidth - LABEL, 300);
-            var dayWidth = Math.max(8, Math.min(40, width / span));
-            var inner = el('div', { 'class': 'rem-gantt-inner', style: 'width:' + (LABEL + span * dayWidth) + 'px' });
-            var scale = el('div', { 'class': 'rem-gantt-scale', style: 'margin-left:' + LABEL + 'px' });
-            for (var d = 0; d < span; d += Math.max(1, Math.round(60 / dayWidth))) {
-                scale.appendChild(el('span', { style: 'left:' + (d * dayWidth) + 'px' }, formatDate(min + d * DAY).slice(5)));
-            }
-            inner.appendChild(scale);
-            rows.forEach(function (row, index) {
-                var line = el('div', { 'class': 'rem-gantt-row' });
-                line.appendChild(el('div', { 'class': 'rem-gantt-label text-truncate small', title: row.title }, (index + 1) + '. ' + row.title));
-                var track = el('div', { 'class': 'rem-gantt-track' });
-                var left = Math.round((parseDate(row.start) - min) / DAY) * dayWidth;
-                var late = deadline !== null && endOf(row) > deadline;
-                var bar = el('div', { 'class': 'rem-gantt-bar' + (late ? ' late' : ''), style: 'left:' + left + 'px;width:' + (Math.max(1, +row.days) * dayWidth - 2) + 'px', title: row.start + ' · ' + row.days + ' ' + t.days + (late ? ' · ' + t.late : '') });
-                // Uchwyt zmiany długości tylko na szerszych paskach – na wąskim zasłaniałby cały pasek (długość zmienia się wtedy w tabeli).
-                var handle = el('span', { 'class': 'rem-gantt-handle' });
-                if (+row.days * dayWidth >= 24) { bar.appendChild(handle); }
-                drag(bar, handle, row, dayWidth);
-                track.appendChild(bar);
-                line.appendChild(track);
-                inner.appendChild(line);
-            });
-            if (deadline !== null) {
-                inner.appendChild(el('div', { 'class': 'rem-gantt-deadline', style: 'left:' + (LABEL + Math.round((deadline - min) / DAY + 1) * dayWidth) + 'px', title: t.deadline + ' ' + cfg.deadline }));
-            }
-            gantt.appendChild(inner);
+            if (!ganttApi) { return; }
+            ganttApi.set(rows.map(function (row, index) {
+                var person = row.assignee ? cfg.people[row.assignee] || '' : '';
+                var role = cfg.roles[row.role] || '';
+                return {
+                    id: index + 1, parents: row.after.slice(), parentNames: row.after.map(function (n) { return n + '. ' + rows[n - 1].title; }),
+                    title: row.title || '…', url: '#', status: 'planned', late: deadline !== null && endOf(row) > deadline,
+                    start: row.start, end: formatDate(endOf(row)), order: index + 1, progress: 0, canEdit: true, projectId: 0,
+                    people: person ? [person] : [], devices: [], label: t.days + ': ' + row.days,
+                    sub: [person || role, t.days + ': ' + row.days].filter(Boolean).join(' · ')
+                };
+            }));
         }
-
-        /* Przeciąganie: pasek przesuwa start, uchwyt zmienia liczbę dni (krok = 1 dzień). */
-        function drag(bar, handle, row, dayWidth) {
-            bar.addEventListener('pointerdown', function (event) {
-                var resize = event.target === handle;
-                var x0 = event.clientX;
-                var start0 = parseDate(row.start);
-                var days0 = +row.days;
-                bar.setPointerCapture(event.pointerId);
-                function move(e) {
-                    var delta = Math.round((e.clientX - x0) / dayWidth);
-                    if (resize) {
-                        row.days = Math.max(1, days0 + delta);
-                        bar.style.width = (row.days * dayWidth - 2) + 'px';
-                    } else {
-                        row.start = formatDate(start0 + delta * DAY);
-                        bar.style.transform = 'translateX(' + (delta * dayWidth) + 'px)';
-                    }
-                }
-                function up() {
-                    bar.removeEventListener('pointermove', move);
-                    bar.removeEventListener('pointerup', up);
-                    refresh();
-                }
-                bar.addEventListener('pointermove', move);
-                bar.addEventListener('pointerup', up);
-                event.preventDefault();
+        if (gantt && window.jQuery) {
+            var $gantt = window.jQuery(gantt);
+            var connect = function () { ganttApi = $gantt.data('gantt') || null; drawGantt(); };
+            $gantt.on('gantt:ready', connect);
+            $gantt.on('gantt:change', function (e, id, start, end) {
+                var row = rows[id - 1];
+                if (!row || !start) { return; }
+                row.start = start.slice(0, 10);
+                row.days = Math.max(1, Math.min(365, Math.round((parseDate((end || start).slice(0, 10)) - parseDate(row.start)) / DAY) + 1));
+                refresh();
             });
+            if ($gantt.data('gantt')) { connect(); }
         }
 
         function refresh() {
@@ -268,9 +233,8 @@
         refresh();
         // Wykres liczy szerokość z kontenera: po pokazaniu ukrytej zakładki rysujemy jeszcze raz.
         if (window.jQuery) {
-            window.jQuery(document).on('shown.bs.tab', function () { drawGantt(); });
+            window.jQuery(document).on('shown.bs.tab', function () { drawGantt(); });      // wykres ukrytej zakładki rysuje się po pokazaniu
         }
-        window.addEventListener('resize', drawGantt);
     }
 
     document.querySelectorAll('.remediation[data-config]').forEach(init);

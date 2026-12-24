@@ -1,5 +1,9 @@
 # Zmiany
 
+## 2.8.14
+
+- Plan naprawczy: wykres Gantta jest teraz taki sam jak w Projektach – skala dni / tygodni / miesięcy, nazwa zadania z osobą i liczbą dni, paski na całą szerokość, strzałki zależności, linia „dziś” i przerywana linia terminu sprawozdania końcowego. Przeciąganie paska albo jego końca zmienia szkic (kolejne kroki przesuwają się same); do bazy nic nie trafia przed akceptacją planu.
+
 ## 2.8.13
 
 - Plan naprawczy: nazwy zadań na wykresie Gantta mają dwa razy więcej miejsca (400 zamiast 200 pikseli), więc dłuższe tytuły nie są ucinane.

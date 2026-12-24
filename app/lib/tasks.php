@@ -658,11 +658,33 @@ function task_gantt_post(array $post): array
     throw new RuntimeException(t('Nieznana operacja.'));
 }
 
+/** Ten sam wykres co w Projektach, ale dla szkicu (plan naprawczy): zadania podaje skrypt strony, zmiany myszą nie trafiają do bazy. */
+function render_gantt_draft(?string $deadline, string $deadlineLabel): string
+{
+    layout_add_style('assets/gantt.css?v=7');
+    layout_add_script('assets/gantt.js?v=20261224-draft2');
+    $data = ['now' => date('Y-m-d H:i'), 'draft' => true, 'statuses' => task_statuses(), 'projects' => [], 'tasks' => [], 'deadline' => $deadline, 'deadlineLabel' => $deadlineLabel];
+    $scales = '';
+    foreach (['day' => t('Dni'), 'week' => t('Tygodnie'), 'month' => t('Miesiące')] as $key => $label) {
+        $scales .= '<button type="button" class="btn btn-default" data-gantt-scale="' . $key . '">' . e($label) . '</button>';
+    }
+    return '<div class="js-gantt gantt gantt-draft mb-2">'
+        . '<div class="gantt-toolbar"><div class="btn-group btn-group-sm" role="group" aria-label="' . te('Skala') . '">' . $scales . '</div>'
+        . '<button type="button" class="btn btn-sm btn-default js-gantt-today">' . te('Dziś') . '</button></div>'
+        . '<div class="gantt-scroll" tabindex="0" role="region" aria-label="' . te('Wykres Gantta') . '"></div>'
+        . '<div class="js-gantt-status-line gantt-status-line" aria-live="polite"></div>'
+        . '<div class="gantt-legend" aria-hidden="true"><span><i class="gantt-key gantt-planned"></i>' . te('Zadanie') . '</span>'
+        . '<span><i class="gantt-key-arrow">→</i>' . te('Zależność') . '</span>'
+        . ($deadline ? '<span><i class="gantt-key-deadline"></i>' . te('termin sprawozdania końcowego') . '</span>' : '')
+        . '<span><i class="gantt-key-today"></i>' . te('Dziś') . '</span></div>'
+        . '<script type="application/json">' . json_encode($data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE) . '</script></div>';
+}
+
 /** Wykres; $grouped = podział na projekty i filtr projektu (strona zbiorcza). */
 function render_gantt(array $tasks, bool $grouped): string
 {
-    layout_add_style('assets/gantt.css?v=6');
-    layout_add_script('assets/gantt.js?v=20261221-pan3');
+    layout_add_style('assets/gantt.css?v=7');
+    layout_add_script('assets/gantt.js?v=20261224-draft2');
     $projects = [];
     if ($grouped) {
         foreach (array_unique(array_map(fn ($task) => (int) $task['project_id'], $tasks)) as $projectId) {

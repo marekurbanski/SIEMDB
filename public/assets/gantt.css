@@ -38,6 +38,7 @@
 .gantt-lines .month { border-left: 1px solid #d5dade; }
 .gantt-lines .weekend { background: rgba(108, 117, 125, .08); }
 .gantt-lines .today { border-left: 2px solid #dc3545; }
+.gantt-lines .deadline { border-left: 2px dashed #fd7e14; }
 .gantt-bar { position: absolute; z-index: 2; top: 12px; height: 22px; min-width: 8px; border-radius: 4px; }
 .gantt-bar:hover, .gantt-bar:focus { filter: brightness(.88); outline: 2px solid #343a40; outline-offset: 1px; }
 .gantt-idea { background-color: #6c757d; }
@@ -84,3 +85,8 @@
 .gantt-tooltip .tooltip-inner { max-width: 340px; text-align: left; white-space: pre-line; }
 @media (max-width: 767px) { .gantt { --gantt-name: 150px; } .gantt-name { padding: .3rem .5rem; } .gantt-toolbar .js-gantt-search { width: 100%; } }
 @media print { .gantt-toolbar { display: none; } .gantt-scroll { max-height: none; overflow: visible; } }
+.gantt-draft { --gantt-name: 400px; }
+.gantt-draft .gantt-scroll { max-height: 60vh; }
+.gantt-key-deadline, .gantt-key-today { display: inline-block; width: 0; height: 12px; margin-right: .35rem; vertical-align: -1px; }
+.gantt-key-deadline { border-left: 2px dashed #fd7e14; }
+.gantt-key-today { border-left: 2px solid #dc3545; }
