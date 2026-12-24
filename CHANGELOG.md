@@ -1,5 +1,11 @@
 # Zmiany
 
+## 2.8.12
+
+- **AI proponuje też plan naprawczy.** Opcja nazywa się teraz „Używaj AI do tworzenia przyczyn w Incydentach i tworzenia planu naprawczego”. Ta sama analiza incydentu (jedno zapytanie do API) przygotowuje kroki planu z opisem, czasem trwania, rolą osoby i zależnościami między zadaniami. Plan pojawia się na zakładce „Plan naprawczy” jako szkic „Propozycja AI”; zadania powstają dopiero po akceptacji. Gdy plan jest już zaakceptowany, AI nie proponuje kolejnego.
+- Plan naprawczy: pole opisu zadania jest dwa razy szersze i ma dwa wiersze; gotowa propozycja AI otwiera się od razu.
+- Przyczyna i wnioski: pola są dwa razy wyższe.
+
 ## 2.8.11
 
 - **Poprawka: detektory OpenSearch nie tworzyły incydentów.** Detektory działały co minutę bez błędów, ale nie dawały żadnych wyników: monitor dokumentów w OpenSearch nie dopasowuje nowych wpisów, gdy alias obejmuje kilka dziennych indeksów (`siem-linux`, `siem-tools`, `siem-network`). Detektory pracują teraz na aliasach `siem-detect-linux`, `siem-detect-tools` i `siem-detect-network`, które portal co minutę ustawia na najnowszy dzienny indeks. Reguły Linuksa (Sigma), narzędzi (ClamAV, AIDE, Suricata, Falco, Wazuh, logowania SSH, USB) i urządzeń sieciowych znów tworzą incydenty. Detektory przestawiają się same przy pierwszym pobraniu wykryć po aktualizacji.

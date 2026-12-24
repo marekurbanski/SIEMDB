@@ -463,7 +463,6 @@ function remediation_ai_request(array $subject, array $template, string $lang): 
         [$type, $id] = explode(':', $element);
         return (sysmon_all_types()[$type][1] ?? $type) . ': ' . entity_display_name($type, (int) $id);
     }, $subject['elements']);
-    $baseline = array_map(fn ($s, $i) => ($i + 1) . '. ' . $s['title'] . ' (' . $s['days'] . ' d, ' . $s['role'] . ($s['after'] ? ', after ' . implode(',', $s['after']) : '') . ')', $template['steps'], array_keys($template['steps']));
     $lines = [
         'Prepare a remediation plan for this ' . ['incident' => 'security incident', 'risk' => 'IT risk', 'review' => 'compliance gap (NIS2 / DORA)'][$subject['kind']] . '.',
         'Write titles and descriptions in ' . ai_language_name($lang) . '. Keep titles under 100 characters; steps must be concrete actions for an IT team of a mid-sized company.',
@@ -475,9 +474,7 @@ function remediation_ai_request(array $subject, array $template, string $lang): 
     if ($subject['deadline']) {
         $lines[] = 'Regulatory final report deadline: ' . date('Y-m-d', $subject['deadline']) . ' – root cause and remediation should be known before it.';
     }
-    $lines[] = 'Baseline template (improve it, add or remove steps as the facts require):';
-    $lines = array_merge($lines, $baseline);
-    $lines[] = 'Roles you may use: handler (person leading the case), service_owner, maintainer (administrator of the device), supplier (vendor contact), none.';
+    $lines = array_merge($lines, remediation_ai_baseline($template));
     $lines[] = 'Answer with JSON only: {"steps":[{"title":"","description":"","days":1,"after":[1],"role":"handler"}],"notes":""}. "after" lists earlier step numbers (1-based) that must finish first. Max 15 steps.';
     return implode("\n", $lines);
 }
@@ -504,6 +501,33 @@ function remediation_ai_queue(string $kind, string $ref): int
     ai_spawn('--plan=' . $id);
     log_event('ai', 'remediation', 'Zlecono AI propozycję planu naprawczego #' . $id . ' (' . $kind . ' ' . $ref . ')');
     return $id;
+}
+
+/** Kroki z odpowiedzi AI: najwyżej 15, bez pustych tytułów, znane role, zależności tylko od wcześniejszych kroków. */
+function remediation_ai_steps(array $list): array
+{
+    $steps = [];
+    foreach (array_slice($list, 0, 15) as $step) {
+        if (!is_array($step) || trim((string) ($step['title'] ?? '')) === '') {
+            continue;
+        }
+        $number = count($steps) + 1;
+        $steps[] = ['title' => mb_substr(trim((string) $step['title']), 0, 190), 'description' => mb_substr(trim((string) ($step['description'] ?? '')), 0, 2000),
+            'days' => max(1, min(365, (int) ($step['days'] ?? 1))), 'after' => array_values(array_filter(array_map('intval', (array) ($step['after'] ?? [])), fn ($n) => $n >= 1 && $n < $number)),
+            'role' => isset(remediation_roles()[$step['role'] ?? '']) ? (string) $step['role'] : 'none'];
+    }
+    return $steps;
+}
+
+/** Linie opisu szablonu i ról dla AI (wspólne dla propozycji planu i analizy incydentu). */
+function remediation_ai_baseline(array $template): array
+{
+    $lines = ['Baseline template (improve it, add or remove steps as the facts require):'];
+    foreach ($template['steps'] as $i => $s) {
+        $lines[] = ($i + 1) . '. ' . $s['title'] . ' (' . $s['days'] . ' d, ' . $s['role'] . ($s['after'] ? ', after ' . implode(',', $s['after']) : '') . ')';
+    }
+    $lines[] = 'Roles you may use: handler (person leading the case), service_owner, maintainer (administrator of the device), supplier (vendor contact), none.';
+    return $lines;
 }
 
 /** Worker: zapytanie do API, wynik jako kroki szkicu. */
@@ -540,15 +564,7 @@ function remediation_ai_run(int $id): void
         if (!is_array($data) || empty($data['steps']) || !is_array($data['steps'])) {
             throw new RuntimeException(t('Odpowiedź AI nie zawiera kroków planu.'));
         }
-        $steps = [];
-        foreach (array_slice($data['steps'], 0, 15) as $step) {
-            if (!is_array($step) || trim((string) ($step['title'] ?? '')) === '') {
-                continue;
-            }
-            $steps[] = ['title' => mb_substr(trim((string) $step['title']), 0, 190), 'description' => mb_substr(trim((string) ($step['description'] ?? '')), 0, 2000),
-                'days' => max(1, min(365, (int) ($step['days'] ?? 1))), 'after' => array_values(array_filter(array_map('intval', (array) ($step['after'] ?? [])))),
-                'role' => isset(remediation_roles()[$step['role'] ?? '']) ? (string) $step['role'] : 'none'];
-        }
+        $steps = remediation_ai_steps($data['steps']);
         if (!$steps) {
             throw new RuntimeException(t('Odpowiedź AI nie zawiera kroków planu.'));
         }
@@ -600,12 +616,15 @@ function render_remediation_panel(string $kind, string $ref): string
     }
     $projects = array_filter(db()->query('SELECT id, name FROM projects ORDER BY name')->fetchAll(), fn ($p) => user_can('edit', 'projects', (int) $p['id']));
     $defaultProject = compliance_settings()['task_project'] ?: setting_int('siem_task_project', 0);
+    if ($aiRows && !isset($_GET['template'])) {
+        $templateKey = '__ai';
+    }
     $config = [
         'kind' => $kind, 'ref' => $ref, 'template' => $templateKey, 'drafts' => $drafts, 'aiRows' => $aiRows, 'aiNotes' => $aiRows ? (string) ($result['notes'] ?? '') : '',
         'aiStatus' => $ai ? $ai['status'] : null, 'aiError' => $ai && $ai['status'] === 'error' ? (string) $ai['error'] : '',
         'deadline' => $subject['deadline'] ? date('Y-m-d', $subject['deadline']) : null,
         'people' => remediation_people_options(), 'roles' => remediation_roles(),
-        'i18n' => ['step' => t('Krok'), 'title' => t('Zadanie'), 'person' => t('Osoba'), 'start' => t('Start'), 'days' => t('Dni'), 'after' => t('Po krokach'), 'remove' => t('Usuń krok'),
+        'i18n' => ['step' => t('Krok'), 'title' => t('Zadanie'), 'description' => t('Opis'), 'person' => t('Osoba'), 'start' => t('Start'), 'days' => t('Dni'), 'after' => t('Po krokach'), 'remove' => t('Usuń krok'),
             'add' => t('Dodaj krok'), 'empty' => t('– wybierz –'), 'late' => t('kończy się po terminie sprawozdania końcowego'), 'deadline' => t('termin sprawozdania końcowego'), 'ai' => t('Propozycja AI')],
     ];
     $templateOptions = '';
@@ -630,10 +649,10 @@ function render_remediation_panel(string $kind, string $ref): string
         . '<div class="table-responsive"><table class="table table-sm rem-table mb-2"><thead></thead><tbody></tbody></table></div>'
         . '<form method="post" action="index.php?page=remediation" class="form-inline js-rem-accept">'
         . '<input type="hidden" name="csrf" value="' . e(sysmon_csrf()) . '"><input type="hidden" name="action" value="accept"><input type="hidden" name="kind" value="' . e($kind) . '"><input type="hidden" name="ref" value="' . e($ref) . '">'
-        . '<input type="hidden" name="template" value="' . e($templateKey) . '"><input type="hidden" name="ai_used" value="0"><input type="hidden" name="rows" value="">'
+        . '<input type="hidden" name="template" value="' . e($templateKey === '__ai' ? '' : $templateKey) . '"><input type="hidden" name="ai_used" value="' . ($templateKey === '__ai' ? '1' : '0') . '"><input type="hidden" name="rows" value="">'
         . '<button type="button" class="btn btn-sm btn-default mr-2 js-rem-add"><i class="fas fa-plus mr-1"></i>' . te('Dodaj krok') . '</button>'
         . '<label class="small mr-1" for="rem-project-' . e($kind . $ref) . '">' . te('Zadania w projekcie') . '</label><select class="form-control form-control-sm mr-2" id="rem-project-' . e($kind . $ref) . '" name="project_id" required>' . $projectOptions . '</select>'
         . '<button class="btn btn-sm btn-success"><i class="fas fa-check mr-1"></i>' . te('Zaakceptuj plan i utwórz zadania') . '</button></form></div>'
-        . '<script src="assets/remediation.js?v=3" defer></script>';
+        . '<script src="assets/remediation.js?v=5" defer></script>';
     return $html;
 }

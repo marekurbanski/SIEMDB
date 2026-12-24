@@ -41,6 +41,11 @@
         if (cfg.aiRows) {
             cfg.drafts.__ai = cfg.aiRows;
             addAiOption();
+            if (cfg.template === '__ai') {
+                templateSelect.value = '__ai';
+                rows = clone(cfg.aiRows);
+                aiState && (aiState.textContent = cfg.aiNotes || '');
+            }
         }
 
         function clone(list) { return JSON.parse(JSON.stringify(list)); }
@@ -69,11 +74,11 @@
                 var late = deadline !== null && endOf(row) > deadline;
                 if (late) { tr.className = 'table-danger'; tr.title = t.late; }
                 tr.appendChild(el('td', { 'class': 'small text-muted' }, String(index + 1)));
-                var cell = el('td', { style: 'min-width:280px' });
+                var cell = el('td', { style: 'min-width:560px' });
                 var title = el('input', { 'class': 'form-control form-control-sm', maxlength: '190', 'aria-label': t.title });
                 title.value = row.title;
                 title.addEventListener('input', function () { row.title = title.value; drawGantt(); });
-                var desc = el('input', { 'class': 'form-control form-control-sm mt-1 text-muted', maxlength: '2000', 'aria-label': t.title });
+                var desc = el('textarea', { 'class': 'form-control form-control-sm mt-1 text-muted', rows: '2', maxlength: '2000', 'aria-label': t.description });
                 desc.value = row.description || '';
                 desc.addEventListener('input', function () { row.description = desc.value; });
                 cell.appendChild(title);
@@ -88,7 +93,7 @@
                 });
                 select.title = cfg.roles[row.role] || '';
                 select.addEventListener('change', function () { row.assignee = select.value; });
-                tr.appendChild(el('td')).appendChild(select);
+                tr.appendChild(el('td', { style: 'min-width:170px' })).appendChild(select);
                 var start = el('input', { type: 'date', 'class': 'form-control form-control-sm', 'aria-label': t.start });
                 start.value = row.start;
                 start.addEventListener('change', function () { if (start.value) { row.start = start.value; refresh(); } });

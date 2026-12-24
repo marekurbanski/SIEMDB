@@ -36,9 +36,11 @@ Die Option **IP-Adressen verbergen** ersetzt Adressen durch Platzhalter IP-1, IP
 
 Auf der Vorfallkarte, im Tab **Ursache und Erkenntnisse**, sendet die Schaltfläche **Ursache analysieren (KI)** die Ereigniskette an die API: die Daten des Vorfalls und sein letztes Ereignis, das Inventarelement, SIEM-Logs desselben Hosts oder derselben Quelladresse (von einer halben Stunde vor dem ersten bis 10 Minuten nach dem letzten Ereignis, bis zu 150 Einträge), frühere Vorfälle dieses Elements aus den letzten 90 Tagen mit ihren Erkenntnissen und das zusätzliche Wissen aus den Einstellungen. Die KI füllt drei Felder aus: Grundursache, ergriffene und laufende Maßnahmen sowie Erkenntnisse. Jedes beginnt mit **„KI-Analyse:“**, damit klar ist, dass es ein Entwurf ist, den ein Mensch prüfen muss.
 
+Dieselbe Anfrage erstellt einen **Behebungsplan**: Schritte mit Beschreibung, Dauer, Rolle der Person und Abhängigkeiten („Nach Schritten“ – ein Schritt beginnt erst, wenn die genannten abgeschlossen sind; unabhängige Schritte laufen parallel). Der Plan erscheint im Tab **Behebungsplan** als Entwurf „KI-Vorschlag“. Sie können ihn korrigieren (in der Tabelle oder durch Ziehen der Balken im Diagramm); Aufgaben im Projekt entstehen erst mit **Plan annehmen und Aufgaben anlegen**. Ist bereits ein Plan freigegeben, schlägt die KI keinen weiteren vor.
+
 Die KI schreibt nur in leere Felder und in Felder, die sie selbst ausgefüllt hat. Wenn Sie nach der Prüfung den Vorsatz „KI-Analyse:“ entfernen oder eigenen Text schreiben, gehört das Feld Ihnen und die KI ändert es nicht mehr. Eine neue Analyse aktualisiert nur die KI-Felder.
 
-Mit aktiviertem **KI zum Erstellen der Ursachen in Vorfällen verwenden** startet die Analyse von selbst für neue Vorfälle aus Erkennungen (nicht für manuell angelegte), 10 Minuten nach dem ersten Ereignis, damit sich die Ereigniskette aufbauen kann. Höchstens 20 Analysen pro Stunde und nur Vorfälle, die nach dem Einschalten der Option entstanden sind. Jede Analyse ist eine eigene API-Anfrage; die Kosten stehen im Tab. Das Ausblenden von IP-Adressen funktioniert wie bei der Analyse.
+Mit aktiviertem **KI zum Erstellen der Ursachen in Vorfällen und des Behebungsplans verwenden** startet die Analyse von selbst für neue Vorfälle aus Erkennungen (nicht für manuell angelegte), 10 Minuten nach dem ersten Ereignis, damit sich die Ereigniskette aufbauen kann. Höchstens 20 Analysen pro Stunde und nur Vorfälle, die nach dem Einschalten der Option entstanden sind. Jede Analyse ist eine eigene API-Anfrage; die Kosten stehen im Tab. Das Ausblenden von IP-Adressen funktioniert wie bei der Analyse.
 
 ## Einstellungen
 
@@ -51,7 +53,7 @@ Mit aktiviertem **KI zum Erstellen der Ursachen in Vorfällen verwenden** starte
 | Analysetiefe | von niedrig (schnell, günstig) bis maximal (langsam, teuer); empfohlen ist hoch |
 | IP-Adressen verbergen | siehe oben |
 | Zusätzliches Wissen für die KI | dauerhafte Informationen: kritische Systeme, Wartungsfenster, Ausfallhistorie, was während der Arbeitszeit nicht neu gestartet werden darf |
-| KI zum Erstellen der Ursachen in Vorfällen verwenden | Die KI füllt den Tab „Ursache und Erkenntnisse“ neuer Vorfälle selbst aus (siehe unten) |
+| KI zum Erstellen der Ursachen in Vorfällen und des Behebungsplans verwenden | Die KI füllt den Tab „Ursache und Erkenntnisse“ neuer Vorfälle selbst aus und schlägt einen Behebungsplan vor (siehe unten) |
 
 Die Schaltfläche **Speichern und Verbindung prüfen** prüft den Schlüssel bei der API. Eine Analyse umfasst meist einige Zehntausend Eingabe-Tokens; die Kosten jeder Analyse und Antwort stehen beim Ergebnis. Anthropic berechnet sie dem Konto, zu dem der Schlüssel gehört.
 

@@ -1301,6 +1301,8 @@ function incident_ai_run(int $id): void
         }
         $lang = isset(INCIDENT_AI_PREFIX[$job['lang']]) ? (string) $job['lang'] : 'pl';
         $context = incident_ai_context($incident);
+        // Plan naprawczy proponujemy, dopóki nikt nie zaakceptował planu dla tego incydentu.
+        $planWanted = !remediation_plan_tasks('incident', (string) $incidentId);
         $map = [];
         if (ai_mask_ips()) {
             [$context, $map] = ai_mask_text($context);
@@ -1311,7 +1313,11 @@ function incident_ai_run(int $id): void
             . "mitigation: what the evidence shows already stopped or limited it (e.g. blocked, failed, detection only), then the actions the team should take now, most important first. Do not claim actions were taken unless the data says so.\n"
             . "lessons: what to change so it does not happen again or is caught earlier (configuration, monitoring, rules, process).\n"
             . "If the data is not enough to tell, say so plainly and say what to check. Do not invent facts, hosts or addresses.\n"
-            . 'Reply with one JSON object only: {"root_cause":"","mitigation":"","lessons":""}' . "\n\n" . $context;
+            . ($planWanted
+                ? "plan: a proposed remediation plan as ordered steps for the IT team (concrete actions, titles under 100 characters, description says what exactly to do and how to confirm it is done). \"after\" lists earlier step numbers (1-based) that must finish first - use it for real dependencies only, so independent steps can run in parallel. \"days\" is the expected duration. Max 12 steps; a low-severity event that needs no real work may get 1-3 steps. Put assumptions in \"notes\".\n"
+                    . implode("\n", remediation_ai_baseline(remediation_templates()[remediation_template_key('incident', $incident)])) . "\n"
+                    . 'Reply with one JSON object only: {"root_cause":"","mitigation":"","lessons":"","plan":{"steps":[{"title":"","description":"","days":1,"after":[],"role":"handler"}],"notes":""}}'
+                : 'Reply with one JSON object only: {"root_cause":"","mitigation":"","lessons":""}') . "\n\n" . $context;
         $message = ai_stream([
             'model' => (string) $job['model'],
             'maxTokens' => 16000,
@@ -1344,9 +1350,17 @@ function incident_ai_run(int $id): void
             $pdo->prepare('UPDATE siem_incidents SET ' . implode(', ', $sets) . ' WHERE id = ?')->execute([...$values, $incidentId]);
         }
         [, , , , $cost] = ai_usage($message, (string) $job['model']);
+        $planSteps = $planWanted && is_array($data['plan']['steps'] ?? null) ? remediation_ai_steps($data['plan']['steps']) : [];
+        if ($planSteps && !remediation_plan_tasks('incident', (string) $incidentId)) {
+            // Szkic „Propozycja AI” na zakładce Plan naprawczy; zadania powstają dopiero po akceptacji przez człowieka.
+            $notes = trim((string) ($data['plan']['notes'] ?? ''));
+            $pdo->prepare("INSERT INTO remediation_ai (kind, ref_key, status, request_text, result_json, model, cost_usd, requested_by, finished_at) VALUES ('incident', ?, 'done', ?, ?, ?, 0, ?, NOW())")
+                ->execute([(string) $incidentId, 'incident_ai #' . $id, json_encode(['steps' => $planSteps, 'notes' => mb_substr(INCIDENT_AI_PREFIX[$lang] . ($notes !== '' ? ' ' . $notes : ''), 0, 2000)], JSON_UNESCAPED_UNICODE),
+                    (string) $job['model'], 'AI']);
+        }
         $pdo->prepare("UPDATE incident_ai SET status = 'done', result_json = ?, cost_usd = ?, finished_at = NOW(), error = NULL WHERE id = ?")
-            ->execute([json_encode(array_intersect_key($data, array_flip(INCIDENT_AI_FIELDS)), JSON_UNESCAPED_UNICODE), $cost, $id]);
-        log_event('ai', 'incident', sprintf('AI: analiza przyczyny incydentu #%d gotowa (pól: %d), około %s USD', $incidentId, count($sets), number_format($cost, 2, '.', '')));
+            ->execute([json_encode(array_intersect_key($data, array_flip([...INCIDENT_AI_FIELDS, 'plan'])), JSON_UNESCAPED_UNICODE), $cost, $id]);
+        log_event('ai', 'incident', sprintf('AI: analiza przyczyny incydentu #%d gotowa (pól: %d, kroków planu: %d), około %s USD', $incidentId, count($sets), count($planSteps), number_format($cost, 2, '.', '')));
     } catch (Throwable $e) {
         $pdo->prepare("UPDATE incident_ai SET status = 'error', error = ?, finished_at = NOW() WHERE id = ?")->execute([ai_error_text($e), $id]);
         log_event('ai', 'incident', 'AI: analiza przyczyny incydentu #' . $incidentId . ' nie powiodła się: ' . ai_error_text($e), 'error');

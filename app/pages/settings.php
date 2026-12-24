@@ -477,8 +477,8 @@ $deepDue = deepscan_due_count(db(), $deepConfig);
             </div>
             <div class="custom-control custom-checkbox mb-3">
                 <input type="checkbox" class="custom-control-input" id="ai-incident-wrapup" name="ai_incident_wrapup" value="1" <?= setting_get('ai_incident_wrapup', '0') === '1' ? 'checked' : '' ?>>
-                <label class="custom-control-label" for="ai-incident-wrapup"><?= te('Używaj AI do tworzenia przyczyn w Incydentach') ?></label>
-                <small class="form-text text-muted"><?= te('Dla nowych incydentów z wykryć AI analizuje ciąg zdarzeń (logi z SIEM wokół incydentu, wcześniejsze incydenty tego elementu) i wpisuje przyczynę, działania i wnioski z dopiskiem „Analiza AI:”. Pól wpisanych przez człowieka nie zmienia. Analiza rusza {min} minut po pierwszym zdarzeniu, najwyżej {n} na godzinę; każda to osobne zapytanie do API (zwykle kilka centów).', ['min' => INCIDENT_AI_DELAY_MINUTES, 'n' => INCIDENT_AI_HOURLY_LIMIT]) ?></small>
+                <label class="custom-control-label" for="ai-incident-wrapup"><?= te('Używaj AI do tworzenia przyczyn w Incydentach i tworzenia planu naprawczego') ?></label>
+                <small class="form-text text-muted"><?= te('Dla nowych incydentów z wykryć AI analizuje ciąg zdarzeń (logi z SIEM wokół incydentu, wcześniejsze incydenty tego elementu), wpisuje przyczynę, działania i wnioski z dopiskiem „Analiza AI:” i proponuje plan naprawczy z zależnościami między zadaniami (szkic do akceptacji na zakładce Plan naprawczy). Pól wpisanych przez człowieka nie zmienia. Analiza rusza {min} minut po pierwszym zdarzeniu, najwyżej {n} na godzinę; każda to osobne zapytanie do API (zwykle kilka centów).', ['min' => INCIDENT_AI_DELAY_MINUTES, 'n' => INCIDENT_AI_HOURLY_LIMIT]) ?></small>
             </div>
             <div class="form-group mb-0">
                 <label for="ai-extra"><?= te('Dodatkowa wiedza dla AI') ?></label>

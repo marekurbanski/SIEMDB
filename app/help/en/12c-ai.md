@@ -36,9 +36,11 @@ The **Hide IP addresses** option replaces addresses with markers IP-1, IP-2…; 
 
 On the incident card, on the **Root cause and lessons** tab, the **Analyse the cause (AI)** button sends the chain of events to the API: the incident data and its last event, the inventory element, SIEM logs of the same host or the same source address (from half an hour before the first to 10 minutes after the last event, up to 150 entries), earlier incidents of this element from the last 90 days with their lessons, and the additional knowledge from the settings. AI fills in three fields: root cause, actions taken and ongoing, and lessons. Each starts with **“AI analysis:”** so it is clear that this is a draft for a person to check.
 
+The same request prepares a **remediation plan**: steps with a description, duration, person's role and dependencies (“After steps” – a step starts only once the listed ones are finished; independent steps run in parallel). The plan appears on the **Remediation plan** tab as the “AI proposal” draft. You can correct it (in the table or by dragging bars on the chart); tasks in the project are created only when you click **Accept the plan and create tasks**. Once a plan has been accepted, AI does not propose another one.
+
 AI writes only to empty fields and to fields it filled itself before. Once you remove the “AI analysis:” prefix after checking, or write your own text, the field is yours and AI will not change it again. A new analysis updates only the AI fields.
 
-With **Use AI to draft causes in Incidents** ticked, the analysis starts by itself for new incidents from detections (not for incidents added by hand), 10 minutes after the first event so that the chain of events can build up. At most 20 analyses per hour, and only incidents created after the option was switched on. Each analysis is a separate API request; its cost is shown on the tab. Hiding IP addresses works the same as in the analysis.
+With **Use AI to draft causes in Incidents and the remediation plan** ticked, the analysis starts by itself for new incidents from detections (not for incidents added by hand), 10 minutes after the first event so that the chain of events can build up. At most 20 analyses per hour, and only incidents created after the option was switched on. Each analysis is a separate API request; its cost is shown on the tab. Hiding IP addresses works the same as in the analysis.
 
 ## Settings
 
@@ -51,7 +53,7 @@ With **Use AI to draft causes in Incidents** ticked, the analysis starts by itse
 | Analysis depth | from low (fast, cheap) to maximum (slow, expensive); high is recommended |
 | Hide IP addresses | see above |
 | Additional knowledge for the AI | permanent information: critical systems, maintenance windows, outage history, what must not be restarted during working hours |
-| Use AI to draft causes in Incidents | AI fills in the “Root cause and lessons” tab of new incidents by itself (see below) |
+| Use AI to draft causes in Incidents and the remediation plan | AI fills in the “Root cause and lessons” tab of new incidents by itself and proposes a remediation plan (see below) |
 
 The **Save and test the connection** button checks the key against the API. One analysis is usually several tens of thousands of input tokens; the cost of each analysis and answer is shown with the result. Anthropic charges the account the key belongs to.
 

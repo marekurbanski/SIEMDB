@@ -36,9 +36,11 @@ La opción **Ocultar direcciones IP** sustituye las direcciones por marcadores I
 
 En la ficha del incidente, en la pestaña **Causa y lecciones**, el botón **Analizar la causa (IA)** envía a la API la cadena de eventos: los datos del incidente y su último evento, el elemento del inventario, los registros del SIEM del mismo host o de la misma dirección de origen (desde media hora antes del primer evento hasta 10 minutos después del último, hasta 150 entradas), los incidentes anteriores de este elemento de los últimos 90 días con sus lecciones y el conocimiento adicional de los ajustes. La IA rellena tres campos: causa raíz, acciones aplicadas y en curso, y lecciones. Cada uno empieza por **«Análisis de IA:»** para que se vea que es un borrador que una persona debe revisar.
 
+La misma petición prepara un **plan de corrección**: pasos con descripción, duración, rol de la persona y dependencias («Tras los pasos»: un paso empieza solo cuando terminan los indicados; los pasos independientes van en paralelo). El plan aparece en la pestaña **Plan de corrección** como borrador «Propuesta de la IA». Puede corregirlo (en la tabla o arrastrando las barras del gráfico); las tareas del proyecto se crean solo al pulsar **Aceptar el plan y crear las tareas**. Si ya hay un plan aceptado, la IA no propone otro.
+
 La IA solo escribe en campos vacíos y en los que ella misma rellenó antes. Si tras revisarlo quita el prefijo «Análisis de IA:» o escribe su propio texto, el campo es suyo y la IA ya no lo cambiará. Un nuevo análisis solo actualiza los campos de la IA.
 
-Con **Usar IA para redactar las causas en Incidentes** marcado, el análisis empieza solo para los incidentes nuevos procedentes de detecciones (no para los añadidos a mano), 10 minutos después del primer evento para que se forme la cadena de eventos. Como máximo 20 análisis por hora y solo incidentes creados después de activar la opción. Cada análisis es una petición aparte a la API; su coste se ve en la pestaña. La ocultación de direcciones IP funciona igual que en el análisis.
+Con **Usar IA para redactar las causas en Incidentes y el plan de corrección** marcado, el análisis empieza solo para los incidentes nuevos procedentes de detecciones (no para los añadidos a mano), 10 minutos después del primer evento para que se forme la cadena de eventos. Como máximo 20 análisis por hora y solo incidentes creados después de activar la opción. Cada análisis es una petición aparte a la API; su coste se ve en la pestaña. La ocultación de direcciones IP funciona igual que en el análisis.
 
 ## Ajustes
 
@@ -51,7 +53,7 @@ Con **Usar IA para redactar las causas en Incidentes** marcado, el análisis emp
 | Profundidad del análisis | de baja (rápida, barata) a máxima (lenta, cara); se recomienda alta |
 | Ocultar direcciones IP | véase arriba |
 | Conocimiento adicional para la IA | información permanente: sistemas críticos, ventanas de mantenimiento, historial de averías, qué no debe reiniciarse en horario laboral |
-| Usar IA para redactar las causas en Incidentes | la IA rellena sola la pestaña «Causa y lecciones» de los incidentes nuevos (ver abajo) |
+| Usar IA para redactar las causas en Incidentes y el plan de corrección | la IA rellena sola la pestaña «Causa y lecciones» de los incidentes nuevos y propone un plan de corrección (ver abajo) |
 
 El botón **Guardar y probar la conexión** comprueba la clave en la API. Un análisis suele ocupar varias decenas de miles de tokens de entrada; el coste de cada análisis y respuesta se muestra junto al resultado. Anthropic lo cobra a la cuenta a la que pertenece la clave.
 
