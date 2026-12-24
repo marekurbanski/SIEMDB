@@ -304,9 +304,9 @@ function notification_http(array $notification, array $values): array
 }
 
 /** Odkłada powiadomienie do wysłania. Zwraca id pozycji w kolejce. */
-function notification_queue(array $notification, array $values, string $kind = 'alert'): array
+function notification_queue(array $notification, array $values, string $kind = 'alert', array $extra = []): array
 {
-    $opts = ['kind' => $kind, 'notification_id' => (int) $notification['id']];
+    $opts = ['kind' => $kind, 'notification_id' => (int) $notification['id']] + $extra;
     $ids = [];
     if (in_array($notification['channel'], ['post', 'get'], true)) {
         $http = notification_http($notification, $values);

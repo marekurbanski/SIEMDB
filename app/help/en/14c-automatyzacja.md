@@ -22,13 +22,30 @@ Search for “SIEMDB” in the editor:
   - **Incident**: list (status, minimum severity, last N minutes, search), details, create, update (status, severity, root cause, mitigation, lessons), AI analysis, NIS2 / DORA report text for the stages.
   - **Alert**: active alerts.
   - **Inventory Element** and **Device**: inventory elements and device search (vendor, model, OS, firmware).
-  - **Vulnerability**: vulnerabilities from the CVE database.
+  - **Vulnerability**: vulnerabilities from the CVE database. **Get Report (PDF)** returns counts, a short text for a message and a PDF file with the full list (binary property `data`).
   - **RCE Script**: run a script on a device (optionally with a Credentials set) and wait for the result.
   - **Notification**: send through a notification from Settings → Notifications (e-mail, SMS, HTTP), with your own subject and text.
   - **Task**: a new task in a project.
   - **AI**: ask AI about the data from the previous block, or an AI filter that keeps only matching items (e.g. “only real attacks”). It uses the key from Settings → AI assistant; IP addresses are masked as in the Assistant.
 
 All other n8n blocks (schedule, conditions, loops, HTTP, code) work as usual.
+
+## E-mail attachments
+
+In the **Notification → Send** block, the **Attachments (Binary Properties)** field names files from the previous step, e.g. `data` from the PDF report. Attachments work only for e-mail notifications (up to 8 MB in total; PDF, CSV, text, JSON, PNG / JPEG images, XLSX, ZIP).
+
+## Example automations
+
+A command in the portal container creates two ready examples on the administrators' account:
+
+- **intrusion → connection table on the router → e-mail**: a new incident (high severity or above) runs the RCE script "Tablica połączeń (MikroTik)" (read only) on a MikroTik router and sends an e-mail with the incident and the script output;
+- **daily vulnerability report (PDF) → e-mail**: every day at 7:00, a report with the PDF file attached.
+
+```
+docker exec -u www-data sysmon_app php /var/www/app/cli/automation-examples.php --email=address@company.com
+```
+
+Options: `--router=ID` (network device; default: the first MikroTik), `--hour=7`, `--min-level=high|critical|medium`, `--no-activate` (creates them disabled, for review). The missing RCE script and e-mail notification are created automatically. Messages go out once mail is set up (Settings → E-mail and SMS).
 
 ## Block permissions
 

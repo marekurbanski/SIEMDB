@@ -597,7 +597,7 @@ function automation_operation_labels(): array
         'incident.list' => t('Incydenty: lista'), 'incident.get' => t('Incydenty: szczegóły'), 'incident.create' => t('Incydenty: dodaj'),
         'incident.update' => t('Incydenty: zmień'), 'incident.analyze' => t('Incydenty: analiza AI'), 'incident.report' => t('Incydenty: raport NIS2 / DORA'),
         'element.list' => t('Elementy: lista'), 'element.get' => t('Elementy: szczegóły'), 'device.list' => t('Urządzenia: wyszukaj'),
-        'vulnerability.list' => t('Podatności: lista'), 'rce.run' => t('RCE: uruchom skrypt'), 'rce.result' => t('RCE: wynik'),
+        'vulnerability.list' => t('Podatności: lista'), 'vulnerability.report' => t('Podatności: raport PDF'), 'rce.run' => t('RCE: uruchom skrypt'), 'rce.result' => t('RCE: wynik'),
         'notify.send' => t('Powiadomienie: wyślij'), 'task.create' => t('Zadania: dodaj'), 'ai.prompt' => t('AI: zapytaj'), 'ai.filter' => t('AI: filtruj'),
         'alert.list' => t('Alarmy: aktywne'),
     ];
@@ -662,6 +662,122 @@ function automation_incident_out(array $i): array
         $out['element'] = entity_display_name((string) $i['entity_type'], (int) $i['entity_id']);
     }
     return $out;
+}
+
+/**
+ * Raport podatności: liczby, krótki tekst do wiadomości i plik PDF (base64).
+ * @param array $items pozycje z api_vulnerabilities()
+ */
+function automation_vulnerability_report(array $items, string $title): array
+{
+    $count = ['alert' => 0, 'warning' => 0];
+    $devices = [];
+    $kev = 0;
+    foreach ($items as $item) {
+        $count[$item['status']] = ($count[$item['status']] ?? 0) + 1;
+        $devices[$item['device']['type'] . ':' . $item['device']['id']] = true;
+        $kev += $item['actively_exploited'] ? 1 : 0;
+    }
+    usort($items, fn ($a, $b) => [$a['status'] === 'alert' ? 0 : 1, $a['actively_exploited'] ? 0 : 1, -(float) $a['score'], $a['cve_id']]
+        <=> [$b['status'] === 'alert' ? 0 : 1, $b['actively_exploited'] ? 0 : 1, -(float) $b['score'], $b['cve_id']]);
+    $now = date('Y-m-d H:i');
+    $summary = t('Podatności: {n} (alert: {a}, ostrzeżenie: {w}), aktywnie wykorzystywane: {k}, urządzenia: {d}.',
+        ['n' => count($items), 'a' => $count['alert'], 'w' => $count['warning'], 'k' => $kev, 'd' => count($devices)]);
+    $lines = [];
+    foreach (array_slice($items, 0, 15) as $item) {
+        $lines[] = '- ' . $item['cve_id'] . ' (' . ($item['severity'] ?: '?') . ($item['score'] !== null ? ' ' . $item['score'] : '') . ($item['actively_exploited'] ? ', KEV' : '') . ') - '
+            . $item['device']['name'] . ': ' . $item['component'] . ($item['fix'] ? ' → ' . $item['fix'] : '');
+    }
+    if (count($items) > 15) {
+        $lines[] = t('… i {n} więcej (pełna lista w pliku PDF).', ['n' => count($items) - 15]);
+    }
+
+    $doc = pdf_new(true);
+    pdf_page($doc);
+    $y = 36.0;
+    pdf_text($doc, 36, $y, 'SIEMDB - ' . $title, 16, true);
+    $y += 22;
+    pdf_text($doc, 36, $y, t('Wygenerowano: {t}', ['t' => $now]) . (portal_url() !== '' ? ' · ' . portal_url() : ''), 8.5, false, [108, 117, 125]);
+    $y += 20;
+    $boxes = [[t('Alert'), $count['alert'], [220, 53, 69]], [t('Ostrzeżenie'), $count['warning'], [255, 193, 7]],
+        [t('Aktywnie wykorzystywane (KEV)'), $kev, [111, 66, 193]], [t('Urządzenia'), count($devices), [0, 123, 255]]];
+    foreach ($boxes as $i => [$label, $value, $color]) {
+        $x = 36 + $i * 194;
+        pdf_rect($doc, $x, $y, 186, 40, [248, 249, 250]);
+        pdf_rect($doc, $x, $y, 4, 40, $color);
+        pdf_text($doc, $x + 12, $y + 7, (string) $value, 15, true);
+        pdf_text($doc, $x + 12, $y + 26, $label, 8, false, [108, 117, 125]);
+    }
+    $y += 56;
+    $cols = [[t('Status'), 50], ['CVE', 92], [t('Ważność'), 62], ['CVSS', 34], ['KEV', 30], [t('Urządzenie'), 150], [t('Składnik'), 170], [t('Poprawka'), 182]];
+    $header = function () use (&$doc, &$y, $cols) {
+        pdf_rect($doc, 36, $y, 770, 16, [52, 58, 64]);
+        $x = 36;
+        foreach ($cols as [$label, $w]) {
+            pdf_text($doc, $x + 4, $y + 4, $label, 8, true, [255, 255, 255]);
+            $x += $w;
+        }
+        $y += 16;
+    };
+    if (!$items) {
+        pdf_text($doc, 36, $y, t('Brak podatności spełniających kryteria.'), 10);
+    } else {
+        $header();
+        foreach ($items as $n => $item) {
+            if ($y > $doc['h'] - 56) {
+                pdf_page($doc);
+                $y = 36.0;
+                $header();
+            }
+            if ($n % 2) {
+                pdf_rect($doc, 36, $y, 770, 14, [248, 249, 250]);
+            }
+            $alert = $item['status'] === 'alert';
+            pdf_rect($doc, 40, $y + 3, 42, 9, $alert ? [220, 53, 69] : [255, 193, 7]);
+            pdf_text($doc, 43, $y + 4, $alert ? 'ALERT' : 'WARN', 6.5, true, $alert ? [255, 255, 255] : [33, 37, 41]);
+            $cells = [$item['cve_id'], (string) ($item['severity'] ?? ''), $item['score'] !== null ? (string) $item['score'] : '', $item['actively_exploited'] ? t('tak') : '',
+                (string) $item['device']['name'], (string) $item['component'], $item['fix'] ? (string) $item['fix'] : ($item['paid_support_only'] ? t('tylko płatne wsparcie') : '')];
+            $x = 36 + $cols[0][1];
+            foreach (array_slice($cols, 1) as $i => [, $w]) {
+                pdf_text($doc, $x + 4, $y + 3.5, pdf_fit($cells[$i], $w - 8, 7.5), 7.5, $i === 0);
+                $x += $w;
+            }
+            $y += 14;
+        }
+    }
+    $pdf = pdf_output($doc, 'SIEMDB - ' . $title, fn ($page, $pages) => 'SIEMDB · ' . $title . ' · ' . $now . ' · ' . t('strona {p} z {n}', ['p' => $page, 'n' => $pages]));
+    return ['title' => $title, 'generated_at' => date('c'), 'total' => count($items), 'alert' => $count['alert'], 'warning' => $count['warning'],
+        'actively_exploited' => $kev, 'devices' => count($devices), 'summary' => $summary, 'text' => $summary . "\n\n" . implode("\n", $lines),
+        'file' => ['name' => 'siemdb-podatnosci-' . date('Y-m-d') . '.pdf', 'mime' => 'application/pdf', 'data' => base64_encode($pdf)]];
+}
+
+/** Załączniki z bloku (name, mime, data base64): tylko bezpieczne typy, razem do 8 MB. */
+function automation_attachments(array $list): array
+{
+    $allowed = ['application/pdf', 'text/csv', 'text/plain', 'application/json', 'image/png', 'image/jpeg',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/zip'];
+    $files = [];
+    $total = 0;
+    foreach (array_slice($list, 0, 10) as $file) {
+        if (!is_array($file)) {
+            continue;
+        }
+        $data = base64_decode((string) ($file['data'] ?? ''), true);
+        $mime = strtolower(trim((string) ($file['mime'] ?? '')));
+        $name = mb_substr(trim(str_replace(['/', '\\', '"', "\r", "\n"], '_', (string) ($file['name'] ?? ''))), 0, 120);
+        if ($data === false || $data === '' || $name === '') {
+            throw new ApiError(422, 'validation_failed', 'Załącznik bez nazwy albo treści.');
+        }
+        if (!in_array($mime, $allowed, true)) {
+            throw new ApiError(422, 'validation_failed', 'Niedozwolony typ załącznika: ' . mb_substr($mime, 0, 80));
+        }
+        $total += strlen($data);
+        if ($total > 8 * 1024 * 1024) {
+            throw new ApiError(413, 'too_large', 'Załączniki są większe niż 8 MB.');
+        }
+        $files[] = ['name' => $name, 'mime' => $mime, 'data' => base64_encode($data)];
+    }
+    return $files;
 }
 
 function automation_param_int(array $p, string $key, int $default = 0): int
@@ -855,6 +971,21 @@ function automation_perform(string $operation, array $p): array
             automation_require(automation_is_system() || user_is_admin_role() || !user_is_restricted());
             return api_vulnerabilities(array_map('strval', array_filter((array) ($p['filters'] ?? []), 'is_scalar')));
 
+        case 'vulnerability.report':
+            automation_require(automation_is_system() || user_is_admin_role() || !user_is_restricted());
+            $filters = ['limit' => '5000'];
+            if (in_array($p['status'] ?? '', ['alert', 'warning'], true)) {
+                $filters['status'] = (string) $p['status'];
+            }
+            if (!empty($p['include_reviewed'])) {
+                $filters['include_reviewed'] = '1';
+            }
+            $items = api_vulnerabilities($filters)['items'];
+            if (!empty($p['kev_only'])) {
+                $items = array_values(array_filter($items, fn ($i) => $i['actively_exploited']));
+            }
+            return automation_vulnerability_report($items, automation_param_str($p, 'title', 120) ?: t('Raport podatności'));
+
         case 'rce.run':
             automation_require(menu_allowed('rce') && user_has('manage_inventory'));
             $type = automation_param_str($p, 'element_type', 40);
@@ -901,9 +1032,13 @@ function automation_perform(string $operation, array $p): array
                     $values[$key] = (string) $value;
                 }
             }
-            $ids = i18n_with((string) $notification['lang'], fn () => notification_queue($notification, $values, 'automation'));
+            $files = automation_attachments((array) ($p['attachments'] ?? []));
+            if ($files && $notification['channel'] !== 'email') {
+                throw new ApiError(422, 'validation_failed', 'Załączniki można wysłać tylko e-mailem.');
+            }
+            $ids = i18n_with((string) $notification['lang'], fn () => notification_queue($notification, $values, 'automation', $files ? ['attachments' => $files] : []));
             log_event('system', 'automation_notify', 'Automatyzacja: powiadomienie „' . $notification['name'] . '” (' . count($ids) . ' wiad.) - ' . automation_actor());
-            return ['queued' => count($ids), 'outbox_ids' => $ids, 'channel' => $notification['channel']];
+            return ['queued' => count($ids), 'outbox_ids' => $ids, 'channel' => $notification['channel'], 'attachments' => array_map(fn ($f) => $f['name'], $files)];
 
         case 'task.create':
             automation_require(automation_is_system() || user_can('create', 'tasks', 0) || user_is_admin_role());

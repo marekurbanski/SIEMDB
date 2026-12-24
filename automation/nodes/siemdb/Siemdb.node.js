@@ -79,7 +79,10 @@ class Siemdb {
 				},
 				{
 					displayName: 'Operation', name: 'operation', type: 'options', noDataExpression: true, displayOptions: show('vulnerability'), default: 'list',
-					options: [{ name: 'Get Many', value: 'list', action: 'Get vulnerabilities' }],
+					options: [
+						{ name: 'Get Many', value: 'list', action: 'Get vulnerabilities' },
+						{ name: 'Get Report (PDF)', value: 'report', action: 'Get a vulnerability report as PDF', description: 'Counts, a short text for a message and a PDF file (binary property "data")' },
+					],
 				},
 				{
 					displayName: 'Operation', name: 'operation', type: 'options', noDataExpression: true, displayOptions: show('rce'), default: 'run',
@@ -139,12 +142,17 @@ class Siemdb {
 				{
 					displayName: 'Filters', name: 'filters', type: 'fixedCollection', typeOptions: { multipleValues: true }, default: {}, placeholder: 'Add filter',
 					description: 'Query parameters of GET /v1/devices or /v1/vulnerabilities (e.g. vendor, model, os_name, severity, product)',
-					displayOptions: { show: { resource: ['device', 'vulnerability'] } },
+					displayOptions: { show: { resource: ['device', 'vulnerability'], operation: ['list'] } },
 					options: [{ displayName: 'Filter', name: 'filter', values: [
 						{ displayName: 'Name', name: 'name', type: 'string', default: '' },
 						{ displayName: 'Value', name: 'value', type: 'string', default: '' },
 					] }],
 				},
+				{ displayName: 'Report Title', name: 'report_title', type: 'string', default: 'Raport podatności', displayOptions: show('vulnerability', ['report']) },
+				{ displayName: 'Status', name: 'report_status', type: 'options', default: '', displayOptions: show('vulnerability', ['report']),
+					options: [{ name: 'Alert and Warning', value: '' }, { name: 'Alert Only', value: 'alert' }, { name: 'Warning Only', value: 'warning' }] },
+				{ displayName: 'Actively Exploited Only (KEV)', name: 'kev_only', type: 'boolean', default: false, displayOptions: show('vulnerability', ['report']) },
+				{ displayName: 'Include Reviewed', name: 'include_reviewed', type: 'boolean', default: false, description: 'Whether to include vulnerabilities marked as reviewed (accepted / not applicable)', displayOptions: show('vulnerability', ['report']) },
 				// ---- RCE ----
 				{ displayName: 'Script Name or ID', name: 'script_id', type: 'options', typeOptions: { loadOptionsMethod: 'getScripts' }, default: '', required: true, displayOptions: show('rce', ['run']),
 					description: 'Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>' },
@@ -168,6 +176,8 @@ class Siemdb {
 						{ displayName: 'Value', name: 'value', type: 'string', default: '' },
 					] }],
 				},
+				{ displayName: 'Attachments (Binary Properties)', name: 'attachments', type: 'string', default: '', placeholder: 'data',
+					description: 'E-mail only. Comma-separated names of binary properties of the input item to attach, e.g. "data" from Get Report (PDF)', displayOptions: show('notify') },
 				// ---- zadania ----
 				{ displayName: 'Project Name or ID', name: 'project_id', type: 'options', typeOptions: { loadOptionsMethod: 'getProjects' }, default: '', required: true, displayOptions: show('task'),
 					description: 'Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>' },
@@ -210,6 +220,16 @@ class Siemdb {
 			const operation = (resource === 'notify' ? 'notify' : resource) + '.' + op;
 			try {
 				const params = buildParams(this, resource, op, i, items);
+				if (operation === 'notify.send') {
+					const names = String(this.getNodeParameter('attachments', i, '') || '').split(',').map((n) => n.trim()).filter(Boolean);
+					params.attachments = [];
+					for (const name of names) {
+						const meta = (items[i].binary || {})[name];
+						if (!meta) throw new Error(`No binary property "${name}" on the input item`);
+						const buffer = await this.helpers.getBinaryDataBuffer(i, name);
+						params.attachments.push({ name: meta.fileName || name, mime: meta.mimeType || 'application/octet-stream', data: buffer.toString('base64') });
+					}
+				}
 				const approval = CHANGING.includes(operation) && this.getNodeParameter('approval', i, false);
 				let result = await runOperation(this, operation, params, approval ? {
 					summary: this.getNodeParameter('approval_summary', i, '') || describe(operation, params),
@@ -217,6 +237,12 @@ class Siemdb {
 				} : null);
 				if (operation === 'rce.run' && this.getNodeParameter('wait', i, true) && result.run_id) {
 					result = await waitForRun(this, result.run_id, this.getNodeParameter('wait_minutes', i, 10));
+				}
+				if (operation === 'vulnerability.report' && result.file) {
+					const file = result.file;
+					delete result.file;
+					out.push({ json: result, binary: { data: await this.helpers.prepareBinaryData(Buffer.from(file.data, 'base64'), file.name, file.mime) }, pairedItem: { item: i } });
+					continue;
 				}
 				const split = (op === 'list' || op === 'filter') && this.getNodeParameter('split', i, true);
 				if (split && Array.isArray(result.items)) {
@@ -262,6 +288,7 @@ function buildParams(ctx, resource, op, i, items) {
 		case 'element.get': return { type: p('type', ''), id: p('id', 0) };
 		case 'device.list':
 		case 'vulnerability.list': return { filters: pairs(p('filters', {}), 'filter') };
+		case 'vulnerability.report': return { title: p('report_title', ''), status: p('report_status', ''), kev_only: p('kev_only', false), include_reviewed: p('include_reviewed', false) };
 		case 'rce.run': return { script_id: p('script_id', ''), element_type: p('element_type', ''), element_id: p('element_id', 0), credential_id: p('credential_id', '') || 0 };
 		case 'rce.result': return { run_id: p('run_id', 0) };
 		case 'notify.send': return { notification_id: p('notification_id', ''), subject: p('subject', ''), body: p('body', ''), values: pairs(p('values', {}), 'value') };
@@ -273,7 +300,10 @@ function buildParams(ctx, resource, op, i, items) {
 }
 
 function describe(operation, params) {
-	const text = JSON.stringify(params);
+	const shown = Object.assign({}, params);
+	if (Array.isArray(shown.attachments)) shown.attachments = shown.attachments.map((file) => file.name);    // bez treści plików
+	if (Array.isArray(shown.items)) shown.items = shown.items.length + ' items';
+	const text = JSON.stringify(shown);
 	return operation + ': ' + (text.length > 300 ? text.slice(0, 300) + '…' : text);
 }
 

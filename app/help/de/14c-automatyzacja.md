@@ -30,6 +30,23 @@ Suchen Sie im Editor nach „SIEMDB“:
 
 Alle anderen n8n-Blöcke (Zeitplan, Bedingungen, Schleifen, HTTP, Code) funktionieren wie gewohnt.
 
+## E-Mail-Anhänge
+
+Im Block **Notification → Send** nennt das Feld **Attachments (Binary Properties)** Dateien aus dem vorherigen Schritt, z. B. `data` aus dem PDF-Bericht (**Vulnerability → Get Report (PDF)**). Anhänge gibt es nur für E-Mail-Benachrichtigungen (zusammen bis 8 MB; PDF, CSV, Text, JSON, PNG / JPEG, XLSX, ZIP).
+
+## Beispiel-Automatisierungen
+
+Ein Befehl im Portal-Container legt zwei fertige Beispiele im Administratorkonto an:
+
+- **Einbruch → Verbindungstabelle auf dem Router → E-Mail**: ein neuer Vorfall (ab hoher Schwere) startet auf einem MikroTik-Router das RCE-Skript „Tablica połączeń (MikroTik)“ (nur Lesen) und sendet eine E-Mail mit dem Vorfall und der Skriptausgabe;
+- **täglicher Schwachstellenbericht (PDF) → E-Mail**: jeden Tag um 7:00 ein Bericht mit PDF-Anhang.
+
+```
+docker exec -u www-data sysmon_app php /var/www/app/cli/automation-examples.php --email=adresse@firma.de
+```
+
+Optionen: `--router=ID` (Netzwerkgerät; Standard: der erste MikroTik), `--hour=7`, `--min-level=high|critical|medium`, `--no-activate` (deaktiviert anlegen, zur Prüfung). Fehlendes RCE-Skript und E-Mail-Benachrichtigung werden automatisch angelegt. Nachrichten gehen raus, sobald E-Mail eingerichtet ist (Einstellungen → E-Mail und SMS).
+
 ## Rechte der Blöcke
 
 SIEMDB-Blöcke handeln mit den Rechten der Person, der der Workflow gehört: Eine normale Person kann in einer Automatisierung nichts tun, was sie im Portal nicht darf (z. B. braucht RCE das Recht „Inventar verwalten“). Workflows der Administratoren handeln als Administrator. Verliert eine Person den Zugriff auf die Automatisierung oder wird ihr Konto deaktiviert, funktionieren ihre Blöcke nicht mehr; nach dem Löschen des Kontos übernimmt das Administratorenkonto die Workflows.

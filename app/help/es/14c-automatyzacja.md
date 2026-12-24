@@ -30,6 +30,23 @@ Busque «SIEMDB» en el editor:
 
 Los demás bloques de n8n (programación, condiciones, bucles, HTTP, código) funcionan con normalidad.
 
+## Adjuntos en el correo
+
+En el bloque **Notification → Send**, el campo **Attachments (Binary Properties)** indica archivos del paso anterior, p. ej. `data` del informe PDF (**Vulnerability → Get Report (PDF)**). Los adjuntos solo funcionan con notificaciones por correo (hasta 8 MB en total; PDF, CSV, texto, JSON, PNG / JPEG, XLSX, ZIP).
+
+## Automatizaciones de ejemplo
+
+Un comando en el contenedor del portal crea dos ejemplos listos en la cuenta de administradores:
+
+- **intrusión → tabla de conexiones en el router → correo**: un incidente nuevo (gravedad alta o superior) ejecuta en un router MikroTik el script RCE «Tablica połączeń (MikroTik)» (solo lectura) y envía un correo con el incidente y la salida del script;
+- **informe diario de vulnerabilidades (PDF) → correo**: cada día a las 7:00, un informe con el PDF adjunto.
+
+```
+docker exec -u www-data sysmon_app php /var/www/app/cli/automation-examples.php --email=direccion@empresa.es
+```
+
+Opciones: `--router=ID` (dispositivo de red; por defecto el primer MikroTik), `--hour=7`, `--min-level=high|critical|medium`, `--no-activate` (los crea desactivados, para revisarlos). El script RCE y la notificación por correo que falten se crean solos. Los mensajes salen cuando el correo está configurado (Ajustes → Correo y SMS).
+
 ## Permisos de los bloques
 
 Los bloques SIEMDB actúan con los permisos de la persona propietaria del flujo: una persona normal no puede hacer en una automatización nada que no pueda hacer en el portal (p. ej. RCE requiere el permiso «gestionar inventario»). Los flujos de los administradores actúan como administrador. Si una persona pierde el acceso a Automatización o se desactiva su cuenta, sus bloques dejan de funcionar; al eliminar la cuenta, la cuenta de administradores asume sus flujos.

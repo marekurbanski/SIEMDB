@@ -22,13 +22,30 @@ W edytorze wyszukaj „SIEMDB”:
   - **Incident**: lista (status, minimalna ważność, ostatnie N minut, szukanie), szczegóły, dodanie, zmiana (status, ważność, przyczyna, mitygacja, wnioski), analiza AI, tekst raportu NIS2 / DORA dla etapów.
   - **Alert**: aktywne alarmy.
   - **Inventory Element** i **Device**: elementy ewidencji i wyszukiwanie urządzeń (producent, model, system, firmware).
-  - **Vulnerability**: podatności z bazy CVE.
+  - **Vulnerability**: podatności z bazy CVE. **Get Report (PDF)** daje liczby, krótki tekst do wiadomości i plik PDF z pełną listą (pole binarne `data`).
   - **RCE Script**: uruchomienie skryptu na urządzeniu (opcjonalnie z zestawem Credentials) i czekanie na wynik.
   - **Notification**: wysyłka przez powiadomienie z Ustawienia → Powiadomienia (e-mail, SMS, HTTP), z własnym tematem i treścią.
   - **Task**: nowe zadanie w projekcie.
   - **AI**: pytanie do AI o dane z poprzedniego bloku albo filtr AI, który zostawia tylko pasujące pozycje (np. „tylko prawdziwe ataki”). Używa klucza z Ustawienia → Asystent AI; adresy IP są maskowane jak w Asystencie.
 
 Pozostałe bloki n8n (harmonogram, warunki, pętle, HTTP, kod) działają normalnie.
+
+## Załączniki w e-mailu
+
+W bloku **Notification → Send** pole **Attachments (Binary Properties)** podaje nazwy plików z poprzedniego kroku, np. `data` z raportu PDF. Załączniki działają tylko dla powiadomień e-mail (do 8 MB razem; PDF, CSV, tekst, JSON, obrazy PNG / JPEG, XLSX, ZIP).
+
+## Przykładowe automatyzacje
+
+Polecenie w kontenerze portalu zakłada dwa gotowe przykłady na koncie administratorów:
+
+- **włamanie → tablica połączeń na routerze → e-mail**: nowy incydent (od wysokiej ważności) uruchamia na routerze MikroTik skrypt RCE „Tablica połączeń (MikroTik)” (tylko odczyt) i wysyła e-mail z opisem incydentu i wynikiem skryptu;
+- **codzienny raport podatności (PDF) → e-mail**: codziennie o 7:00 raport z plikiem PDF w załączniku.
+
+```
+docker exec -u www-data sysmon_app php /var/www/app/cli/automation-examples.php --email=adres@firma.pl
+```
+
+Opcje: `--router=ID` (urządzenie sieciowe; domyślnie pierwszy MikroTik), `--hour=7`, `--min-level=high|critical|medium`, `--no-activate` (założy wyłączone, do przejrzenia). Brakujący skrypt RCE i powiadomienie e-mail zakłada samo. Wiadomości wychodzą po ustawieniu poczty (Ustawienia → E-mail i SMS).
 
 ## Uprawnienia bloków
 

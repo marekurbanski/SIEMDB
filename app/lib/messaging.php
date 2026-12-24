@@ -99,8 +99,29 @@ function mail_html(string $body): string
     return '<!doctype html><html><head><meta charset="utf-8"></head><body style="font-family:Arial,sans-serif;font-size:14px;color:#212529;line-height:1.5">' . $html . '</body></html>';
 }
 
+/** Części MIME z załącznikami (koniec wiadomości multipart/mixed). */
+function mail_attachment_parts(array $attachments, string $boundary): array
+{
+    if (!$attachments) {
+        return [];
+    }
+    $parts = [];
+    foreach ($attachments as $file) {
+        $raw = trim((string) preg_replace('/[\r\n"\\\\]+/', '_', (string) ($file['name'] ?? ''))) ?: 'plik';
+        $ascii = (string) preg_replace('/[^A-Za-z0-9._-]+/', '_', (string) (@iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $raw) ?: 'plik'));
+        // RFC 2231 (pełna nazwa w UTF-8) + nazwa ASCII dla starszych programów pocztowych
+        $param = '"' . $ascii . '"' . ($ascii !== $raw ? "; filename*=UTF-8''" . rawurlencode($raw) : '');
+        $mime = preg_match('~^[a-z0-9.+-]+/[a-z0-9.+-]+$~i', (string) ($file['mime'] ?? '')) ? (string) $file['mime'] : 'application/octet-stream';
+        array_push($parts, '--' . $boundary, 'Content-Type: ' . $mime . '; name="' . $ascii . '"', 'Content-Disposition: attachment; filename=' . $param,
+            'Content-Transfer-Encoding: base64', '', trim(chunk_split((string) ($file['data'] ?? ''), 76, "\r\n")));
+    }
+    $parts[] = '--' . $boundary . '--';
+    return $parts;
+}
+
 /** Wysyła jedną wiadomość. Błąd = wyjątek z opisem dla administratora (bez hasła). */
-function mail_send(string $to, string $subject, string $body, ?array $cfg = null, string $replyTo = ''): void
+/** @param array $attachments [['name', 'mime', 'data' => base64], ...] */
+function mail_send(string $to, string $subject, string $body, ?array $cfg = null, string $replyTo = '', array $attachments = []): void
 {
     $cfg ??= mail_config();
     if ($cfg['host'] === '' || $cfg['from'] === '') {
@@ -160,6 +181,7 @@ function mail_send(string $to, string $subject, string $body, ?array $cfg = null
         $cmd('RCPT TO:<' . $to . '>', [250, 251], 'RCPT TO');
         $cmd('DATA', [354], 'DATA');
         $boundary = 'sm' . bin2hex(random_bytes(12));
+        $mixed = 'sx' . bin2hex(random_bytes(12));
         $name = mail_header_text($cfg['from_name']);
         $message = ($replyTo !== '' && filter_var($replyTo, FILTER_VALIDATE_EMAIL) ? 'Reply-To: <' . $replyTo . ">\r\n" : '') . implode("\r\n", [
             'Date: ' . date('r'),
@@ -169,6 +191,7 @@ function mail_send(string $to, string $subject, string $body, ?array $cfg = null
             'Message-ID: <' . bin2hex(random_bytes(16)) . '@' . substr((string) strrchr($cfg['from'], '@'), 1) . '>',
             'Auto-Submitted: auto-generated',
             'MIME-Version: 1.0',
+            ...($attachments ? ['Content-Type: multipart/mixed; boundary="' . $mixed . '"', '', '--' . $mixed] : []),
             'Content-Type: multipart/alternative; boundary="' . $boundary . '"',
             '',
             '--' . $boundary,
@@ -182,6 +205,7 @@ function mail_send(string $to, string $subject, string $body, ?array $cfg = null
             '',
             trim(chunk_split(base64_encode(mail_html($body)), 76, "\r\n")),
             '--' . $boundary . '--',
+            ...mail_attachment_parts($attachments, $mixed),
         ]);
         $cmd($message . "\r\n.", [250], 'DATA');       // base64 i nagłówki nigdy nie zaczynają linii od kropki
         @fwrite($socket, "QUIT\r\n");
@@ -290,7 +314,8 @@ function sms_account(): array
  */
 function outbox_add(string $channel, string $recipient, string $subject, string $body, array $opts = []): int
 {
-    $payload = ['body' => $body, 'secret' => !empty($opts['secret'])] + (isset($opts['http']) ? ['http' => $opts['http']] : []);
+    $payload = ['body' => $body, 'secret' => !empty($opts['secret'])] + (isset($opts['http']) ? ['http' => $opts['http']] : [])
+        + (!empty($opts['attachments']) && $channel === 'email' ? ['attachments' => $opts['attachments']] : []);
     db()->prepare('INSERT INTO outbox (kind, channel, recipient, subject, payload_enc, notification_id) VALUES (?, ?, ?, ?, ?, ?)')->execute([
         (string) ($opts['kind'] ?? 'alert'), $channel, mb_substr($recipient, 0, 255), mb_substr($subject, 0, 255),
         scan_encrypt(json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE)), $opts['notification_id'] ?? null,
@@ -302,7 +327,7 @@ function outbox_deliver(array $row): void
 {
     $payload = json_decode(scan_decrypt($row['payload_enc']), true) ?: [];
     if ($row['channel'] === 'email') {
-        mail_send((string) $row['recipient'], (string) $row['subject'], (string) ($payload['body'] ?? ''));
+        mail_send((string) $row['recipient'], (string) $row['subject'], (string) ($payload['body'] ?? ''), null, '', (array) ($payload['attachments'] ?? []));
     } elseif ($row['channel'] === 'sms') {
         sms_send((string) $row['recipient'], (string) ($payload['body'] ?? ''));
     } else {

@@ -30,6 +30,23 @@ Recherchez « SIEMDB » dans l'éditeur :
 
 Les autres blocs n8n (planification, conditions, boucles, HTTP, code) fonctionnent normalement.
 
+## Pièces jointes dans l'e-mail
+
+Dans le bloc **Notification → Send**, le champ **Attachments (Binary Properties)** indique des fichiers de l'étape précédente, p. ex. `data` du rapport PDF (**Vulnerability → Get Report (PDF)**). Les pièces jointes ne fonctionnent qu'avec les notifications par e-mail (8 Mo au total ; PDF, CSV, texte, JSON, PNG / JPEG, XLSX, ZIP).
+
+## Automatisations d'exemple
+
+Une commande dans le conteneur du portail crée deux exemples prêts sur le compte des administrateurs :
+
+- **intrusion → table des connexions sur le routeur → e-mail** : un nouvel incident (gravité élevée ou plus) lance sur un routeur MikroTik le script RCE « Tablica połączeń (MikroTik) » (lecture seule) et envoie un e-mail avec l'incident et la sortie du script ;
+- **rapport quotidien des vulnérabilités (PDF) → e-mail** : chaque jour à 7:00, un rapport avec le PDF en pièce jointe.
+
+```
+docker exec -u www-data sysmon_app php /var/www/app/cli/automation-examples.php --email=adresse@societe.fr
+```
+
+Options : `--router=ID` (appareil réseau ; par défaut le premier MikroTik), `--hour=7`, `--min-level=high|critical|medium`, `--no-activate` (les crée désactivés, pour vérification). Le script RCE et la notification e-mail manquants sont créés automatiquement. Les messages partent une fois la messagerie configurée (Paramètres → E-mail et SMS).
+
 ## Droits des blocs
 
 Les blocs SIEMDB agissent avec les droits de la personne propriétaire du workflow : une personne ordinaire ne peut rien faire dans une automatisation qu'elle ne peut pas faire dans le portail (p. ex. RCE exige le droit « gérer l'inventaire »). Les workflows des administrateurs agissent en administrateur. Si une personne perd l'accès à l'automatisation ou si son compte est désactivé, ses blocs cessent de fonctionner ; à la suppression du compte, le compte des administrateurs reprend ses workflows.

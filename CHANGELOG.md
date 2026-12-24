@@ -1,5 +1,11 @@
 # Zmiany
 
+## 2.9.1
+
+- **Raport podatności w PDF.** Blok SIEMDB „Vulnerability → Get Report (PDF)” daje liczby (alert, ostrzeżenie, aktywnie wykorzystywane, urządzenia), krótki tekst do wiadomości i plik PDF z pełną listą: tabela z ważnością, CVSS, urządzeniem, składnikiem i poprawką, z numerami stron. Filtry: tylko alerty albo ostrzeżenia, tylko aktywnie wykorzystywane (KEV), z przejrzanymi lub bez.
+- **Załączniki w e-mailach z Automatyzacji.** Blok „Notification → Send” dołącza pliki z poprzedniego kroku (pole „Attachments”), np. raport PDF. Tylko powiadomienia e-mail, razem do 8 MB.
+- **Przykładowe automatyzacje:** `php app/cli/automation-examples.php --email=…` zakłada dwie gotowe automatyzacje: incydent od wysokiej ważności → tablica połączeń na routerze MikroTik (skrypt RCE tylko do odczytu) → e-mail oraz codzienny raport podatności z PDF w załączniku. Brakujący skrypt i powiadomienie zakłada samo. Szczegóły: Pomoc → Automatyzacja.
+
 ## 2.9.0
 
 - **Nowe menu: Automatyzacja (n8n).** Przepływy łączą kroki, które przekazują sobie dane: zdarzenie w portalu albo harmonogram uruchamia przepływ, a kolejne bloki pobierają dane, filtrują je, wysyłają wiadomości i zmieniają stan w portalu. Edytor n8n działa w osobnym kontenerze (`sysmon_automation`) i otwiera się w oknie portalu, w kolorach portalu, bez drugiego logowania – portal sam zakłada konta n8n dla osób z dostępem i loguje do nich.
