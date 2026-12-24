@@ -504,6 +504,7 @@ function siem_find_element(string $uid, string $host, string $ip, bool $network 
 function siem_react(int $id): void
 {
     $incident = siem_incident($id);
+    automation_emit('incident.created', automation_incident_out($incident), (string) $incident['level']);
     $level = SIEM_LEVELS[$incident['level']] ?? 2;
     $projectId = setting_int('siem_task_project', 0);
     $taskFrom = SIEM_LEVELS[(string) setting_get('siem_task_level', '')] ?? 0;

@@ -22,6 +22,9 @@ RUN mkdir -p /var/lib/php/sessions && chown www-data:www-data /var/lib/php/sessi
 
 # HTTP i HTTPS; porty i certyfikat ustawia siemdb-web przy starcie (docker/siemdb-web.sh).
 RUN a2enmod ssl
+# Automatyzacja (n8n) przez portal: proxy z WebSocket i doklejenie kolorów portalu do strony edytora.
+RUN a2enmod proxy proxy_http proxy_wstunnel headers substitute
+COPY docker/automation.conf /etc/apache2/siemdb-automation.conf
 COPY docker/apache.conf /etc/apache2/sites-available/000-default.conf
 COPY docker/ports.conf /etc/apache2/ports.conf
 COPY --chmod=755 docker/siemdb-web.sh /usr/local/bin/siemdb-web

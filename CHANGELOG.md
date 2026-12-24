@@ -1,5 +1,14 @@
 # Zmiany
 
+## 2.9.0
+
+- **Nowe menu: Automatyzacja (n8n).** Przepływy łączą kroki, które przekazują sobie dane: zdarzenie w portalu albo harmonogram uruchamia przepływ, a kolejne bloki pobierają dane, filtrują je, wysyłają wiadomości i zmieniają stan w portalu. Edytor n8n działa w osobnym kontenerze (`sysmon_automation`) i otwiera się w oknie portalu, w kolorach portalu, bez drugiego logowania – portal sam zakłada konta n8n dla osób z dostępem i loguje do nich.
+- Podstrony: **Automatyzacje** (lista: włącz / wyłącz, edytuj, historia, usuń), **Historia uruchomień** (wynik, czas, szczegóły każdego bloku), **Do zatwierdzenia**, **Nowa automatyzacja**. Dostęp: administratorzy, inne osoby po zaznaczeniu „Automatyzacja” w profilu uprawnień.
+- **Bloki SIEMDB:** „SIEMDB Trigger” startuje przepływ po nowym lub zmienionym incydencie (z progiem ważności), początku i końcu alarmu albo zakończeniu skryptu RCE. Blok „SIEMDB” obsługuje incydenty (lista z filtrem ważności, statusu i czasu, szczegóły, dodanie, zmiana, analiza AI, tekst raportu NIS2 / DORA), aktywne alarmy, elementy ewidencji, wyszukiwanie urządzeń, podatności, uruchomienie skryptu RCE z czekaniem na wynik, wysyłkę przez Powiadomienia (e-mail, SMS, HTTP), nowe zadanie oraz AI: pytanie o dane i filtr, który zostawia tylko pasujące pozycje.
+- Bloki działają z uprawnieniami osoby, do której należy przepływ (token API z nowym zakresem „automation”, tworzony automatycznie). Konto wyłączone albo bez dostępu do Automatyzacji – bloki przestają działać; po usunięciu konta przepływy przejmuje konto administratorów.
+- **Zgoda przed krokiem (opcjonalna):** bloki, które coś zmieniają lub wysyłają, mają opcję „Require approval”. Krok czeka na decyzję w Automatyzacja → Do zatwierdzenia (ikona z liczbą w górnym pasku); zgoda od razu wykonuje działanie, odmowa albo upływ czasu kończy krok błędem.
+- `./run.sh export` / `import` obejmują dane Automatyzacji. Pierwsza aktualizacja pobiera obraz n8n (ok. 2 GB); portal działa także bez tego kontenera.
+
 ## 2.8.15
 
 - Przyczyna i wnioski: pola są o jeden wiersz wyższe (7 wierszy).

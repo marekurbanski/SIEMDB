@@ -85,6 +85,7 @@ function api_scopes(): array
         'ingest' => t('Wysyłanie wyników skanów (agenty)'),
         'probe' => t('Sonda: pobiera urządzenia do skanu (z danymi logowania) i odsyła wyniki'),
         'relay' => t('Łańcuch agentów: przyjmuje paczki wyników od innych agentów'),
+        'automation' => t('Automatyzacja: bloki SIEMDB w n8n (działają z uprawnieniami przypisanej osoby)'),
     ];
 }
 
@@ -843,6 +844,9 @@ function api_route(string $method, array $segments, array &$ctx): array
     }
     if ($first === 'relay') {
         return relay_api_route($method, $segments, $query, $ctx);
+    }
+    if ($first === 'automation') {
+        return automation_api_route($method, $segments, $query, $ctx);
     }
     if (in_array($first, ['types', 'devices', 'software', 'version-changes', 'vulnerabilities'], true) && count($segments) === 1) {
         $only('GET');

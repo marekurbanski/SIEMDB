@@ -697,3 +697,20 @@ body.dark-mode .risk-cell a { color: #f8f9fa; }
 
 /* Dwie puste linie pod ostatnią pozycją menu (Pomoc): przy pełnej wysokości okna podpowiedzi przeglądarki nie zasłaniają końca menu. */
 .nav-sidebar { padding-bottom: 5rem; }
+
+/* Automatyzacja: edytor n8n w oknie portalu, na całą wysokość pod paskiem zakładek. */
+.automation-frame-wrap {
+    height: calc(100vh - 215px);
+    min-height: 520px;
+    border: 1px solid #dee2e6;
+    border-radius: 6px;
+    overflow: hidden;
+    background: #fff;
+}
+
+.automation-frame {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    display: block;
+}

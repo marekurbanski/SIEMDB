@@ -397,6 +397,17 @@ function rce_finish(int $runId, string $status, string $output, string $message)
     db()->prepare('UPDATE rce_runs SET status = ?, output = ?, message = ?, finished_at = NOW() WHERE id = ?')
         ->execute([$status, rce_clip($output), mb_substr($message, 0, 500), $runId]);
     log_event('rce', 'finish', 'Wykonanie RCE #' . $runId . ': ' . $status . ' – ' . mb_substr($message, 0, 300), $status === 'error' ? 'error' : 'info', ['run_id' => $runId]);
+    rce_emit_finished($runId, $output);
+}
+
+/** Zdarzenie "koniec skryptu RCE" dla Automatyzacji. */
+function rce_emit_finished(int $runId, string $output): void
+{
+    $stmt = db()->prepare('SELECT id, script_id, script_name, element_type, element_id, element_name, ip, status, message, requested_by, finished_at FROM rce_runs WHERE id = ?');
+    $stmt->execute([$runId]);
+    if ($run = $stmt->fetch(PDO::FETCH_ASSOC)) {
+        automation_emit('rce.finished', $run + ['output' => rce_clip($output)]);
+    }
 }
 
 /** Wykonuje zlecenie drogą bezpośrednią (portal łączy się sam). Używa celu skanu, z którego wzięto drogę. */
@@ -528,4 +539,5 @@ function rce_store_agent_result(string $origin, array $record): void
     if ($stmt->rowCount() === 0) {
         throw new RuntimeException('Brak zlecenia #' . $runId . ' dla agenta „' . $origin . '”.');
     }
+    rce_emit_finished($runId, $output);
 }

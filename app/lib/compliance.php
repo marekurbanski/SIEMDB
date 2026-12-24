@@ -623,6 +623,7 @@ function incident_save(int $id, array $post): int
             ->execute([hash('sha256', 'manual|' . microtime(true) . '|' . random_int(0, PHP_INT_MAX)), $title, $level, $mainType, $mainId ? (int) $mainId : null, $now, $now, $detected !== '' ? date('Y-m-d H:i:s', strtotime($detected)) : $now]);
         $id = (int) $pdo->lastInsertId();
         log_event('data', 'incident_add', 'Dodano incydent #' . $id . ': ' . $title);
+        $created = true;
     } else {
         $common['detected_at'] = $detected !== '' ? date('Y-m-d H:i:s', strtotime($detected)) : null;
         $common['level'] = $level;
@@ -634,6 +635,8 @@ function incident_save(int $id, array $post): int
     $sets = implode(', ', array_map(fn ($c) => "{$c} = ?", array_keys($common)));
     $pdo->prepare("UPDATE siem_incidents SET {$sets} WHERE id = ?")->execute([...array_values($common), $id]);
     element_links_sync('incident_links', 'incident_id', $id, $elements, incident_link_types());
+    $fresh = siem_incident($id);
+    automation_emit(!empty($created) ? 'incident.created' : 'incident.updated', automation_incident_out($fresh), (string) $fresh['level']);
     return $id;
 }
 

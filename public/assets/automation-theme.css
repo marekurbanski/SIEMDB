@@ -1,0 +1,57 @@
+/* Kolory portalu SIEMDB w edytorze n8n (Automatyzacja). Doklejane przez Apache do strony edytora. */
+:root,
+body {
+    --color--primary: #007bff;
+    --color--primary--shade-1: #0069d9;
+    --color--primary--tint-1: #9fcdff;
+    --color--primary--tint-2: #cce5ff;
+    --color--primary--tint-3: #e8f2ff;
+    --color--primary--h: 211;
+    --color--primary--s: 100%;
+    --color--primary--l: 50%;
+    --color-primary: #007bff;
+    --color-primary-shade-1: #0069d9;
+    --color--secondary: #6c757d;
+    --color-secondary: #6c757d;
+    --chat--color--primary: #007bff;
+    --chat--color--primary-shade-50: #0069d9;
+    --chat--color--primary--shade-100: #0062cc;
+    /* Kolor marki n8n (różowa skala) zamieniony na niebieski portalu: przełączniki, przyciski, zaznaczenia. */
+    --color--pink-50: #f2f8ff;
+    --color--pink-100: #e8f2ff;
+    --color--pink-150: #d9eaff;
+    --color--pink-200: #cce5ff;
+    --color--pink-250: #b8dbff;
+    --color--pink-300: #9fcdff;
+    --color--pink-400: #66b0ff;
+    --color--pink-500: #007bff;
+    --color--pink-600: #0069d9;
+    --color--pink-700: #0062cc;
+    --color--pink-800: #004a99;
+    --color--pink-900: #002d5c;
+    --color--pink-950: #001a36;
+    --background--brand: #007bff;
+    --background--brand--hover: #0069d9;
+    --background--brand--active: #0062cc;
+    --background--brand--focus: #66b0ff;
+    --button--color--background--primary: #007bff;
+    --button--border-color--primary: #007bff;
+    --button--color--background--primary--hover-active-focus: #0069d9;
+    --button--border-color--primary--hover-active: #0069d9;
+    --button--outline-color--primary--focus: rgba(0, 123, 255, .3);
+    --button--color--background--primary--disabled: #80bdff;
+    --button--border-color--primary--disabled: #80bdff;
+    --font-family: "Source Sans Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+/* W oknie portalu: bez wylogowania, zmiany hasła i konta w n8n - konta n8n prowadzi portal. */
+html.siemdb-embed [data-test-id="main-sidebar-account"],
+html.siemdb-embed [data-test-id="main-sidebar-settings"],
+html.siemdb-embed [data-test-id="ask-assistant-sidebar"],
+html.siemdb-embed [data-test-id="user-menu"],
+html.siemdb-embed [data-test-id="main-sidebar-user-menu"],
+html.siemdb-embed [data-test-id="user-menu-item-signout"],
+html.siemdb-embed [data-test-id="user-menu-item-settings"],
+html.siemdb-embed .siemdb-hidden {
+    display: none !important;
+}

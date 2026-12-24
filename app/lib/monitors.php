@@ -419,6 +419,9 @@ function monitor_evaluate(PDO $pdo, array $monitor, ?array $param, ?string $scan
             ->execute([(int) $monitor['id'], $monitor['entity_type'], (int) $monitor['entity_id'], $monitor['label'], $state, $value, $reason ?: null]);
         log_event('system', 'alert_' . $state, ($state === 'alert' ? 'Alarm' : 'Koniec alarmu') . ': ' . entity_display_name($monitor['entity_type'], (int) $monitor['entity_id']) . ' – ' . $monitor['label'], $state === 'alert' ? 'warning' : 'info',
             ['monitor' => (int) $monitor['id'], 'condition' => $reason]);
+        automation_emit($state === 'alert' ? 'alert.raised' : 'alert.resolved', ['monitor_id' => (int) $monitor['id'], 'entity_type' => $monitor['entity_type'], 'entity_id' => (int) $monitor['entity_id'],
+            'element' => entity_display_name((string) $monitor['entity_type'], (int) $monitor['entity_id']), 'param' => $monitor['label'], 'value' => $value, 'condition' => $reason ?: null,
+            'link' => portal_url() !== '' ? portal_url() . '/index.php?page=entity&type=' . $monitor['entity_type'] . '&action=edit&id=' . (int) $monitor['entity_id'] : '']);
     }
 }
 

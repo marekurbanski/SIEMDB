@@ -22,7 +22,7 @@ const PROFILE_FLAGS = ['manage_inventory' => 'can_manage_inventory', 'manage_use
 const PROFILE_ADMIN_MENUS = ['settings', 'messaging', 'profiles', 'backup', 'api', 'siem', 'https', 'compliance_settings', 'remediation_templates', 'compliance_review'];
 
 /** Pozycje ukryte, dopóki profil ich wyraźnie nie włączy (dane innych osób, adresaci powiadomień). */
-const PROFILE_OPT_IN_MENUS = ['logs', 'notifications', 'schedules', 'incidents', 'ai'];
+const PROFILE_OPT_IN_MENUS = ['logs', 'notifications', 'schedules', 'incidents', 'ai', 'automation'];
 
 /** Pozycje, które poza zaznaczeniem w menu wymagają uprawnienia globalnego. */
 const PROFILE_FLAG_MENUS = ['agent_add' => 'manage_inventory', 'rce' => 'manage_inventory', 'rce_runs' => 'manage_inventory', 'rce_add' => 'manage_inventory',
@@ -173,6 +173,9 @@ function menu_allowed(string $key): bool
     if (in_array($key, ['incidents_new', 'incidents_resolved', 'incidents_report'], true)) {
         return menu_allowed('incidents');
     }
+    if (in_array($key, ['automation_runs', 'automation_approvals', 'automation_new'], true)) {
+        return menu_allowed('automation');
+    }
     if (in_array($key, PROFILE_OPT_IN_MENUS, true)) {
         return in_array($key, $profile['extra'], true);
     }
@@ -193,6 +196,11 @@ function menu_key_for_page(string $page, array $get): ?string
     }
     if ($page === 'agents' && isset($get['add'])) {
         return 'agent_add';
+    }
+    if ($page === 'automation') {
+        return match ((string) ($get['view'] ?? '')) {
+            'runs' => 'automation_runs', 'approvals' => 'automation_approvals', default => 'automation',
+        };
     }
     if ($page === 'rce') {
         return match ((string) ($get['view'] ?? '')) {

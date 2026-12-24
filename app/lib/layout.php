@@ -15,6 +15,12 @@ function menu_items_all(): array
             ['incidents_report', 'Do zgłoszenia (NIS2 / DORA)', 'fas fa-flag', 'index.php?page=incidents&view=report'],
         ]],
         ['ai', 'Asystent AI', 'fas fa-robot', 'index.php?page=ai'],
+        [null, 'Automatyzacja', 'fas fa-project-diagram', [
+            ['automation', 'Automatyzacje', 'fas fa-list', 'index.php?page=automation'],
+            ['automation_runs', 'Historia uruchomień', 'fas fa-history', 'index.php?page=automation&view=runs'],
+            ['automation_approvals', 'Do zatwierdzenia', 'fas fa-user-check', 'index.php?page=automation&view=approvals'],
+            ['automation_new', 'Nowa automatyzacja', 'fas fa-plus-circle', 'index.php?page=automation&view=editor&new=1'],
+        ]],
         [null, 'Projekty', 'fas fa-folder-open', [
             ['projects', 'Projekty', 'fas fa-folder-open', $e('projects')],
             ['tasks', 'Zadania', 'fas fa-tasks', $e('tasks')],
@@ -202,7 +208,7 @@ function render_layout(string $title, string $content, ?string $active = null): 
         <title><?= e(app_name()) ?> | <?= e($title) ?></title>
         <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/admin-lte@3.2/dist/css/adminlte.min.css">
         <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@5.15.4/css/all.min.css">
-        <link rel="stylesheet" href="assets/app.css?v=20261224-menu">
+        <link rel="stylesheet" href="assets/app.css?v=20261224-auto">
         <link rel="stylesheet" href="assets/faceplate.css?v=20261203-fp26">
         <link rel="stylesheet" href="assets/cve.css?v=20261202-2">
         <link rel="stylesheet" href="assets/lang.css?v=2">
@@ -250,6 +256,11 @@ function render_layout(string $title, string $content, ?string $active = null): 
                 <?php if (menu_allowed('incidents') && ($dueCount = count(compliance_counters()['due'])) > 0): ?>
                 <li class="nav-item">
                     <a class="nav-link text-danger" href="index.php?page=incidents&amp;view=report" title="<?= te('Terminy zgłoszeń NIS2 / DORA') ?>: <?= $dueCount ?>" aria-label="<?= te('Terminy zgłoszeń NIS2 / DORA') ?>: <?= $dueCount ?>"><i class="fas fa-flag"></i><span class="badge badge-warning navbar-badge"><?= $dueCount ?></span></a>
+                </li>
+                <?php endif; ?>
+                <?php if (menu_allowed('automation') && ($approvalCount = count(automation_pending_approvals())) > 0): ?>
+                <li class="nav-item">
+                    <a class="nav-link text-warning" href="index.php?page=automation&amp;view=approvals" title="<?= te('Automatyzacje czekają na zgodę') ?>: <?= $approvalCount ?>" aria-label="<?= te('Automatyzacje czekają na zgodę') ?>: <?= $approvalCount ?>"><i class="fas fa-user-check"></i><span class="badge badge-warning navbar-badge"><?= $approvalCount ?></span></a>
                 </li>
                 <?php endif; ?>
                 <?php if (menu_allowed('alerts') && ($alertCount = count(alerts_active())) > 0): ?>

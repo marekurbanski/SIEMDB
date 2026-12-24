@@ -38,6 +38,8 @@ services:
       # Tunel SSH do agentów relay: adres usługi i port wystawiony na zewnątrz (trafia do paczek agentów).
       SYSMON_TUNNEL_URL: "http://tunnel:7681"
       SYSMON_TUNNEL_PORT: "${SYSMON_TUNNEL_PORT:-2222}"
+      # Automatyzacja (n8n): adres usługi w sieci Dockera.
+      SYSMON_N8N_URL: "http://automation:5678"
       SCAN_INTERVAL_SECONDS: "${SCAN_INTERVAL_SECONDS:-900}"
       # mod_security portalu: DetectionOnly (tylko zapis), On (blokuje), Off.
       SIEMDB_WAF: "${SIEMDB_WAF:-DetectionOnly}"
@@ -110,6 +112,35 @@ services:
     volumes:
       - ./tunnel/keys:/keys
 
+  # Automatyzacja (n8n): edytor przepływów i jego wykonania. Bez publikacji portu - portal udostępnia go pod /automation/
+  # (ten sam adres i logowanie co portal). Bloki SIEMDB w automation/nodes, dane n8n w wolumenie automation.
+  automation:
+    image: n8nio/n8n:3.7.6
+    container_name: ${SYSMON_PREFIX:-sysmon}_automation
+    logging: *logging
+    restart: unless-stopped
+    environment:
+      N8N_PATH: /automation/
+      N8N_PROXY_HOPS: "1"
+      # Ciasteczko logowania wystawia portal (także przy HTTP w sieci lokalnej).
+      N8N_SECURE_COOKIE: "false"
+      N8N_USER_MANAGEMENT_JWT_DURATION_HOURS: "12"
+      N8N_CUSTOM_EXTENSIONS: /siemdb-nodes
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_VERSION_NOTIFICATIONS_ENABLED: "false"
+      N8N_PERSONALIZATION_ENABLED: "false"
+      N8N_HIRING_BANNER_ENABLED: "false"
+      N8N_TEMPLATES_ENABLED: "false"
+      N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS: "true"
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "true"
+      # Adres portalu widziany z n8n (bloki SIEMDB) i klucz, którym portal podpisuje zdarzenia dla bloku "SIEMDB Trigger".
+      SIEMDB_URL: "${SYSMON_AUTOMATION_PORTAL_URL:-http://app:80}"
+      GENERIC_TIMEZONE: "${APP_TZ:-Europe/Warsaw}"
+      TZ: "${APP_TZ:-Europe/Warsaw}"
+    volumes:
+      - automation:/home/node/.n8n
+      - ./automation/nodes:/siemdb-nodes:ro
+
   # Przycisk "Aktualizuj" w Ustawieniach. Jedyny kontener z dostępem do Dockera; nie ma żadnego portu i nie przyjmuje
   # od portalu nic poza słowami "check" i "update" (pliki w update/in). Pobiera kod wyłącznie z repozytorium z .git/config.
   updater:
@@ -138,6 +169,7 @@ networks:
     external: true
 
 volumes:
+  automation:
   sessions:
     name: ${SYSMON_SESSIONS_VOLUME:-sysmon_sessions}
     external: true

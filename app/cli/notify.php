@@ -46,6 +46,21 @@ if (!is_file($stamp) || time() - (int) filemtime($stamp) >= 60 || in_array('--no
         printf("[%s] zgodność: %s\n", date('Y-m-d H:i:s'), $e->getMessage());
     }
 }
+// Automatyzacja: konto systemowe n8n zaraz po starcie usługi, porządki w kontach i zdarzenia dla bloków "SIEMDB Trigger".
+try {
+    $stamp = $storage . '/automation-tick';
+    clearstatcache(true, $stamp);
+    if (!is_file($stamp) || time() - (int) filemtime($stamp) >= 30) {
+        touch($stamp);
+        automation_tick();
+    }
+    $delivered = automation_deliver();
+    if ($delivered > 0) {
+        printf("[%s] automatyzacja: wysłano zdarzeń: %d\n", date('Y-m-d H:i:s'), $delivered);
+    }
+} catch (Throwable $e) {
+    printf("[%s] automatyzacja: %s\n", date('Y-m-d H:i:s'), $e->getMessage());
+}
 $sent = outbox_run();
 if ($sent > 0) {
     printf("[%s] wysyłka: obsłużono wiadomości: %d\n", date('Y-m-d H:i:s'), $sent);
