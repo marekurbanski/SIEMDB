@@ -5,6 +5,7 @@ return [
     'name' => 'Español',
     'flag' => '<rect width="16" height="11" fill="#aa151b"/><rect y="2.75" width="16" height="5.5" fill="#f1bf00"/>',
     'phrases' => [
+        'To test z edytora: skrypty RCE i wiadomości w teście zawsze czekają na zgodę, nawet bez zaznaczonego „Wymagaj zgody przed wykonaniem”. W zwykłym uruchomieniu ten krok wykona się sam.' => 'Es una prueba desde el editor: en una prueba, los scripts RCE y los mensajes siempre esperan aprobación, aunque no esté marcado «Requerir aprobación antes de ejecutar». En una ejecución normal este paso se ejecuta solo.',
         'Bez decyzji do {time} krok skończy się błędem.' => 'Sin decisión antes de {time}, el paso terminará con error.',
         'Czeka na wynik skryptu RCE, najdłużej do {time}.' => 'Esperando el resultado del script RCE, como máximo hasta {time}.',
         'Czeka na zgodę #{id}.' => 'Esperando la aprobación #{id}.',

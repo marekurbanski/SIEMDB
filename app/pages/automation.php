@@ -36,8 +36,11 @@ if (isset($_GET['run_state'])) {
                 $approvals->execute([(int) $run['id'], (int) $s['node_id']]);
                 $a = $approvals->fetch(PDO::FETCH_ASSOC);
                 if ($a) {
+                    // Zgoda wymuszona testem z edytora (blok sam jej nie wymaga) - edytor mówi to wprost.
+                    $nodeCfg = (array) (flow_graph_nodes((array) json_decode((string) $run['graph'], true))[(int) $s['node_id']]['data'] ?? []);
                     $s['approval'] = ['id' => (int) $a['id'], 'status' => $a['status'], 'summary' => (string) $a['summary'], 'expires_at' => (string) $a['expires_at'],
-                        'can_decide' => $a['status'] === 'pending' && automation_can_decide($a)];
+                        'can_decide' => $a['status'] === 'pending' && automation_can_decide($a),
+                        'forced' => !empty($run['test']) && empty($nodeCfg['approval']) && in_array($a['operation'], ['rce.run', 'notify.send'], true)];
                 }
             } elseif (!empty($state['until'])) {
                 $s['until'] = date('Y-m-d H:i:s', (int) $state['until']);
@@ -216,7 +219,7 @@ $activeTab = $view === 'run' ? 'runs' : $view;
             'apiUrl' => (portal_url() !== '' ? portal_url() : '') . '/api.php/v1/automation/flows/' . ($flow ? (int) $flow['id'] : '{id}') . '/run',
             't' => [
                 'log' => t('Log uruchomienia'), 'testLabel' => t('Test z edytora'), 'stepStatus' => t('Status kroku'), 'notReached' => t('W tym uruchomieniu krok nie został wykonany.'),
-                'started' => t('start'), 'finished' => t('koniec'), 'waitApproval' => t('Czeka na zgodę #{id}.'), 'expires' => t('Bez decyzji do {time} krok skończy się błędem.'),
+                'started' => t('start'), 'finished' => t('koniec'), 'waitApproval' => t('Czeka na zgodę #{id}.'), 'forcedApproval' => t('To test z edytora: skrypty RCE i wiadomości w teście zawsze czekają na zgodę, nawet bez zaznaczonego „Wymagaj zgody przed wykonaniem”. W zwykłym uruchomieniu ten krok wykona się sam.'), 'expires' => t('Bez decyzji do {time} krok skończy się błędem.'),
                 'waitRce' => t('Czeka na wynik skryptu RCE, najdłużej do {time}.'), 'approve' => t('Zatwierdź'), 'reject' => t('Odrzuć'), 'toApprovals' => t('Przejdź do „Do zatwierdzenia”'),
                 'agentBusy' => t('Agent AI układa schemat… (zwykle 20-90 s)'), 'agentDone' => t('Gotowe - szkic jest na schemacie. Sprawdź bloki i zapisz.'),
                 'agentReplace' => t('Zastąpić obecny schemat szkicem od agenta? Niezapisane zmiany przepadną.'), 'agentNotes' => t('Do sprawdzenia'),
@@ -235,9 +238,9 @@ $activeTab = $view === 'run' ? 'runs' : $view;
             ],
         ];
         layout_add_style('https://cdn.jsdelivr.net/npm/drawflow@0.0.60/dist/drawflow.min.css');
-        layout_add_style('assets/flow-editor.css?v=6');
+        layout_add_style('assets/flow-editor.css?v=7');
         layout_add_script('https://cdn.jsdelivr.net/npm/drawflow@0.0.60/dist/drawflow.min.js');
-        layout_add_script('assets/flow-editor.js?v=8');
+        layout_add_script('assets/flow-editor.js?v=9');
 ?>
 <div id="flow-editor" class="fe">
     <div class="fe-toolbar">

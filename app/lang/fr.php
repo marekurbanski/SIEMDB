@@ -5,6 +5,7 @@ return [
     'name' => 'Français',
     'flag' => '<rect width="16" height="11" fill="#fff"/><rect width="5.34" height="11" fill="#002654"/><rect x="10.66" width="5.34" height="11" fill="#ce1126"/>',
     'phrases' => [
+        'To test z edytora: skrypty RCE i wiadomości w teście zawsze czekają na zgodę, nawet bez zaznaczonego „Wymagaj zgody przed wykonaniem”. W zwykłym uruchomieniu ten krok wykona się sam.' => 'C\'est un test depuis l\'éditeur : en test, les scripts RCE et les messages attendent toujours une approbation, même sans « Exiger une approbation avant l\'exécution » coché. Lors d\'une exécution normale, cette étape s\'exécute seule.',
         'Bez decyzji do {time} krok skończy się błędem.' => 'Sans décision avant {time}, l\'étape se terminera en erreur.',
         'Czeka na wynik skryptu RCE, najdłużej do {time}.' => 'Attend le résultat du script RCE, au plus tard jusqu\'à {time}.',
         'Czeka na zgodę #{id}.' => 'En attente de l\'approbation n° {id}.',

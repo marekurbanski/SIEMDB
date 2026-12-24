@@ -5,6 +5,7 @@ return [
     'name' => 'Deutsch',
     'flag' => '<rect width="16" height="11" fill="#ffce00"/><rect width="16" height="7.34" fill="#d00"/><rect width="16" height="3.67" fill="#000"/>',
     'phrases' => [
+        'To test z edytora: skrypty RCE i wiadomości w teście zawsze czekają na zgodę, nawet bez zaznaczonego „Wymagaj zgody przed wykonaniem”. W zwykłym uruchomieniu ten krok wykona się sam.' => 'Dies ist ein Test aus dem Editor: Im Test warten RCE-Skripte und Nachrichten immer auf Freigabe, auch ohne aktiviertes „Vor der Ausführung Freigabe verlangen“. Bei einer normalen Ausführung läuft dieser Schritt selbstständig.',
         'Bez decyzji do {time} krok skończy się błędem.' => 'Ohne Entscheidung bis {time} endet der Schritt mit einem Fehler.',
         'Czeka na wynik skryptu RCE, najdłużej do {time}.' => 'Wartet auf das Ergebnis des RCE-Skripts, höchstens bis {time}.',
         'Czeka na zgodę #{id}.' => 'Wartet auf Freigabe #{id}.',

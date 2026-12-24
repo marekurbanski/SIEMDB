@@ -1,5 +1,9 @@
 # Zmiany
 
+## 3.2.3
+
+- Krok, który w teście z edytora czeka na zgodę, choć blok nie ma zaznaczonego „Wymagaj zgody przed wykonaniem”, mówi teraz wprost dlaczego: w teście skrypty RCE i wiadomości zawsze czekają na zgodę, a w zwykłym uruchomieniu krok wykona się sam.
+
 ## 3.2.2
 
 - **Przebieg automatyzacji widać na schemacie.** Strzałki przebytej drogi są zielone, gdy krok za nimi się wykonał, niebieskie i płynące, gdy krok trwa albo czeka, a czerwone przy błędzie.
