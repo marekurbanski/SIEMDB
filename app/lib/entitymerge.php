@@ -206,3 +206,32 @@ function entitymerge_suspects(PDO $pdo): array
     }
     return array_values($out);
 }
+
+/**
+ * Elementy zaznaczone na liście ewidencji (zmiana hurtowa „Scal”) i wykryte hosty z nimi powiązane - do karty
+ * „Scal ręcznie”. Klucze w postaci „typ:id”; zwraca [hosty, elementy] jak hostmerge_search().
+ */
+function entitymerge_selected(PDO $pdo, array $keys): array
+{
+    $types = hostmerge_element_types();
+    $elements = [];
+    $hosts = [];
+    foreach (array_slice($keys, 0, 20) as $key) {
+        [$type, $id] = array_pad(explode(':', (string) $key, 2), 2, '0');
+        $id = (int) $id;
+        if (!isset($types[$type]) || $id <= 0 || isset($elements[$type . ':' . $id]) || !user_can('view', $type, $id)) {
+            continue;
+        }
+        $stmt = $pdo->prepare('SELECT ' . $types[$type][0] . ' AS label, ' . $types[$type][2] . ' AS ip FROM ' . $type . ' WHERE id = ?');
+        $stmt->execute([$id]);
+        if ($row = $stmt->fetch()) {
+            $elements[$type . ':' . $id] = ['type' => $type, 'id' => $id, 'label' => (string) $row['label'], 'ip' => (string) $row['ip']];
+            $stmt = $pdo->prepare('SELECT * FROM discovered_hosts WHERE entity_type = ? AND entity_id = ? ORDER BY INET_ATON(ip)');
+            $stmt->execute([$type, $id]);
+            foreach ($stmt->fetchAll() as $host) {
+                $hosts[(int) $host['id']] = $host;
+            }
+        }
+    }
+    return [array_values($hosts), array_values($elements)];
+}

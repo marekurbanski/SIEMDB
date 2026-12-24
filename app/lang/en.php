@@ -5,6 +5,11 @@ return [
     'name' => 'English',
     'flag' => '<rect width="16" height="11" fill="#012169"/><path d="M0 0l16 11M16 0L0 11" stroke="#fff" stroke-width="2.2"/><path d="M0 0l16 11M16 0L0 11" stroke="#c8102e" stroke-width=".9"/><path d="M8 0v11M0 5.5h16" stroke="#fff" stroke-width="3.6"/><path d="M8 0v11M0 5.5h16" stroke="#c8102e" stroke-width="2.1"/>',
     'phrases' => [
+        'Do scalenia zaznacz przynajmniej dwa elementy.' => 'Select at least two items to merge.',
+        'Odłączono adres {ip} – jest znów osobnym wpisem na liście wykrytych hostów.' => 'Address {ip} detached – it is again a separate entry in the discovered hosts list.',
+        'Pierwszy zostaje, pozostałe są zaznaczone jako duble – możesz to zmienić.' => 'The first one stays, the others are marked as duplicates – you can change this.',
+        'Scal – to to samo urządzenie (dubel w ewidencji)' => 'Merge – this is the same device (duplicate in the inventory)',
+        'Zaznaczone na liście ewidencji' => 'Selected in the inventory list',
         'Adres tych elementów należy już do wykrytego hosta powiązanego z innym elementem tego samego rodzaju – zwykle po scaleniu hostów, z których każdy miał swój element. Sprawdź i scal, żeby urządzenie było w ewidencji tylko raz.' => 'The address of these items already belongs to a discovered host linked to another item of the same kind – usually after merging hosts that each had their own item. Check and merge so the device is in the inventory only once.',
         'Duble w ewidencji' => 'Duplicates in the inventory',
         'Sprawdź i scal' => 'Check and merge',

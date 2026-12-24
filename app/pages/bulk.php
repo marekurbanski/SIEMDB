@@ -17,6 +17,13 @@ $ids = array_filter(array_map('intval', explode(',', (string) ($_POST['ids'] ?? 
 if ($type === 'virtual_machines' && ($_POST['op'] ?? '') === 'vm_merge') {
     redirect('index.php?page=vm_merge&ids=' . implode(',', array_slice($ids, 0, 11)));
 }
+if (($_POST['op'] ?? '') === 'element_merge' && in_array($type, entitymerge_types(), true)) {
+    if (count($ids) < 2) {
+        $_SESSION['entity_error'] = t('Do scalenia zaznacz przynajmniej dwa elementy.');
+        redirect($back);
+    }
+    redirect('index.php?page=hostmerge&elements=' . rawurlencode(implode(',', array_map(fn ($id) => $type . ':' . $id, array_slice($ids, 0, 20)))) . '#manual');
+}
 $result = bulk_apply($type, $ids, (string) ($_POST['op'] ?? ''), $_POST);
 
 if ($result['error'] !== null) {

@@ -1,5 +1,10 @@
 # Zmiany
 
+## 2.8.8
+
+- **Hurtowe scalanie na liście ewidencji.** Na listach urządzeń sieciowych, serwerów fizycznych i wirtualizatorów w „Zmianach hurtowych” jest „Scal – to to samo urządzenie (dubel w ewidencji)”: otwiera „Scal ręcznie” z zaznaczonymi elementami (pierwszy zostaje, pozostałe są dublami) i powiązanymi z nimi wykrytymi hostami.
+- **Odłączony adres wraca od razu.** „Odłącz” w tabeli „Już scalone” tworzy od razu osobny wpis na liście wykrytych hostów (z MAC i nazwą z czasu scalenia) i wiąże go z elementem ewidencji o tym adresie – nie trzeba czekać na skan.
+
 ## 2.8.7
 
 - **Duble w ewidencji wykrywane same.** Element, którego adres jest już adresem wykrytego hosta powiązanego z innym elementem tego samego rodzaju (np. po scaleniu hostów w starszej wersji), pokazuje się na stronie „Scalanie hostów” w karcie „Duble w ewidencji” i jako przycisk na liście elementów. „Sprawdź i scal” otwiera scalanie z zaznaczonym dublem. Wyszukiwanie w „Scal ręcznie” pokazuje też elementy powiązane ze znalezionymi hostami.

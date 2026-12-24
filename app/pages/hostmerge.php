@@ -66,7 +66,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $flash('success', trim($text));
             } elseif ($action === 'split') {
                 $ip = hostmerge_split($pdo, (int) ($_POST['alias_id'] ?? 0));
-                $flash('info', $ip !== null ? t('Odłączono adres {ip}. Pojawi się jako osobny wpis, gdy któreś urządzenie znów go zobaczy.', ['ip' => $ip]) : t('Tego adresu już nie ma na liście.'));
+                $flash('info', $ip !== null ? t('Odłączono adres {ip} – jest znów osobnym wpisem na liście wykrytych hostów.', ['ip' => $ip]) : t('Tego adresu już nie ma na liście.'));
             } else {
                 throw new RuntimeException(t('Nieznana akcja.'));
             }
@@ -80,15 +80,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $q = trim((string) ($_GET['q'] ?? ''));
 // Zaznaczone na liście wykrytych hostów („Zmiany hurtowe” → „Scal”): od razu zaznaczone, główny = powiązany z ewidencją.
 $picked = array_filter(array_map('intval', explode(',', (string) ($_GET['ids'] ?? ''))));
-[$foundHosts, $foundElements] = $picked ? hostmerge_selected($pdo, $picked) : ($q !== '' && mb_strlen($q) >= 2 ? hostmerge_search($pdo, $q) : [[], []]);
+// Zaznaczone na liście ewidencji („Zmiany hurtowe” → „Scal – to to samo urządzenie”): pierwszy zostaje, pozostałe to duble.
+$pickedEls = array_values(array_filter(explode(',', (string) ($_GET['elements'] ?? ''))));
+[$foundHosts, $foundElements] = $pickedEls ? entitymerge_selected($pdo, $pickedEls)
+    : ($picked ? hostmerge_selected($pdo, $picked) : ($q !== '' && mb_strlen($q) >= 2 ? hostmerge_search($pdo, $q) : [[], []]));
+$pickedDups = array_map(fn ($el) => $el['type'] . ':' . $el['id'], array_slice($foundElements, 1));
 $linkedKeys = array_values(array_unique(array_map(fn ($r) => $r['entity_type'] . ':' . $r['entity_id'], array_filter($foundHosts, fn ($r) => $r['entity_type']))));
 // Podejrzane duble w ewidencji (adres elementu jest adresem hosta powiązanego z innym elementem tego samego rodzaju).
 $suspects = $canManage ? entitymerge_suspects($pdo) : [];
 $foundKeys = array_map(fn ($el) => $el['type'] . ':' . $el['id'], $foundElements);
 $suspectHere = array_values(array_filter($suspects, fn ($sp) => in_array($sp['type'] . ':' . $sp['keep'], $foundKeys, true) && in_array($sp['type'] . ':' . $sp['dup'], $foundKeys, true)));
 $suspectDups = array_map(fn ($sp) => $sp['type'] . ':' . $sp['dup'], $suspectHere);
-$linkedEl = $picked ? (array_values(array_filter($foundHosts, fn ($r) => $r['entity_type']))[0] ?? null)
-    : ($suspectHere ? ['entity_type' => $suspectHere[0]['type'], 'entity_id' => $suspectHere[0]['keep']] : null);
+$linkedEl = $pickedEls && $foundElements ? ['entity_type' => $foundElements[0]['type'], 'entity_id' => $foundElements[0]['id']]
+    : ($picked ? (array_values(array_filter($foundHosts, fn ($r) => $r['entity_type']))[0] ?? null)
+    : ($suspectHere ? ['entity_type' => $suspectHere[0]['type'], 'entity_id' => $suspectHere[0]['keep']] : null));
 
 $groups = hostmerge_groups($pdo);
 $certain = count(array_filter($groups, fn ($g) => $g['certain']));
@@ -140,7 +145,8 @@ ob_start();
             <button class="btn btn-sm btn-default"><i class="fas fa-search mr-1"></i><?= te('Szukaj') ?></button>
         </form>
         <?php if ($picked): ?><p class="mb-2"><?= te('Zaznaczone na liście wykrytych hostów') ?>: <strong><?= count($foundHosts) ?></strong>. <a href="index.php?page=discovery"><?= te('wróć do listy') ?></a></p><?php endif; ?>
-        <?php if ($q !== '' || $picked): ?>
+        <?php if ($pickedEls && $foundElements): ?><p class="mb-2"><?= te('Zaznaczone na liście ewidencji') ?>: <strong><?= count($foundElements) ?></strong>. <?= te('Pierwszy zostaje, pozostałe są zaznaczone jako duble – możesz to zmienić.') ?> <a href="index.php?page=entity&type=<?= e($foundElements[0]['type']) ?>"><?= te('wróć do listy') ?></a></p><?php endif; ?>
+        <?php if ($q !== '' || $picked || $pickedEls): ?>
         <form method="post" onsubmit="return confirm(<?= tj('Scalić zaznaczone wpisy? Duble zostaną usunięte, a wpis główny zostanie powiązany z wybranym elementem ewidencji. Elementy ewidencji zaznaczone jako dubel zostaną usunięte, a ich dane przejdą na element, który zostaje.') ?>)">
             <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
             <input type="hidden" name="action" value="merge_manual">
@@ -152,7 +158,7 @@ ob_start();
                         <tbody>
                         <?php foreach ($foundHosts as $i => $row): ?>
                             <tr>
-                                <td><input type="checkbox" name="ids[]" value="<?= (int) $row['id'] ?>"<?= $picked ? ' checked' : '' ?> aria-label="<?= te('Scal wpis') ?> <?= e($row['ip']) ?>"></td>
+                                <td><input type="checkbox" name="ids[]" value="<?= (int) $row['id'] ?>"<?= $picked || $pickedEls ? ' checked' : '' ?> aria-label="<?= te('Scal wpis') ?> <?= e($row['ip']) ?>"></td>
                                 <td><input type="radio" name="primary" value="<?= (int) $row['id'] ?>" <?= $i === 0 ? 'checked' : '' ?> aria-label="<?= te('Wpis główny') ?> <?= e($row['ip']) ?>"></td>
                                 <td class="text-nowrap"><a href="index.php?page=discovery&status=all&host=<?= (int) $row['id'] ?>#host-form"><?= e($row['ip']) ?></a></td>
                                 <td><?= e((string) $row['hostname']) ?></td>
@@ -172,7 +178,7 @@ ob_start();
                         <thead><tr><th><?= te('Zostaje') ?></th><th><?= te('Dubel') ?></th><th><?= te('Rodzaj') ?></th><th><?= te('Element') ?></th><th><?= te('Adres IP') ?></th><th><?= te('Wpisy, które przejdą') ?></th></tr></thead>
                         <tbody>
                         <tr><td><input type="radio" name="element" value="" id="el-none"<?= $linkedEl ? '' : ' checked' ?>></td><td></td><td colspan="4"><label class="mb-0 font-weight-normal" for="el-none"><?= te('bez zmiany powiązania') ?></label></td></tr>
-                        <?php foreach ($foundElements as $el): $key = $el['type'] . ':' . $el['id']; $isKeep = $linkedEl && $key === $linkedEl['entity_type'] . ':' . $linkedEl['entity_id']; $isDup = !$isKeep && $linkedEl && $el['type'] === $linkedEl['entity_type'] && (($picked && in_array($key, $linkedKeys, true)) || in_array($key, $suspectDups, true)); ?>
+                        <?php foreach ($foundElements as $el): $key = $el['type'] . ':' . $el['id']; $isKeep = $linkedEl && $key === $linkedEl['entity_type'] . ':' . $linkedEl['entity_id']; $isDup = !$isKeep && $linkedEl && $el['type'] === $linkedEl['entity_type'] && (($picked && in_array($key, $linkedKeys, true)) || in_array($key, $suspectDups, true) || ($pickedEls && in_array($key, $pickedDups, true))); ?>
                             <tr>
                                 <td><input type="radio" name="element" value="<?= e($key) ?>" id="el-<?= e(str_replace(':', '-', $key)) ?>"<?= $isKeep ? ' checked' : '' ?> aria-label="<?= te('Zostaje') ?> <?= e($el['label']) ?>"></td>
                                 <td><input type="checkbox" name="dup_elements[]" value="<?= e($key) ?>"<?= $isDup ? ' checked' : '' ?> aria-label="<?= te('Dubel') ?> <?= e($el['label']) ?>"></td>

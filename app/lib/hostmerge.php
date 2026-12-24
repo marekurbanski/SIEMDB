@@ -453,15 +453,31 @@ function hostmerge_merge(PDO $pdo, int $primaryId, array $otherIds): array
 /** Odłącza adres dodatkowy: przy następnym skanie pojawi się znowu jako osobny wpis. */
 function hostmerge_split(PDO $pdo, int $aliasId): ?string
 {
-    $stmt = $pdo->prepare('SELECT ip FROM discovered_host_aliases WHERE id = ?');
+    $stmt = $pdo->prepare('SELECT * FROM discovered_host_aliases WHERE id = ?');
     $stmt->execute([$aliasId]);
-    $ip = $stmt->fetchColumn();
-    if ($ip === false) {
+    $alias = $stmt->fetch();
+    if (!$alias) {
         return null;
     }
+    $ip = (string) $alias['ip'];
     $pdo->prepare('DELETE FROM discovered_host_aliases WHERE id = ?')->execute([$aliasId]);
     hostmerge_alias_map(true);
-    return (string) $ip;
+    // Odłączony adres wraca od razu jako osobny wykryty host (z MAC i nazwą z czasu scalenia) - nie czeka na skan.
+    // Gdy w ewidencji jest element z tym adresem, host od razu się z nim wiąże.
+    $element = null;
+    foreach (hostmerge_element_types() as $type => [, , $ipCol]) {
+        $find = $pdo->prepare('SELECT id FROM `' . $type . '` WHERE `' . $ipCol . '` = ? ORDER BY id LIMIT 1');
+        $find->execute([$ip]);
+        if ($found = $find->fetchColumn()) {
+            $element = [$type, (int) $found];
+            break;
+        }
+    }
+    $pdo->prepare("INSERT IGNORE INTO discovered_hosts (net, ip, mac, hostname, status, first_seen_at, last_seen_at, entity_type, entity_id)
+        VALUES (?, ?, NULLIF(?, ''), NULLIF(?, ''), ?, COALESCE(?, NOW()), COALESCE(?, NOW()), ?, ?)")
+        ->execute([(string) ($alias['net'] ?? ''), $ip, (string) ($alias['mac'] ?? ''), (string) ($alias['hostname'] ?? ''), $element ? 'known' : 'new',
+            $alias['merged_at'] ?? null, $alias['merged_at'] ?? null, $element[0] ?? null, $element[1] ?? null]);
+    return $ip;
 }
 
 /** Elementy ewidencji, z którymi można scalić wykryte hosty (urządzenia, VM, serwery, wirtualizatory). */

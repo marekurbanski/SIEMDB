@@ -246,6 +246,9 @@ function bulk_operations(string $type, array $def): array
     if ($type === 'virtual_machines') {
         $ops['vm_merge'] = t('Połącz – to ten sam host');     // bulk.php kieruje na stronę porównania
     }
+    if (in_array($type, ['network_devices', 'physical_servers', 'hypervisors'], true) && user_has('manage_inventory')) {
+        $ops['element_merge'] = t('Scal – to to samo urządzenie (dubel w ewidencji)');     // bulk.php kieruje na „Scal ręcznie”
+    }
     return $ops;
 }
 
