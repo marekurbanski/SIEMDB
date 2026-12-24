@@ -190,9 +190,9 @@ $activeTab = $view === 'run' ? 'runs' : $view;
             ],
         ];
         layout_add_style('https://cdn.jsdelivr.net/npm/drawflow@0.0.60/dist/drawflow.min.css');
-        layout_add_style('assets/flow-editor.css?v=1');
+        layout_add_style('assets/flow-editor.css?v=3');
         layout_add_script('https://cdn.jsdelivr.net/npm/drawflow@0.0.60/dist/drawflow.min.js');
-        layout_add_script('assets/flow-editor.js?v=4');
+        layout_add_script('assets/flow-editor.js?v=5');
 ?>
 <div id="flow-editor" class="fe">
     <div class="fe-toolbar">
@@ -211,6 +211,7 @@ $activeTab = $view === 'run' ? 'runs' : $view;
                 <button type="button" class="btn btn-outline-secondary" id="fe-zoom-reset" title="100%">100%</button>
                 <button type="button" class="btn btn-outline-secondary" id="fe-zoom-in" title="<?= te('Powiększ') ?>"><i class="fas fa-search-plus"></i></button>
                 <button type="button" class="btn btn-outline-secondary" id="fe-zoom-fit" title="<?= te('Dopasuj do okna') ?>"><i class="fas fa-expand"></i></button>
+                <button type="button" class="btn btn-outline-secondary" id="fe-layout" title="<?= te('Ułóż schemat z góry na dół') ?>"><i class="fas fa-sitemap"></i></button>
             </div>
             <a class="btn btn-outline-secondary btn-sm ml-2" href="index.php?page=help&amp;topic=automatyzacja" title="<?= te('Pomoc') ?>"><i class="fas fa-question-circle"></i></a>
         </div>

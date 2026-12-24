@@ -1,5 +1,13 @@
 # Zmiany
 
+## 3.1.0
+
+- **Schemat automatyzacji z góry na dół.** Wejście bloku jest u góry, wyjścia na dole (przy kilku wyjściach podpis pod kropką), strzałki biegną w dół, a nowy blok z palety staje pod zaznaczonym. Przycisk „Ułóż schemat z góry na dół” układa bloki od wyzwalacza (gałęzie obok siebie); schematy z 3.0 układają się tak same przy otwarciu.
+- **Dane z SIEM i incydentów w blokach.** „Pobierz dane SIEMDB” ma nowe operacje: powiązane urządzenia incydentu (każde z `ref` = `rodzaj:id`, typem dla RCE i urządzeniem głównym), zadania incydentu z postępem, przegląd incydentów (nowe, podjęte – w toku, stare nierozwiązane, zamknięte), postęp zadań per incydent (po terminie, incydenty bez zadań) i logi SIEM (zapytanie z ostatnich minut). Lista podatności podaje urządzenie każdej podatności (`device_ref`, nazwa), zbiera urządzenia z ich CVE i filtruje po urządzeniach.
+- **RCE na urządzeniu z danych.** Blok „Skrypt RCE na urządzeniu” przyjmuje urządzenie z wcześniejszego kroku (np. `{{ loop.item.ref }}` w pętli po urządzeniach incydentu albo `{{ item.device_ref }}` z listy podatności) i może sam dobrać skrypt do rodzaju urządzenia (MikroTik, Linux, Windows, Cisco…) – tylko z listy dozwolonych.
+- **Zadania z listy i plan naprawczy incydentu.** Blok „Zadanie w projekcie” zakłada jedno zadanie albo po jednym dla każdej pozycji listy (np. zadania zaproponowane przez AI, najwyżej 30, jedna zgoda na całość). Z id incydentu zadania trafiają do planu naprawczego incydentu i dostają jego urządzenia. Naprawione zakładanie zadań z automatyzacji (termin trafiał w nieznane pole i API odrzucało zadanie).
+- **Nowe przykłady** (`app/cli/automation-examples.php`): incydent → analiza AI → raport PDF → zadania naprawcze → ping 8.8.8.8 na urządzeniu incydentu → e-mail; to samo z pingiem na każdym urządzeniu powiązanym z incydentem; codzienny przegląd incydentów (nowe, podjęte, stare nierozwiązane); codzienny postęp zadań naprawczych per incydent. Skrypty „Ping 8.8.8.8” dla każdego rodzaju urządzenia zakładane same; przykłady z AI, RCE i zadaniami powstają wyłączone. Nowa opcja `--project=ID`.
+
 ## 3.0.1
 
 - Aktualizacja do 3.0 w trybie sieci hosta (`SYSMON_NETWORK=host`) kończyła się wycofaniem: nakładka `docker-compose.host.yml` wciąż opisywała usunięty kontener n8n. Usunięte też ostatnie ustawienia n8n z uruchamiania serwera WWW.

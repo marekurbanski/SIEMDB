@@ -142,20 +142,34 @@ function flow_catalog(): array
         ]];
 
     /* ---------- Dane ---------- */
-    $c['data.siemdb'] = ['cat' => 'data', 'icon' => 'fa-database', 'label' => t('Pobierz dane SIEMDB'), 'help' => t('Incydenty, alarmy, elementy ewidencji, urządzenia, podatności, wynik RCE.'),
-        'inputs' => 1, 'outputs' => $one, 'out' => ['items', 'count', 'item'], 'sum' => ['operation'], 'fields' => array_merge([
+    $c['data.siemdb'] = ['cat' => 'data', 'icon' => 'fa-database', 'label' => t('Pobierz dane SIEMDB'), 'help' => t('Incydenty i ich urządzenia oraz zadania, przeglądy dzienne, alarmy, elementy ewidencji, urządzenia, podatności (z urządzeniem), logi SIEM, wynik RCE.'),
+        'inputs' => 1, 'outputs' => $one, 'out' => ['items', 'count', 'item', 'main', 'devices', 'text', 'total'], 'sum' => ['operation'], 'fields' => array_merge([
             ['name' => 'operation', 'type' => 'select', 'label' => t('Co pobrać'), 'default' => 'incident.list', 'options' => [
-                ['incident.list', t('Incydenty: lista')], ['incident.get', t('Incydenty: szczegóły')], ['alert.list', t('Alarmy: aktywne')],
+                ['incident.list', t('Incydenty: lista')], ['incident.get', t('Incydenty: szczegóły')], ['incident.devices', t('Incydenty: powiązane urządzenia')],
+                ['incident.tasks', t('Incydenty: zadania i ich postęp')], ['incident.digest', t('Incydenty: przegląd (nowe, podjęte, stare)')],
+                ['incident.progress', t('Incydenty: postęp zadań per incydent')], ['alert.list', t('Alarmy: aktywne')],
                 ['element.list', t('Elementy: lista')], ['element.get', t('Elementy: szczegóły')], ['device.list', t('Urządzenia: wyszukaj')],
-                ['vulnerability.list', t('Podatności: lista')], ['rce.result', t('RCE: wynik')]]],
-            ['name' => 'id', 'type' => 'text', 'tpl' => true, 'label' => t('Id'), 'default' => '{{ trigger.id }}', 'show' => ['operation' => ['incident.get', 'element.get', 'rce.result']]],
+                ['vulnerability.list', t('Podatności: lista z urządzeniami')], ['siem.logs', t('SIEM: logi')], ['rce.result', t('RCE: wynik')]]],
+            ['name' => 'id', 'type' => 'text', 'tpl' => true, 'label' => t('Id'), 'default' => '{{ trigger.id }}', 'show' => ['operation' => ['incident.get', 'incident.devices', 'incident.tasks', 'element.get', 'rce.result']]],
+            ['name' => 'rce_only', 'type' => 'checkbox', 'label' => t('Tylko urządzenia obsługujące RCE'), 'default' => true, 'show' => ['operation' => ['incident.devices']]],
             ['name' => 'type', 'type' => 'select', 'label' => t('Rodzaj elementu'), 'default' => 'network_devices', 'opts' => 'api_types', 'show' => ['operation' => ['element.list', 'element.get']]],
             ['name' => 'status', 'type' => 'select', 'label' => t('Status'), 'default' => 'unresolved', 'show' => ['operation' => ['incident.list']],
-                'options' => [['unresolved', t('nierozwiązane')], ['all', t('wszystkie')], ['new', t('nowe')], ['closed', t('zamknięte')]]],
-            ['name' => 'min_level', 'type' => 'select', 'label' => t('Ważność od'), 'default' => '', 'options' => flow_level_options(), 'show' => ['operation' => ['incident.list']]],
+                'options' => [['unresolved', t('nierozwiązane')], ['all', t('wszystkie')], ['open', t('nowe')], ['ack', t('w toku')], ['closed', t('zamknięte')]]],
+            ['name' => 'min_level', 'type' => 'select', 'label' => t('Ważność od'), 'default' => '', 'options' => flow_level_options(), 'show' => ['operation' => ['incident.list', 'incident.digest', 'incident.progress']]],
             ['name' => 'since_minutes', 'type' => 'number', 'label' => t('Z ostatnich minut (0 = bez limitu)'), 'default' => 0, 'show' => ['operation' => ['incident.list']]],
+            ['name' => 'hours', 'type' => 'number', 'label' => t('„Nowe” = z ostatnich godzin'), 'default' => 24, 'show' => ['operation' => ['incident.digest']]],
+            ['name' => 'only_with_tasks', 'type' => 'checkbox', 'label' => t('Tylko incydenty z zadaniami'), 'default' => false, 'show' => ['operation' => ['incident.progress']]],
+            ['name' => 'elements', 'type' => 'text', 'tpl' => true, 'label' => t('Tylko urządzenia (rodzaj:id, po przecinku)'), 'default' => '', 'show' => ['operation' => ['vulnerability.list']],
+                'help' => t('Np. {{ trigger.entity_type }}:{{ trigger.entity_id }} albo lista z kroku „powiązane urządzenia”. Puste = wszystkie.')],
+            ['name' => 'vuln_status', 'type' => 'select', 'label' => t('Status'), 'default' => '', 'show' => ['operation' => ['vulnerability.list']],
+                'options' => [['', t('alerty i ostrzeżenia')], ['alert', t('tylko alerty')], ['warning', t('tylko ostrzeżenia')]]],
+            ['name' => 'kev_only', 'type' => 'checkbox', 'label' => t('Tylko aktywnie wykorzystywane (KEV)'), 'default' => false, 'show' => ['operation' => ['vulnerability.list']]],
+            ['name' => 'query', 'type' => 'text', 'tpl' => true, 'label' => t('Zapytanie (np. host:router AND message:failed)'), 'default' => '{{ trigger.source_ip }}', 'show' => ['operation' => ['siem.logs']]],
+            ['name' => 'minutes', 'type' => 'number', 'label' => t('Z ostatnich minut'), 'default' => 60, 'show' => ['operation' => ['siem.logs']]],
+            ['name' => 'index', 'type' => 'select', 'label' => t('Logi'), 'default' => '', 'show' => ['operation' => ['siem.logs']],
+                'options' => [['', t('wszystkie')], ['linux', t('serwery (Linux)')], ['network', t('sieć i inne programy')]]],
             ['name' => 'search', 'type' => 'text', 'tpl' => true, 'label' => t('Szukaj'), 'default' => '', 'show' => ['operation' => ['incident.list', 'element.list', 'device.list', 'vulnerability.list']]],
-            ['name' => 'limit', 'type' => 'number', 'label' => t('Najwięcej pozycji'), 'default' => 50, 'show' => ['operation' => ['incident.list', 'element.list', 'device.list', 'vulnerability.list']]],
+            ['name' => 'limit', 'type' => 'number', 'label' => t('Najwięcej pozycji'), 'default' => 50, 'show' => ['operation' => ['incident.list', 'element.list', 'device.list', 'vulnerability.list', 'siem.logs']]],
         ], flow_common_fields())];
     $c['data.parse'] = ['cat' => 'data', 'icon' => 'fa-stream', 'label' => t('Parsowanie danych'), 'help' => t('Zamienia tekst na dane: JSON, CSV, linie, tabela tekstowa (np. wynik print z MikroTika), klucz: wartość albo wyrażenie regularne.'),
         'inputs' => 1, 'outputs' => $one, 'out' => ['items', 'count', 'data'], 'sum' => ['format'], 'fields' => array_merge([
@@ -225,13 +239,15 @@ function flow_catalog(): array
     /* ---------- Akcje ---------- */
     $c['act.rce'] = ['cat' => 'action', 'icon' => 'fa-terminal', 'label' => t('Skrypt RCE na urządzeniu'), 'help' => t('Uruchamia skrypt RCE na elemencie. Skrypt może wskazać AI - tylko z listy dozwolonych. Zmienne z automatyzacji trafiają do skryptu w miejsce [FLOW:nazwa] i są sprawdzane wzorcem.'),
         'inputs' => 1, 'outputs' => $one, 'out' => ['run_id', 'status', 'output', 'message', 'element_name', 'finished'], 'sum' => ['script_id', 'element_type'], 'fields' => array_merge([
-            ['name' => 'element_type', 'type' => 'select', 'label' => t('Rodzaj elementu'), 'default' => 'network_devices', 'opts' => 'rce_types'],
-            ['name' => 'element_id', 'type' => 'text', 'tpl' => true, 'label' => t('Id elementu'), 'default' => '{{ trigger.entity_id }}'],
-            ['name' => 'script_mode', 'type' => 'select', 'label' => t('Skrypt'), 'default' => 'fixed', 'options' => [['fixed', t('stały')], ['expr', t('wskazany przez wcześniejszy krok (np. AI)')]]],
+            ['name' => 'element_type', 'type' => 'select', 'label' => t('Rodzaj elementu'), 'default' => 'network_devices', 'opts' => 'rce_types_ref'],
+            ['name' => 'element_id', 'type' => 'text', 'tpl' => true, 'label' => t('Id elementu'), 'default' => '{{ trigger.entity_id }}', 'show' => ['element_type' => ['network_devices', 'physical_servers', 'hypervisors', 'virtual_machines', 'discovered_hosts']]],
+            ['name' => 'element_ref', 'type' => 'text', 'tpl' => true, 'label' => t('Urządzenie (rodzaj:id)'), 'default' => '{{ loop.item.ref }}', 'show' => ['element_type' => ['_ref']],
+                'help' => t('Np. {{ loop.item.ref }} w pętli po urządzeniach incydentu, {{ prev.main.ref }} albo {{ item.device_ref }} z listy podatności.')],
+            ['name' => 'script_mode', 'type' => 'select', 'label' => t('Skrypt'), 'default' => 'fixed', 'options' => [['fixed', t('stały')], ['kind', t('dobrany do rodzaju urządzenia (z listy dozwolonych)')], ['expr', t('wskazany przez wcześniejszy krok (np. AI)')]]],
             ['name' => 'script_id', 'type' => 'select', 'label' => t('Skrypt'), 'default' => '', 'opts' => 'scripts', 'show' => ['script_mode' => ['fixed']]],
             ['name' => 'script_expr', 'type' => 'text', 'tpl' => true, 'label' => t('Id albo nazwa skryptu'), 'default' => '{{ prev.data.script }}', 'show' => ['script_mode' => ['expr']]],
-            ['name' => 'scripts_allowed', 'type' => 'multiselect', 'label' => t('Dozwolone skrypty'), 'default' => [], 'opts' => 'scripts', 'show' => ['script_mode' => ['expr']],
-                'help' => t('Wcześniejszy krok może wybrać tylko jeden z tych skryptów.')],
+            ['name' => 'scripts_allowed', 'type' => 'multiselect', 'label' => t('Dozwolone skrypty'), 'default' => [], 'opts' => 'scripts', 'show' => ['script_mode' => ['expr', 'kind']],
+                'help' => t('Wcześniejszy krok może wybrać tylko jeden z tych skryptów. Przy doborze do rodzaju: pierwszy skrypt dla rodzaju urządzenia (MikroTik, Linux, Windows…).')],
             ['name' => 'variables', 'type' => 'vars', 'label' => t('Zmienne skryptu [FLOW:nazwa]'), 'default' => []],
             ['name' => 'credential_id', 'type' => 'select', 'label' => t('Dane logowania'), 'default' => '0', 'opts' => 'credentials'],
             ['name' => 'wait', 'type' => 'number', 'label' => t('Czekaj na wynik (min, 0 = nie czekaj)'), 'default' => 5],
@@ -253,12 +269,17 @@ function flow_catalog(): array
             ['name' => 'description', 'type' => 'textarea', 'tpl' => true, 'label' => t('Opis (przy zmianie dopisywany)'), 'default' => ''],
             ['name' => 'elements', 'type' => 'text', 'tpl' => true, 'label' => t('Powiązane elementy (rodzaj:id, po przecinku)'), 'default' => '', 'show' => ['mode' => ['create']]],
         ], flow_common_fields(true))];
-    $c['act.task'] = ['cat' => 'action', 'icon' => 'fa-tasks', 'label' => t('Zadanie w projekcie'), 'help' => t('Dodaje zadanie w wybranym projekcie.'),
-        'inputs' => 1, 'outputs' => $one, 'out' => ['id'], 'sum' => ['title'], 'fields' => array_merge([
+    $c['act.task'] = ['cat' => 'action', 'icon' => 'fa-tasks', 'label' => t('Zadanie w projekcie'), 'help' => t('Dodaje zadanie (albo zadania z listy, np. z AI) w wybranym projekcie. Z id incydentu zadania trafiają do jego planu naprawczego i raportów postępu.'),
+        'inputs' => 1, 'outputs' => $one, 'out' => ['id', 'ids', 'count'], 'sum' => ['mode', 'title'], 'fields' => array_merge([
             ['name' => 'project_id', 'type' => 'select', 'label' => t('Projekt'), 'default' => '', 'opts' => 'projects'],
+            ['name' => 'mode', 'type' => 'select', 'label' => t('Ile zadań'), 'default' => 'one', 'options' => [['one', t('jedno zadanie')], ['list', t('po jednym dla każdej pozycji listy')]]],
+            ['name' => 'items', 'type' => 'text', 'tpl' => true, 'label' => t('Lista'), 'default' => '{{ prev.data.tasks }}', 'show' => ['mode' => ['list']],
+                'help' => t('W tytule i opisie pozycja to {{ item }}, np. {{ item.title }}. Najwięcej 30 zadań.')],
             ['name' => 'title', 'type' => 'text', 'tpl' => true, 'label' => t('Tytuł'), 'default' => ''],
             ['name' => 'description', 'type' => 'textarea', 'tpl' => true, 'label' => t('Opis'), 'default' => ''],
-            ['name' => 'due_days', 'type' => 'number', 'label' => t('Termin za (dni, 0 = bez)'), 'default' => 0],
+            ['name' => 'due_days', 'type' => 'text', 'tpl' => true, 'label' => t('Termin za (dni, 0 = bez)'), 'default' => '0'],
+            ['name' => 'incident_id', 'type' => 'text', 'tpl' => true, 'label' => t('Incydent (id) - plan naprawczy'), 'default' => '', 'help' => t('Np. {{ trigger.id }}. Zadanie dostaje też urządzenia incydentu.')],
+            ['name' => 'elements', 'type' => 'text', 'tpl' => true, 'label' => t('Powiązane urządzenia (rodzaj:id, po przecinku)'), 'default' => ''],
         ], flow_common_fields(true))];
     $c['act.analyze'] = ['cat' => 'action', 'icon' => 'fa-brain', 'label' => t('Analiza AI incydentu'), 'help' => t('Uruchamia analizę AI incydentu (przyczyna, działania, plan) - wynik w karcie incydentu.'),
         'inputs' => 1, 'outputs' => $one, 'out' => ['analysis_id'], 'fields' => array_merge([
@@ -302,6 +323,7 @@ function flow_options(): array
         'scripts' => array_merge([['', '-']], $scriptOpts),
         'scripts_any' => array_merge([['0', t('dowolny')]], $scriptOpts),
         'rce_types' => $types,
+        'rce_types_ref' => array_merge([['_ref', t('urządzenie z danych (rodzaj:id)')]], $types),
         'element_types_any' => array_merge([['', t('dowolny')]], $types),
         'credentials' => array_merge([['0', t('z urządzenia')]], array_map(fn ($r) => [(string) $r['id'], $r['name']], $pdo->query('SELECT id, name FROM rce_credentials ORDER BY name')->fetchAll(PDO::FETCH_ASSOC))),
         'notifications' => array_merge([['', '-']], $notifications),
@@ -581,17 +603,24 @@ function flow_exec(array $node, array $cfg, array $e, ?array $state, array &$ctx
 
         case 'data.siemdb':
             $op = (string) ($cfg['operation'] ?? 'incident.list');
-            if (!in_array($op, ['incident.list', 'incident.get', 'alert.list', 'element.list', 'element.get', 'device.list', 'vulnerability.list', 'rce.result'], true)) {
+            if (!in_array($op, ['incident.list', 'incident.get', 'incident.devices', 'incident.tasks', 'incident.digest', 'incident.progress', 'alert.list', 'element.list',
+                'element.get', 'device.list', 'vulnerability.list', 'siem.logs', 'rce.result'], true)) {
                 throw new RuntimeException(t('Nieznane działanie: {op}', ['op' => $op]));
             }
             $id = (int) flow_text($cfg['id'] ?? '', $e);
             $search = $txt('search');
             $params = match ($op) {
                 'incident.list' => ['status' => $cfg['status'] ?? 'unresolved', 'min_level' => $cfg['min_level'] ?? '', 'since_minutes' => (int) ($cfg['since_minutes'] ?? 0), 'search' => $search, 'limit' => (int) ($cfg['limit'] ?? 50)],
-                'incident.get' => ['id' => $id],
+                'incident.get', 'incident.tasks' => ['id' => $id],
+                'incident.devices' => ['id' => $id, 'rce_only' => !empty($cfg['rce_only'])],
+                'incident.digest' => ['hours' => (int) ($cfg['hours'] ?? 24), 'min_level' => $cfg['min_level'] ?? ''],
+                'incident.progress' => ['min_level' => $cfg['min_level'] ?? '', 'only_with_tasks' => !empty($cfg['only_with_tasks'])],
                 'element.list' => ['type' => $cfg['type'] ?? '', 'search' => $search, 'limit' => (int) ($cfg['limit'] ?? 50)],
                 'element.get' => ['type' => $cfg['type'] ?? '', 'id' => $id],
-                'device.list', 'vulnerability.list' => ['filters' => array_filter(['q' => $search, 'limit' => (string) (int) ($cfg['limit'] ?? 50)], fn ($v) => $v !== '')],
+                'device.list' => ['filters' => array_filter(['q' => $search, 'limit' => (string) (int) ($cfg['limit'] ?? 50)], fn ($v) => $v !== '')],
+                'vulnerability.list' => ['filters' => array_filter(['q' => $search, 'limit' => (string) (int) ($cfg['limit'] ?? 50), 'status' => (string) ($cfg['vuln_status'] ?? '')], fn ($v) => $v !== ''),
+                    'elements' => flow_refs_text($tpl('elements')), 'kev_only' => !empty($cfg['kev_only'])],
+                'siem.logs' => ['query' => $txt('query'), 'minutes' => (int) ($cfg['minutes'] ?? 60), 'limit' => (int) ($cfg['limit'] ?? 50), 'index' => (string) ($cfg['index'] ?? '')],
                 'rce.result' => ['run_id' => $id],
                 default => [],
             };
@@ -657,10 +686,41 @@ function flow_exec(array $node, array $cfg, array $e, ?array $state, array &$ctx
             return isset($r['wait']) ? $r : ['out' => $r['done'], 'port' => 1];
 
         case 'act.task':
-            $days = (int) ($cfg['due_days'] ?? 0);
-            $params = ['project_id' => (int) ($cfg['project_id'] ?? 0), 'title' => $txt('title'), 'description' => $txt('description'),
-                'due_date' => $days > 0 ? date('Y-m-d', strtotime('+' . $days . ' days')) : ''];
-            $r = flow_with_approval($cfg, $state, $run, $node, 'task.create', $params, t('Dodać zadanie „{title}”?', ['title' => $params['title']]), fn ($p) => automation_perform('task.create', $p));
+            $rows = ($cfg['mode'] ?? 'one') === 'list' ? array_slice(flow_as_list($tpl('items')), 0, 30) : [null];
+            $tasks = [];
+            foreach ($rows as $item) {
+                $ee = $item === null ? $e : $e + ['item' => $item];
+                if ($item !== null && !is_array($item)) {
+                    $ee['item'] = ['title' => flow_str($item), 'value' => $item];
+                }
+                $title = trim(flow_text($cfg['title'] ?? '', $ee));
+                if ($title === '' && is_array($ee['item'] ?? null)) {
+                    $title = trim(flow_str($ee['item']['title'] ?? $ee['item']['name'] ?? ''));
+                }
+                if ($title === '') {
+                    continue;
+                }
+                $days = (int) flow_text((string) ($cfg['due_days'] ?? '0'), $ee);
+                if ($days <= 0 && is_array($ee['item'] ?? null) && is_numeric($ee['item']['days'] ?? null)) {
+                    $days = (int) $ee['item']['days'];
+                }
+                $tasks[] = ['project_id' => (int) ($cfg['project_id'] ?? 0), 'title' => mb_substr($title, 0, 190), 'description' => flow_text($cfg['description'] ?? '', $ee),
+                    'due_date' => $days > 0 ? date('Y-m-d', strtotime('+' . min(365, $days) . ' days')) : '', 'incident_id' => (int) flow_text($cfg['incident_id'] ?? '', $ee),
+                    'elements' => flow_refs_text(flow_tpl($cfg['elements'] ?? '', $ee))];
+            }
+            if (!$tasks) {
+                throw new RuntimeException(t('Brak zadań do dodania (pusty tytuł albo pusta lista).'));
+            }
+            $summary = count($tasks) === 1 ? t('Dodać zadanie „{title}”?', ['title' => $tasks[0]['title']])
+                : t('Dodać {n} zadań: {titles}?', ['n' => count($tasks), 'titles' => implode('; ', array_map(fn ($t) => $t['title'], array_slice($tasks, 0, 5))) . (count($tasks) > 5 ? '…' : '')]);
+            $r = flow_with_approval($cfg, $state, $run, $node, 'task.create', ['tasks' => $tasks], $summary, function ($p) {
+                $ids = [];
+                foreach ((array) ($p['tasks'] ?? [$p]) as $one) {
+                    $res = automation_perform('task.create', (array) $one);
+                    $ids[] = (int) ($res['id'] ?? $res['item']['id'] ?? 0);
+                }
+                return ['id' => $ids[0] ?? 0, 'ids' => $ids, 'count' => count($ids)];
+            });
             return isset($r['wait']) ? $r : ['out' => $r['done'], 'port' => 1];
 
         case 'act.analyze':
@@ -676,14 +736,34 @@ function flow_exec_rce(array $node, array $cfg, array $e, ?array $state, array $
     if (empty($state['rce_run'])) {
         if (empty($state['approval'])) {
             $type = (string) ($cfg['element_type'] ?? 'network_devices');
+            $refText = $type === '_ref' ? trim(flow_text($cfg['element_ref'] ?? '', $e)) : trim(flow_text($cfg['element_id'] ?? '', $e));
+            if (preg_match('/^([a-z_]{2,40}):(\d{1,10})$/', $refText, $m)) {
+                [$type, $elementId] = [$m[1], (int) $m[2]];
+            } elseif ($type === '_ref') {
+                throw new RuntimeException(t('Pole „Urządzenie” dało „{value}” - oczekiwane rodzaj:id, np. network_devices:5.', ['value' => mb_substr($refText, 0, 60)]));
+            } else {
+                $elementId = (int) $refText;
+            }
             if (!in_array($type, RCE_ELEMENT_TYPES, true)) {
                 throw new RuntimeException(t('Ten rodzaj elementu nie obsługuje RCE.'));
             }
-            $elementId = (int) flow_text($cfg['element_id'] ?? '', $e);
             if ($elementId <= 0) {
                 throw new RuntimeException(t('Brak id elementu (pole „Id elementu” dało pustą wartość).'));
             }
-            if (($cfg['script_mode'] ?? 'fixed') === 'expr') {
+            if (($cfg['script_mode'] ?? 'fixed') === 'kind') {
+                $allowed = array_map('intval', (array) ($cfg['scripts_allowed'] ?? []));
+                $row = rce_element_row($type, $elementId);
+                $kind = $row ? rce_kind($type, $row) : '';
+                $scriptId = 0;
+                if ($allowed && $kind !== '') {
+                    $stmt = $pdo->prepare('SELECT id FROM rce_scripts WHERE enabled = 1 AND device_kind = ? AND id IN (' . implode(',', $allowed) . ') ORDER BY FIELD(id, ' . implode(',', $allowed) . ') LIMIT 1');
+                    $stmt->execute([$kind]);
+                    $scriptId = (int) $stmt->fetchColumn();
+                }
+                if (!$scriptId) {
+                    throw new RuntimeException(t('Na liście dozwolonych nie ma skryptu dla rodzaju „{kind}” ({element}).', ['kind' => $kind !== '' ? (RCE_KINDS[$kind] ?? $kind) : t('nieznany'), 'element' => entity_display_name($type, $elementId)]));
+                }
+            } elseif (($cfg['script_mode'] ?? 'fixed') === 'expr') {
                 $allowed = array_map('intval', (array) ($cfg['scripts_allowed'] ?? []));
                 $want = trim(flow_text($cfg['script_expr'] ?? '', $e));
                 $scriptId = ctype_digit($want) ? (int) $want : 0;
@@ -751,6 +831,26 @@ function flow_exec_rce(array $node, array $cfg, array $e, ?array $state, array $
         throw new RuntimeException(t('Skrypt RCE #{id} nie skończył się w wyznaczonym czasie.', ['id' => (int) $state['rce_run']]));
     }
     return ['wait' => 10, 'state' => $state, 'note' => t('Czeka na wynik skryptu RCE #{id}', ['id' => (int) $state['rce_run']])];
+}
+
+/** Lista urządzeń „rodzaj:id” z wartości wyrażenia: tekst, lista tekstów albo lista obiektów z polem ref / device_ref / type+id. */
+function flow_refs_text(mixed $v): string
+{
+    if (is_string($v) || is_numeric($v)) {
+        return (string) $v;
+    }
+    $out = [];
+    foreach ((array) $v as $row) {
+        if (is_array($row)) {
+            $ref = $row['ref'] ?? $row['device_ref'] ?? (isset($row['type'], $row['id']) ? $row['type'] . ':' . $row['id'] : null);
+            if (is_scalar($ref)) {
+                $out[] = (string) $ref;
+            }
+        } elseif (is_scalar($row)) {
+            $out[] = (string) $row;
+        }
+    }
+    return implode(',', $out);
 }
 
 /** Pierwszy obiekt / tablica JSON w tekście (odpowiedź AI bywa otoczona tekstem albo blokiem ```). */

@@ -15,12 +15,12 @@ El editor forma parte del portal (sin servicio ni inicio de sesión aparte). Acc
 
 ## Editor
 
-- **Añadir bloques**: haz clic en un bloque de la paleta de la izquierda. El bloque nuevo se coloca detrás del seleccionado (o del último añadido) y recibe al momento una flecha desde él. Los bloques también se pueden arrastrar al esquema.
-- **Flechas**: arrastra desde el punto de salida (lado derecho de un bloque) hasta la entrada de otro bloque. Colores: verde – «sí» / «aprobación», rojo – «no» / «denegado», morado discontinuo – «repetir» en un bucle. Una flecha o un bloque seleccionados se quitan con la tecla **Supr** (un bloque también con su cruz).
+- **Añadir bloques**: haz clic en un bloque de la paleta de la izquierda. El bloque nuevo se coloca debajo del seleccionado (o del último añadido) y recibe al momento una flecha desde él. Los bloques también se pueden arrastrar al esquema.
+- **Las flechas** van de arriba abajo: arrastra desde el punto de salida (parte inferior de un bloque; con varias salidas la etiqueta está bajo el punto) hasta el punto de entrada de otro bloque (arriba). Colores: verde – «sí» / «aprobación», rojo – «no» / «denegado», morado discontinuo – «repetir» en un bucle. Una flecha o un bloque seleccionados se quitan con la tecla **Supr** (un bloque también con su cruz).
 - **Configuración del paso**: haz clic en un bloque – panel a la derecha. El botón **{{ }}** junto a un campo inserta datos del disparador, de pasos anteriores y de variables.
 - **Guardar** guarda el esquema; **Guardar y probar** lo guarda y ejecuta el flujo enseguida con los datos de prueba del bloque **Manual** o **Llamada API** (los demás disparadores empiezan con datos vacíos). El resultado se ve en el esquema: marco verde – paso correcto, rojo – error, amarillo – en espera, atenuado – paso no alcanzado; el recorrido seguido se ve con flechas azules en movimiento. Un bloque seleccionado muestra su resultado.
 - La lista **Ejecuciones** de la barra muestra en el esquema cualquiera de las últimas ejecuciones. Las lupas cambian el zoom y ⤢ ajusta todo el esquema a la ventana.
-
+- La lista **Ejecuciones** de la barra muestra en el esquema cada una de las últimas ejecuciones. Los botones de lupa cambian el zoom, ⤢ ajusta todo el esquema a la ventana y el botón de árbol ordena los bloques desde el disparador hacia abajo (ramas una al lado de otra). Los esquemas de versiones anteriores (bloques en fila) se ordenan así automáticamente al abrirlos; guarda para conservar la nueva disposición.
 Una automatización tiene un disparador. Solo se puede activar una automatización con disparador.
 
 ## Bloques
@@ -47,7 +47,7 @@ Una automatización tiene un disparador. Solo se puede activar una automatizaci�
 
 **Datos**
 
-- **Obtener datos de SIEMDB** – incidentes, detalles de un incidente, alarmas activas, elementos del inventario, dispositivos, vulnerabilidades, resultado de una ejecución RCE.
+- **Obtener datos de SIEMDB** – incidentes y detalles de un incidente, los **dispositivos relacionados** del incidente (cada uno con un campo `ref` con la forma `tipo:id`, el tipo de dispositivo para RCE y la marca `main` para el dispositivo principal), **las tareas del incidente y su progreso**, un **resumen de incidentes** (nuevos en las últimas horas, asumidos – en curso o con responsable, antiguos sin resolver y sin asumir, cerrados en ese periodo; texto listo en `text`), **el progreso de las tareas por incidente** (terminadas del total, progreso medio, tareas vencidas, incidentes sin tareas), alarmas activas, elementos del inventario, dispositivos, **vulnerabilidades con el dispositivo** (cada una tiene `device_ref` y el nombre del dispositivo; la lista `devices` reúne los dispositivos con sus CVE; filtro por dispositivos, p. ej. `{{ trigger.entity_type }}:{{ trigger.entity_id }}` o la lista del paso «dispositivos relacionados»), **logs SIEM** (una consulta como en el buscador SIEM sobre los últimos minutos, servidores Linux, red o ambos; una consulta vacía no devuelve nada) y el resultado de una ejecución RCE.
 - **Análisis de datos** – JSON, CSV, líneas, tabla de texto (p. ej. salida `print` de MikroTik), clave: valor o expresión regular con grupos con nombre. Resultado: `items` (lista) y `count`.
 - **Filtrar y ordenar lista** – conserva los elementos que cumplen las condiciones (campo del elemento: `{{ item.nombre }}`), ordena y recorta.
 - **Definir variables** – guarda valores como `{{ vars.nombre }}`; el campo **Aumentar una variable en 1** crea un contador.
@@ -63,9 +63,10 @@ Una automatización tiene un disparador. Solo se puede activar una automatizaci�
 
 **Acciones**
 
-- **Script RCE en un dispositivo** – un script en un elemento (opcionalmente con un conjunto de Credentials), esperando el resultado. El script puede ser fijo o indicado por un paso anterior (p. ej. IA); entonces solo de la lista **Scripts permitidos**. Las variables de la automatización sustituyen `[FLOW:nombre]` en el texto del script; cada variable tiene una regla (dirección IP, red, número, palabra, nombre de host, dirección MAC, texto corto sin caracteres del shell): un valor que no la cumple detiene el script antes de ejecutarse. Un script con `[FLOW:…]` ejecutado manualmente desde el menú RCE no se ejecuta.
+- **Script RCE en un dispositivo** – un script en un elemento (opcionalmente con un conjunto de Credentials), esperando el resultado. El elemento puede ser fijo o tomarse **de los datos**: el tipo «dispositivo de los datos (tipo:id)» y el campo **Dispositivo**, p. ej. `{{ loop.item.ref }}` en un bucle por los dispositivos del incidente, `{{ prev.main.ref }}` o `{{ item.device_ref }}` de la lista de vulnerabilidades. El script puede ser fijo, **según el tipo de dispositivo** (el primero de la lista **Scripts permitidos** para MikroTik, Linux, Windows…; así la misma automatización funciona en dispositivos distintos) o indicado por un paso anterior (p. ej. IA), también solo de la lista de permitidos. Las variables de la automatización sustituyen `[FLOW:nombre]` en el texto del script; cada variable tiene una regla (dirección IP, red, número, palabra, nombre de host, dirección MAC, texto corto sin caracteres del shell): un valor que no la cumple detiene el script antes de ejecutarse. Un script con `[FLOW:…]` ejecutado manualmente desde el menú RCE no se ejecuta.
 - **Correo / SMS** – envío mediante una notificación de Configuración → Notificaciones (destinatarios y canal de allí), asunto y texto propios, adjuntos de pasos anteriores (p. ej. `{{ prev.file }}`; solo correo, hasta 8 MB en total).
-- **Incidente: añadir / cambiar**, **Tarea en un proyecto**, **Análisis con IA del incidente**.
+- **Tarea en un proyecto** – una tarea o **una por cada elemento de la lista** (p. ej. una lista de tareas de la IA: `{{ prev.data.tasks }}`; en el título y la descripción el elemento es `{{ item }}`, p. ej. `{{ item.title }}`, el plazo p. ej. `{{ item.days }}` días; como máximo 30 tareas, una sola aprobación para toda la lista). Con el campo **Incidente (id)** las tareas pasan al plan de corrección del incidente (ficha del incidente, informes de progreso) y reciben sus dispositivos.
+- **Incidente: añadir / cambiar**, **Análisis con IA del incidente**.
 
 El código escrito por la IA nunca se ejecuta solo: sale como texto o archivo. Solo se puede ejecutar un script RCE guardado en el portal.
 
@@ -93,16 +94,20 @@ Una automatización con el disparador **Llamada API** se inicia con `POST /api.p
 
 ## Automatizaciones de ejemplo
 
-Un comando en el contenedor del portal crea dos ejemplos listos en la cuenta de administradores:
+Un comando en el contenedor del portal crea ejemplos listos en la cuenta de administradores:
 
 - **intrusión → tabla de conexiones en el router → correo**: un incidente nuevo (desde gravedad alta) ejecuta en un router MikroTik el script RCE «Tablica połączeń (MikroTik)» (solo lectura) y envía un correo con la descripción del incidente y el resultado del script;
-- **informe diario de vulnerabilidades (PDF) → correo**: cada día a las 7:00 un informe con el PDF adjunto.
+- **informe diario de vulnerabilidades (PDF) → correo**: cada día a las 7:00 un informe con el PDF adjunto;
+- **incidente → análisis con IA → informe → tareas → RCE en el dispositivo**: los detalles del incidente, las vulnerabilidades de su dispositivo y los logs SIEM de sus direcciones van a la IA, que valora el riesgo y propone tareas de corrección; se genera un informe PDF, las tareas pasan al plan de corrección del incidente, en el dispositivo del incidente se ejecuta un «Ping 8.8.8.8» según su tipo y al final sale un correo con el informe;
+- **incidente → IA → informe → tareas → RCE en los dispositivos relacionados**: como el anterior, pero el ping se ejecuta en bucle en cada dispositivo mencionado en el incidente (compatible con RCE) y el correo reúne los resultados;
+- **resumen diario de incidentes**: a las 7:00 los incidentes divididos en nuevos, asumidos (en curso), antiguos sin resolver y cerrados – PDF y correo;
+- **progreso diario de las tareas de corrección por incidente**: a las 7:30, para cada incidente sin resolver, sus tareas, el progreso y las tareas vencidas, además de la lista de incidentes sin tareas – PDF y correo.
 
 ```
 docker exec -u www-data sysmon_app php /var/www/app/cli/automation-examples.php --email=direccion@empresa.es
 ```
 
-Opciones: `--router=ID` (dispositivo de red; por defecto el primer MikroTik), `--hour=7`, `--min-level=high|critical|medium`, `--no-activate` (las crea desactivadas, para revisarlas). El script RCE y la notificación por correo que falten los crea el propio comando. Los mensajes salen una vez configurado el correo (Configuración → Correo y SMS).
+Opciones: `--router=ID` (dispositivo de red para el primer ejemplo; por defecto el primer MikroTik; sin él ese ejemplo se omite), `--project=ID` (proyecto para las tareas de corrección; por defecto se crea «Zadania naprawcze z automatyzacji»), `--hour=7`, `--min-level=high|critical|medium`, `--no-activate` (las crea todas desactivadas). Los ejemplos con IA, RCE y tareas se crean siempre desactivados: revísalos y actívalos en el editor (necesitan una clave de IA). Los scripts RCE que falten («Ping 8.8.8.8» para cada tipo de dispositivo, tabla de conexiones) y la notificación por correo los crea el propio comando. Los mensajes salen una vez configurado el correo (Configuración → Correo y SMS).
 
 ## Límites y trabajo en segundo plano
 

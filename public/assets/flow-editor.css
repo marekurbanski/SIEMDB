@@ -28,7 +28,7 @@
 .fe .drawflow .drawflow-node { width: 230px; min-height: 0; padding: 0; border: 1px solid #ced4da; border-radius: 6px; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .08); color: #212529; }
 .fe .drawflow .drawflow-node.selected { border-color: #007bff; box-shadow: 0 0 0 2px rgba(0, 123, 255, .35); background: #fff; }
 .fe .drawflow .drawflow-node .drawflow_content_node { width: 100%; }
-.fe-node-inner { border-left: 4px solid #6c757d; border-radius: 6px 0 0 6px; padding: 6px 8px; }
+.fe-node-inner { border-left: 4px solid #6c757d; border-radius: 6px 0 0 6px; padding: 8px 8px 9px; }
 .fe-node-head { display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: .85rem; }
 .fe-node-head i { color: #495057; width: 14px; text-align: center; }
 .fe-node-title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -36,13 +36,15 @@
 .fe-node-sum { font-size: .72rem; color: #6c757d; margin-top: 2px; min-height: 1em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fe-node-run { font-size: .7rem; margin-top: 2px; }
 .fe-node-run:empty { display: none; }
-.fe .drawflow .drawflow-node .input, .fe .drawflow .drawflow-node .output { width: 13px; height: 13px; border: 2px solid #6c757d; background: #fff; }
-.fe .drawflow .drawflow-node .input { left: -8px; }
-.fe .drawflow .drawflow-node .output { right: -8px; position: relative; }
+/* Kropki: wejście u góry, wyjścia na dole (z etykietą pod kropką) */
+.fe .drawflow .drawflow-node { display: block; }
+.fe .drawflow .drawflow-node .inputs { position: absolute; top: -8px; left: 0; right: 0; width: auto; height: 13px; display: flex; justify-content: center; }
+.fe .drawflow .drawflow-node .outputs { position: absolute; bottom: -8px; left: 0; right: 0; width: auto; height: 13px; display: flex; justify-content: space-evenly; }
+.fe .drawflow .drawflow-node .input, .fe .drawflow .drawflow-node .output { width: 13px; height: 13px; border: 2px solid #6c757d; background: #fff; margin: 0; flex-shrink: 0; position: relative; left: auto; right: auto; top: auto; }
 .fe .drawflow .drawflow-node .output:hover, .fe .drawflow .drawflow-node .input:hover { background: #007bff; border-color: #007bff; }
 .fe .drawflow .drawflow-node .output[data-label]:not([data-label=""])::after {
-    content: attr(data-label); position: absolute; left: 14px; top: -3px; font-size: .68rem; color: #495057; background: rgba(255, 255, 255, .85);
-    padding: 0 3px; border-radius: 3px; white-space: nowrap; pointer-events: none;
+    content: attr(data-label); position: absolute; left: 50%; top: 13px; transform: translateX(-50%); font-size: .68rem; color: #495057; background: rgba(255, 255, 255, .85);
+    padding: 0 3px; border-radius: 3px; white-space: nowrap; max-width: 90px; overflow: hidden; text-overflow: ellipsis; pointer-events: none;
 }
 .fe .drawflow .drawflow-delete { background: #dc3545; border: 2px solid #fff; color: #fff; line-height: 26px; font-family: inherit; }
 

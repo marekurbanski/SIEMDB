@@ -32,6 +32,17 @@
     editor.curvature = 0.45;
     editor.zoom_min = 0.3;
     editor.zoom_max = 1.6;
+    // Układ z góry na dół: wejście u góry bloku, wyjścia na dole. Linia wychodzi w dół i wchodzi od góry;
+    // strzałka wracająca w górę (np. do pętli) obchodzi bloki z prawej strony.
+    editor.createCurvature = function (sx, sy, ex, ey) {
+        var dy = ey - sy;
+        if (dy < 30) {
+            var off = Math.max(140, Math.abs(ex - sx) / 2 + 140);
+            return ' M ' + sx + ' ' + sy + ' C ' + (sx + off) + ' ' + (sy + 90) + ' ' + (ex + off) + ' ' + (ey - 90) + ' ' + ex + ' ' + ey;
+        }
+        var h = Math.max(30, dy * 0.5);
+        return ' M ' + sx + ' ' + sy + ' C ' + sx + ' ' + (sy + h) + ' ' + ex + ' ' + (ey - h) + ' ' + ex + ' ' + ey;
+    };
     editor.start();
 
     function esc(s) {
@@ -150,6 +161,7 @@
         if (!el) {
             return;
         }
+        el.style.width = outs.length > 3 ? (outs.length * 78) + 'px' : '';
         outs.forEach(function (o, i) {
             var dot = el.querySelector('.outputs .output_' + (i + 1));
             if (dot) {
@@ -248,13 +260,14 @@
         var anchor = selected != null && data[selected] ? data[selected] : (lastAdded != null && data[lastAdded] ? data[lastAdded] : null);
         var x, y;
         if (anchor) {
-            x = anchor.pos_x + 300;
-            y = anchor.pos_y;
+            var anchorEl = document.getElementById('node-' + anchor.id);
+            x = anchor.pos_x;
+            y = anchor.pos_y + (anchorEl ? anchorEl.offsetHeight : 70) + 70;
             var taken = function () {
-                return Object.keys(data).some(function (k) { return Math.abs(data[k].pos_x - x) < 200 && Math.abs(data[k].pos_y - y) < 90; });
+                return Object.keys(data).some(function (k) { return Math.abs(data[k].pos_x - x) < 240 && Math.abs(data[k].pos_y - y) < 90; });
             };
             for (var i = 0; i < 12 && taken(); i++) {
-                y += 110;
+                x += 270;
             }
         } else {
             var rect = canvas.getBoundingClientRect();
@@ -705,6 +718,129 @@
             (s.output ? '<pre class="fe-pre small">' + esc(s.output) + '</pre>' : '') + '</div>';
     }
 
+    /* ---------- Układanie schematu z góry na dół ---------- */
+    // Poziom bloku = najdłuższa droga od wyzwalacza (strzałki wracające do pętli pomijane), na poziomie kolejność według
+    // rodzica i numeru wyjścia (np. „tak” po lewej, „nie” po prawej).
+    function layoutPositions() {
+        var data = editor.export().drawflow.Home.data;
+        var ids = Object.keys(data);
+        var out = {};
+        var indeg = {};
+        ids.forEach(function (k) { out[k] = []; indeg[k] = 0; });
+        ids.forEach(function (k) {
+            Object.keys(data[k].outputs || {}).sort(function (a, b) { return parseInt(a.split('_')[1], 10) - parseInt(b.split('_')[1], 10); }).forEach(function (port) {
+                (data[k].outputs[port].connections || []).forEach(function (c) {
+                    if (data[c.node]) {
+                        out[k].push({ to: String(c.node), port: parseInt(port.split('_')[1], 10) });
+                    }
+                });
+            });
+        });
+        // Strzałki wsteczne: DFS od bloków bez wejść (najpierw wyzwalacz).
+        var back = {};
+        var state = {};
+        function dfs(k) {
+            state[k] = 1;
+            out[k].forEach(function (e) {
+                if (state[e.to] === 1) {
+                    back[k + '>' + e.to] = true;
+                } else if (!state[e.to]) {
+                    dfs(e.to);
+                }
+            });
+            state[k] = 2;
+        }
+        ids.forEach(function (k) { out[k].forEach(function (e) { indeg[e.to]++; }); });
+        var roots = ids.filter(function (k) { return def(data[k].name) && def(data[k].name).cat === 'trigger'; })
+            .concat(ids.filter(function (k) { return indeg[k] === 0; }));
+        roots.concat(ids).forEach(function (k) { if (!state[k]) { dfs(k); } });
+        var level = {};
+        var order = {};
+        ids.forEach(function (k) { level[k] = 0; });
+        for (var pass = 0; pass < ids.length; pass++) {
+            var changed = false;
+            ids.forEach(function (k) {
+                out[k].forEach(function (e) {
+                    if (!back[k + '>' + e.to] && level[e.to] < level[k] + 1) {
+                        level[e.to] = level[k] + 1;
+                        changed = true;
+                    }
+                });
+            });
+            if (!changed) {
+                break;
+            }
+        }
+        var rows = {};
+        ids.forEach(function (k) { (rows[level[k]] = rows[level[k]] || []).push(k); });
+        var pos = {};
+        var maxW = 0;
+        Object.keys(rows).sort(function (a, b) { return a - b; }).forEach(function (lv) {
+            rows[lv].forEach(function (k) {
+                // Klucz: pozycja rodzica (pierwszego) + numer wyjścia.
+                var key = 0;
+                ids.forEach(function (p) {
+                    out[p].forEach(function (e) {
+                        if (e.to === k && !back[p + '>' + k] && pos[p] && key === 0) {
+                            key = pos[p].x * 10 + e.port;
+                        }
+                    });
+                });
+                order[k] = key;
+            });
+            rows[lv].sort(function (a, b) { return order[a] - order[b] || a - b; });
+            rows[lv].forEach(function (k, i) {
+                pos[k] = { x: i, y: parseInt(lv, 10) };
+            });
+            maxW = Math.max(maxW, rows[lv].length);
+        });
+        var result = {};
+        Object.keys(rows).forEach(function (lv) {
+            var n = rows[lv].length;
+            rows[lv].forEach(function (k, i) {
+                result[k] = { x: 80 + ((maxW - n) / 2 + i) * 290, y: 40 + parseInt(lv, 10) * 150 };
+            });
+        });
+        return result;
+    }
+    function autoLayout() {
+        var p = layoutPositions();
+        Object.keys(p).forEach(function (k) {
+            var node = editor.drawflow.drawflow.Home.data[k];
+            var el = document.getElementById('node-' + k);
+            if (!node || !el) {
+                return;
+            }
+            node.pos_x = p[k].x;
+            node.pos_y = p[k].y;
+            el.style.left = p[k].x + 'px';
+            el.style.top = p[k].y + 'px';
+            editor.updateConnectionNodes('node-' + k);
+        });
+        fit();
+    }
+    // Schemat zapisany poziomo (przed układem z góry na dół): większość strzałek nie idzie w dół.
+    function looksHorizontal() {
+        var data = editor.export().drawflow.Home.data;
+        var down = 0;
+        var other = 0;
+        Object.keys(data).forEach(function (k) {
+            Object.keys(data[k].outputs || {}).forEach(function (port) {
+                (data[k].outputs[port].connections || []).forEach(function (c) {
+                    var t = data[c.node];
+                    if (t) {
+                        if (t.pos_y - data[k].pos_y > 50) { down++; } else { other++; }
+                    }
+                });
+            });
+        });
+        return other > down;
+    }
+    document.getElementById('fe-layout').addEventListener('click', function () {
+        autoLayout();
+        markDirty();
+    });
+
     /* ---------- Start ---------- */
     buildPalette();
     if (C.flow) {
@@ -722,7 +858,13 @@
         });
         editor.import(g);
         Object.keys(g.drawflow.Home.data).forEach(function (k) { labelOutputs(g.drawflow.Home.data[k].id); });
-        setTimeout(fit, 50);
+        setTimeout(function () {
+            if (looksHorizontal()) {
+                autoLayout();
+            } else {
+                fit();
+            }
+        }, 50);
     } else {
         nameEl.value = T.newName;
     }

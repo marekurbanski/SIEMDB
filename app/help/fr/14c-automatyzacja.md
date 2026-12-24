@@ -15,12 +15,12 @@ L'éditeur fait partie du portail (sans service ni connexion séparés). Accès 
 
 ## Éditeur
 
-- **Ajouter des blocs** : cliquez sur un bloc dans la palette à gauche. Le nouveau bloc se place après le bloc sélectionné (ou le dernier ajouté) et reçoit aussitôt une flèche de celui-ci. Les blocs peuvent aussi être glissés sur le schéma.
-- **Flèches** : tirez depuis le point de sortie (côté droit d'un bloc) vers l'entrée d'un autre bloc. Couleurs : vert – « oui » / « approbation », rouge – « non » / « refusé », violet pointillé – « répéter » dans une boucle. Une flèche ou un bloc cliqué se supprime avec la touche **Suppr** (un bloc aussi avec sa croix).
+- **Ajouter des blocs** : cliquez sur un bloc dans la palette à gauche. Le nouveau bloc se place sous le bloc sélectionné (ou le dernier ajouté) et reçoit aussitôt une flèche de celui-ci. Les blocs peuvent aussi être glissés sur le schéma.
+- **Les flèches** vont de haut en bas : tirez depuis le point de sortie (bas d'un bloc ; avec plusieurs sorties, le libellé est sous le point) vers le point d'entrée d'un autre bloc (en haut). Couleurs : vert – « oui » / « approbation », rouge – « non » / « refusé », violet pointillé – « répéter » dans une boucle. Une flèche ou un bloc cliqué se supprime avec la touche **Suppr** (un bloc aussi avec sa croix).
 - **Réglages de l'étape** : cliquez sur un bloc – panneau à droite. Le bouton **{{ }}** à côté d'un champ insère des données du déclencheur, des étapes précédentes et des variables.
 - **Enregistrer** enregistre le schéma ; **Enregistrer et tester** l'enregistre et lance aussitôt le flux avec les données de test du bloc **Manuel** ou **Appel API** (les autres déclencheurs démarrent avec des données vides). Le résultat apparaît sur le schéma : cadre vert – étape réussie, rouge – erreur, jaune – en attente, estompé – étape non atteinte ; le chemin suivi est montré par des flèches bleues animées. Un bloc cliqué affiche son résultat.
 - La liste **Exécutions** de la barre affiche sur le schéma n'importe laquelle des dernières exécutions. Les loupes changent le zoom et ⤢ ajuste tout le schéma à la fenêtre.
-
+- La liste **Exécutions** de la barre affiche sur le schéma chacune des dernières exécutions. Les boutons loupe changent le zoom, ⤢ ajuste tout le schéma à la fenêtre et le bouton arbre dispose les blocs depuis le déclencheur vers le bas (branches côte à côte). Les schémas des versions précédentes (blocs en ligne) sont disposés ainsi automatiquement à l'ouverture – enregistrez pour garder la nouvelle disposition.
 Une automatisation a un seul déclencheur. Seule une automatisation avec déclencheur peut être activée.
 
 ## Blocs
@@ -47,7 +47,7 @@ Une automatisation a un seul déclencheur. Seule une automatisation avec déclen
 
 **Données**
 
-- **Récupérer des données SIEMDB** – incidents, détails d'un incident, alertes actives, éléments de l'inventaire, appareils, vulnérabilités, résultat d'une exécution RCE.
+- **Récupérer des données SIEMDB** – incidents et détails d'un incident, les **appareils liés** à l'incident (chacun avec un champ `ref` de la forme `type:id`, le type d'appareil pour RCE et l'indicateur `main` pour l'appareil principal), **les tâches de l'incident et leur avancement**, une **synthèse des incidents** (nouveaux des dernières heures, pris en charge – en cours ou avec un responsable, anciens non résolus et non pris en charge, clos pendant la période ; texte prêt dans `text`), **l'avancement des tâches par incident** (terminées sur le total, avancement moyen, tâches en retard, incidents sans tâches), alertes actives, éléments de l'inventaire, appareils, **vulnérabilités avec l'appareil** (chacune a `device_ref` et le nom de l'appareil ; la liste `devices` regroupe les appareils avec leurs CVE ; filtre par appareils, p. ex. `{{ trigger.entity_type }}:{{ trigger.entity_id }}` ou la liste de l'étape « appareils liés »), **logs SIEM** (une requête comme dans la recherche SIEM sur les dernières minutes, serveurs Linux, réseau ou les deux ; une requête vide ne renvoie rien) et le résultat d'une exécution RCE.
 - **Analyse des données** – JSON, CSV, lignes, tableau texte (p. ex. sortie `print` de MikroTik), clé : valeur ou expression régulière à groupes nommés. Résultat : `items` (liste) et `count`.
 - **Filtrer et trier une liste** – garde les éléments qui remplissent les conditions (champ de l'élément : `{{ item.nom }}`), trie et tronque.
 - **Définir des variables** – enregistre des valeurs comme `{{ vars.nom }}` ; le champ **Augmenter une variable de 1** crée un compteur.
@@ -63,9 +63,10 @@ Une automatisation a un seul déclencheur. Seule une automatisation avec déclen
 
 **Actions**
 
-- **Script RCE sur un appareil** – un script sur un élément (éventuellement avec un jeu de Credentials), en attendant le résultat. Le script est fixe ou choisi par une étape précédente (p. ex. IA) – alors uniquement dans la liste **Scripts autorisés**. Les variables de l'automatisation remplacent `[FLOW:nom]` dans le texte du script ; chaque variable a une règle (adresse IP, réseau, nombre, mot, nom d'hôte, adresse MAC, texte court sans caractères du shell) – une valeur non conforme arrête le script avant son lancement. Un script avec `[FLOW:…]` lancé manuellement depuis le menu RCE ne s'exécute pas.
+- **Script RCE sur un appareil** – un script sur un élément (éventuellement avec un jeu de Credentials), en attendant le résultat. L'élément peut être fixe ou pris **dans les données** : le type « appareil issu des données (type:id) » et le champ **Appareil**, p. ex. `{{ loop.item.ref }}` dans une boucle sur les appareils de l'incident, `{{ prev.main.ref }}` ou `{{ item.device_ref }}` depuis la liste des vulnérabilités. Le script est fixe, **choisi selon le type d'appareil** (le premier de la liste **Scripts autorisés** pour MikroTik, Linux, Windows… ; la même automatisation fonctionne alors sur des appareils différents) ou choisi par une étape précédente (p. ex. IA) – lui aussi uniquement dans la liste autorisée. Les variables de l'automatisation remplacent `[FLOW:nom]` dans le texte du script ; chaque variable a une règle (adresse IP, réseau, nombre, mot, nom d'hôte, adresse MAC, texte court sans caractères du shell) – une valeur non conforme arrête le script avant son lancement. Un script avec `[FLOW:…]` lancé manuellement depuis le menu RCE ne s'exécute pas.
 - **E-mail / SMS** – envoi via une notification de Paramètres → Notifications (destinataires et canal de là), objet et texte propres, pièces jointes des étapes précédentes (p. ex. `{{ prev.file }}` ; e-mail uniquement, 8 Mo au total).
-- **Incident : ajouter / modifier**, **Tâche dans un projet**, **Analyse IA de l'incident**.
+- **Tâche dans un projet** – une tâche ou **une par élément de la liste** (p. ex. une liste de tâches de l'IA : `{{ prev.data.tasks }}` ; dans le titre et la description, l'élément est `{{ item }}`, p. ex. `{{ item.title }}`, l'échéance p. ex. `{{ item.days }}` jours ; au plus 30 tâches, une seule approbation pour toute la liste). Avec le champ **Incident (id)**, les tâches vont dans le plan de remédiation de l'incident (fiche de l'incident, rapports d'avancement) et reçoivent ses appareils.
+- **Incident : ajouter / modifier**, **Analyse IA de l'incident**.
 
 Le code écrit par l'IA ne s'exécute jamais tout seul : il sort en texte ou en fichier. Seul un script RCE enregistré dans le portail peut être lancé.
 
@@ -93,16 +94,20 @@ Une automatisation avec le déclencheur **Appel API** démarre via `POST /api.ph
 
 ## Automatisations d'exemple
 
-Une commande dans le conteneur du portail crée deux exemples prêts sur le compte des administrateurs :
+Une commande dans le conteneur du portail crée des exemples prêts sur le compte des administrateurs :
 
-- **intrusion → table des connexions du routeur → e-mail** : un nouvel incident (gravité élevée ou plus) lance sur un routeur MikroTik le script RCE « Tablica połączeń (MikroTik) » (lecture seule) et envoie un e-mail avec la description de l'incident et le résultat du script ;
-- **rapport quotidien des vulnérabilités (PDF) → e-mail** : chaque jour à 7:00 un rapport avec le fichier PDF en pièce jointe.
+- **intrusion → table des connexions du routeur → e-mail** : un nouvel incident (gravité élevée ou plus) lance sur un routeur MikroTik le script RCE « Tablica połączeń (MikroTik) » (lecture seule) et envoie un e-mail avec la description de l'incident et le résultat du script ;
+- **rapport quotidien des vulnérabilités (PDF) → e-mail** : chaque jour à 7:00 un rapport avec le fichier PDF en pièce jointe ;
+- **incident → analyse IA → rapport → tâches → RCE sur l'appareil** : les détails de l'incident, les vulnérabilités de son appareil et les logs SIEM de ses adresses sont envoyés à l'IA, qui évalue le risque et propose des tâches de remédiation ; un rapport PDF est créé, les tâches vont dans le plan de remédiation de l'incident, un « Ping 8.8.8.8 » adapté au type d'appareil s'exécute sur l'appareil de l'incident, puis un e-mail avec le rapport part ;
+- **incident → IA → rapport → tâches → RCE sur les appareils liés** : comme ci-dessus, mais le ping s'exécute en boucle sur chaque appareil cité dans l'incident (compatible RCE) et l'e-mail regroupe les résultats ;
+- **synthèse quotidienne des incidents** : à 7:00 les incidents répartis en nouveaux, pris en charge (en cours), anciens non résolus et clos – PDF et e-mail ;
+- **avancement quotidien des tâches de remédiation par incident** : à 7:30, pour chaque incident non résolu, ses tâches, l'avancement et les tâches en retard, ainsi que la liste des incidents sans tâches – PDF et e-mail.
 
 ```
 docker exec -u www-data sysmon_app php /var/www/app/cli/automation-examples.php --email=adresse@entreprise.fr
 ```
 
-Options : `--router=ID` (appareil réseau ; par défaut le premier MikroTik), `--hour=7`, `--min-level=high|critical|medium`, `--no-activate` (les crée désactivées, pour relecture). Le script RCE et la notification e-mail manquants sont créés par la commande. Les messages partent une fois la messagerie configurée (Paramètres → E-mail et SMS).
+Options : `--router=ID` (appareil réseau pour le premier exemple ; par défaut le premier MikroTik, sans lui cet exemple est ignoré), `--project=ID` (projet pour les tâches de remédiation ; par défaut « Zadania naprawcze z automatyzacji » est créé), `--hour=7`, `--min-level=high|critical|medium`, `--no-activate` (les crée toutes désactivées). Les exemples avec IA, RCE et tâches sont toujours créés désactivés – relisez-les et activez-les dans l'éditeur (ils nécessitent une clé IA). Les scripts RCE manquants (« Ping 8.8.8.8 » pour chaque type d'appareil, table des connexions) et la notification e-mail sont créés par la commande. Les messages partent une fois la messagerie configurée (Paramètres → E-mail et SMS).
 
 ## Limites et travail en arrière-plan
 

@@ -15,12 +15,12 @@ The editor is part of the portal (no separate service or sign-in). Access: admin
 
 ## Editor
 
-- **Adding blocks**: click a block in the palette on the left. The new block is placed after the selected (or last added) block and gets an arrow from it right away. Blocks can also be dragged onto the diagram.
-- **Arrows**: drag from an output dot (right side of a block) to another block's input. Colours: green – “yes” / “approved”, red – “no” / “rejected”, dashed purple – “repeat” in a loop. A clicked arrow or block is removed with the **Delete** key (a block also with its cross).
+- **Adding blocks**: click a block in the palette on the left. The new block is placed below the selected (or last added) block and gets an arrow from it right away. Blocks can also be dragged onto the diagram.
+- **Arrows** run top to bottom: drag from an output dot (bottom of a block; with several outputs the label is under the dot) to another block's input dot (top). Colours: green – “yes” / “approved”, red – “no” / “rejected”, dashed purple – “repeat” in a loop. A clicked arrow or block is removed with the **Delete** key (a block also with its cross).
 - **Step settings**: click a block – panel on the right. The **{{ }}** button next to a field inserts data from the trigger, earlier steps and variables.
 - **Save** stores the diagram; **Save and test** stores it and runs the flow right away with the test data of the **Manual** or **API call** block (other triggers start with empty data). The result shows on the diagram: green frame – successful step, red – error, yellow – waiting, faded – a step that was not reached; the path taken is shown by moving blue arrows. A clicked block shows its result.
 - The **Runs** list in the toolbar shows any of the recent runs on the diagram. The magnifier buttons change the zoom and ⤢ fits the whole diagram to the window.
-
+- The **Runs** list in the toolbar shows each of the latest runs on the diagram. The magnifier buttons change the zoom, ⤢ fits the whole diagram to the window, and the tree button arranges the blocks from the trigger downwards (branches side by side). Diagrams from earlier versions (blocks in a row) are arranged this way automatically when opened – save to keep the new layout.
 An automation has one trigger. Only an automation with a trigger can be turned on.
 
 ## Blocks
@@ -47,7 +47,7 @@ An automation has one trigger. Only an automation with a trigger can be turned o
 
 **Data**
 
-- **Fetch SIEMDB data** – incidents, incident details, active alerts, inventory elements, devices, vulnerabilities, RCE run result.
+- **Fetch SIEMDB data** – incidents and incident details, the incident's **related devices** (each with a `ref` field in the form `kind:id`, the device kind for RCE and a `main` flag for the main device), **incident tasks and their progress**, an **incident overview** (new in the last hours, taken up – in progress or with a handler, old unresolved and not taken up, closed in that period; ready text in `text`), **task progress per incident** (done out of all, average progress, overdue tasks, incidents without tasks), active alerts, inventory elements, devices, **vulnerabilities with the device** (each has `device_ref` and the device name, the `devices` list gathers devices with their CVEs; filter by devices, e.g. `{{ trigger.entity_type }}:{{ trigger.entity_id }}` or the list from the “related devices” step), **SIEM logs** (a query as in the SIEM search over the last minutes, Linux servers, network or both; an empty query returns nothing) and the RCE run result.
 - **Data parsing** – JSON, CSV, lines, a text table (e.g. MikroTik `print` output), key: value or a regular expression with named groups. Result: `items` (list) and `count`.
 - **Filter and sort a list** – keeps the items that meet the conditions (item field: `{{ item.name }}`), sorts and trims.
 - **Set variables** – stores values as `{{ vars.name }}`; the **Increase a variable by 1** field makes a counter.
@@ -63,9 +63,10 @@ An automation has one trigger. Only an automation with a trigger can be turned o
 
 **Actions**
 
-- **RCE script on a device** – a script on an element (optionally with a Credentials set), waiting for the result. The script can be fixed or chosen by an earlier step (e.g. AI) – then only from the **Allowed scripts** list. Automation variables replace `[FLOW:name]` in the script body; every variable has a rule (IP address, network, number, word, host name, MAC address, short text without shell characters) – a value that does not match its rule stops the script before it runs. A script with `[FLOW:…]` started manually from the RCE menu does not run.
+- **RCE script on a device** – a script on an element (optionally with a Credentials set), waiting for the result. The element can be fixed or taken **from data**: the kind “device from data (kind:id)” and the **Device** field, e.g. `{{ loop.item.ref }}` in a loop over the incident's devices, `{{ prev.main.ref }}` or `{{ item.device_ref }}` from the vulnerability list. The script can be fixed, **matched to the device kind** (the first one on the **Allowed scripts** list for MikroTik, Linux, Windows…; the same automation then works on different devices) or chosen by an earlier step (e.g. AI) – also only from the allowed list. Automation variables replace `[FLOW:name]` in the script body; every variable has a rule (IP address, network, number, word, host name, MAC address, short text without shell characters) – a value that does not match its rule stops the script before it runs. A script with `[FLOW:…]` started manually from the RCE menu does not run.
 - **E-mail / SMS** – sent through a notification from Settings → Notifications (recipients and channel come from there), own subject and body, attachments from earlier steps (e.g. `{{ prev.file }}`; e-mail only, up to 8 MB in total).
-- **Incident: add / change**, **Task in a project**, **AI incident analysis**.
+- **Task in a project** – one task or **one for each list item** (e.g. a task list from AI: `{{ prev.data.tasks }}`; in the title and description the item is `{{ item }}`, e.g. `{{ item.title }}`, the deadline e.g. `{{ item.days }}` days; at most 30 tasks, one approval for the whole list). With the **Incident (id)** field the tasks go to the incident's remediation plan (incident card, progress reports) and get its devices.
+- **Incident: add / change**, **AI incident analysis**.
 
 Code written by AI never runs by itself: it comes out as text or a file. Only an RCE script saved in the portal can be run.
 
@@ -93,16 +94,20 @@ An automation with the **API call** trigger starts with `POST /api.php/v1/automa
 
 ## Example automations
 
-A command in the portal container creates two ready examples on the administrators' account:
+A command in the portal container creates ready examples on the administrators' account:
 
 - **intrusion → connection table on the router → e-mail**: a new incident (high severity or above) runs the RCE script “Tablica połączeń (MikroTik)” (read only) on a MikroTik router and sends an e-mail with the incident description and the script result;
-- **daily vulnerability report (PDF) → e-mail**: every day at 7:00 a report with the PDF file attached.
+- **daily vulnerability report (PDF) → e-mail**: every day at 7:00 a report with the PDF file attached;
+- **incident → AI analysis → report → tasks → RCE on the device**: the incident details, the vulnerabilities of its device and the SIEM logs of its addresses go to AI, which assesses the risk and proposes remediation tasks; a PDF report is made, the tasks land in the incident's remediation plan, a “Ping 8.8.8.8” matched to the device kind runs on the incident's device, and finally an e-mail with the report goes out;
+- **incident → AI → report → tasks → RCE on related devices**: as above, but the ping runs in a loop on every device named in the incident (that supports RCE), and the e-mail collects the results;
+- **daily incident overview**: at 7:00 incidents split into new, taken up (in progress), old unresolved and closed – PDF and e-mail;
+- **daily remediation task progress per incident**: at 7:30 for every unresolved incident its tasks, progress and overdue tasks, plus the list of incidents without tasks – PDF and e-mail.
 
 ```
 docker exec -u www-data sysmon_app php /var/www/app/cli/automation-examples.php --email=address@company.com
 ```
 
-Options: `--router=ID` (network device; by default the first MikroTik), `--hour=7`, `--min-level=high|critical|medium`, `--no-activate` (creates them turned off, for review). It creates the missing RCE script and e-mail notification by itself. Messages go out once mail is set up (Settings → Email and SMS).
+Options: `--router=ID` (network device for the first example; by default the first MikroTik, without one that example is skipped), `--project=ID` (project for remediation tasks; by default “Zadania naprawcze z automatyzacji” is created), `--hour=7`, `--min-level=high|critical|medium`, `--no-activate` (creates all of them turned off). The examples with AI, RCE and tasks are always created turned off – review them and turn them on in the editor (they need an AI key). The command creates the missing RCE scripts (“Ping 8.8.8.8” for every device kind, connection table) and the e-mail notification by itself. Messages go out once mail is set up (Settings → Email and SMS).
 
 ## Limits and background work
 

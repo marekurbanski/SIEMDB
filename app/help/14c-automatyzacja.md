@@ -15,12 +15,12 @@ Edytor jest częścią portalu (bez osobnej usługi i logowania). Dostęp: admin
 
 ## Edytor
 
-- **Dodawanie bloków**: kliknij blok w palecie po lewej. Nowy blok staje za zaznaczonym (albo ostatnio dodanym) i od razu dostaje od niego strzałkę. Bloki można też przeciągać na schemat.
-- **Strzałki**: ciągnij od kropki wyjścia (prawa strona bloku) do wejścia innego bloku. Kolory: zielona – „tak” / „zgoda”, czerwona – „nie” / „odmowa”, fioletowa przerywana – „powtórz” w pętli. Kliknięta strzałka albo blok znika klawiszem **Delete** (blok także krzyżykiem).
+- **Dodawanie bloków**: kliknij blok w palecie po lewej. Nowy blok staje pod zaznaczonym (albo ostatnio dodanym) i od razu dostaje od niego strzałkę. Bloki można też przeciągać na schemat.
+- **Strzałki** biegną z góry na dół: ciągnij od kropki wyjścia (dół bloku; przy kilku wyjściach podpis pod kropką) do kropki wejścia innego bloku (góra). Kolory: zielona – „tak” / „zgoda”, czerwona – „nie” / „odmowa”, fioletowa przerywana – „powtórz” w pętli. Kliknięta strzałka albo blok znika klawiszem **Delete** (blok także krzyżykiem).
 - **Ustawienia kroku**: kliknij blok – panel po prawej. Przycisk **{{ }}** przy polu wstawia dane z wyzwalacza, wcześniejszych kroków i zmiennych.
 - **Zapisz** zapisuje schemat; **Zapisz i testuj** zapisuje i od razu uruchamia przepływ z danymi testowymi bloku **Ręcznie** albo **Wywołanie API** (inne wyzwalacze startują z pustymi danymi). Wynik widać na schemacie: zielona ramka – udany krok, czerwona – błąd, żółta – czeka, wyblakły – krok, do którego nie doszło; przebyta droga to niebieskie, ruchome strzałki. Kliknięty blok pokazuje swój wynik.
 - Lista **Uruchomienia** w pasku pokazuje na schemacie każde z ostatnich uruchomień. Przyciski lupy zmieniają powiększenie, a ⤢ dopasowuje cały schemat do okna.
-
+- Lista **Uruchomienia** w pasku pokazuje na schemacie każde z ostatnich uruchomień. Przyciski lupy zmieniają powiększenie, ⤢ dopasowuje cały schemat do okna, a przycisk ze schematem drzewa układa bloki od wyzwalacza w dół (gałęzie obok siebie). Schematy z poprzednich wersji (bloki w rzędzie) układają się tak same przy otwarciu – zapisz, żeby zachować nowy układ.
 Automatyzacja ma jeden wyzwalacz. Włączyć można tylko automatyzację z wyzwalaczem.
 
 ## Bloki
@@ -47,7 +47,7 @@ Automatyzacja ma jeden wyzwalacz. Włączyć można tylko automatyzację z wyzwa
 
 **Dane**
 
-- **Pobierz dane SIEMDB** – incydenty, szczegóły incydentu, aktywne alarmy, elementy ewidencji, urządzenia, podatności, wynik uruchomienia RCE.
+- **Pobierz dane SIEMDB** – incydenty i szczegóły incydentu, **powiązane urządzenia** incydentu (każde z polem `ref` w postaci `rodzaj:id`, typem urządzenia dla RCE i znacznikiem `main` dla urządzenia głównego), **zadania incydentu i ich postęp**, **przegląd incydentów** (nowe z ostatnich godzin, podjęte – w toku albo z osobą obsługującą, stare nierozwiązane i niepodjęte, zamknięte w tym czasie; gotowy tekst w `text`), **postęp zadań per incydent** (zakończone z wszystkich, średni postęp, zadania po terminie, incydenty bez zadań), aktywne alarmy, elementy ewidencji, urządzenia, **podatności z urządzeniem** (każda ma `device_ref` i nazwę urządzenia, lista `devices` zbiera urządzenia z ich CVE; filtr po urządzeniach, np. `{{ trigger.entity_type }}:{{ trigger.entity_id }}` albo lista z kroku „powiązane urządzenia”), **logi SIEM** (zapytanie jak w wyszukiwarce SIEM z ostatnich minut, serwery Linux, sieć albo oba; puste zapytanie nie zwraca nic) i wynik uruchomienia RCE.
 - **Parsowanie danych** – JSON, CSV, linie, tabela tekstowa (np. wynik `print` z MikroTika), klucz: wartość albo wyrażenie regularne z grupami nazwanymi. Wynik: `items` (lista) i `count`.
 - **Filtr i sortowanie listy** – zostawia pozycje spełniające warunki (pole pozycji: `{{ item.nazwa }}`), sortuje i przycina.
 - **Ustaw zmienne** – zapisuje wartości jako `{{ vars.nazwa }}`; pole **Zwiększ o 1 zmienną** robi licznik.
@@ -63,9 +63,10 @@ Automatyzacja ma jeden wyzwalacz. Włączyć można tylko automatyzację z wyzwa
 
 **Działania**
 
-- **Skrypt RCE na urządzeniu** – skrypt na elemencie (opcjonalnie z zestawem Credentials), czekanie na wynik. Skrypt może być stały albo wskazany przez wcześniejszy krok (np. AI) – wtedy tylko z listy **Dozwolone skrypty**. Zmienne z automatyzacji trafiają do treści skryptu w miejsce `[FLOW:nazwa]`; każda zmienna ma regułę (adres IP, sieć, liczba, słowo, nazwa hosta, adres MAC, krótki tekst bez znaków powłoki) – wartość niezgodna z regułą zatrzymuje skrypt przed uruchomieniem. Skrypt z `[FLOW:…]` uruchomiony ręcznie z menu RCE nie wykona się.
+- **Skrypt RCE na urządzeniu** – skrypt na elemencie (opcjonalnie z zestawem Credentials), czekanie na wynik. Element można wybrać na stałe albo wziąć **z danych**: rodzaj „urządzenie z danych (rodzaj:id)” i pole **Urządzenie**, np. `{{ loop.item.ref }}` w pętli po urządzeniach incydentu, `{{ prev.main.ref }}` albo `{{ item.device_ref }}` z listy podatności. Skrypt może być stały, **dobrany do rodzaju urządzenia** (pierwszy z listy **Dozwolone skrypty** dla MikroTik, Linux, Windows…; ta sama automatyzacja działa wtedy na różnych urządzeniach) albo wskazany przez wcześniejszy krok (np. AI) – wtedy też tylko z listy dozwolonych. Zmienne z automatyzacji trafiają do treści skryptu w miejsce `[FLOW:nazwa]`; każda zmienna ma regułę (adres IP, sieć, liczba, słowo, nazwa hosta, adres MAC, krótki tekst bez znaków powłoki) – wartość niezgodna z regułą zatrzymuje skrypt przed uruchomieniem. Skrypt z `[FLOW:…]` uruchomiony ręcznie z menu RCE nie wykona się.
 - **E-mail / SMS** – wysyłka przez powiadomienie z Ustawienia → Powiadomienia (odbiorcy i kanał stamtąd), własny temat i treść, załączniki z wcześniejszych kroków (np. `{{ prev.file }}`; tylko e-mail, do 8 MB razem).
-- **Incydent: dodaj / zmień**, **Zadanie w projekcie**, **Analiza AI incydentu**.
+- **Zadanie w projekcie** – jedno zadanie albo **po jednym dla każdej pozycji listy** (np. lista zadań z AI: `{{ prev.data.tasks }}`; w tytule i opisie pozycja to `{{ item }}`, np. `{{ item.title }}`, termin np. `{{ item.days }}` dni; najwyżej 30 zadań, jedna zgoda na całą listę). Z polem **Incydent (id)** zadania trafiają do planu naprawczego incydentu (karta incydentu, raporty postępu) i dostają jego urządzenia.
+- **Incydent: dodaj / zmień**, **Analiza AI incydentu**.
 
 Kod napisany przez AI nigdy nie wykonuje się sam: wychodzi jako tekst albo plik. Uruchomić można tylko skrypt RCE zapisany w portalu.
 
@@ -93,16 +94,20 @@ Automatyzacja z wyzwalaczem **Wywołanie API** startuje przez `POST /api.php/v1/
 
 ## Przykładowe automatyzacje
 
-Polecenie w kontenerze portalu zakłada dwa gotowe przykłady na koncie administratorów:
+Polecenie w kontenerze portalu zakłada gotowe przykłady na koncie administratorów:
 
 - **włamanie → tablica połączeń na routerze → e-mail**: nowy incydent (od wysokiej ważności) uruchamia na routerze MikroTik skrypt RCE „Tablica połączeń (MikroTik)” (tylko odczyt) i wysyła e-mail z opisem incydentu i wynikiem skryptu;
-- **codzienny raport podatności (PDF) → e-mail**: codziennie o 7:00 raport z plikiem PDF w załączniku.
+- **codzienny raport podatności (PDF) → e-mail**: codziennie o 7:00 raport z plikiem PDF w załączniku;
+- **incydent → analiza AI → raport → zadania → RCE na urządzeniu**: szczegóły incydentu, podatności jego urządzenia i logi SIEM jego adresów trafiają do AI, które ocenia ryzyko i proponuje zadania naprawcze; powstaje raport PDF, zadania w planie naprawczym incydentu, na urządzeniu incydentu wykonuje się „Ping 8.8.8.8” dobrany do rodzaju urządzenia, a na koniec idzie e-mail z raportem;
+- **incydent → AI → raport → zadania → RCE na powiązanych urządzeniach**: jak wyżej, ale ping wykonuje się w pętli na każdym urządzeniu wymienionym w incydencie (obsługującym RCE), a e-mail zbiera wyniki;
+- **codzienny przegląd incydentów**: o 7:00 incydenty w podziale na nowe, podjęte (w toku), stare nierozwiązane i zamknięte – PDF i e-mail;
+- **codzienny postęp zadań naprawczych per incydent**: o 7:30 dla każdego nierozwiązanego incydentu jego zadania, postęp i zadania po terminie oraz lista incydentów bez zadań – PDF i e-mail.
 
 ```
 docker exec -u www-data sysmon_app php /var/www/app/cli/automation-examples.php --email=adres@firma.pl
 ```
 
-Opcje: `--router=ID` (urządzenie sieciowe; domyślnie pierwszy MikroTik), `--hour=7`, `--min-level=high|critical|medium`, `--no-activate` (założy wyłączone, do przejrzenia). Brakujący skrypt RCE i powiadomienie e-mail zakłada samo. Wiadomości wychodzą po ustawieniu poczty (Ustawienia → E-mail i SMS).
+Opcje: `--router=ID` (urządzenie sieciowe dla pierwszego przykładu; domyślnie pierwszy MikroTik, bez niego przykład jest pomijany), `--project=ID` (projekt na zadania naprawcze; domyślnie zakładany „Zadania naprawcze z automatyzacji”), `--hour=7`, `--min-level=high|critical|medium`, `--no-activate` (założy wszystkie wyłączone). Przykłady z AI, RCE i zadaniami powstają zawsze wyłączone – przejrzyj je i włącz w edytorze (wymagają klucza AI). Brakujące skrypty RCE („Ping 8.8.8.8” dla każdego rodzaju urządzenia, tablica połączeń) i powiadomienie e-mail polecenie zakłada samo. Wiadomości wychodzą po ustawieniu poczty (Ustawienia → E-mail i SMS).
 
 ## Limity i działanie w tle
 

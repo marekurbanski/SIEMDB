@@ -492,7 +492,109 @@ function automation_perform(string $operation, array $p): array
 
         case 'vulnerability.list':
             automation_require(automation_is_system() || user_is_admin_role() || !user_is_restricted());
-            return api_vulnerabilities(array_map('strval', array_filter((array) ($p['filters'] ?? []), 'is_scalar')));
+            $filters = array_map('strval', array_filter((array) ($p['filters'] ?? []), 'is_scalar'));
+            $refs = automation_refs(automation_param_str($p, 'elements', 4000));
+            $limit = max(1, min(5000, (int) ($filters['limit'] ?? 50)));
+            $q = mb_strtolower(trim((string) ($filters['q'] ?? '')));
+            unset($filters['q']);
+            $filters['limit'] = '5000';
+            $items = [];
+            foreach (api_vulnerabilities($filters)['items'] as $item) {
+                $item['device']['ref'] = $item['device']['type'] . ':' . (int) $item['device']['id'];
+                $item['device_ref'] = $item['device']['ref'];
+                $item['device_name'] = (string) $item['device']['name'];
+                $item['device_type'] = (string) $item['device']['type'];
+                $item['device_id'] = (int) $item['device']['id'];
+                if ($refs && !in_array($item['device_ref'], $refs, true)) {
+                    continue;
+                }
+                if (!empty($p['kev_only']) && !$item['actively_exploited']) {
+                    continue;
+                }
+                if ($q !== '' && !str_contains(mb_strtolower($item['cve_id'] . ' ' . $item['component'] . ' ' . $item['device_name']), $q)) {
+                    continue;
+                }
+                $items[] = $item;
+            }
+            $devices = [];
+            foreach ($items as $item) {
+                $devices[$item['device_ref']] ??= ['ref' => $item['device_ref'], 'type' => $item['device_type'], 'id' => $item['device_id'], 'name' => $item['device_name'], 'cves' => []];
+                $devices[$item['device_ref']]['cves'][] = $item['cve_id'];
+            }
+            return ['items' => array_slice($items, 0, $limit), 'count' => min($limit, count($items)), 'total' => count($items), 'devices' => array_values($devices)];
+
+        case 'incident.devices':
+            automation_require(menu_allowed('incidents'));
+            $incident = siem_incident(automation_param_int($p, 'id'));
+            if (!$incident) {
+                throw new ApiError(404, 'not_found', 'Nie ma takiego incydentu.');
+            }
+            $items = [];
+            foreach (incident_elements($incident) as $ref) {
+                [$type, $eid] = array_pad(explode(':', $ref, 2), 2, 0);
+                $eid = (int) $eid;
+                if (!$eid || (!automation_is_system() && !user_can('view', $type, $eid))) {
+                    continue;
+                }
+                $rce = in_array($type, RCE_ELEMENT_TYPES, true);
+                if (!empty($p['rce_only']) && !$rce) {
+                    continue;
+                }
+                $row = $rce ? rce_element_row($type, $eid) : null;
+                $items[] = ['ref' => $type . ':' . $eid, 'type' => $type, 'id' => $eid, 'name' => entity_display_name($type, $eid), 'type_label' => entity_label($type),
+                    'ip' => (string) ($row['ip'] ?? ''), 'kind' => $row ? rce_kind($type, $row) : '', 'rce' => $rce,
+                    'main' => $type === (string) $incident['entity_type'] && $eid === (int) $incident['entity_id']];
+            }
+            return ['items' => $items, 'count' => count($items), 'main' => $items[0] ?? null, 'incident' => automation_incident_out($incident)];
+
+        case 'incident.tasks':
+            automation_require(menu_allowed('incidents'));
+            $incident = siem_incident(automation_param_int($p, 'id'));
+            if (!$incident) {
+                throw new ApiError(404, 'not_found', 'Nie ma takiego incydentu.');
+            }
+            $items = automation_incident_tasks($incident);
+            $done = count(array_filter($items, fn ($t) => $t['status'] === 'done'));
+            return ['items' => $items, 'count' => count($items), 'done' => $done, 'open' => count($items) - $done,
+                'progress' => $items ? (int) round(array_sum(array_column($items, 'progress')) / count($items)) : 0, 'incident' => automation_incident_out($incident)];
+
+        case 'incident.digest':
+            automation_require(menu_allowed('incidents'));
+            return automation_incident_digest(max(1, min(720, automation_param_int($p, 'hours', 24))), automation_param_str($p, 'min_level', 10));
+
+        case 'incident.progress':
+            automation_require(menu_allowed('incidents'));
+            return automation_incident_progress(automation_param_str($p, 'min_level', 10), !empty($p['only_with_tasks']));
+
+        case 'siem.logs':
+            automation_require(automation_is_system() || user_is_admin_role() || menu_allowed('siem'));
+            if (!siem_configured()) {
+                throw new ApiError(409, 'siem_not_configured', 'SIEM nie jest skonfigurowany (Ustawienia → SIEM).');
+            }
+            $minutes = max(1, min(10080, automation_param_int($p, 'minutes', 60)));
+            $limit = max(1, min(500, automation_param_int($p, 'limit', 50)));
+            // Puste frazy po podstawieniu (np. "" OR "10.0.0.1") wypadają razem z osieroconym AND / OR.
+            $query = trim(preg_replace('/^\s*(AND|OR)\s+|\s+(AND|OR)\s*$/', '', preg_replace('/(\s+(AND|OR)\s+)?""(\s+(AND|OR)\s+)?/', ' ', automation_param_str($p, 'query', 1000))));
+            if ($query === '') {
+                // Wyrażenie dało pusty tekst (np. incydent bez adresu) - nie zwracamy przypadkowych logów. Wszystkie logi: zapytanie *.
+                return ['items' => [], 'count' => 0, 'total' => 0, 'note' => 'Puste zapytanie - brak logów do pobrania.'];
+            }
+            $must = [['range' => ['@timestamp' => ['gte' => 'now-' . $minutes . 'm']]], ['query_string' => ['query' => $query, 'default_operator' => 'AND', 'lenient' => true]]];
+            $index = automation_param_str($p, 'index', 40) === 'linux' ? 'siem-linux' : (automation_param_str($p, 'index', 40) === 'network' ? 'siem-network' : 'siem-linux,siem-network');
+            try {
+                $res = siem_request('POST', $index . '/_search?ignore_unavailable=true', ['size' => $limit, 'sort' => [['@timestamp' => 'desc']], 'track_total_hits' => true,
+                    'query' => ['bool' => ['must' => $must]]]);
+            } catch (RuntimeException $ex) {
+                throw new ApiError(502, 'siem_error', $ex->getMessage());
+            }
+            $items = [];
+            foreach ($res['hits']['hits'] ?? [] as $hit) {
+                $src = (array) ($hit['_source'] ?? []);
+                $host = $src['host']['name'] ?? $src['host']['hostname'] ?? $src['hostname'] ?? $src['host'] ?? '';
+                $items[] = ['time' => (string) ($src['@timestamp'] ?? ''), 'host' => is_scalar($host) ? (string) $host : '', 'ip' => (string) ($src['source_ip'] ?? $src['host']['ip'] ?? ''),
+                    'program' => (string) ($src['program'] ?? $src['process']['name'] ?? ''), 'message' => mb_substr((string) ($src['message'] ?? ''), 0, 2000), 'index' => (string) ($hit['_index'] ?? '')];
+            }
+            return ['items' => $items, 'count' => count($items), 'total' => (int) ($res['hits']['total']['value'] ?? count($items))];
 
         case 'vulnerability.report':
             automation_require(automation_is_system() || user_is_admin_role() || !user_is_restricted());
@@ -580,10 +682,28 @@ function automation_perform(string $operation, array $p): array
             if (!$def) {
                 throw new ApiError(500, 'server_error', 'Brak definicji zadań.');
             }
-            $body = array_filter(['project_id' => $projectId, 'title' => $title, 'description' => automation_param_str($p, 'description') ?: null,
-                'due_date' => automation_param_str($p, 'due_date', 10) ?: null, 'priority' => automation_param_str($p, 'priority', 20) ?: null], fn ($v) => $v !== null);
+            // Termin (due_date) to koniec zadania; start dziś. Zadanie do incydentu ma wysoki priorytet jak w planie naprawczym.
+            $due = automation_param_str($p, 'due_date', 10);
+            $due = preg_match('/^\d{4}-\d{2}-\d{2}$/', $due) ? $due : '';
+            $priority = automation_param_str($p, 'priority', 20) ?: (automation_param_int($p, 'incident_id') ? 'high' : '');
+            $body = array_filter(['project_id' => $projectId, 'title' => $title, 'description' => automation_param_str($p, 'description') ?: null, 'status' => 'planned',
+                'start_date' => date('Y-m-d'), 'end_date' => $due !== '' ? max($due, date('Y-m-d')) : null, 'priority' => $priority ?: null], fn ($v) => $v !== null);
             $token = ['id' => 0, 'name' => automation_actor(), 'source' => 'automation'];
             [, $payload] = api_write('tasks', $def, null, $body, $token, '');
+            $taskId = (int) ($payload['id'] ?? $payload['item']['id'] ?? 0);
+            $incidentId = automation_param_int($p, 'incident_id');
+            if ($taskId && $incidentId) {
+                automation_task_to_incident($taskId, $incidentId, $projectId);
+                $payload['incident_id'] = $incidentId;
+            }
+            if ($taskId) {
+                foreach (automation_refs(automation_param_str($p, 'elements', 4000)) as $ref) {
+                    [$type, $eid] = explode(':', $ref);
+                    if (isset(task_device_types()[$type])) {
+                        $pdo->prepare('INSERT IGNORE INTO task_links (task_id, entity_type, entity_id) VALUES (?, ?, ?)')->execute([$taskId, $type, (int) $eid]);
+                    }
+                }
+            }
             return $payload;
 
         case 'ai.prompt':
@@ -592,6 +712,188 @@ function automation_perform(string $operation, array $p): array
             return automation_ai($operation, $p);
     }
     throw new ApiError(404, 'not_found', 'Nieznane działanie: ' . $operation);
+}
+
+/** „rodzaj:id” z tekstu (po przecinku, spacji albo w liniach). */
+function automation_refs(string $text): array
+{
+    $out = [];
+    foreach (preg_split('/[\s,;]+/', $text) as $part) {
+        if (preg_match('/^([a-z_]{2,40}):(\d{1,10})$/', $part, $m)) {
+            $out[] = $m[1] . ':' . (int) $m[2];
+        }
+    }
+    return array_values(array_unique($out));
+}
+
+/** Zadanie z automatyzacji trafia do planu naprawczego incydentu (karta incydentu, raporty postępu) i dostaje jego urządzenia. */
+function automation_task_to_incident(int $taskId, int $incidentId, int $projectId): void
+{
+    $pdo = db();
+    $incident = siem_incident($incidentId);
+    if (!$incident) {
+        return;
+    }
+    $stmt = $pdo->prepare("SELECT id FROM remediation_plans WHERE kind = 'incident' AND ref_key = ? AND template_key = 'automation' AND project_id = ? ORDER BY id DESC LIMIT 1");
+    $stmt->execute([(string) $incidentId, $projectId]);
+    $planId = (int) $stmt->fetchColumn();
+    if (!$planId) {
+        $pdo->prepare("INSERT INTO remediation_plans (kind, ref_key, template_key, project_id, ai_used, created_by) VALUES ('incident', ?, 'automation', ?, 0, ?)")
+            ->execute([(string) $incidentId, $projectId, automation_actor()]);
+        $planId = (int) $pdo->lastInsertId();
+    }
+    $pdo->prepare('INSERT IGNORE INTO remediation_plan_tasks (plan_id, task_id) VALUES (?, ?)')->execute([$planId, $taskId]);
+    foreach (incident_elements($incident) as $ref) {
+        [$type, $eid] = array_pad(explode(':', $ref, 2), 2, 0);
+        if (isset(task_device_types()[$type]) && (int) $eid > 0) {
+            $pdo->prepare('INSERT IGNORE INTO task_links (task_id, entity_type, entity_id) VALUES (?, ?, ?)')->execute([$taskId, $type, (int) $eid]);
+        }
+    }
+    $pdo->prepare('UPDATE siem_incidents SET task_id = COALESCE(task_id, ?) WHERE id = ?')->execute([$taskId, $incidentId]);
+}
+
+/** Zadania incydentu: z planów naprawczych i zadanie przypięte do incydentu. */
+function automation_incident_tasks(array $incident): array
+{
+    $pdo = db();
+    $rows = [];
+    foreach (remediation_plan_tasks('incident', (string) $incident['id']) as $task) {
+        $rows[(int) $task['id']] = $task;
+    }
+    if (!empty($incident['task_id']) && !isset($rows[(int) $incident['task_id']])) {
+        $stmt = $pdo->prepare('SELECT * FROM tasks WHERE id = ?');
+        $stmt->execute([(int) $incident['task_id']]);
+        if ($task = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $rows[(int) $task['id']] = $task;
+        }
+    }
+    $people = $rows ? task_people_map() : [];
+    $base = portal_url();
+    $items = [];
+    foreach ($rows as $id => $task) {
+        $status = (string) $task['status'];
+        $progress = $status === 'done' ? 100 : (int) ($task['progress'] ?? 0);
+        $end = (string) ($task['end_date'] ?? '');
+        $items[] = ['id' => $id, 'title' => (string) $task['title'], 'status' => $status, 'status_label' => task_statuses()[$status] ?? $status, 'progress' => $progress,
+            'start' => (string) ($task['start_date'] ?? ''), 'end' => $end, 'overdue' => $status !== 'done' && $end !== '' && $end < date('Y-m-d'),
+            'people' => implode(', ', array_map(fn ($p) => (string) ($p['name'] ?? ''), $people[$id] ?? [])),
+            'link' => $base !== '' ? $base . '/' . entity_url('tasks', $id) : ''];
+    }
+    return $items;
+}
+
+/** Linia incydentu w raporcie. */
+function automation_incident_line(array $i): string
+{
+    $host = $i['entity_id'] ? entity_display_name((string) $i['entity_type'], (int) $i['entity_id']) : (string) ($i['host_name'] ?: $i['host_ip']);
+    $age = max(0, (int) floor((time() - strtotime((string) incident_detected_at($i))) / 86400));
+    return '#' . (int) $i['id'] . ' [' . siem_level_label((string) $i['level']) . '] ' . siem_rule_label($i) . ($host !== '' ? ' - ' . $host : '')
+        . ' (' . t('od {n} dni', ['n' => $age]) . ', ' . (incident_status_labels()[$i['status']] ?? $i['status']) . ')';
+}
+
+/** Dzienny przegląd incydentów: nowe (z ostatnich godzin), podjęte (w toku), stare nierozwiązane, zamknięte w tym czasie. */
+function automation_incident_digest(int $hours, string $minLevel): array
+{
+    $pdo = db();
+    $since = date('Y-m-d H:i:s', time() - $hours * 3600);
+    $where = '';
+    $args = [];
+    if (isset(AUTOMATION_LEVELS[$minLevel])) {
+        $where = ' AND FIELD(level, "low", "medium", "high", "critical") >= ' . (int) AUTOMATION_LEVELS[$minLevel];
+    }
+    $done = "'" . implode("','", incident_done_statuses()) . "'";
+    $open = $pdo->query("SELECT * FROM siem_incidents WHERE status NOT IN ({$done}){$where} ORDER BY FIELD(level, 'critical', 'high', 'medium', 'low'), id")->fetchAll(PDO::FETCH_ASSOC);
+    $stmt = $pdo->prepare("SELECT * FROM siem_incidents WHERE status IN ({$done}) AND COALESCE(resolved_at, closed_at, last_seen) >= ?{$where} ORDER BY id");
+    $stmt->execute([$since]);
+    $closed = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    $groups = ['new' => [], 'in_progress' => [], 'old_open' => [], 'closed' => []];
+    foreach ($open as $i) {
+        if (!automation_is_system() && !siem_can_view($i)) {
+            continue;
+        }
+        $key = incident_detected_at($i) >= $since ? 'new' : ($i['status'] === 'ack' || $i['handler_user_id'] ? 'in_progress' : 'old_open');
+        $groups[$key][] = $i;
+    }
+    $groups['closed'] = array_values(array_filter($closed, fn ($i) => automation_is_system() || siem_can_view($i)));
+    $titles = ['new' => t('Nowe (ostatnie {h} godz.)', ['h' => $hours]), 'in_progress' => t('Podjęte - w toku'), 'old_open' => t('Stare, nierozwiązane i niepodjęte'), 'closed' => t('Zamknięte w tym czasie')];
+    $text = t('Incydenty bezpieczeństwa - przegląd z {date}', ['date' => date('Y-m-d H:i')]) . "
+";
+    $out = [];
+    foreach ($groups as $key => $list) {
+        $text .= "
+" . $titles[$key] . ': ' . count($list) . "
+";
+        foreach ($list as $i) {
+            $text .= '  - ' . automation_incident_line($i) . "
+";
+        }
+        $out[$key] = array_map('automation_incident_out', $list);
+    }
+    if (portal_url() !== '') {
+        $text .= "
+" . portal_url() . "/index.php?page=incidents
+";
+    }
+    return ['text' => $text, 'new' => $out['new'], 'in_progress' => $out['in_progress'], 'old_open' => $out['old_open'], 'closed' => $out['closed'],
+        'count_new' => count($out['new']), 'count_in_progress' => count($out['in_progress']), 'count_old_open' => count($out['old_open']), 'count_closed' => count($out['closed']),
+        'count_open' => count($out['new']) + count($out['in_progress']) + count($out['old_open'])];
+}
+
+/** Postęp zadań per nierozwiązany incydent: ile zrobione, średni postęp, zadania po terminie. */
+function automation_incident_progress(string $minLevel, bool $onlyWithTasks): array
+{
+    $pdo = db();
+    $where = '';
+    if (isset(AUTOMATION_LEVELS[$minLevel])) {
+        $where = ' AND FIELD(level, "low", "medium", "high", "critical") >= ' . (int) AUTOMATION_LEVELS[$minLevel];
+    }
+    $done = "'" . implode("','", incident_done_statuses()) . "'";
+    $rows = $pdo->query("SELECT * FROM siem_incidents WHERE status NOT IN ({$done}){$where} ORDER BY FIELD(level, 'critical', 'high', 'medium', 'low'), id")->fetchAll(PDO::FETCH_ASSOC);
+    $items = [];
+    $text = t('Postęp zadań naprawczych - stan z {date}', ['date' => date('Y-m-d H:i')]) . "
+";
+    $noTasks = [];
+    $overdueTotal = 0;
+    foreach ($rows as $i) {
+        if (!automation_is_system() && !siem_can_view($i)) {
+            continue;
+        }
+        $tasks = automation_incident_tasks($i);
+        if (!$tasks) {
+            $noTasks[] = $i;
+            if ($onlyWithTasks) {
+                continue;
+            }
+        }
+        $doneCount = count(array_filter($tasks, fn ($t) => $t['status'] === 'done'));
+        $overdue = array_values(array_filter($tasks, fn ($t) => $t['overdue']));
+        $overdueTotal += count($overdue);
+        $progress = $tasks ? (int) round(array_sum(array_column($tasks, 'progress')) / count($tasks)) : 0;
+        $items[] = ['incident' => automation_incident_out($i), 'tasks' => $tasks, 'total' => count($tasks), 'done' => $doneCount, 'progress' => $progress, 'overdue' => count($overdue)];
+        if ($tasks) {
+            $text .= "
+" . automation_incident_line($i) . "
+  " . t('Zadania: {done} z {total} zakończone, postęp {p}%', ['done' => $doneCount, 'total' => count($tasks), 'p' => $progress])
+                . ($overdue ? ', ' . t('po terminie: {n}', ['n' => count($overdue)]) : '') . "
+";
+            foreach ($tasks as $task) {
+                $text .= '   ' . ($task['status'] === 'done' ? '[x]' : '[ ]') . ' ' . $task['title'] . ' - ' . $task['status_label'] . ', ' . $task['progress'] . '%'
+                    . ($task['end'] !== '' ? ', ' . t('termin') . ' ' . $task['end'] : '') . ($task['overdue'] ? ' (' . t('po terminie') . ')' : '')
+                    . ($task['people'] !== '' ? ' - ' . $task['people'] : '') . "
+";
+            }
+        }
+    }
+    if ($noTasks) {
+        $text .= "
+" . t('Nierozwiązane incydenty bez zadań: {n}', ['n' => count($noTasks)]) . "
+";
+        foreach ($noTasks as $i) {
+            $text .= '  - ' . automation_incident_line($i) . "
+";
+        }
+    }
+    return ['text' => $text, 'items' => $items, 'count' => count($items), 'without_tasks' => count($noTasks), 'overdue' => $overdueTotal];
 }
 
 /** Zapytanie do AI z bloku: odpowiedź na polecenie albo wybór pasujących pozycji. Adresy IP maskowane jak w Asystencie. */

@@ -15,12 +15,12 @@ Der Editor ist Teil des Portals (kein eigener Dienst, keine eigene Anmeldung). Z
 
 ## Editor
 
-- **Blöcke hinzufügen**: Klicken Sie links in der Palette auf einen Block. Der neue Block wird hinter den markierten (oder zuletzt hinzugefügten) Block gesetzt und erhält sofort einen Pfeil von ihm. Blöcke lassen sich auch ins Diagramm ziehen.
-- **Pfeile**: Ziehen Sie vom Ausgangspunkt (rechte Seite eines Blocks) zum Eingang eines anderen Blocks. Farben: grün – „ja“ / „Freigabe“, rot – „nein“ / „abgelehnt“, violett gestrichelt – „wiederholen“ in einer Schleife. Ein angeklickter Pfeil oder Block wird mit der **Entf**-Taste entfernt (ein Block auch über sein Kreuz).
+- **Blöcke hinzufügen**: Klicken Sie links in der Palette auf einen Block. Der neue Block wird unter den markierten (oder zuletzt hinzugefügten) Block gesetzt und erhält sofort einen Pfeil von ihm. Blöcke lassen sich auch ins Diagramm ziehen.
+- **Pfeile** verlaufen von oben nach unten: Ziehen Sie vom Ausgangspunkt (Unterseite eines Blocks; bei mehreren Ausgängen steht die Beschriftung unter dem Punkt) zum Eingangspunkt eines anderen Blocks (oben). Farben: grün – „ja“ / „Freigabe“, rot – „nein“ / „abgelehnt“, violett gestrichelt – „wiederholen“ in einer Schleife. Ein angeklickter Pfeil oder Block wird mit der **Entf**-Taste entfernt (ein Block auch über sein Kreuz).
 - **Schritteinstellungen**: Block anklicken – Bereich rechts. Die Schaltfläche **{{ }}** neben einem Feld fügt Daten aus dem Auslöser, früheren Schritten und Variablen ein.
 - **Speichern** speichert das Diagramm; **Speichern und testen** speichert und startet den Ablauf sofort mit den Testdaten des Blocks **Manuell** oder **API-Aufruf** (andere Auslöser starten mit leeren Daten). Das Ergebnis erscheint im Diagramm: grüner Rahmen – erfolgreicher Schritt, rot – Fehler, gelb – wartet, blass – nicht erreichter Schritt; der genommene Weg wird durch bewegte blaue Pfeile gezeigt. Ein angeklickter Block zeigt sein Ergebnis.
 - Die Liste **Ausführungen** in der Leiste zeigt jeden der letzten Läufe im Diagramm. Die Lupen ändern die Vergrößerung, ⤢ passt das ganze Diagramm ans Fenster an.
-
+- Die Liste **Läufe** in der Leiste zeigt jeden der letzten Läufe im Diagramm. Die Lupen-Schaltflächen ändern den Zoom, ⤢ passt das ganze Diagramm ans Fenster an, und die Baum-Schaltfläche ordnet die Blöcke vom Auslöser abwärts an (Zweige nebeneinander). Diagramme aus früheren Versionen (Blöcke in einer Reihe) werden beim Öffnen automatisch so angeordnet – speichern Sie, um das neue Layout zu behalten.
 Eine Automatisierung hat einen Auslöser. Nur eine Automatisierung mit Auslöser kann eingeschaltet werden.
 
 ## Blöcke
@@ -47,7 +47,7 @@ Eine Automatisierung hat einen Auslöser. Nur eine Automatisierung mit Auslöser
 
 **Daten**
 
-- **SIEMDB-Daten abrufen** – Vorfälle, Vorfalldetails, aktive Alarme, Inventarelemente, Geräte, Schwachstellen, Ergebnis eines RCE-Laufs.
+- **SIEMDB-Daten abrufen** – Vorfälle und Vorfalldetails, die **zugehörigen Geräte** eines Vorfalls (jedes mit einem Feld `ref` in der Form `Art:ID`, der Geräteart für RCE und der Markierung `main` für das Hauptgerät), **Aufgaben des Vorfalls und ihr Fortschritt**, eine **Vorfallübersicht** (neu in den letzten Stunden, übernommen – in Bearbeitung oder mit Bearbeiter, alt ungelöst und nicht übernommen, im Zeitraum geschlossen; fertiger Text in `text`), **Aufgabenfortschritt je Vorfall** (erledigt von allen, durchschnittlicher Fortschritt, überfällige Aufgaben, Vorfälle ohne Aufgaben), aktive Alarme, Inventarelemente, Geräte, **Schwachstellen mit Gerät** (jede hat `device_ref` und den Gerätenamen, die Liste `devices` sammelt die Geräte mit ihren CVEs; Filter nach Geräten, z. B. `{{ trigger.entity_type }}:{{ trigger.entity_id }}` oder die Liste aus dem Schritt „zugehörige Geräte“), **SIEM-Logs** (eine Abfrage wie in der SIEM-Suche über die letzten Minuten, Linux-Server, Netzwerk oder beides; eine leere Abfrage liefert nichts) und das Ergebnis eines RCE-Laufs.
 - **Daten zerlegen** – JSON, CSV, Zeilen, Texttabelle (z. B. MikroTik-`print`-Ausgabe), Schlüssel: Wert oder regulärer Ausdruck mit benannten Gruppen. Ergebnis: `items` (Liste) und `count`.
 - **Liste filtern und sortieren** – behält Einträge, die die Bedingungen erfüllen (Feld des Eintrags: `{{ item.name }}`), sortiert und kürzt.
 - **Variablen setzen** – speichert Werte als `{{ vars.name }}`; das Feld **Variable um 1 erhöhen** ergibt einen Zähler.
@@ -63,9 +63,10 @@ Eine Automatisierung hat einen Auslöser. Nur eine Automatisierung mit Auslöser
 
 **Aktionen**
 
-- **RCE-Skript auf einem Gerät** – ein Skript auf einem Element (optional mit einem Credentials-Satz), Warten auf das Ergebnis. Das Skript ist fest oder wird von einem vorherigen Schritt (z. B. KI) gewählt – dann nur aus der Liste **Erlaubte Skripte**. Variablen der Automatisierung ersetzen `[FLOW:name]` im Skripttext; jede Variable hat eine Regel (IP-Adresse, Netz, Zahl, Wort, Hostname, MAC-Adresse, kurzer Text ohne Shell-Zeichen) – ein Wert, der nicht passt, stoppt das Skript vor dem Start. Ein Skript mit `[FLOW:…]`, das manuell im RCE-Menü gestartet wird, läuft nicht.
+- **RCE-Skript auf einem Gerät** – ein Skript auf einem Element (optional mit einem Credentials-Satz), Warten auf das Ergebnis. Das Element kann fest gewählt oder **aus Daten** übernommen werden: die Art „Gerät aus Daten (Art:ID)“ und das Feld **Gerät**, z. B. `{{ loop.item.ref }}` in einer Schleife über die Geräte des Vorfalls, `{{ prev.main.ref }}` oder `{{ item.device_ref }}` aus der Schwachstellenliste. Das Skript ist fest, **passend zur Geräteart** (das erste aus der Liste **Erlaubte Skripte** für MikroTik, Linux, Windows…; dieselbe Automatisierung funktioniert dann auf verschiedenen Geräten) oder wird von einem vorherigen Schritt (z. B. KI) gewählt – ebenfalls nur aus der erlaubten Liste. Variablen der Automatisierung ersetzen `[FLOW:name]` im Skripttext; jede Variable hat eine Regel (IP-Adresse, Netz, Zahl, Wort, Hostname, MAC-Adresse, kurzer Text ohne Shell-Zeichen) – ein Wert, der nicht passt, stoppt das Skript vor dem Start. Ein Skript mit `[FLOW:…]`, das manuell im RCE-Menü gestartet wird, läuft nicht.
 - **E-Mail / SMS** – Versand über eine Benachrichtigung aus Einstellungen → Benachrichtigungen (Empfänger und Kanal von dort), eigener Betreff und Text, Anhänge aus früheren Schritten (z. B. `{{ prev.file }}`; nur E-Mail, zusammen bis 8 MB).
-- **Vorfall: hinzufügen / ändern**, **Aufgabe im Projekt**, **KI-Analyse des Vorfalls**.
+- **Aufgabe im Projekt** – eine Aufgabe oder **eine je Listeneintrag** (z. B. eine Aufgabenliste der KI: `{{ prev.data.tasks }}`; in Titel und Beschreibung ist der Eintrag `{{ item }}`, z. B. `{{ item.title }}`, die Frist z. B. `{{ item.days }}` Tage; höchstens 30 Aufgaben, eine Freigabe für die ganze Liste). Mit dem Feld **Vorfall (ID)** landen die Aufgaben im Behebungsplan des Vorfalls (Vorfallkarte, Fortschrittsberichte) und erhalten seine Geräte.
+- **Vorfall: hinzufügen / ändern**, **KI-Analyse des Vorfalls**.
 
 Von der KI geschriebener Code läuft nie von selbst: Er kommt als Text oder Datei heraus. Ausführen lässt sich nur ein im Portal gespeichertes RCE-Skript.
 
@@ -93,16 +94,20 @@ Eine Automatisierung mit dem Auslöser **API-Aufruf** startet über `POST /api.p
 
 ## Beispiel-Automatisierungen
 
-Ein Befehl im Portal-Container legt zwei fertige Beispiele im Administratorenkonto an:
+Ein Befehl im Portal-Container legt fertige Beispiele im Administratorenkonto an:
 
 - **Einbruch → Verbindungstabelle am Router → E-Mail**: Ein neuer Vorfall (ab hohem Schweregrad) startet auf einem MikroTik-Router das RCE-Skript „Tablica połączeń (MikroTik)“ (nur lesend) und sendet eine E-Mail mit Vorfallbeschreibung und Skriptergebnis;
-- **täglicher Schwachstellenbericht (PDF) → E-Mail**: jeden Tag um 7:00 ein Bericht mit der PDF-Datei im Anhang.
+- **täglicher Schwachstellenbericht (PDF) → E-Mail**: jeden Tag um 7:00 ein Bericht mit der PDF-Datei im Anhang;
+- **Vorfall → KI-Analyse → Bericht → Aufgaben → RCE auf dem Gerät**: Vorfalldetails, Schwachstellen seines Geräts und SIEM-Logs seiner Adressen gehen an die KI, die das Risiko bewertet und Behebungsaufgaben vorschlägt; es entstehen ein PDF-Bericht und Aufgaben im Behebungsplan des Vorfalls, auf dem Gerät des Vorfalls läuft ein zur Geräteart passendes „Ping 8.8.8.8“, und zum Schluss geht eine E-Mail mit dem Bericht hinaus;
+- **Vorfall → KI → Bericht → Aufgaben → RCE auf zugehörigen Geräten**: wie oben, aber der Ping läuft in einer Schleife auf jedem im Vorfall genannten Gerät (mit RCE-Unterstützung), und die E-Mail sammelt die Ergebnisse;
+- **tägliche Vorfallübersicht**: um 7:00 die Vorfälle aufgeteilt in neu, übernommen (in Bearbeitung), alt ungelöst und geschlossen – PDF und E-Mail;
+- **täglicher Fortschritt der Behebungsaufgaben je Vorfall**: um 7:30 für jeden ungelösten Vorfall seine Aufgaben, der Fortschritt und überfällige Aufgaben sowie die Liste der Vorfälle ohne Aufgaben – PDF und E-Mail.
 
 ```
 docker exec -u www-data sysmon_app php /var/www/app/cli/automation-examples.php --email=adresse@firma.de
 ```
 
-Optionen: `--router=ID` (Netzwerkgerät; standardmäßig der erste MikroTik), `--hour=7`, `--min-level=high|critical|medium`, `--no-activate` (legt sie ausgeschaltet an, zur Durchsicht). Fehlendes RCE-Skript und E-Mail-Benachrichtigung legt der Befehl selbst an. Nachrichten gehen hinaus, sobald E-Mail eingerichtet ist (Einstellungen → E-Mail und SMS).
+Optionen: `--router=ID` (Netzwerkgerät für das erste Beispiel; standardmäßig der erste MikroTik, ohne ihn wird das Beispiel übersprungen), `--project=ID` (Projekt für Behebungsaufgaben; standardmäßig wird „Zadania naprawcze z automatyzacji“ angelegt), `--hour=7`, `--min-level=high|critical|medium`, `--no-activate` (legt alle ausgeschaltet an). Die Beispiele mit KI, RCE und Aufgaben werden immer ausgeschaltet angelegt – prüfen Sie sie und schalten Sie sie im Editor ein (sie brauchen einen KI-Schlüssel). Fehlende RCE-Skripte („Ping 8.8.8.8“ für jede Geräteart, Verbindungstabelle) und die E-Mail-Benachrichtigung legt der Befehl selbst an. Nachrichten gehen hinaus, sobald E-Mail eingerichtet ist (Einstellungen → E-Mail und SMS).
 
 ## Grenzen und Hintergrundbetrieb
 
