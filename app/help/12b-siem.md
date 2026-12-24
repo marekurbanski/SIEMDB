@@ -25,6 +25,44 @@ Narzędzia to nie wszystko: reguły detekcji Linuksa (logowania SSH, sudo, zmian
 
 **Czas zdarzeń z innej strefy.** Polecenia wysyłają logi w formacie RFC 5424, z czasem i strefą. Urządzenia i serwery, które wysyłają stary format (RFC 3164, godzina bez strefy), a działają w innej strefie niż SIEM (np. w UTC), dostają czas odbioru zamiast przesuniętego o pełne godziny; różnica w sekundach jest w polu `clock_skew_s`. Wpisy opóźnione z innego powodu (np. z kolejki nadawcy) zachowują swój czas.
 
+### Serwer WWW: skanowanie i ataki (mod_security)
+
+Serwer Apache z mod_security i regułami OWASP CRS może wysyłać swój dziennik błędów do SIEM. Portal robi z niego dwa rodzaje incydentów:
+
+- **Próba skanowania serwera WWW (wejście na adres IP)**, poziom niski. Ktoś otworzył serwer po samym adresie IP albo po nazwie, której serwer nie obsługuje. Tak zwykle zaczynają automatyczne skanery. Ten incydent jest zgłaszany zawsze, także gdy reguły działają od wyższego poziomu.
+- **mod_security – atak na serwer WWW**, poziom średni. Reguły CRS uznały żądanie za atak (suma punktów ponad próg, reguła 949110). Ten incydent podlega wybranemu poziomowi reguł.
+
+Jeden otwarty incydent na serwer i rodzaj zbiera kolejne trafienia (licznik, ostatni adres źródłowy i przykładowe żądanie). Pozostałe trafienia reguł CRS zostają zwykłymi logami w SIEM.
+
+Żeby to działało, Apache potrzebuje domyślnej strony dla adresu IP i nieznanych nazw. Ta strona nic nie pokazuje (403/404) i niczego nie blokuje, ale każde żądanie zapisuje jako możliwe skanowanie. Zapisuje też całe żądanie w audit logu mod_security, który zostaje na serwerze. Plik `/etc/apache2/sites-available/000-catchall.conf` (włączenie: `a2ensite 000-catchall`; nazwa zaczyna się od `000`, żeby strona była pierwsza):
+
+```apache
+<VirtualHost *:80>
+    ServerName catchall.invalid
+    DocumentRoot /var/www/catchall
+    ErrorLog ${APACHE_LOG_DIR}/catchall-error.log
+    SecRule REMOTE_ADDR "!@ipMatch 127.0.0.1,::1,ADRES_PORTALU" "id:1100,phase:1,pass,nolog,ctl:auditEngine=On,ctl:forceRequestBodyVariable=On"
+    SecRule REMOTE_ADDR "!@ipMatch 127.0.0.1,::1,ADRES_PORTALU" "id:1101,phase:2,pass,log,severity:NOTICE,tag:'siemdb-catchall',msg:'SIEMDB catchall: request to IP address or unknown host name (possible scan)',logdata:'%{REQUEST_METHOD} host=%{REQUEST_HEADERS.Host} uri=%{REQUEST_URI} ua=%{REQUEST_HEADERS.User-Agent} body=%{REQUEST_BODY}'"
+</VirtualHost>
+<Directory /var/www/catchall>
+    Options None
+    AllowOverride None
+    Require all granted
+</Directory>
+```
+
+Dla portu 443 dodaj drugi taki sam blok `<VirtualHost *:443>` z `SSLEngine on`, certyfikatem (np. `ssl-cert-snakeoil`) i regułami o numerach 1102 i 1103. Pusty katalog `/var/www/catchall` trzeba utworzyć. `ADRES_PORTALU` to adres, z którego skanuje portal SIEMDB: jego własne skany nie są wtedy zgłaszane.
+
+Dziennik błędów Apache wysyła do SIEM rsyslog (plik w `/etc/rsyslog.d/`, adres i port rsysloga SIEM z Ustawień → SIEM):
+
+```
+module(load="imfile")
+ruleset(name="apache_siemdb") {
+    action(type="omfwd" target="ADRES" port="PORT" protocol="tcp" template="RSYSLOG_SyslogProtocol23Format")
+}
+input(type="imfile" File="/var/log/apache2/*error.log" Tag="apache-error:" Facility="local1" Severity="warning" freshStartTail="on" ruleset="apache_siemdb")
+```
+
 ## Routery, przełączniki i zapory
 
 Na tych urządzeniach nic się nie instaluje. Portal pilnuje ich na trzy sposoby, a wynik pokazuje w menu `Sieć → Bezpieczeństwo sieci` i w zakładce **Bezpieczeństwo** urządzenia.

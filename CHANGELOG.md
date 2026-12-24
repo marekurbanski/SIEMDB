@@ -1,5 +1,9 @@
 # Zmiany
 
+## 2.8.10
+
+- **Skanowanie i ataki na serwery WWW jako incydenty.** Logstash rozpoznaje w dzienniku błędów Apache wpisy mod_security: wejście na sam adres IP albo nieznaną nazwę (domyślna strona z regułą SIEMDB) i żądania, które reguły OWASP CRS uznały za atak (reguła 949110). Takie zdarzenia trafiają do indeksu `siem-tools` z adresem źródłowym, nazwą strony i ścieżką. Portal co minutę robi z nich incydenty: „Próba skanowania serwera WWW” (poziom niski, zgłaszana zawsze) i „mod_security – atak na serwer WWW” (poziom średni). Jeden otwarty incydent na serwer i rodzaj zbiera kolejne trafienia. Pomoc (SIEM) podaje gotową konfigurację domyślnej strony Apache i wysyłki jego logów przez rsyslog. Aktualizacja uruchamia od nowa Logstash SIEM.
+
 ## 2.8.9
 
 - **mod_security w portalu.** Obraz portalu ma mod_security z regułami OWASP CRS. Domyślnie tylko wykrywa i zapisuje (zmienna `SIEMDB_WAF` w `.env`: `DetectionOnly`, `On` – blokuje, `Off`). Trafienia reguł (kategoria „WAF (mod_security)”) oraz ostrzeżenia i błędy Apache/PHP (kategoria „Serwer WWW”) trafiają do Dziennika i do sysloga z Ustawień (`sysmon[waf]`, `sysmon[web]`), a dalej do SIEM. Wartości pól formularzy są wycinane; pełny zapis żądań (audit log) jest wyłączony. Treść wyników skanów od agentów, API i skryptów RCE nie jest sprawdzana. Wyłącznik: Ustawienia → Logi i syslog. Po aktualizacji obraz portalu buduje się od nowa.

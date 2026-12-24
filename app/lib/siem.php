@@ -14,7 +14,7 @@ const SIEM_LEVELS = ['low' => 1, 'medium' => 2, 'high' => 3, 'critical' => 4];
 const SIEM_DETECTORS = ['siem-linux' => ['linux', 'SIEMDB linux'], 'siem-tools' => ['others_application', 'SIEMDB tools'], 'siem-network' => ['network', 'SIEMDB network']];
 
 /** Podnieść po zmianie reguł lub detektorów: portal sam uruchomi detekcję ponownie. */
-const SIEM_DETECTION_VERSION = 2;
+const SIEM_DETECTION_VERSION = 3;
 
 /** Własne reguły dla wyników narzędzi: klucz => [tytuł, poziom, warunki (pole => wartość)]. Zdarzenia opisuje siem_tools.php. */
 const SIEM_TOOL_RULES = [
@@ -49,7 +49,7 @@ const SIEM_FIELDS = [
     'linux' => ['process.exe', 'process.command_line', 'process.working_directory', 'process.real_user.id', 'process.parent.executable', 'auditd.log.a0', 'auditd.log.exe', 'auditd.log.comm', 'auditd.log.uid',
         'type', 'key', 'syscall', 'cwd', 'nametype', 'unit', 'a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'user.name', 'user.filesystem.name', 'system.auth.user', 'rsa.web.remote_domain',
         'TargetFilename', 'DestinationIp', 'ParentCommandLine', 'event_name'],
-    'tools' => ['event_name', 'event_tool', 'tool_severity', 'signature', 'file_path'],
+    'tools' => ['event_name', 'event_tool', 'tool_severity', 'signature', 'file_path', 'url.domain', 'url.path'],
     'network' => ['event_name', 'event_tool', 'user.name', 'topics'],
 ];
 
@@ -356,6 +356,7 @@ function siem_sync(): int
     }
     netsec_log_sync();
     siem_host_log_sync();
+    siem_web_log_sync();
     setting_set('siem_sync_at', date('Y-m-d H:i:s'));
     setting_set('siem_sync_error', null);
     return $new;

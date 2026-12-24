@@ -25,6 +25,44 @@ Les outils ne suffisent pas : les règles de détection Linux (connexions SSH, s
 
 **Heure des événements d'un autre fuseau horaire.** Les commandes envoient les journaux au format RFC 5424, avec l'heure et le fuseau horaire. Les appareils et serveurs qui envoient l'ancien format (RFC 3164, heure sans fuseau) et fonctionnent dans un autre fuseau que le SIEM (p. ex. UTC) reçoivent l'heure de réception au lieu d'une heure décalée d'heures entières ; l'écart en secondes figure dans le champ `clock_skew_s`. Les entrées retardées pour une autre raison (p. ex. depuis la file d'attente de l'expéditeur) gardent leur propre heure.
 
+### Serveur web : scans et attaques (mod_security)
+
+Un serveur Apache avec mod_security et les règles OWASP CRS peut envoyer son journal d’erreurs au SIEM. Le portail en tire deux types d’incidents :
+
+- **Tentative de scan d’un serveur web (accès par adresse IP)**, niveau bas. Quelqu’un a ouvert le serveur par sa seule adresse IP ou par un nom que le serveur ne sert pas. C’est ainsi que commencent généralement les scanners automatiques. Cet incident est toujours signalé, même si les règles commencent à un niveau plus élevé.
+- **mod_security – attaque contre un serveur web**, niveau moyen. Les règles CRS ont jugé la requête comme une attaque (score au-dessus du seuil, règle 949110). Cet incident suit le niveau de règles choisi.
+
+Un incident ouvert par serveur et par type regroupe les occurrences suivantes (compteur, dernière adresse source et une requête d’exemple). Les autres occurrences CRS restent des journaux ordinaires dans le SIEM.
+
+Pour cela, Apache a besoin d’un site par défaut pour l’adresse IP et les noms inconnus. Ce site n’affiche rien (403/404) et ne bloque rien, mais journalise chaque requête comme un scan possible. Il enregistre aussi la requête entière dans l’audit log de mod_security, qui reste sur le serveur. Fichier `/etc/apache2/sites-available/000-catchall.conf` (activation : `a2ensite 000-catchall` ; le nom commence par `000` pour que le site soit le premier) :
+
+```apache
+<VirtualHost *:80>
+    ServerName catchall.invalid
+    DocumentRoot /var/www/catchall
+    ErrorLog ${APACHE_LOG_DIR}/catchall-error.log
+    SecRule REMOTE_ADDR "!@ipMatch 127.0.0.1,::1,ADRESSE_PORTAIL" "id:1100,phase:1,pass,nolog,ctl:auditEngine=On,ctl:forceRequestBodyVariable=On"
+    SecRule REMOTE_ADDR "!@ipMatch 127.0.0.1,::1,ADRESSE_PORTAIL" "id:1101,phase:2,pass,log,severity:NOTICE,tag:'siemdb-catchall',msg:'SIEMDB catchall: request to IP address or unknown host name (possible scan)',logdata:'%{REQUEST_METHOD} host=%{REQUEST_HEADERS.Host} uri=%{REQUEST_URI} ua=%{REQUEST_HEADERS.User-Agent} body=%{REQUEST_BODY}'"
+</VirtualHost>
+<Directory /var/www/catchall>
+    Options None
+    AllowOverride None
+    Require all granted
+</Directory>
+```
+
+Pour le port 443, ajoutez un second bloc identique `<VirtualHost *:443>` avec `SSLEngine on`, un certificat (par ex. `ssl-cert-snakeoil`) et les règles 1102 et 1103. Créez le répertoire vide `/var/www/catchall`. `ADRESSE_PORTAIL` est l’adresse depuis laquelle scanne le portail SIEMDB ; ses propres scans ne sont alors pas signalés.
+
+rsyslog envoie le journal d’erreurs d’Apache au SIEM (un fichier dans `/etc/rsyslog.d/`, adresse et port du rsyslog du SIEM dans Paramètres → SIEM) :
+
+```
+module(load="imfile")
+ruleset(name="apache_siemdb") {
+    action(type="omfwd" target="ADRESSE" port="PORT" protocol="tcp" template="RSYSLOG_SyslogProtocol23Format")
+}
+input(type="imfile" File="/var/log/apache2/*error.log" Tag="apache-error:" Facility="local1" Severity="warning" freshStartTail="on" ruleset="apache_siemdb")
+```
+
 ## Routeurs, commutateurs et pare-feu
 
 Rien n’est installé sur ces équipements. Le portail les surveille de trois façons et affiche le résultat dans `Réseau → Sécurité du réseau` et dans l’onglet **Sécurité** de l’équipement.

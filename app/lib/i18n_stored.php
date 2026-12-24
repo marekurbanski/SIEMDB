@@ -667,6 +667,8 @@ function i18n_stored_templates(): array
         tm('alert Wazuh'),
         tm('nieznane urządzenie USB'),
         tm('SELinux / AppArmor zgłosił naruszenie'),
+        tm('próba skanowania serwera WWW (wejście na adres IP)'),
+        tm('mod_security - atak na serwer WWW'),
         tm('Pakietu nie ma w repozytoriach hosta. Dodaj repozytorium producenta i spróbuj ponownie.'),
         tm('Reguły auditd nie dały się załadować.'),
         tm('Nie udało się utworzyć bazy AIDE.'),

@@ -92,6 +92,61 @@ function siem_host_log_sync(): void
     setting_set('siem_hostlog_at', date('Y-m-d H:i:s', $started));
 }
 
+/**
+ * Zdarzenia mod_security z serwerów WWW (siem/logstash/pipeline/scripts/web.rb): portal sam robi z nich incydenty.
+ * Jeden otwarty incydent na regułę i serwer zbiera kolejne trafienia (licznik). Próba skanowania ma niski poziom,
+ * ale jest zgłaszana zawsze - to świadomie włączona pułapka (domyślna strona dla adresu IP, opis w Pomocy).
+ */
+const SIEM_WEB_EVENTS = [
+    'web_scan' => ['SIEMDB: próba skanowania serwera WWW (wejście na adres IP)', 'low', true],
+    'web_attack' => ['SIEMDB: mod_security - atak na serwer WWW', 'medium', false],
+];
+
+function siem_web_log_sync(): void
+{
+    $pdo = db();
+    $since = max(strtotime((string) setting_get('siem_weblog_at', '')) ?: 0, time() - 86400);
+    $started = time();
+    $min = SIEM_LEVELS[(string) setting_get('siem_min_level', 'medium')] ?? 2;
+    $events = array_keys(array_filter(SIEM_WEB_EVENTS, fn ($e) => $e[2] || SIEM_LEVELS[$e[1]] >= $min));
+    if ($events && siem_call('HEAD', 'siem-tools')[0] === 200) {
+        $seen = $pdo->prepare('INSERT IGNORE INTO siem_findings (finding_id) VALUES (?)');
+        $after = null;
+        for ($page = 0; $page < 20; $page++) {
+            $hits = siem_request('POST', 'siem-tools/_search', ['size' => 500, 'sort' => [['@timestamp' => 'asc'], ['_id' => 'asc']],
+                'query' => ['bool' => ['filter' => [['range' => ['@timestamp' => ['gte' => gmdate('Y-m-d\TH:i:s\Z', $since - 300)]]], ['terms' => ['event_name' => $events]]]]]]
+                + ($after ? ['search_after' => $after] : []))['hits']['hits'] ?? [];
+            foreach ($hits as $hit) {
+                $after = $hit['sort'];
+                $seen->execute([mb_substr('web:' . $hit['_id'], 0, 80)]);
+                if ($seen->rowCount() > 0) {
+                    siem_web_incident($hit['_source']);
+                }
+            }
+            if (count($hits) < 500) {
+                break;
+            }
+        }
+    }
+    setting_set('siem_weblog_at', date('Y-m-d H:i:s', $started));
+}
+
+function siem_web_incident(array $doc): void
+{
+    [$title, $level] = SIEM_WEB_EVENTS[(string) ($doc['event_name'] ?? '')] ?? [null, null];
+    if ($title === null) {
+        return;
+    }
+    $host = mb_substr((string) ($doc['host']['name'] ?? ''), 0, 190);
+    $ip = mb_substr((string) ($doc['host']['ip'] ?? ''), 0, 80);
+    [$entityType, $entityId] = siem_find_element((string) ($doc['host']['uid'] ?? ''), $host, $ip);
+    $source = (string) ($doc['source']['ip'] ?? '');
+    siem_incident_raise(['rule_id' => 'web-' . $doc['event_name'], 'rule_name' => $title, 'level' => $level, 'log_type' => 'others_application',
+        'tags' => $doc['event_name'] === 'web_scan' ? 'attack.reconnaissance attack.t1595' : 'attack.initial_access attack.t1190',
+        'host' => $host, 'ip' => $ip, 'entity_type' => $entityType, 'entity_id' => $entityId, 'source' => filter_var($source, FILTER_VALIDATE_IP) ? $source : '',
+        'sample' => $doc, 'at' => date('Y-m-d H:i:s', strtotime((string) ($doc['@timestamp'] ?? '')) ?: time())]);
+}
+
 /** Polecenia włączające wysyłkę logów systemowych serwera Linux do SIEM (rsyslog, TCP, z kolejką na dysku). */
 function siem_host_syslog_commands(array $endpoint): string
 {
