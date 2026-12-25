@@ -115,6 +115,9 @@ When a discovered host belongs to an item that has been scanned (SSH, Telnet, AP
 - the system, kind, **vendor and model** come from the item and carry the mark “certain” with the source (e.g. “device scan”),
 - such data also replaces a manual confirmation – it is the answer of the device itself, updated at every scan,
 - a host without a name gets the name of the item.
+- exception: a virtual machine known only from the hypervisor (without an agent scan) does not overwrite a manual confirmation – e.g. MikroTik CHR, which ESXi reports as “Other Linux”.
+
+**A router on a virtual machine.** When you save a host linked to a virtual machine as a router, switch or firewall, it moves to **network devices**: the portal links it to the device with the same management address or creates a new one (named like the machine). The machine stays in the inventory, as it still runs on the hypervisor, and both items get a reference to each other in their notes. For a host saved like this earlier, use the **Move to network devices** button.
 
 The vendor and model are shown under the kind and system in the list and on the host card. The network card vendor (from the MAC address) stays next to the MAC address.
 

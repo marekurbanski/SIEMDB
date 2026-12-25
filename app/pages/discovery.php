@@ -136,6 +136,46 @@ function discovery_create_element(PDO $pdo, array $host, string $type, string $n
     throw new RuntimeException(t('Nie można utworzyć elementu tego rodzaju.'));
 }
 
+/**
+ * Host powiązany z maszyną wirtualną, który jest routerem / switchem / firewallem (np. MikroTik CHR na ESXi):
+ * przepina hosta na urządzenie sieciowe - istniejące z tym samym adresem zarządzania albo nowe. Maszyna zostaje
+ * w ewidencji (nadal działa na wirtualizatorze), oba elementy dostają w notatkach odsyłacz do siebie.
+ * Zwraca [id urządzenia, czy utworzone] albo null, gdy host nie spełnia warunków.
+ */
+function discovery_move_to_netdev(PDO $pdo, array $host): ?array
+{
+    $kind = (string) $host['device_kind'];
+    if (($host['entity_type'] ?? '') !== 'virtual_machines' || (int) $host['entity_id'] <= 0 || !in_array($kind, ['router', 'switch', 'firewall'], true)) {
+        return null;
+    }
+    $vmId = (int) $host['entity_id'];
+    $vmName = row_label($vmId, 'virtual_machines', 'name', false);
+    $stmt = $pdo->prepare('SELECT id FROM network_devices WHERE management_ip = ? ORDER BY id LIMIT 1');
+    $stmt->execute([$host['ip']]);
+    $deviceId = (int) ($stmt->fetchColumn() ?: 0);
+    $created = false;
+    if ($deviceId === 0) {
+        $deviceId = discovery_create_element($pdo, $host, 'network_devices', mb_substr($vmName !== '' ? $vmName : ((string) $host['hostname'] ?: (string) $host['ip']), 0, 190));
+        $created = true;
+    }
+    $pdo->prepare('UPDATE network_devices SET type = ?, notes = CONCAT_WS("\n", NULLIF(notes, ""), ?) WHERE id = ?')
+        ->execute([$kind, 'Działa jako maszyna wirtualna: ' . ($vmName !== '' ? $vmName : '#' . $vmId) . ' (ID ' . $vmId . ').', $deviceId]);
+    $pdo->prepare('UPDATE virtual_machines SET notes = CONCAT_WS("\n", NULLIF(notes, ""), ?) WHERE id = ?')
+        ->execute(['Urządzenie sieciowe w ewidencji: ' . row_label($deviceId, 'network_devices', 'name', false) . ' (ID ' . $deviceId . ').', $vmId]);
+    discovery_attach_element($pdo, $host, 'network_devices', $deviceId);
+    return [$deviceId, $created];
+}
+
+/** Komunikat po przeniesieniu hosta z maszyny wirtualnej do urządzeń sieciowych. */
+function discovery_moved_text(array $moved): string
+{
+    [$deviceId, $created] = $moved;
+    $name = row_label($deviceId, 'network_devices', 'name', false);
+    return $created
+        ? t('Utworzono urządzenie sieciowe „{name}” i powiązano z nim host. Maszyna wirtualna zostaje w ewidencji z odsyłaczem do urządzenia.', ['name' => $name])
+        : t('Host powiązano z istniejącym urządzeniem sieciowym „{name}” (ten sam adres zarządzania). Maszyna wirtualna zostaje w ewidencji z odsyłaczem do urządzenia.', ['name' => $name]);
+}
+
 /* ---------- Akcje ---------- */
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -292,7 +332,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (!empty($host['entity_type']) && !empty($host['entity_id'])) {
                 vendor_fill_empty($pdo, (string) $host['entity_type'], (int) $host['entity_id']);
             }
-            discovery_flash('success', t('Potwierdzono dane hosta {ip}. Kolejne skany ich nie nadpiszą.', ['ip' => $host['ip']]));
+            $moved = discovery_move_to_netdev($pdo, discovery_load_host($hostId) ?? $host);
+            discovery_flash('success', t('Potwierdzono dane hosta {ip}. Kolejne skany ich nie nadpiszą.', ['ip' => $host['ip']])
+                . ($moved ? ' ' . discovery_moved_text($moved) : ''));
+            redirect($backHost);
+        }
+        if ($action === 'move_netdev') {
+            $moved = discovery_move_to_netdev($pdo, $host);
+            if (!$moved) {
+                throw new RuntimeException(t('Przeniesienie do urządzeń sieciowych działa tylko dla hosta powiązanego z maszyną wirtualną i oznaczonego jako router, switch albo firewall.'));
+            }
+            discovery_flash('success', discovery_moved_text($moved));
             redirect($backHost);
         }
         if ($action === 'release_entity' || $action === 'keep_entity') {
@@ -757,6 +807,9 @@ ob_start();
                             $releaseAvailable = $selected['entity_type'] && (trim((string) $selected['deep_os']) !== '' || trim((string) $selected['deep_kind']) !== '') && (int) $selected['deep_override'] !== 1;
                             if ($selected['entity_type'] && (int) $selected['deep_override'] === 1) {
                                 $buttons[] = ['keep_entity', 'btn-default', 'fas fa-database', t('Wróć do danych z ewidencji'), ''];
+                            }
+                            if ($selected['entity_type'] === 'virtual_machines' && in_array((string) $selected['device_kind'], ['router', 'switch', 'firewall'], true)) {
+                                $buttons[] = ['move_netdev', 'btn-primary', 'fas fa-network-wired', t('Przenieś do urządzeń sieciowych'), ''];
                             }
                             if ($selected['entity_type']) {
                                 $buttons[] = ['unlink', 'btn-default', 'fas fa-unlink', t('Odepnij od elementu'), ''];

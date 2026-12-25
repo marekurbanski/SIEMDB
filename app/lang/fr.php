@@ -5,6 +5,10 @@ return [
     'name' => 'Français',
     'flag' => '<rect width="16" height="11" fill="#fff"/><rect width="5.34" height="11" fill="#002654"/><rect x="10.66" width="5.34" height="11" fill="#ce1126"/>',
     'phrases' => [
+        'Przenieś do urządzeń sieciowych' => 'Déplacer vers les équipements réseau',
+        'Przeniesienie do urządzeń sieciowych działa tylko dla hosta powiązanego z maszyną wirtualną i oznaczonego jako router, switch albo firewall.' => 'Le déplacement vers les équipements réseau ne fonctionne que pour un hôte lié à une machine virtuelle et marqué comme routeur, switch ou pare-feu.',
+        'Utworzono urządzenie sieciowe „{name}” i powiązano z nim host. Maszyna wirtualna zostaje w ewidencji z odsyłaczem do urządzenia.' => 'Équipement réseau « {name} » créé et hôte lié à celui-ci. La machine virtuelle reste dans l\'inventaire avec un renvoi vers l\'équipement.',
+        'Host powiązano z istniejącym urządzeniem sieciowym „{name}” (ten sam adres zarządzania). Maszyna wirtualna zostaje w ewidencji z odsyłaczem do urządzenia.' => 'L\'hôte a été lié à l\'équipement réseau existant « {name} » (même adresse de gestion). La machine virtuelle reste dans l\'inventaire avec un renvoi vers l\'équipement.',
         'Brak powiadomień.' => 'Aucune notification.',
         'Każdy nowy incydent od wybranego poziomu wychodzi przez wszystkie zaznaczone (np. e-mail i SMS). Tych samych powiadomień może użyć blok „E-mail / SMS” w automatyzacjach. Odbiorców i treść ustawia się w Ustawienia → Powiadomienia.' => 'Chaque nouvel incident à partir du niveau choisi part par toutes les notifications cochées (p. ex. e-mail et SMS). Le bloc « E-mail / SMS » des automatisations peut utiliser les mêmes notifications. Les destinataires et le texte se règlent dans Paramètres → Notifications.',
         'W bloku nie wybrano powiadomienia.' => 'Aucune notification n\'est choisie dans le bloc.',

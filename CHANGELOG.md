@@ -1,5 +1,9 @@
 # Zmiany
 
+## 3.2.8
+
+- **Router na maszynie wirtualnej trafia do urządzeń sieciowych.** Host powiązany z maszyną wirtualną, zapisany w karcie hosta jako router, switch albo firewall (np. MikroTik CHR na ESXi), zostaje powiązany z urządzeniem sieciowym o tym samym adresie zarządzania albo z nowym. Maszyna zostaje w ewidencji, oba elementy mają w notatkach odsyłacz do siebie. Dla hostów zapisanych tak wcześniej jest przycisk „Przenieś do urządzeń sieciowych”.
+
 ## 3.2.7
 
 - **Ręcznie poprawiony rodzaj i system hosta nie wraca już do danych z wirtualizatora.** Host powiązany z maszyną wirtualną, którą zna tylko wirtualizator (bez skanu agentem), np. MikroTik CHR podawany przez ESXi jako „Other Linux”, zachowuje to, co zapisano w karcie hosta. Wcześniej przy każdym otwarciu listy hostów wracał poprzedni rodzaj.

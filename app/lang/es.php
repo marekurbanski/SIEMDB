@@ -5,6 +5,10 @@ return [
     'name' => 'Español',
     'flag' => '<rect width="16" height="11" fill="#aa151b"/><rect y="2.75" width="16" height="5.5" fill="#f1bf00"/>',
     'phrases' => [
+        'Przenieś do urządzeń sieciowych' => 'Mover a dispositivos de red',
+        'Przeniesienie do urządzeń sieciowych działa tylko dla hosta powiązanego z maszyną wirtualną i oznaczonego jako router, switch albo firewall.' => 'Mover a dispositivos de red solo funciona para un host vinculado a una máquina virtual y marcado como router, switch o firewall.',
+        'Utworzono urządzenie sieciowe „{name}” i powiązano z nim host. Maszyna wirtualna zostaje w ewidencji z odsyłaczem do urządzenia.' => 'Se ha creado el dispositivo de red «{name}» y se le ha vinculado el host. La máquina virtual se queda en el inventario con una referencia al dispositivo.',
+        'Host powiązano z istniejącym urządzeniem sieciowym „{name}” (ten sam adres zarządzania). Maszyna wirtualna zostaje w ewidencji z odsyłaczem do urządzenia.' => 'El host se ha vinculado al dispositivo de red existente «{name}» (misma dirección de gestión). La máquina virtual se queda en el inventario con una referencia al dispositivo.',
         'Brak powiadomień.' => 'No hay notificaciones.',
         'Każdy nowy incydent od wybranego poziomu wychodzi przez wszystkie zaznaczone (np. e-mail i SMS). Tych samych powiadomień może użyć blok „E-mail / SMS” w automatyzacjach. Odbiorców i treść ustawia się w Ustawienia → Powiadomienia.' => 'Cada incidente nuevo a partir del nivel elegido sale por todas las notificaciones marcadas (p. ej., correo y SMS). El bloque «Correo / SMS» de las automatizaciones puede usar las mismas notificaciones. Los destinatarios y el texto se configuran en Ajustes → Notificaciones.',
         'W bloku nie wybrano powiadomienia.' => 'No se ha elegido ninguna notificación en el bloque.',

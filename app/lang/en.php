@@ -5,6 +5,10 @@ return [
     'name' => 'English',
     'flag' => '<rect width="16" height="11" fill="#012169"/><path d="M0 0l16 11M16 0L0 11" stroke="#fff" stroke-width="2.2"/><path d="M0 0l16 11M16 0L0 11" stroke="#c8102e" stroke-width=".9"/><path d="M8 0v11M0 5.5h16" stroke="#fff" stroke-width="3.6"/><path d="M8 0v11M0 5.5h16" stroke="#c8102e" stroke-width="2.1"/>',
     'phrases' => [
+        'Przenieś do urządzeń sieciowych' => 'Move to network devices',
+        'Przeniesienie do urządzeń sieciowych działa tylko dla hosta powiązanego z maszyną wirtualną i oznaczonego jako router, switch albo firewall.' => 'Moving to network devices only works for a host linked to a virtual machine and marked as a router, switch or firewall.',
+        'Utworzono urządzenie sieciowe „{name}” i powiązano z nim host. Maszyna wirtualna zostaje w ewidencji z odsyłaczem do urządzenia.' => 'Created the network device "{name}" and linked the host to it. The virtual machine stays in the inventory with a reference to the device.',
+        'Host powiązano z istniejącym urządzeniem sieciowym „{name}” (ten sam adres zarządzania). Maszyna wirtualna zostaje w ewidencji z odsyłaczem do urządzenia.' => 'The host was linked to the existing network device "{name}" (same management address). The virtual machine stays in the inventory with a reference to the device.',
         'Brak powiadomień.' => 'No notifications.',
         'Każdy nowy incydent od wybranego poziomu wychodzi przez wszystkie zaznaczone (np. e-mail i SMS). Tych samych powiadomień może użyć blok „E-mail / SMS” w automatyzacjach. Odbiorców i treść ustawia się w Ustawienia → Powiadomienia.' => 'Every new incident from the chosen level goes out through all ticked notifications (e.g. e-mail and SMS). The “E-mail / SMS” block in automations can use the same notifications. Recipients and text are set in Settings → Notifications.',
         'W bloku nie wybrano powiadomienia.' => 'No notification is chosen in the block.',

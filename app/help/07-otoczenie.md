@@ -115,6 +115,9 @@ Gdy wykryty host należy do elementu, który został zeskanowany (SSH, Telnet, A
 - system, rodzaj, **producent i model** pochodzą z elementu i mają znacznik „pewne” ze źródłem (np. „skan urządzenia”),
 - takie dane zastępują także ręczne potwierdzenie – to odpowiedź samego urządzenia, aktualizowana przy każdym skanie,
 - host bez nazwy dostaje nazwę elementu.
+- wyjątek: maszyna wirtualna znana tylko z wirtualizatora (bez skanu agentem) nie nadpisuje ręcznego potwierdzenia – np. MikroTik CHR, który ESXi podaje jako „Other Linux”.
+
+**Router na maszynie wirtualnej.** Gdy host powiązany z maszyną wirtualną zapiszesz jako router, switch albo firewall, trafia do **urządzeń sieciowych**: portal wiąże go z urządzeniem o tym samym adresie zarządzania albo tworzy nowe (nazwa jak maszyny). Maszyna zostaje w ewidencji, bo nadal działa na wirtualizatorze, a oba elementy dostają w notatkach odsyłacz do siebie. Dla hosta zapisanego tak wcześniej służy przycisk **Przenieś do urządzeń sieciowych**.
 
 Producent i model widać pod rodzajem i systemem na liście oraz w karcie hosta. Producent karty sieciowej (z adresu MAC) pozostaje przy adresie MAC.
 

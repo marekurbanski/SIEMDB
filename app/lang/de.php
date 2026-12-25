@@ -5,6 +5,10 @@ return [
     'name' => 'Deutsch',
     'flag' => '<rect width="16" height="11" fill="#ffce00"/><rect width="16" height="7.34" fill="#d00"/><rect width="16" height="3.67" fill="#000"/>',
     'phrases' => [
+        'Przenieś do urządzeń sieciowych' => 'Zu den Netzwerkgeräten verschieben',
+        'Przeniesienie do urządzeń sieciowych działa tylko dla hosta powiązanego z maszyną wirtualną i oznaczonego jako router, switch albo firewall.' => 'Das Verschieben zu den Netzwerkgeräten funktioniert nur für einen Host, der mit einer virtuellen Maschine verknüpft und als Router, Switch oder Firewall markiert ist.',
+        'Utworzono urządzenie sieciowe „{name}” i powiązano z nim host. Maszyna wirtualna zostaje w ewidencji z odsyłaczem do urządzenia.' => 'Netzwerkgerät „{name}“ angelegt und der Host damit verknüpft. Die virtuelle Maschine bleibt im Inventar mit einem Verweis auf das Gerät.',
+        'Host powiązano z istniejącym urządzeniem sieciowym „{name}” (ten sam adres zarządzania). Maszyna wirtualna zostaje w ewidencji z odsyłaczem do urządzenia.' => 'Der Host wurde mit dem vorhandenen Netzwerkgerät „{name}“ verknüpft (gleiche Verwaltungsadresse). Die virtuelle Maschine bleibt im Inventar mit einem Verweis auf das Gerät.',
         'Brak powiadomień.' => 'Keine Benachrichtigungen.',
         'Każdy nowy incydent od wybranego poziomu wychodzi przez wszystkie zaznaczone (np. e-mail i SMS). Tych samych powiadomień może użyć blok „E-mail / SMS” w automatyzacjach. Odbiorców i treść ustawia się w Ustawienia → Powiadomienia.' => 'Jeder neue Vorfall ab der gewählten Stufe geht über alle angekreuzten Benachrichtigungen hinaus (z. B. E-Mail und SMS). Der Block „E-Mail / SMS“ in Automatisierungen kann dieselben Benachrichtigungen verwenden. Empfänger und Text werden unter Einstellungen → Benachrichtigungen festgelegt.',
         'W bloku nie wybrano powiadomienia.' => 'Im Block ist keine Benachrichtigung gewählt.',

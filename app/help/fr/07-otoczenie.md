@@ -115,6 +115,9 @@ Lorsqu'un hôte découvert appartient à un élément qui a été scanné (SSH, 
 - le système, le type, **le fabricant et le modèle** proviennent de l'élément et portent la mention « certain » avec la source (p. ex. « scan de l'équipement »),
 - ces données remplacent aussi une confirmation manuelle – c'est la réponse de l'équipement lui-même, actualisée à chaque scan,
 - un hôte sans nom reçoit le nom de l'élément.
+- exception : une machine virtuelle connue uniquement par l'hyperviseur (sans scan par agent) n'écrase pas une confirmation manuelle – p. ex. MikroTik CHR, que ESXi signale comme « Other Linux ».
+
+**Routeur sur une machine virtuelle.** Lorsque vous enregistrez un hôte lié à une machine virtuelle comme routeur, switch ou pare-feu, il passe dans les **équipements réseau** : le portail le lie à l'équipement ayant la même adresse de gestion ou en crée un nouveau (nommé comme la machine). La machine reste dans l'inventaire, puisqu'elle tourne toujours sur l'hyperviseur, et les deux éléments reçoivent dans leurs notes un renvoi l'un vers l'autre. Pour un hôte enregistré ainsi auparavant, utilisez le bouton **Déplacer vers les équipements réseau**.
 
 Le fabricant et le modèle s'affichent sous le type et le système dans la liste et sur la fiche de l'hôte. Le fabricant de la carte réseau (d'après l'adresse MAC) reste à côté de l'adresse MAC.
 

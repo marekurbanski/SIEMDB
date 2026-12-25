@@ -115,6 +115,9 @@ Gehört ein entdeckter Host zu einem bereits gescannten Element (SSH, Telnet, AP
 - System, Art, **Hersteller und Modell** stammen vom Element und tragen das Kennzeichen „sicher“ mit der Quelle (z. B. „Gerätescan“),
 - solche Daten ersetzen auch eine manuelle Bestätigung – es ist die Antwort des Geräts selbst, die bei jedem Scan aktualisiert wird,
 - ein Host ohne Namen erhält den Namen des Elements.
+- Ausnahme: Eine virtuelle Maschine, die nur vom Hypervisor bekannt ist (ohne Agentenscan), überschreibt keine manuelle Bestätigung – z. B. MikroTik CHR, das ESXi als „Other Linux“ meldet.
+
+**Router auf einer virtuellen Maschine.** Wenn Sie einen mit einer virtuellen Maschine verknüpften Host als Router, Switch oder Firewall speichern, wandert er zu den **Netzwerkgeräten**: Das Portal verknüpft ihn mit dem Gerät mit derselben Verwaltungsadresse oder legt ein neues an (benannt wie die Maschine). Die Maschine bleibt im Inventar, da sie weiterhin auf dem Hypervisor läuft, und beide Elemente erhalten in den Notizen einen Verweis aufeinander. Für einen früher so gespeicherten Host gibt es die Schaltfläche **Zu den Netzwerkgeräten verschieben**.
 
 Hersteller und Modell stehen unter Art und System in der Liste und auf der Seite des Hosts. Der Hersteller der Netzwerkkarte (aus der MAC-Adresse) bleibt bei der MAC-Adresse.
 

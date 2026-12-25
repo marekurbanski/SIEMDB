@@ -115,6 +115,9 @@ Si un host descubierto pertenece a un elemento que se ha escaneado (SSH, Telnet,
 - el sistema, el tipo, **el fabricante y el modelo** proceden del elemento y llevan la marca «seguro» con el origen (p. ej. «escaneo del dispositivo»),
 - esos datos sustituyen también a una confirmación manual: son la respuesta del propio dispositivo, actualizada en cada escaneo,
 - un host sin nombre recibe el nombre del elemento.
+- excepción: una máquina virtual conocida solo por el hipervisor (sin escaneo con agente) no sobrescribe la confirmación manual, p. ej. MikroTik CHR, que ESXi indica como «Other Linux».
+
+**Router en una máquina virtual.** Cuando guarda un host vinculado a una máquina virtual como router, switch o firewall, pasa a **dispositivos de red**: el portal lo vincula al dispositivo con la misma dirección de gestión o crea uno nuevo (con el nombre de la máquina). La máquina se queda en el inventario, porque sigue funcionando en el hipervisor, y ambos elementos reciben en sus notas una referencia mutua. Para un host guardado así antes, use el botón **Mover a dispositivos de red**.
 
 El fabricante y el modelo se ven bajo el tipo y el sistema en la lista y en la ficha del host. El fabricante de la tarjeta de red (por la dirección MAC) se mantiene junto a la dirección MAC.
 
