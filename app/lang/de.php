@@ -5,6 +5,7 @@ return [
     'name' => 'Deutsch',
     'flag' => '<rect width="16" height="11" fill="#ffce00"/><rect width="16" height="7.34" fill="#d00"/><rect width="16" height="3.67" fill="#000"/>',
     'phrases' => [
+        'Zaznacz co najmniej dwa wiersze, które są tym samym urządzeniem' => 'Wählen Sie mindestens zwei Zeilen aus, die dasselbe Gerät sind',
         'Przenieś do urządzeń sieciowych' => 'Zu den Netzwerkgeräten verschieben',
         'Przeniesienie do urządzeń sieciowych działa tylko dla hosta powiązanego z maszyną wirtualną i oznaczonego jako router, switch albo firewall.' => 'Das Verschieben zu den Netzwerkgeräten funktioniert nur für einen Host, der mit einer virtuellen Maschine verknüpft und als Router, Switch oder Firewall markiert ist.',
         'Utworzono urządzenie sieciowe „{name}” i powiązano z nim host. Maszyna wirtualna zostaje w ewidencji z odsyłaczem do urządzenia.' => 'Netzwerkgerät „{name}“ angelegt und der Host damit verknüpft. Die virtuelle Maschine bleibt im Inventar mit einem Verweis auf das Gerät.',

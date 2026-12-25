@@ -5,6 +5,7 @@ return [
     'name' => 'Español',
     'flag' => '<rect width="16" height="11" fill="#aa151b"/><rect y="2.75" width="16" height="5.5" fill="#f1bf00"/>',
     'phrases' => [
+        'Zaznacz co najmniej dwa wiersze, które są tym samym urządzeniem' => 'Seleccione al menos dos filas que sean el mismo dispositivo',
         'Przenieś do urządzeń sieciowych' => 'Mover a dispositivos de red',
         'Przeniesienie do urządzeń sieciowych działa tylko dla hosta powiązanego z maszyną wirtualną i oznaczonego jako router, switch albo firewall.' => 'Mover a dispositivos de red solo funciona para un host vinculado a una máquina virtual y marcado como router, switch o firewall.',
         'Utworzono urządzenie sieciowe „{name}” i powiązano z nim host. Maszyna wirtualna zostaje w ewidencji z odsyłaczem do urządzenia.' => 'Se ha creado el dispositivo de red «{name}» y se le ha vinculado el host. La máquina virtual se queda en el inventario con una referencia al dispositivo.',

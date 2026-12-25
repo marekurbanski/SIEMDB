@@ -340,7 +340,7 @@ function render_layout(string $title, string $content, ?string $active = null): 
     </script>
     <script src="assets/app.js?v=20261224-containers"></script>
     <script src="assets/records.js?v=20261220-foot2"></script>
-    <script src="assets/tables.js?v=20261221-search"></script>
+    <script src="assets/tables.js?v=20261226-merge"></script>
     <?php foreach ($GLOBALS['sysmon_extra_scripts'] ?? [] as $src): ?><script src="<?= e($src) ?>"></script>
     <?php endforeach; ?>
     <?php if (!empty($GLOBALS['sysmon_i18n_collect'])): ?>

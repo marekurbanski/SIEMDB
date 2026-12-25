@@ -1,5 +1,9 @@
 # Zmiany
 
+## 3.2.9
+
+- **Przycisk „Scal” nad listami urządzeń sieciowych, serwerów fizycznych, wirtualizatorów i maszyn VM.** Po zaznaczeniu co najmniej dwóch wierszy od razu otwiera porównanie do scalenia – bez szukania operacji w oknie „Zmień hurtem”.
+
 ## 3.2.8
 
 - **Router na maszynie wirtualnej trafia do urządzeń sieciowych.** Host powiązany z maszyną wirtualną, zapisany w karcie hosta jako router, switch albo firewall (np. MikroTik CHR na ESXi), zostaje powiązany z urządzeniem sieciowym o tym samym adresie zarządzania albo z nowym. Maszyna zostaje w ewidencji, oba elementy mają w notatkach odsyłacz do siebie. Dla hostów zapisanych tak wcześniej jest przycisk „Przenieś do urządzeń sieciowych”.

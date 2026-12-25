@@ -148,6 +148,7 @@
                 '<span class="sysmon-selection text-muted"></span>' +
                 '<button type="button" class="btn btn-xs btn-link js-select-none" hidden>odznacz</button>' +
                 (bulkTarget ? '<button type="button" class="btn btn-xs btn-primary js-bulk" disabled title="' + TE('Zaznacz wiersze, żeby ustawić im wspólne wartości') + '"><i class="fas fa-layer-group mr-1"></i>' + TE('Zmień hurtem') + '</button>' : '') +
+                (bulkTarget && $(bulkTarget).find('[name="op"] option[value="element_merge"], [name="op"] option[value="vm_merge"]').length ? '<button type="button" class="btn btn-xs btn-info js-merge" disabled title="' + TE('Zaznacz co najmniej dwa wiersze, które są tym samym urządzeniem') + '"><i class="fas fa-object-group mr-1"></i>' + TE('Scal') + '</button>' : '') +
                 (rceType ? '<button type="button" class="btn btn-xs btn-warning js-rce" disabled title="' + TE('Zaznacz elementy, żeby uruchomić na nich skrypt RCE') + '"><i class="fas fa-code mr-1"></i>RCE</button>' : '') +
                 '<span class="sysmon-toolbar-right">' +
                     '<span class="dropdown">' +
@@ -278,6 +279,7 @@
             $toolbar.find('.js-select-none').prop('hidden', !count);
             $toolbar.find('.js-bulk').prop('disabled', !count);
             $toolbar.find('.js-rce').prop('disabled', !count);
+            $toolbar.find('.js-merge').prop('disabled', count < 2);
             $toolbar.find('.js-export-scope').text(count ? T('Zaznaczone wiersze: {n}', { n: count }) : T('Wszystkie wiersze po filtrach: {n}', { n: $matched.length }));
             var matchedSelected = $matched.filter(function () { return $(this).find('.js-select-row').prop('checked'); }).length;
             $headerRow.find('.js-select-all')
@@ -598,6 +600,18 @@
             $modal.find('input[name="ids"]').val(ids.join(','));
             $modal.find('.js-bulk-count').text(ids.length);
             $modal.modal('show');
+        });
+
+        // ---- Scal: zaznaczone elementy to ten sam sprzęt - prosto do porównania i scalenia (bez okna zmian hurtowych)
+        $toolbar.on('click', '.js-merge', function () {
+            var ids = selectedRows().map(function () { return $(this).attr('data-id'); }).get().filter(Boolean);
+            var $form = $(bulkTarget).find('form').first();
+            var $op = $form.find('[name="op"]');
+            var op = $op.find('option[value="element_merge"]').length ? 'element_merge' : 'vm_merge';
+            if (ids.length < 2 || !$form.length) { return; }
+            $form.find('input[name="ids"]').val(ids.join(','));
+            $op.val(op);
+            $form[0].submit();
         });
 
         // ---- RCE: wybór skryptów dla zaznaczonych elementów (ekran rce, action=pick)

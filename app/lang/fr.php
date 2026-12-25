@@ -5,6 +5,7 @@ return [
     'name' => 'Français',
     'flag' => '<rect width="16" height="11" fill="#fff"/><rect width="5.34" height="11" fill="#002654"/><rect x="10.66" width="5.34" height="11" fill="#ce1126"/>',
     'phrases' => [
+        'Zaznacz co najmniej dwa wiersze, które są tym samym urządzeniem' => 'Sélectionnez au moins deux lignes qui correspondent au même équipement',
         'Przenieś do urządzeń sieciowych' => 'Déplacer vers les équipements réseau',
         'Przeniesienie do urządzeń sieciowych działa tylko dla hosta powiązanego z maszyną wirtualną i oznaczonego jako router, switch albo firewall.' => 'Le déplacement vers les équipements réseau ne fonctionne que pour un hôte lié à une machine virtuelle et marqué comme routeur, switch ou pare-feu.',
         'Utworzono urządzenie sieciowe „{name}” i powiązano z nim host. Maszyna wirtualna zostaje w ewidencji z odsyłaczem do urządzenia.' => 'Équipement réseau « {name} » créé et hôte lié à celui-ci. La machine virtuelle reste dans l\'inventaire avec un renvoi vers l\'équipement.',
