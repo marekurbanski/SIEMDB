@@ -172,7 +172,8 @@ function discovery_sync_mac_siblings(PDO $pdo): int
 
 /**
  * Uzupełnia wykryte hosty należące do zeskanowanych elementów: system, rodzaj, producent, model, nazwa - jako pewne.
- * Dane ze skanu elementu mają pierwszeństwo także przed ręcznym potwierdzeniem (to odpowiedź samego urządzenia).
+ * Dane ze skanu elementu mają pierwszeństwo także przed ręcznym potwierdzeniem (to odpowiedź samego urządzenia),
+ * z wyjątkiem słabych danych z wirtualizatora (maszyna bez skanu agentem) - tu wygrywa ręczne potwierdzenie.
  * Zwraca liczbę zmienionych wierszy.
  */
 function discovery_sync_known(PDO $pdo): int
@@ -190,6 +191,10 @@ function discovery_sync_known(PDO $pdo): int
         $deepKnown = trim((string) ($row['deep_os'] ?? '')) !== '' || trim((string) ($row['deep_kind'] ?? '')) !== '';
         $override = (int) ($row['deep_override'] ?? 0);
         if ($deepKnown && ($override === 1 || ($override === 0 && !empty($facts['weak']) && empty($row['confirmed_by'])))) {
+            continue;
+        }
+        // Ręczne potwierdzenie wygrywa ze słabymi danymi z wirtualizatora (np. MikroTik CHR, który ESXi podaje jako "Other Linux").
+        if (!empty($facts['weak']) && $row['os_confidence'] === 'confirmed' && !empty($row['confirmed_by'])) {
             continue;
         }
         $os = $facts['os'] !== '' ? $facts['os'] : (string) $row['os_guess'];

@@ -1,5 +1,9 @@
 # Zmiany
 
+## 3.2.7
+
+- **Ręcznie poprawiony rodzaj i system hosta nie wraca już do danych z wirtualizatora.** Host powiązany z maszyną wirtualną, którą zna tylko wirtualizator (bez skanu agentem), np. MikroTik CHR podawany przez ESXi jako „Other Linux”, zachowuje to, co zapisano w karcie hosta. Wcześniej przy każdym otwarciu listy hostów wracał poprzedni rodzaj.
+
 ## 3.2.6
 
 - **Powiadomienia o nowych incydentach przez kilka kanałów naraz.** W SIEM → Ustawienia → Reakcja na incydent można zaznaczyć kilka powiadomień (np. e-mail i SMS) zamiast jednego.
