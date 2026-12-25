@@ -1,5 +1,10 @@
 # Zmiany
 
+## 3.2.6
+
+- **Powiadomienia o nowych incydentach przez kilka kanałów naraz.** W SIEM → Ustawienia → Reakcja na incydent można zaznaczyć kilka powiadomień (np. e-mail i SMS) zamiast jednego.
+- **Blok „E-mail / SMS” wysyła przez powiadomienia z ustawień SIEM**: nowa opcja „powiadomienia o nowych incydentach (ustawienia SIEM)” – jeden blok do alarmów we wszystkich automatyzacjach, załącznik tylko w e-mailu. Blok bez wybranego powiadomienia kończy się czytelnym błędem.
+
 ## 3.2.5
 
 - **Przerwij w edytorze**: trwające uruchomienie można zatrzymać przyciskiem obok listy uruchomień (krok, który właśnie trwa, dokończy się, następne już nie; czekające zgody wygasają).

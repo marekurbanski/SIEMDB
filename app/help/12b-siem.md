@@ -85,7 +85,7 @@ Ocena wymaga pełnej konfiguracji: MikroTik i FortiGate przez SSH, Cisco z konte
 1. **Ustawienia → Ogólne**: adres rsysloga, protokół TCP.
 2. **Ustawienia → SIEM**: adres, login, hasło i certyfikat OpenSearch, potem **Sprawdź połączenie**.
 3. **Uruchom detekcję**. Portal sam założy reguły i detektory.
-4. W części **Reakcja na incydent** wybierz, od jakiego poziomu ma powstać zadanie, w którym projekcie i jakie powiadomienie wysłać.
+4. W części **Reakcja na incydent** wybierz, od jakiego poziomu ma powstać zadanie, w którym projekcie i jakie powiadomienia wysłać. Można zaznaczyć kilka naraz, np. e-mail i SMS: każdy nowy incydent od wybranego poziomu wychodzi przez wszystkie zaznaczone. Tych samych powiadomień używa blok **E-mail / SMS** w automatyzacjach po wybraniu „powiadomienia o nowych incydentach (ustawienia SIEM)” – zmiana odbiorców w jednym miejscu działa wszędzie.
 
 ## Incydenty
 

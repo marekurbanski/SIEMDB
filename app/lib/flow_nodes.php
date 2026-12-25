@@ -445,7 +445,7 @@ function flow_options(): array
         'rce_types_ref' => array_merge([['_ref', t('urządzenie z danych (rodzaj:id)')]], $types),
         'element_types_any' => array_merge([['', t('dowolny')]], $types),
         'credentials' => array_merge([['0', t('z urządzenia')]], array_map(fn ($r) => [(string) $r['id'], $r['name']], $pdo->query('SELECT id, name FROM rce_credentials ORDER BY name')->fetchAll(PDO::FETCH_ASSOC))),
-        'notifications' => array_merge([['', '-']], $notifications),
+        'notifications' => array_merge([['', '-'], ['siem', t('powiadomienia o nowych incydentach (ustawienia SIEM)')]], $notifications),
         'projects' => array_merge([['', '-']], array_map(fn ($r) => [(string) $r['id'], $r['name']], $pdo->query('SELECT id, name FROM projects ORDER BY name')->fetchAll(PDO::FETCH_ASSOC))),
         'api_types' => $apiTypes,
         'incident_status' => $status,
@@ -784,11 +784,15 @@ function flow_exec(array $node, array $cfg, array $e, ?array $state, array &$ctx
             return flow_exec_rce($node, $cfg, $e, $state, $run);
 
         case 'act.notify':
-            $params = ['notification_id' => (int) ($cfg['notification_id'] ?? 0), 'subject' => $txt('subject'), 'body' => $txt('body'),
+            $chosen = (string) ($cfg['notification_id'] ?? '');
+            if ($chosen === '' || $chosen === '0') {
+                throw new RuntimeException(t('W bloku nie wybrano powiadomienia.'));
+            }
+            $params = ['notification_id' => $chosen === 'siem' ? 'siem' : (int) $chosen, 'subject' => $txt('subject'), 'body' => $txt('body'),
                 'attachments' => flow_collect_files($tpl('attachments'))];
-            $name = (string) (notifications_all(true)[(int) ($cfg['notification_id'] ?? 0)]['name'] ?? '');
+            $name = $chosen === 'siem' ? t('powiadomienia o nowych incydentach (ustawienia SIEM)') : (string) (notifications_all(true)[(int) $chosen]['name'] ?? '');
             $r = flow_with_approval($cfg, $state, $run, $node, 'notify.send', $params, t('Wysłać „{subject}” przez „{name}”?', ['subject' => $params['subject'], 'name' => $name]),
-                fn ($p) => automation_perform('notify.send', $p));
+                fn ($p) => $p['notification_id'] === 'siem' ? flow_notify_siem($p) : automation_perform('notify.send', $p));
             return isset($r['wait']) ? $r : ['out' => $r['done'], 'port' => 1];
 
         case 'act.incident':
@@ -1173,4 +1177,27 @@ function flow_parse_table(string $text): array
         $rows[] = $row;
     }
     return $rows;
+}
+
+/**
+ * Blok „E-mail / SMS” z wyborem „powiadomienia o nowych incydentach”: wysyła przez każde powiadomienie zaznaczone w ustawieniach SIEM.
+ * Załączniki dostają tylko powiadomienia e-mail; SMS idzie bez nich. Wyłączone powiadomienia są pomijane.
+ */
+function flow_notify_siem(array $p): array
+{
+    $list = array_filter(siem_notifications(), fn ($n) => $n['active']);
+    if (!$list) {
+        throw new RuntimeException(t('W ustawieniach SIEM nie zaznaczono żadnego włączonego powiadomienia o nowych incydentach.'));
+    }
+    $out = ['queued' => 0, 'outbox_ids' => [], 'channel' => [], 'attachments' => [], 'notifications' => []];
+    foreach ($list as $id => $n) {
+        $r = automation_perform('notify.send', ['notification_id' => $id] + ($n['channel'] === 'email' ? $p : ['attachments' => []] + $p));
+        $out['queued'] += (int) $r['queued'];
+        $out['outbox_ids'] = array_merge($out['outbox_ids'], $r['outbox_ids']);
+        $out['channel'][] = $r['channel'];
+        $out['attachments'] = array_values(array_unique(array_merge($out['attachments'], $r['attachments'])));
+        $out['notifications'][] = $n['name'];
+    }
+    $out['channel'] = implode(', ', array_unique($out['channel']));
+    return $out;
 }

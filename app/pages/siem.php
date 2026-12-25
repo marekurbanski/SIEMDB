@@ -67,17 +67,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($action === 'reactions') {
             $taskLevel = (string) ($_POST['task_level'] ?? '');
             $project = (int) ($_POST['task_project'] ?? 0);
-            $notification = (int) ($_POST['notification'] ?? 0);
+            $notifications = array_values(array_unique(array_filter(array_map('intval', (array) ($_POST['notifications'] ?? [])))));
             $notifyLevel = (string) ($_POST['notify_level'] ?? 'high');
             if ($taskLevel !== '' && (!isset(SIEM_LEVELS[$taskLevel]) || $project <= 0)) {
                 throw new RuntimeException(t('Wybierz projekt, w którym mają powstawać zadania.'));
             }
-            if ($notification > 0 && !isset(notifications_all(true)[$notification])) {
-                throw new RuntimeException(t('Wybrane powiadomienie nie istnieje.'));
+            foreach ($notifications as $notification) {
+                if (!isset(notifications_all(true)[$notification])) {
+                    throw new RuntimeException(t('Wybrane powiadomienie nie istnieje.'));
+                }
             }
             setting_set('siem_task_level', $taskLevel ?: null);
             setting_set('siem_task_project', $project > 0 ? (string) $project : null);
-            setting_set('siem_notification', $notification > 0 ? (string) $notification : null);
+            setting_set('siem_notification', $notifications ? implode(',', $notifications) : null);
             setting_set('siem_notify_level', isset(SIEM_LEVELS[$notifyLevel]) ? $notifyLevel : 'high');
             $packagesLevel = (string) ($_POST['packages_level'] ?? 'low');
             setting_set('packages_incident_level', isset(SIEM_LEVELS[$packagesLevel]) ? $packagesLevel : 'none');
@@ -236,7 +238,14 @@ ob_start();
                     </div>
                     <p class="text-muted"><?= te('Zadanie ma przypisane urządzenie, ale nie ma przypisanej osoby.') ?></p>
                     <div class="form-row">
-                        <div class="form-group col-md-6"><label for="r-notify"><?= te('Wyślij powiadomienie') ?></label><select class="form-control" id="r-notify" name="notification"><option value=""><?= te('nie wysyłaj') ?></option><?php foreach (notifications_all() as $n): ?><option value="<?= (int) $n['id'] ?>"<?= (int) $n['id'] === setting_int('siem_notification', 0) ? ' selected' : '' ?>><?= e($n['name']) ?></option><?php endforeach; ?></select></div>
+                        <div class="form-group col-md-6"><label><?= te('Wyślij powiadomienia') ?></label>
+                            <?php $chosen = siem_notifications(); ?>
+                            <?php foreach (notifications_all() as $n): ?>
+                                <div class="custom-control custom-checkbox"><input type="checkbox" class="custom-control-input" id="r-notify-<?= (int) $n['id'] ?>" name="notifications[]" value="<?= (int) $n['id'] ?>"<?= isset($chosen[(int) $n['id']]) ? ' checked' : '' ?>>
+                                    <label class="custom-control-label" for="r-notify-<?= (int) $n['id'] ?>"><?= e($n['name']) ?> <small class="text-muted">(<?= e(strtoupper((string) $n['channel'])) ?><?= $n['active'] ? '' : ', ' . te('wyłączone') ?>)</small></label></div>
+                            <?php endforeach; ?>
+                            <?php if (!notifications_all()): ?><div class="text-muted"><?= te('Brak powiadomień.') ?></div><?php endif; ?>
+                            <small class="form-text text-muted"><?= te('Każdy nowy incydent od wybranego poziomu wychodzi przez wszystkie zaznaczone (np. e-mail i SMS). Tych samych powiadomień może użyć blok „E-mail / SMS” w automatyzacjach. Odbiorców i treść ustawia się w Ustawienia → Powiadomienia.') ?></small></div>
                         <div class="form-group col-md-6"><label for="r-nlevel"><?= te('Od poziomu') ?></label><select class="form-control" id="r-nlevel" name="notify_level"><?= $levels((string) setting_get('siem_notify_level', 'high')) ?></select></div>
                     </div>
                     <div class="form-row">

@@ -85,7 +85,7 @@ La evaluación necesita la configuración completa: MikroTik y FortiGate por SSH
 1. **Ajustes → General**: dirección de rsyslog, protocolo TCP.
 2. **Ajustes → SIEM**: dirección, usuario, contraseña y certificado de OpenSearch, y luego **Probar la conexión**.
 3. **Iniciar la detección**. El portal crea por sí mismo las reglas y los detectores.
-4. En **Reacción a los incidentes** elige desde qué nivel se crea una tarea, en qué proyecto y qué notificación se envía.
+4. En **Reacción a los incidentes** elige desde qué nivel se crea una tarea, en qué proyecto y qué notificaciones se envían. Se pueden marcar varias a la vez, p. ej., correo y SMS: cada incidente nuevo a partir del nivel elegido sale por todas las marcadas. El bloque **Correo / SMS** de las automatizaciones usa las mismas notificaciones al elegir «notificaciones de incidentes nuevos (ajustes del SIEM)»: cambiar los destinatarios en un sitio vale para todo.
 
 ## Incidentes
 

@@ -85,7 +85,7 @@ The assessment needs the full configuration: MikroTik and FortiGate over SSH, Ci
 1. **Settings → General**: rsyslog address, TCP protocol.
 2. **Settings → SIEM**: OpenSearch address, login, password and certificate, then **Test connection**.
 3. **Start detection**. The portal creates the rules and detectors itself.
-4. Under **Incident response** choose from which level a task is created, in which project, and which notification to send.
+4. Under **Incident response** choose from which level a task is created, in which project, and which notifications to send. Several can be ticked at once, e.g. e-mail and SMS: every new incident from the chosen level goes out through all of them. The **E-mail / SMS** block in automations uses the same notifications when “notifications about new incidents (SIEM settings)” is chosen – changing recipients in one place works everywhere.
 
 ## Incidents
 

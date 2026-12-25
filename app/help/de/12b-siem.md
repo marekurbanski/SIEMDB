@@ -85,7 +85,7 @@ Die Bewertung braucht die vollständige Konfiguration: MikroTik und FortiGate ü
 1. **Einstellungen → Allgemein**: Adresse von rsyslog, Protokoll TCP.
 2. **Einstellungen → SIEM**: Adresse, Login, Passwort und Zertifikat von OpenSearch, dann **Verbindung testen**.
 3. **Erkennung starten**. Das Portal legt Regeln und Detektoren selbst an.
-4. Unter **Reaktion auf Vorfälle** festlegen, ab welcher Stufe eine Aufgabe entsteht, in welchem Projekt und welche Benachrichtigung gesendet wird.
+4. Unter **Reaktion auf Vorfälle** festlegen, ab welcher Stufe eine Aufgabe entsteht, in welchem Projekt und welche Benachrichtigungen gesendet werden. Mehrere können gleichzeitig angekreuzt werden, z. B. E-Mail und SMS: Jeder neue Vorfall ab der gewählten Stufe geht über alle angekreuzten hinaus. Dieselben Benachrichtigungen verwendet der Block **E-Mail / SMS** in Automatisierungen, wenn „Benachrichtigungen zu neuen Vorfällen (SIEM-Einstellungen)“ gewählt ist – eine Änderung der Empfänger an einer Stelle gilt überall.
 
 ## Vorfälle
 

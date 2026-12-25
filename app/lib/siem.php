@@ -546,25 +546,48 @@ function siem_create_task(array $incident, int $projectId): int
     return $taskId;
 }
 
-/** Wysyła nowe incydenty przez wybrane powiadomienie. Poza godzinami harmonogramu czekają. */
+/** Powiadomienia wybrane w SIEM dla nowych incydentów (id => wiersz). Ustawienie trzyma listę id po przecinku. */
+function siem_notifications(): array
+{
+    $all = notifications_all(true);
+    $out = [];
+    foreach (explode(',', (string) setting_get('siem_notification', '')) as $id) {
+        if (isset($all[(int) $id])) {
+            $out[(int) $id] = $all[(int) $id];
+        }
+    }
+    return $out;
+}
+
+/** Pola szablonu powiadomienia dla incydentu - te same w SIEM i w automatyzacjach. */
+function siem_notify_values(array $row): array
+{
+    return [
+        'element' => $row['entity_id'] ? entity_display_name((string) $row['entity_type'], (int) $row['entity_id']) : (string) ($row['host_name'] ?: $row['host_ip'] ?: '–'),
+        'type' => $row['entity_type'] ? (power_entity_types()[$row['entity_type']][1] ?? (string) $row['entity_type']) : 'host', 'param' => t('Incydent bezpieczeństwa nr {id}', ['id' => (int) $row['id']]),
+        'value' => siem_rule_label($row), 'condition' => t('Poziom') . ': ' . siem_level_label($row['level']), 'reference' => '', 'state' => t('ALARM'), 'time' => substr((string) $row['first_seen'], 0, 16),
+        'ip' => (string) $row['host_ip'], 'link' => portal_url() !== '' ? portal_url() . '/index.php?page=incidents&id=' . (int) $row['id'] : '',
+    ];
+}
+
+/**
+ * Wysyła nowe incydenty przez wszystkie wybrane powiadomienia (np. e-mail i SMS). Każde ma swój harmonogram:
+ * gdy żadne nie jest teraz w godzinach, incydenty czekają; gdy choć jedno jest, wychodzą przez te, które są.
+ */
 function siem_notify(): int
 {
-    $notificationId = setting_int('siem_notification', 0);
     $from = SIEM_LEVELS[(string) setting_get('siem_notify_level', 'high')] ?? 3;
-    $notification = $notificationId > 0 ? (notifications_all(true)[$notificationId] ?? null) : null;
-    if (!$notification || !$notification['active'] || !schedule_open($notification['schedule_id'] !== null ? (int) $notification['schedule_id'] : null)) {
+    $open = array_filter(siem_notifications(), fn ($n) => $n['active'] && schedule_open($n['schedule_id'] !== null ? (int) $n['schedule_id'] : null));
+    if (!$open) {
         return 0;
     }
     $sent = 0;
     $mark = db()->prepare('UPDATE siem_incidents SET notified_at = NOW() WHERE id = ?');
     foreach (db()->query("SELECT * FROM siem_incidents WHERE status = 'open' AND notified_at IS NULL AND first_seen > NOW() - INTERVAL 7 DAY ORDER BY id LIMIT 50")->fetchAll() as $row) {
         if ((SIEM_LEVELS[$row['level']] ?? 2) >= $from) {
-            $sent += count(i18n_with((string) $notification['lang'], fn () => notification_queue($notification, [
-                'element' => $row['entity_id'] ? entity_display_name((string) $row['entity_type'], (int) $row['entity_id']) : (string) ($row['host_name'] ?: $row['host_ip'] ?: '–'),
-                'type' => $row['entity_type'] ? (power_entity_types()[$row['entity_type']][1] ?? (string) $row['entity_type']) : 'host', 'param' => t('Incydent bezpieczeństwa nr {id}', ['id' => (int) $row['id']]),
-                'value' => siem_rule_label($row), 'condition' => t('Poziom') . ': ' . siem_level_label($row['level']), 'reference' => '', 'state' => t('ALARM'), 'time' => substr((string) $row['first_seen'], 0, 16),
-                'ip' => (string) $row['host_ip'], 'link' => portal_url() !== '' ? portal_url() . '/index.php?page=incidents&id=' . (int) $row['id'] : '',
-            ])));
+            foreach ($open as $notification) {
+                $sent += count(i18n_with((string) $notification['lang'], fn () => notification_queue($notification, siem_notify_values($row))));
+            }
         }
         $mark->execute([(int) $row['id']]);
     }

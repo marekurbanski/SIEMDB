@@ -88,7 +88,7 @@ function flow_agent_resources(): string
         $lines[] = '  ' . $r['id'] . ' | ' . $r['name'] . ' | ' . $r['device_kind'];
     }
     $lines[] = 'Device kinds for RCE: ' . implode(', ', array_keys(RCE_KINDS));
-    $lines[] = 'Notifications (id | channel | name):';
+    $lines[] = 'Notifications (id | channel | name). Value "siem" = every notification chosen in SIEM settings for new incidents (e.g. e-mail and SMS) - prefer it for incident alerts:';
     foreach (notifications_all(true) as $n) {
         if ($n['active']) {
             $lines[] = '  ' . $n['id'] . ' | ' . $n['channel'] . ' | ' . $mask((string) $n['name']);
