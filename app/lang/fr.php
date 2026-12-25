@@ -5,7 +5,7 @@ return [
     'name' => 'Français',
     'flag' => '<rect width="16" height="11" fill="#fff"/><rect width="5.34" height="11" fill="#002654"/><rect x="10.66" width="5.34" height="11" fill="#ce1126"/>',
     'phrases' => [
-        'To test z edytora: skrypty RCE i wiadomości w teście zawsze czekają na zgodę, nawet bez zaznaczonego „Wymagaj zgody przed wykonaniem”. W zwykłym uruchomieniu ten krok wykona się sam.' => 'C\'est un test depuis l\'éditeur : en test, les scripts RCE et les messages attendent toujours une approbation, même sans « Exiger une approbation avant l\'exécution » coché. Lors d\'une exécution normale, cette étape s\'exécute seule.',
+        'Test z edytora dostaje to zdarzenie jako {{ trigger }}, tak jak prawdziwe, i działa naprawdę - skrypty RCE i wiadomości czekają na zgodę tylko w blokach z zaznaczonym „Wymagaj zgody przed wykonaniem”.' => 'Un test depuis l\'éditeur reçoit cet événement comme {{ trigger }}, comme un vrai, et s\'exécute réellement - les scripts RCE et les messages n\'attendent une approbation que dans les blocs avec « Exiger une approbation avant l\'exécution » coché.',
         'Bez decyzji do {time} krok skończy się błędem.' => 'Sans décision avant {time}, l\'étape se terminera en erreur.',
         'Czeka na wynik skryptu RCE, najdłużej do {time}.' => 'Attend le résultat du script RCE, au plus tard jusqu\'à {time}.',
         'Czeka na zgodę #{id}.' => 'En attente de l\'approbation n° {id}.',
@@ -3422,9 +3422,7 @@ return [
         'Test odtworzenia' => 'Test de restauration',
         'Test przepustowości bez logowania' => 'Test de débit sans authentification',
         'Test trwa…' => 'Test en cours…',
-        'Test z edytora dostaje to zdarzenie jako {{ trigger }}, tak jak prawdziwe. W teście skrypty RCE i wiadomości zawsze czekają na zgodę.' => 'Un test depuis l\'éditeur reçoit cet événement comme {{ trigger }}, comme un vrai. En test, les scripts RCE et les messages attendent toujours une approbation.',
         'Test z edytora' => 'Test depuis l\'éditeur',
-        'Test z edytora:' => 'Test depuis l\'éditeur :',
         'Testowanie operacyjnej odporności cyfrowej' => 'Tests de résilience opérationnelle numérique',
         'To adres lokalny - zdalny host go nie zobaczy. Wpisz adres IP albo nazwę portalu.' => 'C’est une adresse locale - un hôte distant ne l’atteindra pas. Saisissez l’adresse IP ou le nom du portail.',
         'To jedyny moment, w którym widać cały token. W bazie zostaje tylko jego skrót, więc nie da się go później odczytać – w razie zgubienia odwołaj go i utwórz nowy.' => 'C\'est le seul moment où le jeton est visible en entier. Seule son empreinte est conservée dans la base, il est donc impossible de le relire plus tard – en cas de perte, révoquez-le et créez-en un nouveau.',

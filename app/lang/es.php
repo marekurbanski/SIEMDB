@@ -5,7 +5,7 @@ return [
     'name' => 'Español',
     'flag' => '<rect width="16" height="11" fill="#aa151b"/><rect y="2.75" width="16" height="5.5" fill="#f1bf00"/>',
     'phrases' => [
-        'To test z edytora: skrypty RCE i wiadomości w teście zawsze czekają na zgodę, nawet bez zaznaczonego „Wymagaj zgody przed wykonaniem”. W zwykłym uruchomieniu ten krok wykona się sam.' => 'Es una prueba desde el editor: en una prueba, los scripts RCE y los mensajes siempre esperan aprobación, aunque no esté marcado «Requerir aprobación antes de ejecutar». En una ejecución normal este paso se ejecuta solo.',
+        'Test z edytora dostaje to zdarzenie jako {{ trigger }}, tak jak prawdziwe, i działa naprawdę - skrypty RCE i wiadomości czekają na zgodę tylko w blokach z zaznaczonym „Wymagaj zgody przed wykonaniem”.' => 'Una prueba desde el editor recibe este evento como {{ trigger }}, igual que uno real, y se ejecuta de verdad: los scripts RCE y los mensajes solo esperan aprobación en los bloques con «Requerir aprobación antes de ejecutar» marcado.',
         'Bez decyzji do {time} krok skończy się błędem.' => 'Sin decisión antes de {time}, el paso terminará con error.',
         'Czeka na wynik skryptu RCE, najdłużej do {time}.' => 'Esperando el resultado del script RCE, como máximo hasta {time}.',
         'Czeka na zgodę #{id}.' => 'Esperando la aprobación #{id}.',
@@ -3422,9 +3422,7 @@ return [
         'Test odtworzenia' => 'Prueba de recuperación',
         'Test przepustowości bez logowania' => 'Prueba de ancho de banda sin autenticación',
         'Test trwa…' => 'Prueba en curso…',
-        'Test z edytora dostaje to zdarzenie jako {{ trigger }}, tak jak prawdziwe. W teście skrypty RCE i wiadomości zawsze czekają na zgodę.' => 'Una prueba desde el editor recibe este evento como {{ trigger }}, igual que uno real. En una prueba, los scripts RCE y los mensajes siempre esperan aprobación.',
         'Test z edytora' => 'Prueba desde el editor',
-        'Test z edytora:' => 'Prueba desde el editor:',
         'Testowanie operacyjnej odporności cyfrowej' => 'Pruebas de resiliencia operativa digital',
         'To adres lokalny - zdalny host go nie zobaczy. Wpisz adres IP albo nazwę portalu.' => 'Es una dirección local: un host remoto no la alcanzará. Escribe la dirección IP o el nombre del portal.',
         'To jedyny moment, w którym widać cały token. W bazie zostaje tylko jego skrót, więc nie da się go później odczytać – w razie zgubienia odwołaj go i utwórz nowy.' => 'Este es el único momento en que se ve el token completo. En la base de datos solo queda su hash, por lo que no se podrá leer después; si lo pierde, revóquelo y cree uno nuevo.',

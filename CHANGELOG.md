@@ -1,5 +1,9 @@
 # Zmiany
 
+## 3.2.4
+
+- **Test z edytora słucha opcji „Wymagaj zgody przed wykonaniem”.** Skrypty RCE i wiadomości w teście czekają na zgodę tylko w blokach z zaznaczoną opcją – tak samo jak w zwykłym uruchomieniu (wcześniej test zawsze wymuszał zgodę, przez co krok bez zaznaczonej opcji i tak czekał). Uwaga: test działa na prawdziwych urządzeniach i wysyła prawdziwe wiadomości.
+
 ## 3.2.3
 
 - Krok, który w teście z edytora czeka na zgodę, choć blok nie ma zaznaczonego „Wymagaj zgody przed wykonaniem”, mówi teraz wprost dlaczego: w teście skrypty RCE i wiadomości zawsze czekają na zgodę, a w zwykłym uruchomieniu krok wykona się sam.

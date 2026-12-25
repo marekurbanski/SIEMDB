@@ -5,7 +5,7 @@ return [
     'name' => 'English',
     'flag' => '<rect width="16" height="11" fill="#012169"/><path d="M0 0l16 11M16 0L0 11" stroke="#fff" stroke-width="2.2"/><path d="M0 0l16 11M16 0L0 11" stroke="#c8102e" stroke-width=".9"/><path d="M8 0v11M0 5.5h16" stroke="#fff" stroke-width="3.6"/><path d="M8 0v11M0 5.5h16" stroke="#c8102e" stroke-width="2.1"/>',
     'phrases' => [
-        'To test z edytora: skrypty RCE i wiadomości w teście zawsze czekają na zgodę, nawet bez zaznaczonego „Wymagaj zgody przed wykonaniem”. W zwykłym uruchomieniu ten krok wykona się sam.' => 'This is a test from the editor: in a test, RCE scripts and messages always wait for approval, even without “Require approval before running” ticked. In a normal run this step runs by itself.',
+        'Test z edytora dostaje to zdarzenie jako {{ trigger }}, tak jak prawdziwe, i działa naprawdę - skrypty RCE i wiadomości czekają na zgodę tylko w blokach z zaznaczonym „Wymagaj zgody przed wykonaniem”.' => 'A test from the editor gets this event as {{ trigger }}, just like a real one, and runs for real - RCE scripts and messages wait for approval only in blocks with “Require approval before running” ticked.',
         'Bez decyzji do {time} krok skończy się błędem.' => 'Without a decision by {time} the step ends with an error.',
         'Czeka na wynik skryptu RCE, najdłużej do {time}.' => 'Waiting for the RCE script result, at most until {time}.',
         'Czeka na zgodę #{id}.' => 'Waiting for approval #{id}.',
@@ -37,8 +37,6 @@ return [
         '„{step}”: pominięto nieistniejące pozycje pola {field}.' => '“{step}”: skipped non-existent items of the field {field}.',
         '„{step}”: wartość „{value}” pola {field} nie istnieje - ustawiono domyślną.' => '“{step}”: the value “{value}” of the field {field} does not exist - the default was set.',
         'Dane do testu z edytora' => 'Test data for the editor',
-        'Test z edytora dostaje to zdarzenie jako {{ trigger }}, tak jak prawdziwe. W teście skrypty RCE i wiadomości zawsze czekają na zgodę.' => 'A test from the editor gets this event as {{ trigger }}, just like a real one. In a test, RCE scripts and messages always wait for approval.',
-        'Test z edytora:' => 'Test from the editor:',
         'Zapisano, ale nie ma zdarzenia do testu: {what}.' => 'Saved, but there is nothing to test with: {what}.',
         'alarmu' => 'no alert',
         'incydentu' => 'no incident',

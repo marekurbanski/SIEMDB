@@ -5,7 +5,7 @@ return [
     'name' => 'Deutsch',
     'flag' => '<rect width="16" height="11" fill="#ffce00"/><rect width="16" height="7.34" fill="#d00"/><rect width="16" height="3.67" fill="#000"/>',
     'phrases' => [
-        'To test z edytora: skrypty RCE i wiadomości w teście zawsze czekają na zgodę, nawet bez zaznaczonego „Wymagaj zgody przed wykonaniem”. W zwykłym uruchomieniu ten krok wykona się sam.' => 'Dies ist ein Test aus dem Editor: Im Test warten RCE-Skripte und Nachrichten immer auf Freigabe, auch ohne aktiviertes „Vor der Ausführung Freigabe verlangen“. Bei einer normalen Ausführung läuft dieser Schritt selbstständig.',
+        'Test z edytora dostaje to zdarzenie jako {{ trigger }}, tak jak prawdziwe, i działa naprawdę - skrypty RCE i wiadomości czekają na zgodę tylko w blokach z zaznaczonym „Wymagaj zgody przed wykonaniem”.' => 'Ein Test aus dem Editor erhält dieses Ereignis als {{ trigger }}, genau wie ein echtes, und läuft echt - RCE-Skripte und Nachrichten warten nur in Blöcken mit aktiviertem „Vor der Ausführung Freigabe verlangen“ auf Freigabe.',
         'Bez decyzji do {time} krok skończy się błędem.' => 'Ohne Entscheidung bis {time} endet der Schritt mit einem Fehler.',
         'Czeka na wynik skryptu RCE, najdłużej do {time}.' => 'Wartet auf das Ergebnis des RCE-Skripts, höchstens bis {time}.',
         'Czeka na zgodę #{id}.' => 'Wartet auf Freigabe #{id}.',
@@ -3422,9 +3422,7 @@ return [
         'Test odtworzenia' => 'Wiederherstellungstest',
         'Test przepustowości bez logowania' => 'Bandbreitentest ohne Anmeldung',
         'Test trwa…' => 'Test läuft…',
-        'Test z edytora dostaje to zdarzenie jako {{ trigger }}, tak jak prawdziwe. W teście skrypty RCE i wiadomości zawsze czekają na zgodę.' => 'Ein Test aus dem Editor erhält dieses Ereignis als {{ trigger }}, genau wie ein echtes. Im Test warten RCE-Skripte und Nachrichten immer auf Freigabe.',
         'Test z edytora' => 'Test aus dem Editor',
-        'Test z edytora:' => 'Test aus dem Editor:',
         'Testowanie operacyjnej odporności cyfrowej' => 'Testen der digitalen operationalen Resilienz',
         'To adres lokalny - zdalny host go nie zobaczy. Wpisz adres IP albo nazwę portalu.' => 'Das ist eine lokale Adresse - ein entfernter Host erreicht sie nicht. Gib die IP-Adresse oder den Namen des Portals ein.',
         'To jedyny moment, w którym widać cały token. W bazie zostaje tylko jego skrót, więc nie da się go później odczytać – w razie zgubienia odwołaj go i utwórz nowy.' => 'Nur in diesem Moment ist der vollständige Token sichtbar. In der Datenbank bleibt nur sein Hash, er lässt sich später also nicht mehr auslesen – bei Verlust widerrufen Sie ihn und erstellen Sie einen neuen.',

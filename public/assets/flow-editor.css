@@ -117,4 +117,3 @@
 .fe-log-body .js-log-row { cursor: pointer; }
 .fe-log-info { max-width: 0; width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fe-log-error .fe-log-info { color: #dc3545; }
-.fe-forced { color: #6c4a00; font-style: italic; }

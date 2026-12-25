@@ -323,7 +323,7 @@ function flow_test_trigger_node(array $graph): ?array
 function flow_test_field(string $opts): array
 {
     return ['name' => 'test_id', 'type' => 'select', 'label' => t('Dane do testu z edytora'), 'default' => '', 'opts' => $opts,
-        'help' => t('Test z edytora dostaje to zdarzenie jako {{ trigger }}, tak jak prawdziwe. W teście skrypty RCE i wiadomości zawsze czekają na zgodę.')];
+        'help' => t('Test z edytora dostaje to zdarzenie jako {{ trigger }}, tak jak prawdziwe, i działa naprawdę - skrypty RCE i wiadomości czekają na zgodę tylko w blokach z zaznaczonym „Wymagaj zgody przed wykonaniem”.')];
 }
 
 /** Ostatnie zdarzenia do wyboru w polu „Dane do testu” (najwyżej 30 na rodzaj). */
@@ -550,13 +550,9 @@ function flow_as_list(mixed $v): array
 /** Krok z "Wymagaj zgody": najpierw prośba i czekanie, po zgodzie działanie z parametrami z chwili prośby. */
 function flow_with_approval(array $cfg, ?array $state, array $run, array $node, string $operation, array $params, string $summary, callable $do): array
 {
-    // Test z edytora działa na prawdziwych danych - skrypt RCE i wiadomość wychodzą dopiero po zgodzie, nawet bez zaznaczonej zgody w bloku.
-    $forced = !empty($run['test']) && in_array($operation, ['rce.run', 'notify.send'], true);
-    if (empty($cfg['approval']) && !$forced) {
+    // Test z edytora traktuje zgodę tak samo jak zwykłe uruchomienie: tylko gdy blok ma ją zaznaczoną (decyzja Marka, 3.2.4).
+    if (empty($cfg['approval'])) {
         return ['done' => $do($params)];
-    }
-    if ($forced && empty($cfg['approval'])) {
-        $summary = t('Test z edytora:') . ' ' . $summary;
     }
     if (empty($state['approval'])) {
         $minutes = max(1, min(7 * 24 * 60, (int) ($cfg['approval_minutes'] ?? 60)));

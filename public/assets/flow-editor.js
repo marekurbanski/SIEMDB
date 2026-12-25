@@ -761,8 +761,7 @@
         if (s.approval) {
             html += '<div class="fe-wait small"><i class="fas fa-user-check mr-1"></i>' + esc(T.waitApproval.replace('{id}', s.approval.id)) +
                 '<div class="text-muted">' + esc(s.approval.summary) + '</div>' +
-                '<div class="text-muted">' + esc(T.expires.replace('{time}', s.approval.expires_at)) + '</div>' +
-                (s.approval.forced ? '<div class="fe-forced mt-1"><i class="fas fa-info-circle mr-1"></i>' + esc(T.forcedApproval) + '</div>' : '');
+                '<div class="text-muted">' + esc(T.expires.replace('{time}', s.approval.expires_at)) + '</div>';
             if (s.approval.can_decide) {
                 html += '<div class="mt-1"><button type="button" class="btn btn-success btn-xs mr-1 js-decide" data-approval="' + s.approval.id + '" data-decision="approve"><i class="fas fa-check mr-1"></i>' + esc(T.approve) + '</button>' +
                     '<button type="button" class="btn btn-outline-danger btn-xs js-decide" data-approval="' + s.approval.id + '" data-decision="reject"><i class="fas fa-times mr-1"></i>' + esc(T.reject) + '</button></div>';
