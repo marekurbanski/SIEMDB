@@ -15,6 +15,7 @@ const SIEM_TOOLS = [
     'auth' => ['Logowania (SSH, sudo)', false], 'auditd' => ['auditd', true], 'aide' => ['AIDE', true], 'lynis' => ['Lynis', true], 'openscap' => ['OpenSCAP', true],
     'mac' => ['SELinux / AppArmor', true], 'suricata' => ['Suricata', true], 'clamav' => ['ClamAV', true], 'usbguard' => ['USBGuard', true],
     'falco' => ['Falco', true], 'osquery' => ['osquery', true], 'wazuh' => ['Wazuh', false],
+    'waf' => ['WAF: mod_security + OWASP CRS', true], 'fail2ban' => ['Fail2ban', true],
 ];
 
 function migrate_siem_tools(PDO $pdo): void
@@ -204,6 +205,8 @@ function siem_tool_hint(string $tool): string
         'falco' => t('Wykrywa podejrzane zachowanie w kontenerach. Pakiet jest tylko w repozytorium producenta – najpierw dodaj je na hoście.'),
         'osquery' => t('Wyniki własnych zapytań osquery. Pakiet jest tylko w repozytorium producenta – najpierw dodaj je na hoście.'),
         'wazuh' => t('Tylko odczyt alertów, jeśli Wazuh jest już na hoście. Portal go nie instaluje, bo wymaga własnego serwera.'),
+        'waf' => t('Dla Apache albo nginx: mod_security z regułami OWASP CRS w trybie samego wykrywania – niczego nie blokuje. Ataki na strony (SQL injection, XSS, skanery) trafiają do SIEM jako incydenty. Przed zmianą sprawdza konfigurację serwera i cofa ją, gdy test nie przejdzie.'),
+        'fail2ban' => t('Wykrywa adresy, które zgadują hasła SSH albo atakują serwer WWW, i zgłasza je do SIEM. Działa w trybie samego zgłaszania – żadnego adresu nie blokuje.'),
     ][$tool] ?? '';
 }
 
@@ -377,6 +380,15 @@ function siem_doc_line(string $tool, string $line): ?array
             }
             return siem_time($json['time'] ?? null) + ['event_name' => 'falco_alert', 'tool_severity' => in_array($priority, ['Emergency', 'Alert', 'Critical', 'Error'], true) ? 'high' : ($priority === 'Warning' ? 'medium' : 'low'),
                 'signature' => (string) ($json['rule'] ?? ''), 'message' => (string) ($json['output'] ?? $line)];
+        case 'waf':
+            return siem_doc_modsecurity($line);
+        case 'fail2ban':
+            if (!preg_match('/\[([A-Za-z0-9_.-]+)\]\s+(Ban|Unban)\s+([0-9a-fA-F:.]+)/', $line, $m)) {
+                return null;
+            }
+            // Ban przy SSH dubluje regułę "wiele nieudanych logowań SSH", więc zostaje zwykłym logiem (poziom niski).
+            return ['event_name' => $m[2] === 'Ban' ? 'fail2ban_ban' : 'fail2ban_unban', 'tool_severity' => $m[2] === 'Ban' && !str_starts_with($m[1], 'sshd') ? 'medium' : 'low',
+                'signature' => $m[1], 'message' => $line] + siem_ip('source', $m[3]);
         case 'osquery':
             return ['event_name' => 'osquery_result', 'tool_severity' => 'low', 'signature' => (string) ($json['name'] ?? ''), 'message' => $line];
         case 'wazuh':
@@ -388,6 +400,31 @@ function siem_doc_line(string $tool, string $line): ?array
                 'signature' => (string) ($json['rule']['id'] ?? ''), 'message' => (string) ($json['rule']['description'] ?? '')] + siem_ip('source', $json['data']['srcip'] ?? null);
     }
     return null;
+}
+
+/**
+ * Linia mod_security z dziennika błędów Apache albo nginx. Atak według CRS (949110) i wejście na domyślną stronę
+ * dla adresu IP to te same zdarzenia, które Logstash robi z logów wysyłanych rsyslogiem (web_attack, web_scan).
+ * Wartości pól formularza są zasłaniane - mogą w nich być hasła.
+ */
+function siem_doc_modsecurity(string $line): ?array
+{
+    if (!str_contains($line, 'ModSecurity')) {
+        return null;
+    }
+    $line = preg_replace('/\(Value: `.*?\' \)/s', '(Value: [hidden])', $line) ?? $line;
+    // nginx dopisuje całe żądanie i stronę odsyłającą - parametry adresu (np. ?pass=...) zasłonięte.
+    $line = preg_replace('/((?:request|referrer): "[^"?]*\?)[^" ]*/', '$1[hidden]', $line) ?? $line;
+    $line = mb_substr(preg_replace('/\[data "(?:[^"\\\\]|\\\\.)*"\]/', '[data "[hidden]"]', $line) ?? $line, 0, 4000);
+    $field = static fn (string $name): string => preg_match('/\[' . $name . ' "((?:[^"\\\\]|\\\\.)*)"\]/', $line, $f) ? mb_substr(stripcslashes($f[1]), 0, 2000) : '';
+    $name = match (true) {
+        str_contains($line, 'SIEMDB catchall') => 'web_scan',
+        $field('id') === '949110' => 'web_attack',
+        default => 'web_rule',
+    };
+    $ip = preg_match('/\[client ([0-9a-fA-F:.]+?)(?::\d+)?\]/', $line, $m) || preg_match('/, client: ([0-9a-fA-F:.]+),/', $line, $m) ? $m[1] : null;
+    return ['event_name' => $name, 'event_tool' => 'modsecurity', 'tool_severity' => $name === 'web_attack' ? 'medium' : 'low', 'signature' => $field('id'),
+        'message' => $line] + array_filter(['url' => array_filter(['domain' => $field('hostname'), 'path' => $field('uri')])]) + siem_ip('source', $ip);
 }
 
 function siem_time(mixed $value): array
@@ -543,6 +580,26 @@ function siem_tools_for(int $agentHostId): array
     return $rows;
 }
 
+/**
+ * Narzędzia zalecane dla hosta: [narzędzie => powód]. Na podstawie raportu agenta - serwer WWW bez WAF, brak Fail2ban i auditd.
+ * Nie zaleca tego, co administrator świadomie wyłączył.
+ */
+function siem_tool_advice(array $rows): array
+{
+    $advice = [];
+    $missing = fn (string $tool) => isset($rows[$tool]) && !$rows[$tool]['installed'] && $rows[$tool]['wanted'] === null;
+    if ($missing('waf') && trim((string) $rows['waf']['version']) !== '') {
+        $advice['waf'] = t('Na hoście działa {server} bez WAF – ataki na strony (SQL injection, XSS, skanery) nie trafiają do SIEM.', ['server' => (string) $rows['waf']['version']]);
+    }
+    if ($missing('fail2ban')) {
+        $advice['fail2ban'] = t('Nic nie wykrywa adresów, które zgadują hasła albo przeszukują serwer WWW.');
+    }
+    if ($missing('auditd')) {
+        $advice['auditd'] = t('Bez auditd SIEM nie widzi poleceń użytkowników i serwera WWW ani zmian ważnych plików.');
+    }
+    return $advice;
+}
+
 /** Pole jest zaznaczone, gdy administrator włączył narzędzie albo gdy jest na hoście i nikt go nie wyłączył. */
 function siem_tool_checked(?array $row, string $tool): bool
 {
@@ -627,7 +684,13 @@ function render_security_tools(array $host): string
 {
     $rows = siem_tools_for((int) $host['id']);
     $admin = user_is_admin_role();
+    $advice = siem_tool_advice($rows);
     ob_start(); ?>
+    <?php if ($advice): ?>
+        <div class="alert alert-info"><strong><i class="fas fa-lightbulb mr-1"></i><?= te('Zalecane dla tego hosta') ?></strong>
+            <ul class="mb-0 pl-3"><?php foreach ($advice as $tool => $why): ?><li><strong><?= e(td(SIEM_TOOLS[$tool][0])) ?></strong> – <?= e($why) ?></li><?php endforeach; ?></ul>
+            <small><?= te('Zaznacz je niżej i zapisz – agent zainstaluje je przy najbliższym połączeniu albo skanie. Logi idą do rsysloga SIEM.') ?></small></div>
+    <?php endif; ?>
     <div class="alert alert-warning"><i class="fas fa-exclamation-triangle mr-1"></i><?= te('Zaznaczenie narzędzia, którego nie ma na hoście, doinstaluje na nim dodatkowe pakiety. Odznaczenie zatrzymuje zbieranie danych, ale niczego nie odinstalowuje.') ?></div>
     <div class="table-responsive"><table class="table table-sm">
         <thead><tr><th><?= te('Narzędzie') ?></th><th><?= te('Stan na hoście') ?></th><th><?= te('Ostatni wynik') ?></th></tr></thead>
@@ -635,7 +698,7 @@ function render_security_tools(array $host): string
         <?php foreach (SIEM_TOOLS as $tool => [$label, $installable]): ?>
             <?php $row = $rows[$tool] ?? null; $locked = !$admin || (!$installable && $tool !== 'auth' && empty($row['installed'])); ?>
             <tr>
-                <td class="text-wrap"><div class="custom-control custom-checkbox"><input type="checkbox" class="custom-control-input" id="st-<?= $tool ?>" name="tools[]" value="<?= $tool ?>"<?= siem_tool_checked($row, $tool) ? ' checked' : '' ?><?= $locked ? ' disabled' : '' ?>><label class="custom-control-label" for="st-<?= $tool ?>"><?= e(td($label)) ?></label></div>
+                <td class="text-wrap"><div class="custom-control custom-checkbox"><input type="checkbox" class="custom-control-input" id="st-<?= $tool ?>" name="tools[]" value="<?= $tool ?>"<?= siem_tool_checked($row, $tool) ? ' checked' : '' ?><?= $locked ? ' disabled' : '' ?>><label class="custom-control-label" for="st-<?= $tool ?>"><?= e(td($label)) ?></label><?= isset($advice[$tool]) ? ' ' . badge(t('zalecane'), 'info') : '' ?></div>
                     <small class="text-muted d-block pl-4"><?= e(siem_tool_hint($tool)) ?></small></td>
                 <td class="text-wrap"><?= siem_tool_state($row, $tool, $admin && $installable) ?></td>
                 <td class="text-wrap small"><?= !empty($row['result']) ? e(td($row['result'])) . '<br><span class="text-muted">' . e((string) $row['result_at']) . '</span>' : '<span class="text-muted">–</span>' ?></td>

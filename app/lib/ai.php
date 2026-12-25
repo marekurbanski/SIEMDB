@@ -522,6 +522,25 @@ function ai_build_context(): array
         $out[] = mb_substr($extra, 0, 20000);
         $out[] = '';
     }
+    // --- Ochrona hostów Linux: czego brakuje według raportów agenta (narzędzia instaluje portal z zakładki "Bezpieczeństwo")
+    $lines = [];
+    $hosts = $pdo->query('SELECT a.id, a.hostname, a.virtual_machine_id, a.physical_server_id, a.syslog_at FROM agent_hosts a WHERE a.security_at IS NOT NULL ORDER BY a.hostname')->fetchAll(PDO::FETCH_ASSOC);
+    foreach ($hosts as $h) {
+        $gaps = array_values(siem_tool_advice(siem_tools_for((int) $h['id'])));
+        if (!$h['syslog_at'] || strtotime((string) $h['syslog_at']) < time() - 86400) {
+            $gaps[] = 'logi systemowe hosta nie przychodzą do SIEM (rsyslog nieustawiony)';
+        }
+        if ($gaps) {
+            $ref = $h['virtual_machine_id'] ? ai_ref('virtual_machines', (int) $h['virtual_machine_id']) : ($h['physical_server_id'] ? ai_ref('physical_servers', (int) $h['physical_server_id']) : '');
+            $lines[] = '- ' . trim($ref . ' ' . $h['hostname']) . ': ' . implode('; ', $gaps);
+        }
+    }
+    $section('Ochrona hostów Linux – braki', array_slice($lines, 0, 60), count($lines), 'Narzędzia, które SIEMDB sam zainstaluje po zaznaczeniu w zakładce „Bezpieczeństwo” hosta: WAF (mod_security + OWASP CRS, tylko wykrywanie), Fail2ban (tylko zgłasza), auditd, AIDE; logi idą do rsysloga SIEM.');
+
+    if (($scanners = siem_scanners_ai_text()) !== '') {
+        $out[] = $scanners;
+        $out[] = '';
+    }
     return [implode("\n", $out), $stats];
 }
 
@@ -594,6 +613,10 @@ How to judge risk:
   so rules are not tuned blindly.
 - Attack paths: the shortest plausible path from an exposed asset to a critical one, and where detection is weak (no agent, no logs,
   no SIEM, no scans).
+- Hardening with built-in tools: section "Ochrona hostów Linux – braki" lists hosts missing protection. SIEMDB installs these itself
+  when a person ticks them in the host's "Bezpieczeństwo" tab: a WAF (mod_security with OWASP CRS, detection only) for Apache/nginx,
+  Fail2ban (report only), auditd, AIDE, and log forwarding to the SIEM rsyslog. Recommend the specific tool for the specific host
+  (cite its reference), starting with exposed web servers without a WAF; say it is done in the host's Bezpieczeństwo tab.
 
 Formatting: the summary is 2-4 short paragraphs separated by a blank line (two newlines), never one block of text; you may use
 short Markdown lists ("- ") and **bold** inside text fields. Keep each text field focused on one thing.
@@ -1246,6 +1269,9 @@ function incident_ai_context(array $incident): string
             $lines[] = '#' . $p['id'] . ' ' . $p['first_seen'] . ' [' . $p['level'] . ', ' . $p['status'] . ', hits ' . $p['hits'] . '] ' . $p['rule_name']
                 . ($p['root_cause'] ? ' | root cause: ' . ai_clip((string) $p['root_cause'], 300) : '') . ($p['lessons'] ? ' | lessons: ' . ai_clip((string) $p['lessons'], 300) : '');
         }
+    }
+    if (($scanners = siem_scanners_ai_text()) !== '') {
+        $lines[] = "\n" . $scanners;
     }
     if (ai_extra_context() !== '') {
         $lines[] = "\n# Knowledge about the environment from the administrators\n" . ai_clip(ai_extra_context(), 6000);

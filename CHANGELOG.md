@@ -1,5 +1,14 @@
 # Zmiany
 
+## 3.2.5
+
+- **Przerwij w edytorze**: trwające uruchomienie można zatrzymać przyciskiem obok listy uruchomień (krok, który właśnie trwa, dokończy się, następne już nie; czekające zgody wygasają).
+- Rozwinięty wynik kroku w panelu nie zwija się już po sekundzie, gdy uruchomienie wciąż trwa.
+- **Skrypt RCE trafia do urządzenia skanowanego pod innym adresem.** Gdy żaden cel skanu nie ma adresu z ewidencji (np. maszyna z adresem wewnętrznym skanowana po adresie publicznym), skrypt idzie przez cel skanu powiązany z tym elementem przy skanie albo przez hosta agenta. Wcześniej kończył się błędem „brak drogi do urządzenia”.
+- **WAF i Fail2ban z zakładki Bezpieczeństwo hosta.** Nowe narzędzia agenta: WAF (mod_security z regułami OWASP CRS dla Apache i nginx, tylko wykrywanie, z testem konfiguracji i cofnięciem zmiany) oraz Fail2ban (tylko zgłasza, nie blokuje). Logi trafiają przez portal do rsysloga SIEM; atak według CRS i ban z jaili serwera WWW zakładają incydenty. Hasła z formularzy w logach mod_security są zasłaniane.
+- **Zalecenia ochrony**: zakładka Bezpieczeństwo podpowiada brakujące narzędzia (WAF przy Apache albo nginx, Fail2ban, auditd), a analiza AI dostaje listę hostów z brakami i proponuje, co włączyć na którym hoście.
+- **Logowania samego portalu** (SIEM → Ustawienia): udane logowanie z adresu portalu albo agenta użytkownikiem, którym skanuje dane urządzenie, nie zakłada incydentu, a analiza AI wie, że to zwykły skan. Adresy wpisuje się ręcznie albo portal poznaje je sam z logowania w trakcie swojego skanu. Nieudane logowania i logowania innymi użytkownikami są zgłaszane dalej.
+
 ## 3.2.4
 
 - **Test z edytora słucha opcji „Wymagaj zgody przed wykonaniem”.** Skrypty RCE i wiadomości w teście czekają na zgodę tylko w blokach z zaznaczoną opcją – tak samo jak w zwykłym uruchomieniu (wcześniej test zawsze wymuszał zgodę, przez co krok bez zaznaczonej opcji i tak czekał). Uwaga: test działa na prawdziwych urządzeniach i wysyła prawdziwe wiadomości.

@@ -134,7 +134,7 @@ ram_mb="${ram_mb:-0}"
 SEC_DIR="/var/lib/siemdb-agent"
 SEC_CONF="/etc/siemdb-agent.conf"
 SEC_SCRIPT="/usr/local/lib/siemdb/sysmon-agent.sh"
-SEC_TOOLS="auth auditd aide lynis openscap mac suricata clamav usbguard falco osquery wazuh"
+SEC_TOOLS="auth auditd aide lynis openscap mac suricata clamav usbguard falco osquery wazuh waf fail2ban"
 SEC_CHUNK=600000
 
 sec_service() {   # sec_service start|stop nazwa
@@ -307,6 +307,124 @@ sec_on_osquery() { sec_install osquery || sec_fail "Pakietu nie ma w repozytoria
 sec_off_falco() { if sec_ours falco; then sec_service stop falco; fi; }
 sec_off_osquery() { if sec_ours osquery; then sec_service stop osqueryd; fi; }
 
+sec_reload() {   # sec_reload usługa - przeładowanie konfiguracji bez przerywania połączeń
+  if have systemctl && [ -d /run/systemd/system ]; then systemctl reload "$1" || systemctl restart "$1"
+  elif have service; then service "$1" reload || service "$1" restart; fi
+}
+
+# ---- WAF: mod_security z regułami OWASP CRS, tylko wykrywanie (DetectionOnly) ----
+# Trafienia reguł idą do dziennika błędów serwera WWW; agent wysyła linie "ModSecurity" do portalu, a portal do rsysloga SIEM.
+# Blokowania agent nie włącza nigdy (fałszywe alarmy CRS potrafią odciąć działającą aplikację) - to decyzja administratora.
+sec_waf_apache_deb() {
+  sec_install libapache2-mod-security2 modsecurity-crs || return 1
+  if [ ! -f /etc/modsecurity/modsecurity.conf ]; then
+    cp /etc/modsecurity/modsecurity.conf-recommended /etc/modsecurity/modsecurity.conf || return 1
+    sed -i 's/^SecRuleEngine .*/SecRuleEngine DetectionOnly/' /etc/modsecurity/modsecurity.conf
+  fi
+  a2enmod -q security2 >/dev/null 2>&1 || a2enmod security2 >/dev/null 2>&1
+  if ! apache2ctl configtest >/dev/null 2>&1; then
+    sec_ours libapache2-mod-security2 && a2dismod -q security2 >/dev/null 2>&1
+    sec_fail "Apache nie przyjął konfiguracji mod_security - moduł został wyłączony."; return 1
+  fi
+  sec_reload apache2
+}
+sec_waf_apache_rpm() {
+  sec_install mod_security mod_security_crs || sec_install mod_security || return 1
+  if sec_ours mod_security && [ -f /etc/httpd/conf.d/mod_security.conf ]; then
+    sed -i 's/^\([[:space:]]*\)SecRuleEngine .*/\1SecRuleEngine DetectionOnly/' /etc/httpd/conf.d/mod_security.conf
+  fi
+  if ! httpd -t >/dev/null 2>&1; then sec_fail "Apache nie przyjął konfiguracji mod_security."; return 1; fi
+  sec_reload httpd
+}
+sec_waf_nginx() {
+  have apt-get || { sec_fail "Dla nginx na tej dystrybucji nie ma pakietu ModSecurity w repozytoriach."; return 1; }
+  sec_install libnginx-mod-http-modsecurity modsecurity-crs || { sec_fail "Dla nginx na tej dystrybucji nie ma pakietu ModSecurity w repozytoriach."; return 1; }
+  [ -f /etc/modsecurity/crs/crs-setup.conf ] && ls /usr/share/modsecurity-crs/rules/*.conf >/dev/null 2>&1 || { sec_fail "Nie znaleziono reguł OWASP CRS po instalacji."; return 1; }
+  mkdir -p /etc/nginx/siemdb-modsecurity
+  {
+    echo '# SIEMDB: ModSecurity dla nginx - tylko wykrywanie. Blokowanie: SecRuleEngine On (decyzja administratora).'
+    echo 'SecRuleEngine DetectionOnly'
+    echo 'SecRequestBodyAccess On'
+    echo 'SecRequestBodyLimit 13107200'
+    echo 'SecRequestBodyNoFilesLimit 131072'
+    echo 'SecAuditEngine RelevantOnly'
+    echo 'SecAuditLogRelevantStatus "^(?:5|4(?!04))"'
+    echo 'SecAuditLogParts ABIJDEFHZ'
+    echo 'SecAuditLog /var/log/nginx/modsec_audit.log'
+    echo 'Include /etc/modsecurity/crs/crs-setup.conf'
+    echo 'Include /usr/share/modsecurity-crs/rules/*.conf'
+  } > /etc/nginx/siemdb-modsecurity/main.conf
+  # Trafienia ModSecurity (tryb wykrywania) nginx zapisuje na poziomie info - osobny plik, żeby dziennik błędów administratora
+  # został jak był (pierwsza linia przywraca go dla http, bo error_log w bloku http zastępuje ten z głównego poziomu).
+  printf 'modsecurity on;\nmodsecurity_rules_file /etc/nginx/siemdb-modsecurity/main.conf;\nerror_log /var/log/nginx/error.log;\nerror_log /var/log/nginx/modsecurity.log info;\n' > /etc/nginx/conf.d/siemdb-modsecurity.conf
+  if ! nginx -t >/dev/null 2>&1; then
+    rm -f /etc/nginx/conf.d/siemdb-modsecurity.conf
+    sec_fail "nginx nie przyjął konfiguracji ModSecurity - zmiana została cofnięta."; return 1
+  fi
+  sec_reload nginx
+}
+sec_on_waf() {
+  sec_found=0
+  if [ -x /usr/sbin/apache2 ]; then sec_found=1; sec_waf_apache_deb || return 1
+  elif [ -x /usr/sbin/httpd ]; then sec_found=1; sec_waf_apache_rpm || return 1; fi
+  if have nginx; then sec_found=1; sec_waf_nginx || return 1; fi
+  [ "$sec_found" = 1 ] || sec_fail "Na tym hoście nie ma serwera Apache ani nginx."
+}
+sec_off_waf() {
+  if sec_ours libapache2-mod-security2; then a2dismod -q security2 >/dev/null 2>&1 && sec_reload apache2; fi
+  if [ -f /etc/nginx/conf.d/siemdb-modsecurity.conf ]; then rm -f /etc/nginx/conf.d/siemdb-modsecurity.conf; nginx -t >/dev/null 2>&1 && sec_reload nginx; fi
+}
+sec_waf_logs() {   # dzienniki błędów serwerów WWW, w których mod_security zapisuje trafienia
+  for sec_path in /var/log/apache2/error.log /var/log/httpd/error_log /var/log/nginx/modsecurity.log; do
+    [ -r "$sec_path" ] && printf '%s\n' "$sec_path"
+  done
+}
+
+# ---- Fail2ban: tylko zgłasza (akcja "dummy"), nie blokuje adresów ----
+# Blokada mogłaby odciąć skaner portalu albo administratora; włącza ją administrator, zmieniając banaction w siemdb.local.
+sec_f2b_conf() {   # sec_f2b_conf 1 = z jailami serwerów WWW
+  sec_backend=auto
+  if [ ! -r /var/log/auth.log ] && [ ! -r /var/log/secure ] && have journalctl; then sec_backend=systemd; fi
+  {
+    echo '# SIEMDB: Fail2ban tylko zgłasza (banaction = dummy) - żaden adres nie jest blokowany.'
+    echo '[DEFAULT]'
+    echo 'banaction = dummy'
+    echo 'banaction_allports = dummy'
+    echo ''
+    echo '[sshd]'
+    echo 'enabled = true'
+    echo "backend = $sec_backend"
+    if [ "$1" = 1 ]; then
+      if [ -d /var/log/apache2 ] || [ -d /var/log/httpd ]; then
+        for sec_jail in apache-auth apache-badbots apache-noscript apache-overflows; do printf '\n[%s]\nenabled = true\n' "$sec_jail"; done
+      fi
+      if [ -d /var/log/nginx ]; then
+        for sec_jail in nginx-http-auth nginx-botsearch; do printf '\n[%s]\nenabled = true\n' "$sec_jail"; done
+      fi
+    fi
+  } > /etc/fail2ban/jail.d/siemdb.local
+}
+sec_on_fail2ban() {
+  sec_install fail2ban || return 1
+  sec_ours fail2ban || return 0          # Fail2ban administratora: tylko odczyt jego dziennika
+  if [ ! -r /var/log/auth.log ] && [ ! -r /var/log/secure ] && have apt-get; then sec_install python3-systemd || true; fi
+  mkdir -p /etc/fail2ban/jail.d
+  sec_f2b_conf 1
+  sec_service start fail2ban; sleep 3
+  fail2ban-client ping >/dev/null 2>&1 && return 0
+  sec_f2b_conf 0                         # któryś jail serwera WWW nie znalazł dziennika - zostaje sam SSH
+  sec_service start fail2ban; sleep 3
+  fail2ban-client ping >/dev/null 2>&1 || sec_fail "Fail2ban nie wystartował - szczegóły w /var/log/fail2ban.log na hoście."
+}
+# Zatrzymuje cały Fail2ban (doinstalowany przez agenta): bez pliku SIEMDB domyślny jail sshd dystrybucji blokowałby adresy naprawdę.
+sec_off_fail2ban() {
+  sec_ours fail2ban || return 0
+  rm -f /etc/fail2ban/jail.d/siemdb.local
+  fail2ban-client stop >/dev/null 2>&1
+  sec_service stop fail2ban >/dev/null 2>&1
+  return 0
+}
+
 # ---- okresowe sprawdzenia (w tle, z niskim priorytetem); wynik czeka w out/ na wysłanie ----
 
 sec_scap_content() {   # plik profilu dla tej dystrybucji: debian12, ubuntu2204, rhel9...
@@ -471,6 +589,10 @@ sec_logs() {
   fi
   if sec_active osquery; then sec_tail osquery /var/log/osquery/osqueryd.results.log; fi
   if sec_active wazuh; then sec_tail wazuh /var/ossec/logs/alerts/alerts.json; fi
+  if sec_active waf; then for sec_path in $(sec_waf_logs); do sec_tail waf "$sec_path" 'ModSecurity'; done; fi
+  if sec_active fail2ban && have fail2ban-client; then
+    if [ -r /var/log/fail2ban.log ]; then sec_tail fail2ban /var/log/fail2ban.log '\] (Ban|Unban) '; elif have journalctl; then sec_journal fail2ban '\] (Ban|Unban) ' -u fail2ban; fi
+  fi
   if sec_active usbguard && have usbguard; then
     usbguard list-devices 2>/dev/null | sed -n 's/^[0-9]*: [a-z]* //p' | sort -u > "$SEC_DIR/usb.now"
     if [ -f "$SEC_DIR/usb" ]; then awk 'NR == FNR {seen[$0] = 1; next} !($0 in seen) {print "log\tusbguard\t" $0}' "$SEC_DIR/usb" "$SEC_DIR/usb.now"; fi
@@ -519,6 +641,16 @@ sec_status() {
   if have falco; then sec_tool_line falco 1 "$(falco --version 2>/dev/null | grep -oE '[0-9]+\.[0-9.]+' | head -1)" "$(sec_running '(^|/)falco')"; else sec_tool_line falco 0 "" ""; fi
   if have osqueryd || have osqueryi; then sec_tool_line osquery 1 "$(osqueryi --version 2>/dev/null | awk '{print $NF}')" "$(sec_running osqueryd)"; else sec_tool_line osquery 0 "" ""; fi
   if [ -d /var/ossec/bin ]; then sec_tool_line wazuh 1 "" "$(sec_running /var/ossec/bin)"; else sec_tool_line wazuh 0 "" ""; fi
+  # WAF: w polu wersji serwer WWW i tryb reguł; portal na tej podstawie podpowiada WAF hostom z Apache albo nginx.
+  sec_ws=""; sec_wm=0
+  if [ -x /usr/sbin/apache2 ]; then sec_ws="Apache"; apache2ctl -M 2>/dev/null | grep -q security2 && sec_wm=1
+  elif [ -x /usr/sbin/httpd ]; then sec_ws="Apache"; httpd -M 2>/dev/null | grep -q security2 && sec_wm=1; fi
+  if have nginx; then sec_ws="${sec_ws:+$sec_ws, }nginx"; [ -f /etc/nginx/conf.d/siemdb-modsecurity.conf ] || nginx -T 2>/dev/null | grep -qE '^[[:space:]]*modsecurity[[:space:]]+on' && sec_wm=1; fi
+  sec_wmode="$(grep -hE '^[[:space:]]*SecRuleEngine' /etc/modsecurity/modsecurity.conf /etc/httpd/conf.d/mod_security.conf /etc/nginx/siemdb-modsecurity/main.conf 2>/dev/null | awk '{print $2; exit}')"
+  if [ -z "$sec_ws" ]; then sec_tool_line waf 0 "" ""
+  elif [ "$sec_wm" = 1 ]; then sec_tool_line waf 1 "$sec_ws${sec_wmode:+ · $sec_wmode}" "$(sec_running '(apache2|httpd|nginx)')"
+  else sec_tool_line waf 0 "$sec_ws" ""; fi
+  if have fail2ban-client; then sec_tool_line fail2ban 1 "$(fail2ban-client --version 2>/dev/null | grep -oE '[0-9]+\.[0-9.]+' | head -1)" "$(sec_running fail2ban-server)"; else sec_tool_line fail2ban 0 "" ""; fi
 }
 
 sec_send() {

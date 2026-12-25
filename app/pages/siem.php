@@ -85,6 +85,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             db()->exec('UPDATE siem_incidents SET notified_at = NOW() WHERE notified_at IS NULL');
             return [t('Zapisano.')];
         }
+        if ($action === 'scanners') {
+            $bad = [];
+            $keep = [];
+            foreach (preg_split('/\R/', (string) ($_POST['scanner_ips'] ?? '')) as $line) {
+                $line = trim($line);
+                if ($line === '') {
+                    continue;
+                }
+                $first = (string) preg_split('/\s+/', $line, 2)[0];
+                siem_scanner_valid($first) ? $keep[] = mb_substr($line, 0, 200) : $bad[] = $first;
+            }
+            if ($bad) {
+                throw new RuntimeException(t('To nie są adresy IP ani sieci CIDR: {list}', ['list' => implode(', ', array_slice($bad, 0, 5))]));
+            }
+            setting_set('siem_scanner_ips', $keep ? implode("\n", array_slice($keep, 0, 100)) : null);
+            if (!empty($_POST['forget_learned'])) {
+                setting_set('siem_scanner_learned', null);
+            }
+            log_event('settings', 'siem_scanners', 'Zaufane adresy logowań portalu: ' . count($keep));
+            return [t('Zapisano.')];
+        }
         if ($action === 'devices') {
             $host = trim((string) ($_POST['device_syslog'] ?? ''));
             if ($host !== '' && !scan_valid_host($host)) {
@@ -221,6 +242,25 @@ ob_start();
                     <div class="form-row">
                         <div class="form-group col-md-6 mb-0"><label for="r-packages"><?= te('Zmiana zainstalowanych pakietów na hoście') ?></label><select class="form-control" id="r-packages" name="packages_level"><?= str_replace('value=""', 'value="none"', $levels(packages_incident_level() !== '' ? packages_incident_level() : 'none', t('nie zgłaszaj'))) ?></select>
                             <small class="form-text text-muted"><?= te('Agent porównuje listę pakietów z poprzednią (suma kontrolna). Zmiana – dodane, usunięte albo nowe wersje – zgłasza incydent z tym poziomem; jeden otwarty incydent na host zbiera kolejne zmiany.') ?></small></div>
+                    </div>
+                </div>
+                <div class="card-footer"><button class="btn btn-primary"><i class="fas fa-save mr-1"></i><?= te('Zapisz') ?></button></div>
+            </form>
+        </div>
+        <div class="card" id="scanners">
+            <div class="card-header"><h3 class="card-title"><i class="fas fa-user-shield mr-1"></i><?= te('Logowania samego portalu') ?></h3></div>
+            <form method="post" action="index.php?page=siem#scanners">
+                <?= $hidden ?><input type="hidden" name="action" value="scanners">
+                <div class="card-body">
+                    <p class="text-muted"><?= te('Udane logowanie z tych adresów użytkownikiem, którym portal albo agent skanuje dane urządzenie, to zwykły skan: nie zakłada incydentu, a AI nie zgłasza go jako zagrożenia. Nieudane logowania i logowania innymi użytkownikami są zgłaszane dalej.') ?></p>
+                    <div class="form-group"><label for="s-ips"><?= te('Adresy portalu i agentów') ?></label>
+                        <textarea class="form-control text-monospace" id="s-ips" name="scanner_ips" rows="3" placeholder="203.0.113.10 portal&#10;198.51.100.0/28 agenci"><?= e((string) setting_get('siem_scanner_ips', '')) ?></textarea>
+                        <small class="form-text text-muted"><?= te('Jeden adres IP albo sieć CIDR w wierszu, po spacji opcjonalny opis.') ?></small></div>
+                    <?php $learned = siem_scanner_learned(); ?>
+                    <div class="small"><strong><?= te('Poznane same') ?>:</strong>
+                        <?php if (!$learned): ?><span class="text-muted"><?= te('jeszcze żadne – portal uczy się adresu z udanego logowania użytkownikiem skanu w trakcie skanu portalu na to urządzenie.') ?></span>
+                        <?php else: ?><ul class="mb-1 pl-3"><?php foreach ($learned as $lip => $info): ?><li><code><?= e((string) $lip) ?></code> – <?= e(t('logowanie {user} na {host}, ostatnio {time}', ['user' => (string) ($info['user'] ?? ''), 'host' => (string) ($info['host'] ?? ''), 'time' => (string) ($info['at'] ?? '')])) ?></li><?php endforeach; ?></ul>
+                        <div class="custom-control custom-checkbox"><input type="checkbox" class="custom-control-input" id="s-forget" name="forget_learned" value="1"><label class="custom-control-label" for="s-forget"><?= te('Zapomnij poznane adresy') ?></label></div><?php endif; ?>
                     </div>
                 </div>
                 <div class="card-footer"><button class="btn btn-primary"><i class="fas fa-save mr-1"></i><?= te('Zapisz') ?></button></div>

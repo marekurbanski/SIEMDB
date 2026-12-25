@@ -14,7 +14,7 @@ const SIEM_LEVELS = ['low' => 1, 'medium' => 2, 'high' => 3, 'critical' => 4];
 const SIEM_DETECTORS = ['siem-linux' => ['linux', 'SIEMDB linux'], 'siem-tools' => ['others_application', 'SIEMDB tools'], 'siem-network' => ['network', 'SIEMDB network']];
 
 /** Podnieść po zmianie reguł lub detektorów: portal sam uruchomi detekcję ponownie. */
-const SIEM_DETECTION_VERSION = 4;
+const SIEM_DETECTION_VERSION = 5;
 
 /** Własne reguły dla wyników narzędzi: klucz => [tytuł, poziom, warunki (pole => wartość)]. Zdarzenia opisuje siem_tools.php. */
 const SIEM_TOOL_RULES = [
@@ -30,6 +30,7 @@ const SIEM_TOOL_RULES = [
     'wazuh_high' => ['SIEMDB: alert Wazuh', 'high', ['event_name' => 'wazuh_alert', 'tool_severity' => 'high']],
     'usb' => ['SIEMDB: nieznane urządzenie USB', 'medium', ['event_name' => 'usb_unknown']],
     'mac' => ['SIEMDB: SELinux / AppArmor zgłosił naruszenie', 'low', ['event_name' => 'mac_denied']],
+    'fail2ban_web' => ['SIEMDB: Fail2ban - adres atakuje serwer WWW', 'medium', ['event_name' => 'fail2ban_ban', 'tool_severity' => 'medium']],
 ];
 
 /** Reguły dla logów z routerów, przełączników i zapór. Zdarzenia rozpoznaje siem/logstash/pipeline/scripts/network.rb. */
@@ -432,6 +433,10 @@ function siem_store_finding(string $type, array $finding): void
     $host = mb_substr((string) ($doc['host']['name'] ?? ''), 0, 190);
     $ip = mb_substr((string) ($doc['host']['ip'] ?? ''), 0, 80);
     [$entityType, $entityId] = siem_find_element((string) ($doc['host']['uid'] ?? ''), $host, $ip, $type === 'network');
+    // Udane logowanie samego portalu albo agenta (skan) to nie incydent - siem_scanners.php.
+    if (siem_scanner_login($doc, $ip, $entityType, $entityId ? (int) $entityId : null)) {
+        return;
+    }
     $at = date('Y-m-d H:i:s', isset($doc['@timestamp']) ? (strtotime((string) $doc['@timestamp']) ?: time()) : (int) (($finding['timestamp'] ?? time() * 1000) / 1000));
     $source = mb_substr((string) ($doc['source']['ip'] ?? ''), 0, 80);
     siem_incident_raise(['rule_id' => (string) $rule['id'], 'rule_name' => (string) $rule['name'], 'level' => siem_query_level($rule), 'log_type' => $type,

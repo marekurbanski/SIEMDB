@@ -17,6 +17,9 @@ Zakładka **Bezpieczeństwo** serwera lub maszyny wirtualnej pokazuje, co jest n
 - Narzędzie wykryte na hoście jest tylko odczytywane. Przycisk **Skonfiguruj** pozwala agentowi je ustawić.
 - Odznaczenie zatrzymuje zbieranie danych. Pakiet zostaje.
 - Wyłączony SELinux przechodzi wyłącznie w tryb logowania (permissive). Host trzeba potem zrestartować samemu.
+- **WAF** (Apache albo nginx): mod_security z regułami OWASP CRS, wyłącznie w trybie wykrywania (`DetectionOnly`) – niczego nie blokuje. Agent przed przeładowaniem serwera sprawdza konfigurację (`apache2ctl configtest`, `nginx -t`) i cofa zmianę, gdy test nie przejdzie. Trafienia reguł z dziennika błędów serwera idą do SIEM; atak według CRS (reguła 949110) zakłada incydent „mod_security – atak na serwer WWW”. Blokowanie (`SecRuleEngine On`) włącza administrator. Dla nginx moduł jest w repozytoriach Debiana i Ubuntu; na innych dystrybucjach agent zgłosi brak pakietu.
+- **Fail2ban**: wykrywa adresy zgadujące hasła SSH i atakujące serwer WWW (jaile Apache i nginx, gdy serwer jest na hoście), tylko zgłasza (`banaction = dummy`) – żadnego adresu nie blokuje, więc nie odetnie skanera portalu ani administratora. Ban z jaili serwera WWW zakłada incydent; ban przy SSH zostaje logiem, bo dubluje regułę „wiele nieudanych logowań SSH”. Fail2ban zainstalowany wcześniej przez administratora jest tylko odczytywany.
+- **Zalecane dla tego hosta**: zakładka podpowiada brakujące narzędzia – WAF, gdy na hoście działa Apache albo nginx, a także Fail2ban i auditd. Te same braki widzi analiza AI i proponuje, co włączyć na którym hoście.
 - Falco i osquery są tylko w repozytoriach producentów. Wazuh jest tylko odczytywany.
 
 Na hoście z agentem z crona zbieranie trzeba raz włączyć poleceniem pokazanym w tej zakładce (jako root). Host skanowany przez SSH (z portalu, sondy albo agenta relay) nie potrzebuje niczego: przy każdym skanie agent sprawdza uprawnienia w kolejności **konto root → sudo bez hasła → sudo z hasłem konta skanu**, oddaje stan narzędzi i instaluje zaznaczone w tle (wynik pokaże następny skan). Zapisanie zmian zleca od razu skan SSH. Bez roota i bez działającego sudo narzędzia nie są instalowane, a skan zgłasza ostrzeżenie. Hasło trafia tylko na wejście sudo – nie ma go w poleceniu, w logu skanu ani na dysku hosta; nieudana próba nie jest w tym skanie powtarzana (ochrona przed blokadą konta). Działa na Linuksie (także Proxmox); nie działa na ESXi ani w Windows.
@@ -95,3 +98,9 @@ Incydent widzi ten, kto widzi urządzenie i ma w profilu włączoną pozycję **
 ### Zmiana zainstalowanych pakietów
 
 Portal zgłasza też incydent, gdy agent przyśle listę pakietów inną niż poprzednia (dodane, usunięte, zmienione wersje). Poziom – albo „nie zgłaszaj” – wybiera się w części **Reakcja na incydent**; domyślnie „niski”. Jeden otwarty incydent na host zbiera kolejne zmiany, a pełna historia jest w zakładce „Wersje i oprogramowanie” hosta. Ten incydent nie wymaga OpenSearch.
+
+### Logowania samego portalu
+
+Portal i agenci relay logują się na urządzenia przy każdym skanie, więc w logach SSH stale widać udane logowania typu `Accepted password for <użytkownik> from <adres>`. W części **Logowania samego portalu** wpisz adresy, spod których wychodzi portal i agenci (jeden adres IP albo sieć CIDR w wierszu, po spacji opis). Portal uczy się też ich sam: udane logowanie użytkownikiem skanu w trakcie skanu portalu na to urządzenie (do 5 minut przed końcem skanu) dopisuje adres do listy **Poznane same**.
+
+Udane logowanie z takiego adresu użytkownikiem, którym portal albo agent skanuje dane urządzenie, nie zakłada incydentu, a analiza AI (ogólna i incydentu) dostaje informację, że to zwykły skan. Nieudane logowania z tych adresów i logowania innymi użytkownikami są zgłaszane dalej. Już otwarte incydenty o takich logowaniach zamknij ręcznie.

@@ -56,7 +56,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST['ajax'])) {
     try {
         $action = (string) ($_POST['action'] ?? '');
         $id = (int) ($_POST['id'] ?? 0) ?: null;
-        if ($action === 'decide') {
+        if ($action === 'cancel_run') {
+        flow_run_cancel((int) ($_POST['run'] ?? 0));
+        $json(['ok' => true]);
+    }
+    if ($action === 'decide') {
             // Zgoda albo odmowa prosto z edytora (te same zasady co w „Do zatwierdzenia”).
             $json(automation_approval_decide((int) ($_POST['approval'] ?? 0), ($_POST['decision'] ?? '') === 'approve'));
         }
@@ -225,7 +229,7 @@ $activeTab = $view === 'run' ? 'runs' : $view;
                 'empty' => t('Kliknij wyzwalacz po lewej stronie, potem kolejne bloki - każdy staje za zaznaczonym i dostaje od niego strzałkę. Bloki można też przeciągać. Strzałkę dodasz, ciągnąc od kropki wyjścia (prawa strona bloku) do wejścia innego bloku; kliknięta strzałka znika klawiszem Delete.'),
                 'settings' => t('Ustawienia kroku'), 'noSelection' => t('Kliknij blok, żeby zobaczyć jego ustawienia. Blok usuniesz klawiszem Delete albo krzyżykiem.'),
                 'label' => t('Nazwa kroku'), 'insertVar' => t('Wstaw dane'), 'addRow' => t('Dodaj'), 'remove' => t('Usuń'), 'stepId' => t('Krok'),
-                'noRun' => t('Uruchomienia: wybierz, żeby pokazać przebieg'), 'output' => t('Wynik w wybranym uruchomieniu'), 'error' => t('Błąd'),
+                'noRun' => t('Uruchomienia: wybierz, żeby pokazać przebieg'), 'output' => t('Wynik w wybranym uruchomieniu'), 'cancelAsk' => t('Przerwać uruchomienie #{id}? Krok, który właśnie trwa, dokończy się, ale następne już się nie wykonają.'), 'error' => t('Błąd'),
                 'running' => t('Test trwa…'), 'runDone' => t('Uruchomienie zakończone'), 'unsaved' => t('Masz niezapisane zmiany.'),
                 'oneTrigger' => t('Automatyzacja może mieć tylko jeden wyzwalacz.'), 'details' => t('Szczegóły uruchomienia'),
                 'name_' => t('nazwa'), 'value_' => t('wartość'), 'apiHint' => t('Adres wywołania (POST, nagłówek Authorization: Bearer TOKEN)'),
@@ -237,7 +241,7 @@ $activeTab = $view === 'run' ? 'runs' : $view;
         layout_add_style('https://cdn.jsdelivr.net/npm/drawflow@0.0.60/dist/drawflow.min.css');
         layout_add_style('assets/flow-editor.css?v=8');
         layout_add_script('https://cdn.jsdelivr.net/npm/drawflow@0.0.60/dist/drawflow.min.js');
-        layout_add_script('assets/flow-editor.js?v=10');
+        layout_add_script('assets/flow-editor.js?v=11');
 ?>
 <div id="flow-editor" class="fe">
     <div class="fe-toolbar">
@@ -251,6 +255,7 @@ $activeTab = $view === 'run' ? 'runs' : $view;
         <div class="ml-auto d-flex align-items-center">
             <select class="custom-select custom-select-sm fe-runs" id="fe-runs" aria-label="<?= te('Uruchomienia') ?>"></select>
             <a class="btn btn-outline-secondary btn-sm ml-1 d-none" id="fe-run-link" href="#" title="<?= te('Szczegóły uruchomienia') ?>"><i class="fas fa-list-ol"></i></a>
+            <button type="button" class="btn btn-outline-danger btn-sm ml-1 d-none" id="fe-run-cancel" title="<?= te('Przerwij uruchomienie: kroki, które jeszcze się nie zaczęły, już się nie wykonają.') ?>"><i class="fas fa-stop mr-1"></i><?= te('Przerwij') ?></button>
             <div class="btn-group btn-group-sm ml-2">
                 <button type="button" class="btn btn-outline-secondary" id="fe-zoom-out" title="<?= te('Pomniejsz') ?>"><i class="fas fa-search-minus"></i></button>
                 <button type="button" class="btn btn-outline-secondary" id="fe-zoom-reset" title="100%">100%</button>

@@ -17,6 +17,15 @@
     var enabledEl = document.getElementById('fe-enabled');
     var runsEl = document.getElementById('fe-runs');
     var runLink = document.getElementById('fe-run-link');
+    var runCancel = document.getElementById('fe-run-cancel');
+    // Rozwinięty/zwinięty wynik kroku przetrwa odświeżanie co 1,5 s (klucz: uruchomienie + blok).
+    var outOpen = {};
+    document.addEventListener('toggle', function (e) {
+        var key = e.target.getAttribute && e.target.getAttribute('data-out');
+        if (key) {
+            outOpen[key] = e.target.open;
+        }
+    }, true);
     var flowId = C.flow ? C.flow.id : null;
     var dirty = false;
     var selected = null;
@@ -639,6 +648,20 @@
             return '<option value="' + r.id + '"' + (String(r.id) === String(sel) ? ' selected' : '') + '>#' + r.id + ' · ' + esc((T.statusLabels[r.status] || r.status)) + ' · ' + esc(r.label) + '</option>';
         }).join('');
     }
+    if (runCancel) {
+        runCancel.addEventListener('click', function () {
+            var id = this.getAttribute('data-run');
+            if (!id || !confirm(T.cancelAsk.replace('{id}', id))) {
+                return;
+            }
+            post('cancel_run', { run: id }).then(function (res) {
+                if (res.error) {
+                    setStatus(res.error, 'text-danger');
+                }
+                loadRun(id);
+            });
+        });
+    }
     runsEl.addEventListener('change', function () {
         if (this.value) {
             loadRun(this.value);
@@ -662,6 +685,10 @@
             applyRun();
             refreshRunViews();
             var live = ['queued', 'running', 'waiting'].indexOf(res.status) >= 0;
+            if (runCancel) {
+                runCancel.classList.toggle('d-none', !live);
+                runCancel.setAttribute('data-run', id);
+            }
             C.runs.forEach(function (r) {
                 if (String(r.id) === String(id) && r.status !== res.status) {
                     r.status = res.status;
@@ -788,7 +815,7 @@
             ' <span class="text-muted ml-1">' + esc(T.started) + ' ' + esc(hms(s.started_at)) + (s.finished_at ? ' · ' + esc(T.finished) + ' ' + esc(hms(s.finished_at)) : '') + ' · ' + esc(duration(s)) + '</span></div>' +
             waitHtml(s) +
             (s.error ? '<div class="text-danger small mt-1">' + esc(T.error) + ': ' + esc(s.error) + '</div>' : '') +
-            (s.output && !s.approval ? '<details class="mt-1"' + (s.status === 'error' ? '' : ' open') + '><summary class="small text-muted">' + esc(T.output) + '</summary><pre class="fe-pre small">' + esc(s.output) + '</pre></details>' : '') + '</div>';
+            (s.output && !s.approval ? '<details class="mt-1" data-out="' + runData.id + '-' + esc(id) + '"' + ((outOpen[runData.id + '-' + id] !== undefined ? outOpen[runData.id + '-' + id] : s.status !== 'error') ? ' open' : '') + '><summary class="small text-muted">' + esc(T.output) + '</summary><pre class="fe-pre small">' + esc(s.output) + '</pre></details>' : '') + '</div>';
     }
     // Log uruchomienia pod schematem: kroki po kolei; kliknięcie wiersza pokazuje blok w panelu.
     function logHtml() {
@@ -811,7 +838,11 @@
     function refreshRunViews() {
         var box = document.getElementById('fe-step-run');
         if (selected != null && box) {
-            box.innerHTML = stepRunHtml(selected);
+            var html = stepRunHtml(selected);
+            if (box.innerHTML !== html && box.getAttribute('data-html') !== html) {
+                box.innerHTML = html;
+                box.setAttribute('data-html', html);
+            }
         } else if (selected == null) {
             showPanel(null);
         }

@@ -215,7 +215,11 @@ function rce_route(string $ip, string $connection, ?string $element = null): arr
     $options = [];
     $stmt = $pdo->prepare('SELECT id, port FROM scan_targets WHERE host = ? AND probe_id IS NULL AND enabled = 1 AND connection_type = ? ORDER BY id LIMIT 1');
     $stmt->execute([$ip, $connection]);
-    if ($target = $stmt->fetch(PDO::FETCH_ASSOC)) {
+    $target = $stmt->fetch(PDO::FETCH_ASSOC);
+    if (!$target && $element !== null) {
+        $target = rce_linked_target($element, $connection);
+    }
+    if ($target) {
         $options[] = ['route' => 'direct', 'target_id' => (int) $target['id'], 'port' => (int) $target['port'], 'via_agent' => null, 'agent' => null];
     }
     $stmt = $pdo->prepare('SELECT c.agent_id, c.port FROM relay_credentials c JOIN relay_agents a ON a.agent_id = c.agent_id AND a.active = 1
@@ -227,6 +231,33 @@ function rce_route(string $ip, string $connection, ?string $element = null): arr
     // Bez dróg do innego urządzenia o takim samym adresie w innej sieci.
     $options = array_values(array_filter($options, fn ($o) => host_net_allows($ip, $element, $o['agent'])));
     return device_route_pick($options, $ip, $element);
+}
+
+/**
+ * Cel skanu tego samego urządzenia pod innym adresem (np. serwer skanowany po adresie publicznym, a w bazie z adresem
+ * wewnętrznym maszyny): cel powiązany z elementem przy skanie albo przez hosta agenta. Element w postaci "typ:id".
+ */
+function rce_linked_target(string $element, string $connection): ?array
+{
+    [$type, $id] = array_pad(explode(':', $element, 2), 2, '0');
+    $id = (int) $id;
+    if ($id <= 0) {
+        return null;
+    }
+    $pdo = db();
+    $stmt = $pdo->prepare('SELECT id, port FROM scan_targets WHERE linked_type = ? AND linked_id = ? AND probe_id IS NULL AND enabled = 1 AND connection_type = ? ORDER BY id LIMIT 1');
+    $stmt->execute([$type, $id, $connection]);
+    if ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+        return $row;
+    }
+    $column = ['virtual_machines' => 'virtual_machine_id', 'physical_servers' => 'physical_server_id'][$type] ?? null;
+    if (!$column) {
+        return null;
+    }
+    $stmt = $pdo->prepare("SELECT t.id, t.port FROM agent_hosts a JOIN scan_targets t ON t.id = a.scan_target_id
+        WHERE a.{$column} = ? AND t.probe_id IS NULL AND t.enabled = 1 AND t.connection_type = ? ORDER BY t.id LIMIT 1");
+    $stmt->execute([$id, $connection]);
+    return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
 }
 
 /**

@@ -131,6 +131,7 @@ require_once __DIR__ . '/lib/scan_hosts.php';
 require_once __DIR__ . '/lib/scan_network.php';
 require_once __DIR__ . '/lib/siem.php';
 require_once __DIR__ . '/lib/siem_tools.php';
+require_once __DIR__ . '/lib/siem_scanners.php';
 require_once __DIR__ . '/lib/netsec.php';
 require_once __DIR__ . '/lib/syslog_routes.php';
 require_once __DIR__ . '/lib/zones.php';
