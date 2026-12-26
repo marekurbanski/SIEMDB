@@ -29,6 +29,8 @@ function cve_severity_meta(?string $severity): array
 function cve_review_states(): array
 {
     return [
+        'in_progress' => t('W trakcie naprawy'),
+        'fixed' => t('Naprawione ręcznie'),
         'not_affected' => t('Nie dotyczy tego urządzenia'),
         'mitigated' => t('Zabezpieczone inaczej'),
         'accepted' => t('Ryzyko zaakceptowane'),
@@ -307,6 +309,7 @@ function render_cve_report(string $type, int $id, string $name, array $report, b
                 [$severityLabel, $severityClass] = cve_severity_meta($hit['severity']);
                 $refs = json_decode((string) ($record['refs'] ?? ''), true) ?: [];
                 $review = $hit['review'];
+                $chosen = $review ?? $hit['progress'] ?? null;
                 ?>
                 <details class="cve-item cve-item-<?= e($review ? 'reviewed' : $hit['level']) ?>" <?= !$review && $hit['level'] === 'alert' && count($hits) <= 3 ? 'open' : '' ?>>
                     <summary>
@@ -402,9 +405,9 @@ function render_cve_report(string $type, int $id, string $name, array $report, b
                                 <label class="small text-muted mr-2"><?= te('Po sprawdzeniu:') ?></label>
                                 <select class="form-control form-control-sm mr-2" name="state" aria-label="<?= te('Decyzja') ?>">
                                     <option value=""><?= $review ? te('cofnij decyzję (znów liczy się do statusu)') : '- ' . te('wybierz') . ' -' ?></option>
-                                    <?php foreach ($states as $key => $stateLabel): ?><option value="<?= e($key) ?>" <?= $review && $review['state'] === $key ? 'selected' : '' ?>><?= e($stateLabel) ?></option><?php endforeach; ?>
+                                    <?php foreach ($states as $key => $stateLabel): ?><option value="<?= e($key) ?>" <?= $chosen && $chosen['state'] === $key ? 'selected' : '' ?>><?= e($stateLabel) ?></option><?php endforeach; ?>
                                 </select>
-                                <input class="form-control form-control-sm mr-2 flex-fill" name="note" maxlength="255" placeholder="<?= te('uzasadnienie (opcjonalnie)') ?>" value="<?= e((string) ($review['note'] ?? '')) ?>" aria-label="<?= te('Uzasadnienie') ?>">
+                                <input class="form-control form-control-sm mr-2 flex-fill" name="note" maxlength="255" placeholder="<?= te('uzasadnienie (opcjonalnie)') ?>" value="<?= e((string) ($chosen['note'] ?? '')) ?>" aria-label="<?= te('Uzasadnienie') ?>">
                                 <?php if (user_has('manage_inventory')): ?>
                                     <label class="small mr-2 mb-0" title="<?= te('Decyzja obejmie tę podatność na każdym urządzeniu – przydatne, gdy wpis w NVD jest nieaktualny albo nie dotyczy Twojego środowiska') ?>"><input type="checkbox" name="for_all" value="1" <?= !empty($review['global']) ? 'checked' : '' ?>> <?= te('dla wszystkich urządzeń') ?></label>
                                 <?php endif; ?>

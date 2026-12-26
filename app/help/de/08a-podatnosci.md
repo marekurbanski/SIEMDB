@@ -126,6 +126,22 @@ Nach der Prüfung kann eine Schwachstelle als **Betrifft dieses Gerät nicht**, 
 
 Programme unter Linux werden in NVD geprüft, wenn sie nicht aus einem Paket der Distribution stammen (aus dem Quellcode kompiliert, Image des Herstellers); Pakete von Debian, Ubuntu, RHEL, CentOS, AlmaLinux und Rocky Linux werden anhand der Fix-Datenbank der Distribution bewertet.
 
-## Übersicht aller Schwachstellen
+## Das Menü „Schwachstellen“
 
-`Anwendungen → Versionen und Software → Schwachstellen (CVE)` zeigt die Anzahl der Geräte je Status, die Liste der Schwachstellen mit den betroffenen Geräten und den Stand der heruntergeladenen Datenbanken. Dieselben Daten liefert die [API](help:api): `GET /vulnerabilities`.
+Das Menü **Schwachstellen** sammelt die Schwachstellen aller Geräte, die Sie sehen. Das Käfer-Symbol in der oberen Leiste zeigt die Zahl der schwerwiegenden (Alert), unbearbeiteten Einträge; sie wird alle paar Minuten aktualisiert.
+
+- **Unbearbeitet** – Einträge ohne Entscheidung sowie als „Wird behoben“ markierte. Eine Zeile ist eine Schwachstelle in einem Produkt und einer Version mit den betroffenen Geräten.
+- **Bearbeitet** – Einträge mit Entscheidung: Status, Kommentar, wer und wann.
+- Filter: Suche nach CVE, Produkt und Gerät, Schwere, Geräteart, Gerät und „nur KEV“.
+
+Mit markierten Zeilen können Sie gesammelt:
+
+- **einen Status setzen**: Wird behoben, Manuell behoben, Nicht betroffen, Anderweitig abgesichert, Risiko akzeptiert (außer beim ersten ist ein Kommentar nötig),
+- **eine Behebungsaufgabe anlegen** mit Projekt, Person und Termin, verknüpft mit den Geräten,
+- Einträge **zurück** zu unbearbeitet setzen.
+
+Die Änderung gilt für die Geräte der markierten Zeilen, die Sie bearbeiten dürfen. Erkennt ein Scan eine Schwachstelle nicht mehr (nach einem Update), verschwindet der Eintrag aus beiden Listen. „Wird behoben“ ändert den Gerätestatus nicht.
+
+Heruntergeladene Datenbanken und Einstellungen: `Anwendungen → Versionen und Software → Schwachstellen (CVE)`. Dieselben Daten liefert die [API](help:api): `GET /vulnerabilities`.
+
+Ein physischer Server mit Hypervisor hat keine eigene Systembewertung – siehe Hypervisor.

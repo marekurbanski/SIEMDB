@@ -113,6 +113,7 @@ require_once __DIR__ . '/lib/cve.php';
 require_once __DIR__ . '/lib/cve_distro.php';
 require_once __DIR__ . '/lib/cve_eol.php';
 require_once __DIR__ . '/lib/cve_ui.php';
+require_once __DIR__ . '/lib/vulns.php';
 require_once __DIR__ . '/lib/scan_core.php';
 require_once __DIR__ . '/lib/telnet.php';
 require_once __DIR__ . '/lib/snmp.php';

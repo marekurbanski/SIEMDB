@@ -1,5 +1,5 @@
 # Podatności (CVE): Alert, Warning, OK
-<!-- grupa: Dane i widoki | strony: | opis: Czy wersje systemów, programów i pakietów (Debian, Ubuntu, RHEL, CentOS, AlmaLinux, Rocky Linux) mają znane podatności, czy system ma jeszcze wsparcie producenta, co grozi i jak to usunąć. -->
+<!-- grupa: Dane i widoki | strony: vulns | opis: Czy wersje systemów, programów i pakietów (Debian, Ubuntu, RHEL, CentOS, AlmaLinux, Rocky Linux) mają znane podatności, czy system ma jeszcze wsparcie producenta, co grozi i jak to usunąć. -->
 
 Kolumna **CVE** na listach urządzeń sieciowych, serwerów, wirtualizatorów i maszyn VM pokazuje, czy dla wersji systemu i oprogramowania danego urządzenia są znane podatności. Kliknięcie znaczka otwiera okno ze szczegółami.
 
@@ -126,6 +126,22 @@ Po sprawdzeniu podatność można oznaczyć jako **Nie dotyczy tego urządzenia*
 
 Programy na Linuksie są sprawdzane w NVD wtedy, gdy nie pochodzą z pakietu dystrybucji (kompilacja ze źródeł, obraz producenta); pakiety Debiana, Ubuntu, RHEL, CentOS, AlmaLinux i Rocky Linux ocenia baza poprawek dystrybucji.
 
-## Przegląd wszystkich podatności
+## Menu „Podatności”
 
-`Aplikacje → Wersje i oprogramowanie → Podatności (CVE)` pokazuje liczbę urządzeń w każdym statusie, listę podatności z urządzeniami, których dotyczą, oraz stan pobranych baz. Te same dane są w [API](help:api): `GET /vulnerabilities`.
+Menu **Podatności** zbiera w jednym miejscu podatności ze wszystkich urządzeń, które widzisz. Ikona robaka w górnym pasku pokazuje liczbę groźnych (Alert), jeszcze nieobsłużonych pozycji; liczba odświeża się co kilka minut.
+
+- **Nieobsłużone** – pozycje bez decyzji oraz oznaczone jako „W trakcie naprawy”. Wiersz to podatność w konkretnym produkcie i wersji, z listą urządzeń, których dotyczy.
+- **Obsłużone** – pozycje z decyzją: status, komentarz, kto i kiedy.
+- Filtry: szukanie po CVE, produkcie i urządzeniu, ważność, rodzaj urządzenia, urządzenie oraz „tylko KEV”.
+
+Po zaznaczeniu wierszy możesz hurtem:
+
+- **ustawić status**: W trakcie naprawy, Naprawione ręcznie, Nie dotyczy, Zabezpieczone inaczej, Ryzyko zaakceptowane (poza pierwszym wymagany jest komentarz),
+- **utworzyć zadanie naprawcze** z projektem, osobą i terminem, powiązane z urządzeniami,
+- **przywrócić** pozycje do nieobsłużonych.
+
+Zmiana obejmuje urządzenia widoczne w zaznaczonych wierszach, do których masz prawo edycji. Gdy skan przestanie wykrywać podatność (po aktualizacji), pozycja znika z obu list. „W trakcie naprawy” nie zmienia statusu urządzenia.
+
+Stan pobranych baz i ustawienia są w `Aplikacje → Wersje i oprogramowanie → Podatności (CVE)`. Te same dane są w [API](help:api): `GET /vulnerabilities`.
+
+Serwer fizyczny, na którym działa wirtualizator, nie ma osobnej oceny systemu – patrz wirtualizator.

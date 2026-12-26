@@ -128,6 +128,7 @@ $routes = [
     'help' => __DIR__ . '/../app/pages/help.php',
     'translations' => __DIR__ . '/../app/pages/translations.php',
     'cve' => __DIR__ . '/../app/pages/cve.php',
+    'vulns' => __DIR__ . '/../app/pages/vulns.php',
 ];
 
 if (!isset($routes[$page])) {

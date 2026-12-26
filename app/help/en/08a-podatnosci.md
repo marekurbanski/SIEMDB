@@ -126,6 +126,22 @@ After checking, a vulnerability can be marked as **Does not affect this device**
 
 Programs on Linux are checked in NVD when they do not come from a distribution package (compiled from source, a vendor image); packages of Debian, Ubuntu, RHEL, CentOS, AlmaLinux and Rocky Linux are assessed by the distribution's fix database.
 
-## Overview of all vulnerabilities
+## The “Vulnerabilities” menu
 
-`Applications → Versions and software → Vulnerabilities (CVE)` shows the number of devices in each status, the list of vulnerabilities with the devices they affect, and the state of the downloaded databases. The same data is in the [API](help:api): `GET /vulnerabilities`.
+The **Vulnerabilities** menu collects the vulnerabilities of all devices you can see. The bug icon in the top bar shows the number of serious (Alert) unhandled items; it refreshes every few minutes.
+
+- **Unhandled** – items without a decision and items marked “Being fixed”. A row is a vulnerability in a given product and version, with the devices it affects.
+- **Handled** – items with a decision: status, comment, who and when.
+- Filters: search by CVE, product and device, severity, kind of device, device and “KEV only”.
+
+With rows selected you can, in bulk:
+
+- **set a status**: Being fixed, Fixed manually, Not affected, Mitigated otherwise, Risk accepted (all but the first require a comment),
+- **create a remediation task** with a project, person and due date, linked to the devices,
+- **move** items back to unhandled.
+
+The change applies to the devices shown in the selected rows that you are allowed to edit. When a scan no longer detects a vulnerability (after an update), the item disappears from both lists. “Being fixed” does not change the device status.
+
+The downloaded databases and settings are in `Applications → Versions and software → Vulnerabilities (CVE)`. The same data is in the [API](help:api): `GET /vulnerabilities`.
+
+A physical server that runs a hypervisor has no separate system assessment – see the hypervisor.

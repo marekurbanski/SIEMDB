@@ -68,6 +68,8 @@ Zakładka **Uczestnicy** w karcie projektu zbiera w jednej tabeli ludzi z kont n
 - Strzałki widać tylko między zadaniami, które są na wykresie. Zależności między projektami pokazuje wykres wszystkich projektów.
 - Pole wyszukiwania zawęża wykres po temacie, osobie i urządzeniu. Kliknięcie paska otwiera zadanie.
 
+Zadania można kasować hurtem: na liście zaznacz wiersze i wybierz **Zmień hurtem → Usuń zadania**. Znikają na stałe razem z załącznikami i historią; potrzebne jest prawo usuwania (pozostałe wiersze są pomijane).
+
 ## Dokumentacja
 
 `Projekty → Dokumentacja` przechowuje instrukcje, manuale i rozwiązania problemów.

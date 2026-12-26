@@ -126,6 +126,22 @@ Après vérification, une vulnérabilité peut être marquée **Ne concerne pas 
 
 Les programmes sous Linux sont vérifiés dans NVD lorsqu'ils ne proviennent pas d'un paquet de la distribution (compilés depuis les sources, image de l'éditeur) ; les paquets de Debian, Ubuntu, RHEL, CentOS, AlmaLinux et Rocky Linux sont évalués avec la base de correctifs de la distribution.
 
-## Vue d'ensemble des vulnérabilités
+## Le menu « Vulnérabilités »
 
-`Applications → Versions et logiciels → Vulnérabilités (CVE)` affiche le nombre d'équipements dans chaque statut, la liste des vulnérabilités avec les équipements concernés et l'état des bases téléchargées. Les mêmes données sont disponibles dans l'[API](help:api) : `GET /vulnerabilities`.
+Le menu **Vulnérabilités** rassemble les vulnérabilités de tous les appareils que vous voyez. L’icône d’insecte de la barre supérieure indique le nombre d’éléments graves (Alert) non traités ; il est actualisé toutes les quelques minutes.
+
+- **Non traitées** – éléments sans décision et éléments marqués « En cours de correction ». Une ligne est une vulnérabilité d’un produit et d’une version, avec les appareils concernés.
+- **Traitées** – éléments avec une décision : statut, commentaire, auteur et date.
+- Filtres : recherche par CVE, produit et appareil, gravité, type d’appareil, appareil et « KEV seulement ».
+
+Avec des lignes sélectionnées, vous pouvez en lot :
+
+- **définir un statut** : En cours de correction, Corrigé manuellement, Non concerné, Protégé autrement, Risque accepté (un commentaire est exigé sauf pour le premier),
+- **créer une tâche corrective** avec projet, personne et échéance, liée aux appareils,
+- **remettre** des éléments dans les non traités.
+
+La modification s’applique aux appareils des lignes sélectionnées que vous pouvez modifier. Quand une analyse ne détecte plus une vulnérabilité (après mise à jour), l’élément disparaît des deux listes. « En cours de correction » ne change pas le statut de l’appareil.
+
+Les bases téléchargées et les réglages sont dans `Applications → Versions et logiciels → Vulnérabilités (CVE)`. Les mêmes données sont dans l’[API](help:api) : `GET /vulnerabilities`.
+
+Un serveur physique qui héberge un hyperviseur n’a pas d’évaluation système propre : voir l’hyperviseur.

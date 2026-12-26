@@ -68,6 +68,8 @@ La pestaña **Participantes** de la ficha del proyecto reúne en una tabla a las
 - Las flechas solo se ven entre tareas que están en el diagrama. Las dependencias entre proyectos se ven en el diagrama de todos los proyectos.
 - El campo de búsqueda limita el diagrama por asunto, persona y dispositivo. Al hacer clic en una barra se abre la tarea.
 
+Las tareas se pueden eliminar de forma masiva: marque las filas de la lista y elija **Cambio masivo → Eliminar tareas**. Se eliminan definitivamente con adjuntos e historial; se necesita permiso de eliminación (las demás filas se omiten).
+
 ## Documentación
 
 `Proyectos → Documentación` guarda instrucciones, manuales y soluciones a problemas.

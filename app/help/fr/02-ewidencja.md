@@ -68,6 +68,8 @@ L'onglet **Participants** de la fiche du projet réunit dans un même tableau le
 - Les flèches ne sont visibles qu'entre les tâches présentes sur le diagramme. Les dépendances entre projets s'affichent sur le diagramme de tous les projets.
 - Le champ de recherche limite le diagramme par sujet, personne et équipement. Un clic sur une barre ouvre la tâche.
 
+Les tâches peuvent être supprimées par lot : cochez des lignes dans la liste et choisissez **Modification groupée → Supprimer les tâches**. Elles sont supprimées définitivement avec pièces jointes et historique ; le droit de suppression est requis (les autres lignes sont ignorées).
+
 ## Documentation
 
 `Projets → Documentation` conserve les instructions, les manuels et les solutions aux problèmes.

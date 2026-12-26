@@ -68,6 +68,8 @@ Die Registerkarte **Beteiligte** auf der Projektseite fasst in einer Tabelle die
 - Pfeile sind nur zwischen Aufgaben sichtbar, die im Diagramm stehen. Abhängigkeiten zwischen Projekten zeigt das Diagramm aller Projekte.
 - Das Suchfeld schränkt das Diagramm nach Betreff, Person und Gerät ein. Ein Klick auf einen Balken öffnet die Aufgabe.
 
+Aufgaben lassen sich gesammelt löschen: in der Liste Zeilen markieren und **Sammeländerung → Aufgaben löschen** wählen. Sie werden samt Anhängen und Verlauf endgültig gelöscht; Löschrecht ist erforderlich (andere Zeilen werden übersprungen).
+
 ## Dokumentation
 
 `Projekte → Dokumentation` enthält Anleitungen, Handbücher und Problemlösungen.

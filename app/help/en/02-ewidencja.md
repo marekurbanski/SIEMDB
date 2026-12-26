@@ -68,6 +68,8 @@ The **Participants** tab on the project card gathers in one table the people fro
 - Arrows are visible only between tasks that are on the chart. Dependencies between projects are shown on the chart of all projects.
 - The search field narrows the chart by subject, person and device. Clicking a bar opens the task.
 
+Tasks can be deleted in bulk: select rows on the list and choose **Bulk change → Delete tasks**. They are removed permanently with attachments and history; delete permission is required (other rows are skipped).
+
 ## Documentation
 
 `Projects → Documentation` keeps instructions, manuals and solutions to problems.

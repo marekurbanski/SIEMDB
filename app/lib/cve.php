@@ -620,7 +620,9 @@ function cve_components(string $type, array $row, array $software): array
     $version = cve_clean_version($osVersion);
     if ($product && $version !== '' && !in_array($source, ['wirtualizator', 'typ'], true)) {
         // Serwer pod wirtualizatorem ma ten sam system - sprawdzany jest raz, przy wirtualizatorze.
-        if (!($type === 'physical_servers' && !empty($row['_has_hypervisor']))) {
+        if ($type === 'physical_servers' && !empty($row['_has_hypervisor'])) {
+            $skipped[] = [$product[1] . ' ' . $version, 'sprawdzane przy wirtualizatorze na tym serwerze'];
+        } else {
             $components[] = ['label' => $product[1] . ' ' . $version, 'product' => $product[1], 'version' => $version, 'cpes' => $product[0], 'mode' => $product[2], 'kind' => 'system'];
         }
     } elseif ($osName !== '') {
@@ -767,6 +769,12 @@ function cve_hit_level(string $certainty, ?string $severity, bool $kev): string
     return $certainty === 'confirmed' && ($kev || in_array($severity, ['CRITICAL', 'HIGH'], true)) ? 'alert' : 'warning';
 }
 
+/** Decyzja "w trakcie naprawy" nie zdejmuje podatności z urządzenia: zwraca [decyzja zamykająca, postęp]. */
+function cve_review_split(?array $review): array
+{
+    return $review !== null && $review['state'] === 'in_progress' ? [null, $review] : [$review, null];
+}
+
 /**
  * Pełna ocena urządzenia.
  * Zwraca ['level' => alert|warning|ok|pending|none, 'alerts', 'warnings', 'reviewed', 'components' => [...z trafieniami], 'skipped' => [...]].
@@ -805,9 +813,9 @@ function cve_entity_report(string $type, array $row, array $software, array $rev
                         $note = trim('dotyczy tylko wybranych modeli / konfiguracji: ' . implode(', ', array_slice($platforms, 0, 6)) . (count($platforms) > 6 ? '…' : '') . ($note !== '' ? '; ' . $note : ''));
                     }
                 }
-                $review = $reviews[$hit['cve_id']] ?? null;
+                [$review, $progress] = cve_review_split($reviews[$hit['cve_id']] ?? null);
                 $level = cve_hit_level($certainty, $hit['severity'], $hit['kev_added'] !== null);
-                $component['hits'][] = ['cve_id' => $hit['cve_id'], 'certainty' => $certainty, 'fix' => $hit['fix_version'], 'note' => $note, 'level' => $level, 'review' => $review,
+                $component['hits'][] = ['cve_id' => $hit['cve_id'], 'certainty' => $certainty, 'fix' => $hit['fix_version'], 'note' => $note, 'level' => $level, 'review' => $review, 'progress' => $progress,
                     'severity' => $hit['severity'], 'score' => $hit['score'], 'kev' => $hit['kev_added'] !== null];
                 if ($review) {
                     $report['reviewed']++;
@@ -834,7 +842,9 @@ function cve_entity_report(string $type, array $row, array $software, array $rev
             $report['pending']++;
         } else {
             $checked++;
-            foreach ($packages['hits'] as $hit) {
+            foreach ($packages['hits'] as $i => $hit) {
+                [$hit['review'], $hit['progress']] = cve_review_split($hit['review']);
+                $packages['hits'][$i] = $hit;
                 if ($hit['review']) {
                     $report['reviewed']++;
                 } elseif ($hit['level'] === 'alert') {
@@ -850,7 +860,7 @@ function cve_entity_report(string $type, array $row, array $software, array $rev
     $eol = cve_eol_of($type, $row);
     if ($eol !== null) {
         $review = $reviews['EOL'] ?? null;
-        $eol['review'] = $review !== null && empty($review['global']) ? $review : null;
+        [$eol['review'], $eol['progress']] = cve_review_split($review !== null && empty($review['global']) ? $review : null);
         $report['eol'] = $eol;
         if ($eol['state'] === 'ended') {
             if ($eol['review']) {

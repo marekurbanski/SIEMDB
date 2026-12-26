@@ -1,5 +1,17 @@
 # Zmiany
 
+## 4.1.0 — Menu „Podatności”
+
+- Nowe menu **Podatności**: nieobsłużone i obsłużone pozycje ze wszystkich urządzeń, z filtrami i linkami do urządzeń.
+- Hurtem: status z komentarzem, zadanie naprawcze z osobą i terminem, przywracanie do nieobsłużonych.
+- Nowe statusy „W trakcie naprawy” (pozycja nadal się liczy) i „Naprawione ręcznie”.
+- Ikona w górnym pasku z liczbą groźnych, nieobsłużonych podatności.
+- Serwer fizyczny z wirtualizatorem informuje, że system jest sprawdzany przy wirtualizatorze.
+
+## 4.0.7
+
+- Zadania: hurtowe kasowanie z listy (**Zmień hurtem → Usuń zadania**).
+
 ## 4.0.6
 
 - Incydenty: hurtowa zmiana stanu i poziomu oraz hurtowe kasowanie na każdej liście (kasuje tylko administrator, w dowolnym stanie).

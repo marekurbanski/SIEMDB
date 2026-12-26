@@ -14,6 +14,10 @@ function menu_items_all(): array
             ['incidents_resolved', 'Zmitygowane / zaakceptowane', 'fas fa-check-double', 'index.php?page=incidents&view=resolved'],
             ['incidents_report', 'Do zgłoszenia (NIS2 / DORA)', 'fas fa-flag', 'index.php?page=incidents&view=report'],
         ]],
+        [null, 'Podatności', 'fas fa-bug', [
+            ['vulns', 'Nieobsłużone', 'fas fa-exclamation-circle', 'index.php?page=vulns'],
+            ['vulns_handled', 'Obsłużone', 'fas fa-check-double', 'index.php?page=vulns&view=handled'],
+        ]],
         ['ai', 'Asystent AI', 'fas fa-robot', 'index.php?page=ai'],
         [null, 'Automatyzacja', 'fas fa-project-diagram', [
             ['automation', 'Automatyzacje', 'fas fa-list', 'index.php?page=automation'],
@@ -249,6 +253,11 @@ function render_layout(string $title, string $content, ?string $active = null): 
                     <a class="nav-link text-danger" href="index.php?page=incidents" title="<?= te('Nowe incydenty') ?>: <?= $incidentCount ?>" aria-label="<?= te('Nowe incydenty') ?>: <?= $incidentCount ?>"><i class="fas fa-shield-alt"></i><span class="badge badge-danger navbar-badge"><?= $incidentCount ?></span></a>
                 </li>
                 <?php endif; ?>
+                <?php if (menu_allowed('vulns') && ($vulnCount = vulns_badge()) > 0): ?>
+                <li class="nav-item">
+                    <a class="nav-link text-danger" href="index.php?page=vulns" title="<?= te('Groźne nieobsłużone podatności') ?>: <?= $vulnCount ?>" aria-label="<?= te('Groźne nieobsłużone podatności') ?>: <?= $vulnCount ?>"><i class="fas fa-bug"></i><span class="badge badge-danger navbar-badge"><?= $vulnCount ?></span></a>
+                </li>
+                <?php endif; ?>
                 <?php if (user_type_visible('risks') && ($reviewCount = compliance_counters()['reviews_due']) > 0): ?>
                 <li class="nav-item">
                     <a class="nav-link text-warning" href="index.php?page=risks" title="<?= te('Zaległe przeglądy ryzyk') ?>: <?= $reviewCount ?>" aria-label="<?= te('Zaległe przeglądy ryzyk') ?>: <?= $reviewCount ?>"><i class="fas fa-exclamation-triangle"></i><span class="badge badge-warning navbar-badge"><?= $reviewCount ?></span></a>
@@ -341,7 +350,7 @@ function render_layout(string $title, string $content, ?string $active = null): 
     </script>
     <script src="assets/app.js?v=20261226-confirm"></script>
     <script src="assets/records.js?v=20261220-foot2"></script>
-    <script src="assets/tables.js?v=20261226-merge"></script>
+    <script src="assets/tables.js?v=20261226-taskdel"></script>
     <?php foreach ($GLOBALS['sysmon_extra_scripts'] ?? [] as $src): ?><script src="<?= e($src) ?>"></script>
     <?php endforeach; ?>
     <?php if (!empty($GLOBALS['sysmon_i18n_collect'])): ?>

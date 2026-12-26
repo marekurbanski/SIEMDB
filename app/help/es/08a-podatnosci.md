@@ -126,6 +126,22 @@ Tras comprobarla, una vulnerabilidad se puede marcar como **No afecta a este dis
 
 Los programas de Linux se comprueban en NVD cuando no proceden de un paquete de la distribución (compilados desde el código fuente, imagen del fabricante); los paquetes de Debian, Ubuntu, RHEL, CentOS, AlmaLinux y Rocky Linux los evalúa la base de correcciones de la distribución.
 
-## Vista general de todas las vulnerabilidades
+## El menú «Vulnerabilidades»
 
-`Aplicaciones → Versiones y software → Vulnerabilidades (CVE)` muestra el número de dispositivos en cada estado, la lista de vulnerabilidades con los dispositivos afectados y el estado de las bases descargadas. Los mismos datos están en la [API](help:api): `GET /vulnerabilities`.
+El menú **Vulnerabilidades** reúne las vulnerabilidades de todos los dispositivos que usted ve. El icono del insecto en la barra superior muestra el número de elementos graves (Alert) sin gestionar; se actualiza cada pocos minutos.
+
+- **Sin gestionar** – elementos sin decisión y los marcados «En corrección». Cada fila es una vulnerabilidad en un producto y versión, con los dispositivos afectados.
+- **Gestionadas** – elementos con decisión: estado, comentario, quién y cuándo.
+- Filtros: búsqueda por CVE, producto y dispositivo, gravedad, tipo de dispositivo, dispositivo y «solo KEV».
+
+Con filas seleccionadas puede, en bloque:
+
+- **establecer un estado**: En corrección, Corregido manualmente, No le afecta, Protegido de otra forma, Riesgo aceptado (salvo el primero, requieren comentario),
+- **crear una tarea de corrección** con proyecto, persona y plazo, vinculada a los dispositivos,
+- **devolver** elementos a sin gestionar.
+
+El cambio se aplica a los dispositivos de las filas seleccionadas que puede editar. Cuando un escaneo deja de detectar una vulnerabilidad (tras una actualización), el elemento desaparece de ambas listas. «En corrección» no cambia el estado del dispositivo.
+
+Las bases descargadas y los ajustes están en `Aplicaciones → Versiones y software → Vulnerabilidades (CVE)`. Los mismos datos están en la [API](help:api): `GET /vulnerabilities`.
+
+Un servidor físico con hipervisor no tiene evaluación propia del sistema: consulte el hipervisor.

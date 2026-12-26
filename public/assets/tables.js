@@ -664,6 +664,9 @@
             var $form = $(this);
             var op = $form.find('[name="op"]').val();
             var count = $form.find('.js-bulk-count').text();
+            if (op === 'delete') {
+                return window.confirm(T('Usunąć na stałe zaznaczone wiersze ({n})?', { n: count }));
+            }
             if (op === 'field_set' && $form.find('[name="clear"]').prop('checked')) {
                 return window.confirm(T('Wyczyścić pole „{field}” w zaznaczonych wierszach ({n})?', { field: $form.find('[name="field"] option:selected').text(), n: count }));
             }

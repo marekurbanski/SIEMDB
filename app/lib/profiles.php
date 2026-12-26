@@ -170,6 +170,9 @@ function menu_allowed(string $key): bool
     if ($key === 'risks_matrix') {
         return menu_allowed('risks');
     }
+    if ($key === 'vulns_handled') {
+        return menu_allowed('vulns');
+    }
     if (in_array($key, ['incidents_new', 'incidents_resolved', 'incidents_report'], true)) {
         return menu_allowed('incidents');
     }
@@ -201,6 +204,9 @@ function menu_key_for_page(string $page, array $get): ?string
         return match ((string) ($get['view'] ?? '')) {
             'runs' => 'automation_runs', 'approvals' => 'automation_approvals', 'exclusions' => 'automation_exclusions', default => 'automation',
         };
+    }
+    if ($page === 'vulns') {
+        return ($get['view'] ?? '') === 'handled' ? 'vulns_handled' : 'vulns';
     }
     if ($page === 'rce') {
         return match ((string) ($get['view'] ?? '')) {

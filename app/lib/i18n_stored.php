@@ -208,6 +208,7 @@ function i18n_stored_templates(): array
         tm('dotyczy linii {rule_version} z poziomem poprawek {update} – zależy od zainstalowanych poprawek'),
         tm('tylko w środowisku: {t}'),
         tm('wersja systemu nie jest znana – potrzebny skan tego hosta'),
+        tm('sprawdzane przy wirtualizatorze na tym serwerze'),
         tm('system Windows: ocena wymaga poziomu zainstalowanych poprawek, którego skan nie zbiera'),
         tm('pakiety tej dystrybucji nie są jeszcze sprawdzane (obsługiwane: Debian, Ubuntu, RHEL, CentOS, AlmaLinux i Rocky Linux)'),
         tm('programy z pakietów dystrybucji: {packages_skipped}'),

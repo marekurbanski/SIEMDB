@@ -249,6 +249,9 @@ function bulk_operations(string $type, array $def): array
     if (in_array($type, ['network_devices', 'physical_servers', 'hypervisors'], true) && user_has('manage_inventory')) {
         $ops['element_merge'] = t('Scal – to to samo urządzenie (dubel w ewidencji)');     // bulk.php kieruje na „Scal ręcznie”
     }
+    if ($type === 'tasks') {
+        $ops['delete'] = t('Usuń zadania');
+    }
     return $ops;
 }
 
@@ -352,6 +355,11 @@ function render_bulk_modal(string $type, array $def): string
                                 <input class="form-control" type="text" name="contact_role" list="bulk-contact-roles" maxlength="120" placeholder="<?= te('np. Administrator techniczny') ?>">
                                 <datalist id="bulk-contact-roles"><?php foreach (contact_roles() as $role): ?><option value="<?= e($role) ?>"><?php endforeach; ?></datalist>
                             </div>
+                        </div>
+                    <?php endif; ?>
+                    <?php if (isset($ops['delete'])): ?>
+                        <div class="bulk-section" data-bulk-ops="delete">
+                            <p class="text-danger mb-0"><?= te('Zaznaczone zadania znikną na stałe razem z załącznikami i historią. Potrzebne jest prawo usuwania.') ?></p>
                         </div>
                     <?php endif; ?>
                     <?php if (isset($ops['zone_set'])): ?><?= zones_bulk_section($type === 'networks') ?><?php endif; ?>
@@ -491,6 +499,22 @@ function bulk_apply(string $type, array $ids, string $op, array $post): array
             $bulk['what'] .= '.' . rtrim(scan_access_bulk_errors_text($bulk), '.');
         }
         return $bulk;
+    }
+
+    // Kasowanie: tą samą drogą co pojedyncze (załączniki, powiązania); każdy wiersz ma własną transakcję.
+    if ($op === 'delete') {
+        $exists = $pdo->prepare("SELECT id FROM {$table} WHERE id = ?");
+        foreach ($ids as $id) {
+            $exists->execute([$id]);
+            if (!$exists->fetchColumn() || !user_can('delete', $type, $id)) {
+                $result['skipped']++;
+                continue;
+            }
+            delete_entity_with_dependencies($type, $id, $def);
+            $result['changed']++;
+        }
+        $result['what'] = t('usunięto');
+        return $result;
     }
 
     // Przygotowanie operacji: funkcja wykonywana dla jednego elementu.
