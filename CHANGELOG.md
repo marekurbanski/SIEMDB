@@ -1,5 +1,9 @@
 # Zmiany
 
+## 4.0.4
+
+- **Wspólna tabela urządzeń** (układ 4.0) dostaje nazwę, adres IP i MAC także wtedy, gdy zna je tylko wykryty host; wcześniej te pola zostawały puste.
+
 ## 4.0.3
 
 - **Usunięcie maszyny lub serwera** usuwa też jego kontenery; przy scalaniu maszyn kontenery przechodzą na zostawiany wpis. Sprzątanie osieroconych wpisów usuwa kontenery po dawnych usunięciach.

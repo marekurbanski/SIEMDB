@@ -133,6 +133,23 @@ function device_store_link(PDO $pdo): void
             $device[$role . ':' . $id] = $to;
         }
     }
+    // Nazwa, IP i MAC: u części ról to ich własne kolumny (np. wykryty host), więc dopisujemy je do urządzenia stąd.
+    // Kolejność ról z device_role_map(): ewidencja przed wykrytym hostem. Nazwa raz nadana zostaje, adresy są aktualizowane.
+    $identity = [];
+    foreach (array_keys(device_role_map()) as $role) {
+        foreach ($rows[$role] ?? [] as $id => $r) {
+            foreach (['name', 'ip', 'mac'] as $field) {
+                $value = device_value($r["f_{$field}"] ?? '');
+                if ($value !== '' && isset($device[$role . ':' . $id])) {
+                    $identity[$device[$role . ':' . $id]][$field] ??= $value;
+                }
+            }
+        }
+    }
+    $fill = $pdo->prepare('UPDATE devices SET name = IF(COALESCE(name, "") = "", COALESCE(?, name), name), ip = COALESCE(?, ip), mac = COALESCE(?, mac) WHERE id = ?');
+    foreach ($identity as $id => $v) {
+        $fill->execute([$v['name'] ?? null, $v['ip'] ?? null, $v['mac'] ?? null, $id]);
+    }
     $parents = [];
     foreach ($rows['hypervisors'] as $id => $r) {
         $parents[$device['hypervisors:' . $id] ?? 0] = $device['physical_servers:' . (int) $r['physical_server_id']] ?? 0;
