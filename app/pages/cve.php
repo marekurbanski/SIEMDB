@@ -47,6 +47,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             @touch(scan_storage_dir() . '/cve-sync.flag');     // brakujące oceny dociągnie najbliższy obieg harmonogramu
         }
         setting_set('cve_nvd_details', $details ? '1' : '0');
+        setting_set('cve_paid_fixes', !empty($_POST['paid_fixes']) ? '1' : '0');
+        vulns_badge_reset();
         if (trim((string) ($_POST['nvd_key'] ?? '')) !== '') {
             setting_set('cve_nvd_key_enc', scan_encrypt(trim((string) $_POST['nvd_key'])));
         }

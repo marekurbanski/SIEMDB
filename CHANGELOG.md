@@ -1,5 +1,10 @@
 # Zmiany
 
+## 4.1.2
+
+- Podatności: pakiety Debiana na hostach Proxmox VE są sprawdzane (wydanie odczytywane z base-files).
+- Podatności: przełącznik ukrywający pozycje z poprawką tylko w płatnym wsparciu (Ubuntu Pro, ELS).
+
 ## 4.1.1
 
 - Podatności: „Naprawione ręcznie” weryfikuje następny skan; nadal wykrywana pozycja wraca do nieobsłużonych z dopiskiem.

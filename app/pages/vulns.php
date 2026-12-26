@@ -83,6 +83,9 @@ ob_start();
         <div class="col-md-1 my-1 text-right"><button class="btn btn-sm btn-default"><?= te('Filtruj') ?></button></div>
     </div>
 </form>
+<?php if (!cve_paid_fixes()): ?>
+    <p class="small text-muted"><i class="fas fa-eye-slash mr-1"></i><?= te('Podatności z poprawką tylko w płatnym wsparciu (Ubuntu Pro, ELS) są ukryte.') ?> <a href="index.php?page=cve"><?= te('Ustawienia') ?></a></p>
+<?php endif; ?>
 <div class="card">
     <div class="card-header"><h3 class="card-title"><?= $view === 'open' ? te('Nieobsłużone podatności') : te('Obsłużone podatności') ?></h3>
         <div class="card-tools text-muted small"><?= te('pozycji:') ?> <strong><?= (int) $total ?></strong><?= $total > count($rows) ? ' · ' . tf('pokazano {n} najważniejszych – zawęź filtrami', ['n' => count($rows)]) : '' ?></div></div>

@@ -147,3 +147,9 @@ El cambio se aplica a los dispositivos de las filas seleccionadas que puede edit
 Las bases descargadas y los ajustes están en `Aplicaciones → Versiones y software → Vulnerabilidades (CVE)`. Los mismos datos están en la [API](help:api): `GET /vulnerabilities`.
 
 Un servidor físico con hipervisor no tiene evaluación propia del sistema: consulte el hipervisor.
+
+## Correcciones de pago y Proxmox
+
+Las vulnerabilidades corregidas solo en el soporte de pago (Ubuntu Pro, ELS) se pueden ocultar: **Versiones y software → Vulnerabilidades**, interruptor «Mostrar vulnerabilidades corregidas solo en el soporte de pago». Un host que ya tiene paquetes de Ubuntu Pro las muestra siempre.
+
+Los paquetes de Debian de un host Proxmox VE se comprueban en el servidor físico (hace falta un escaneo con la lista de paquetes). El kernel de Proxmox (pve-kernel) no se evalúa.

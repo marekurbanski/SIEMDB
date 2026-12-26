@@ -147,3 +147,9 @@ Die Änderung gilt für die Geräte der markierten Zeilen, die Sie bearbeiten d�
 Heruntergeladene Datenbanken und Einstellungen: `Anwendungen → Versionen und Software → Schwachstellen (CVE)`. Dieselben Daten liefert die [API](help:api): `GET /vulnerabilities`.
 
 Ein physischer Server mit Hypervisor hat keine eigene Systembewertung – siehe Hypervisor.
+
+## Kostenpflichtige Korrekturen und Proxmox
+
+Schwachstellen, die nur im kostenpflichtigen Support behoben sind (Ubuntu Pro, ELS), lassen sich ausblenden: **Versionen und Software → Schwachstellen**, Schalter „Schwachstellen anzeigen, die nur im kostenpflichtigen Support behoben sind“. Ein Host mit Paketen aus Ubuntu Pro zeigt sie immer.
+
+Debian-Pakete auf einem Proxmox-VE-Host werden beim physischen Server geprüft (ein Scan mit Paketliste ist nötig). Der Proxmox-Kernel (pve-kernel) wird nicht bewertet.

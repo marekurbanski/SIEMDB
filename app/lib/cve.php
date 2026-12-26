@@ -896,9 +896,9 @@ function cve_entity_rows(string $type, ?int $onlyId = null): array
 {
     $sql = [
         'network_devices' => 'SELECT id, name, vendor, model, firmware, os_name, os_version, last_scan_at FROM network_devices',
-        'physical_servers' => 'SELECT p.id, p.hostname AS name, p.vendor, p.model, p.os_name, p.os_version, p.os_codename, p.last_agent_scan_at, (SELECT COUNT(*) FROM hypervisors h WHERE h.physical_server_id = p.id) AS _has_hypervisor FROM physical_servers p',
+        'physical_servers' => 'SELECT p.id, p.hostname AS name, p.vendor, p.model, p.os_name, p.os_version, p.os_codename, p.last_agent_scan_at, REGEXP_SUBSTR(p.installed_packages, "base-files [0-9]+") AS _base_files, p.installed_packages REGEXP "[+~.]esm[0-9]" AS _has_esm, (SELECT COUNT(*) FROM hypervisors h WHERE h.physical_server_id = p.id) AS _has_hypervisor FROM physical_servers p',
         'hypervisors' => 'SELECT h.id, h.name, h.type, h.version, h.last_agent_scan_at, p.model FROM hypervisors h LEFT JOIN physical_servers p ON p.id = h.physical_server_id',
-        'virtual_machines' => 'SELECT id, name, os_type, os_name, os_version, os_codename, guest_os, last_agent_scan_at FROM virtual_machines',
+        'virtual_machines' => 'SELECT id, name, os_type, os_name, os_version, os_codename, guest_os, last_agent_scan_at, installed_packages REGEXP "[+~.]esm[0-9]" AS _has_esm FROM virtual_machines',
     ][$type] ?? null;
     if ($sql === null) {
         return [];

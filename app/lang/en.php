@@ -6597,5 +6597,9 @@ return [
         'nadal wykrywana po naprawie' => 'still detected after the fix',
         'potwierdzi następny skan' => 'the next scan will confirm it',
         '„Naprawione ręcznie” sprawdza następny skan: jeśli nadal wykryje podatność, pozycja wróci.' => '“Fixed manually” is checked by the next scan: if it still detects the vulnerability, the item comes back.',
+        'Pokazuj podatności z poprawką tylko w płatnym wsparciu (Ubuntu Pro, ELS)' => 'Show vulnerabilities fixed only in paid support (Ubuntu Pro, ELS)',
+        'Po wyłączeniu nie liczą się do statusu ani do listy. Host, który ma już pakiety z Ubuntu Pro, pokazuje je zawsze.' => 'When off, they count neither towards the status nor the list. A host that already has Ubuntu Pro packages always shows them.',
+        'Ukryte podatności z poprawką tylko w płatnym wsparciu: {n}. Zmienisz to w ustawieniach bazy podatności.' => 'Hidden vulnerabilities fixed only in paid support: {n}. You can change this in the vulnerability database settings.',
+        'Podatności z poprawką tylko w płatnym wsparciu (Ubuntu Pro, ELS) są ukryte.' => 'Vulnerabilities fixed only in paid support (Ubuntu Pro, ELS) are hidden.',
     ],
 ];

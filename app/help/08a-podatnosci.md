@@ -147,3 +147,9 @@ Zmiana obejmuje urządzenia widoczne w zaznaczonych wierszach, do których masz 
 Stan pobranych baz i ustawienia są w `Aplikacje → Wersje i oprogramowanie → Podatności (CVE)`. Te same dane są w [API](help:api): `GET /vulnerabilities`.
 
 Serwer fizyczny, na którym działa wirtualizator, nie ma osobnej oceny systemu – patrz wirtualizator.
+
+## Płatne poprawki i Proxmox
+
+Podatności, na które poprawka jest tylko w płatnym wsparciu (Ubuntu Pro, ELS), można ukryć: **Wersje i oprogramowanie → Podatności**, przełącznik „Pokazuj podatności z poprawką tylko w płatnym wsparciu”. Host, który ma już pakiety z Ubuntu Pro, pokazuje je zawsze.
+
+Pakiety Debiana na hoście Proxmox VE są sprawdzane przy serwerze fizycznym (wymagany skan z listą pakietów). Jądro Proxmoxa (pve-kernel) nie jest oceniane.

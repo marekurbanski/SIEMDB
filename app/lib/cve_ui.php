@@ -298,6 +298,9 @@ function render_cve_report(string $type, int $id, string $name, array $report, b
                     <p class="small text-muted mb-2"><?= th('Repozytoria wydania po końcu wsparcia zostały przeniesione do archiwum <code>vault.centos.org</code> – jeśli <code>yum</code> zgłasza błąd listy serwerów, trzeba wskazać to archiwum w plikach <code>/etc/yum.repos.d/</code>.') ?></p>
                 <?php endif; ?>
             <?php endif; ?>
+            <?php if ($isPackages && !empty($component['paid_hidden'])): ?>
+                <p class="small text-muted mb-2"><i class="fas fa-eye-slash mr-1"></i><?= tf('Ukryte podatności z poprawką tylko w płatnym wsparciu: {n}. Zmienisz to w ustawieniach bazy podatności.', ['n' => (int) $component['paid_hidden']]) ?></p>
+            <?php endif; ?>
             <?php if ($isPackages && !empty($component['incomplete'])): ?>
                 <p class="small text-warning-dark mb-2"><i class="fas fa-exclamation-triangle mr-1"></i><?= $isRpm
                     ? te('Raport pochodzi ze starszego agenta, który nie podaje modułów pakietów (AppStream) – pakiety z modułów nie są oceniane, wynik może być niepełny.')
@@ -654,6 +657,11 @@ function render_cve_overview(): string
                             <div class="custom-control custom-switch mb-2">
                                 <input type="checkbox" class="custom-control-input" id="cve-enabled" name="enabled" value="1" <?= cve_enabled() ? 'checked' : '' ?>>
                                 <label class="custom-control-label" for="cve-enabled"><?= te('Pobieraj bazę podatności z NVD') ?></label>
+                            </div>
+                            <div class="custom-control custom-switch mb-2">
+                                <input type="checkbox" class="custom-control-input" id="cve-paid" name="paid_fixes" value="1" <?= cve_paid_fixes() ? 'checked' : '' ?>>
+                                <label class="custom-control-label" for="cve-paid"><?= te('Pokazuj podatności z poprawką tylko w płatnym wsparciu (Ubuntu Pro, ELS)') ?></label>
+                                <div class="text-muted"><?= te('Po wyłączeniu nie liczą się do statusu ani do listy. Host, który ma już pakiety z Ubuntu Pro, pokazuje je zawsze.') ?></div>
                             </div>
                             <div class="custom-control custom-switch mb-2">
                                 <input type="checkbox" class="custom-control-input" id="cve-details" name="nvd_details" value="1" <?= cve_nvd_details() ? 'checked' : '' ?>>

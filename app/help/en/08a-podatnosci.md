@@ -147,3 +147,9 @@ The change applies to the devices shown in the selected rows that you are allowe
 The downloaded databases and settings are in `Applications → Versions and software → Vulnerabilities (CVE)`. The same data is in the [API](help:api): `GET /vulnerabilities`.
 
 A physical server that runs a hypervisor has no separate system assessment – see the hypervisor.
+
+## Paid fixes and Proxmox
+
+Vulnerabilities fixed only in paid support (Ubuntu Pro, ELS) can be hidden: **Versions and software → Vulnerabilities**, the switch “Show vulnerabilities fixed only in paid support”. A host that already has Ubuntu Pro packages always shows them.
+
+Debian packages on a Proxmox VE host are checked on the physical server (a scan with the package list is required). The Proxmox kernel (pve-kernel) is not assessed.

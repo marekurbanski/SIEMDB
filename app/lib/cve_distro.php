@@ -327,7 +327,8 @@ function cve_distro_of(array $row): ?array
     $version = (string) ($row['os_version'] ?? '');
     $codename = strtolower(trim((string) ($row['os_codename'] ?? '')));
     if (str_contains($name, 'debian')) {
-        $major = (int) $version;
+        // Proxmox podaje zamiast wydania Debiana własny numer ("pve 9.2.2") - wydanie mówi wtedy pakiet base-files.
+        $major = (int) $version ?: (preg_match('/^base-files (\d+)/', (string) ($row['_base_files'] ?? ''), $m) ? (int) $m[1] : 0);
         $release = $codename !== '' ? $codename : (['10' => 'buster', '11' => 'bullseye', '12' => 'bookworm', '13' => 'trixie', '14' => 'forky'][(string) $major] ?? '');
         return $release === '' ? null : ['distro' => 'debian', 'release' => $release, 'feed' => 'distro:debian:' . $release, 'label' => 'Debian ' . ($major ?: '') . ' (' . $release . ')'];
     }
@@ -364,6 +365,22 @@ function cve_distro_of(array $row): ?array
 function cve_nvd_details(): bool
 {
     return setting_get('cve_nvd_details', '0') === '1';
+}
+
+/** Czy pokazywać podatności, na które poprawka jest tylko w płatnym wsparciu (Ubuntu Pro, ELS). Domyślnie tak. */
+function cve_paid_fixes(): bool
+{
+    return setting_get('cve_paid_fixes', '1') === '1';
+}
+
+/** Czy zwykła aktualizacja nie usunie tej podatności: wszystkie poprawki są w Ubuntu Pro (ESM) albo w ELS. */
+function cve_distro_paid_only(array $hit): bool
+{
+    if (!empty($hit['els'])) {
+        return true;
+    }
+    $fixed = array_column($hit['packages'] ?? [], 2);
+    return $fixed !== [] && count(preg_grep('/[+~.]esm\d/', $fixed)) === count($fixed);
 }
 
 /** Pakiety hosta z zapisanej listy: [[pakiet, wersja, pakiet źródłowy, wersja źródłowa], ...]; źródło puste, gdy raport pochodzi ze starszego agenta. */
@@ -1352,7 +1369,14 @@ function cve_distro_component(string $type, array $row, array $reviews): array
         return [cve_distro_is_kernel((string) ($hit['packages'][0][0] ?? '')) ? 1 : 0, -(int) ($m[1] ?? 0), -(int) ($m[2] ?? 0)];
     };
     usort($result['hits'], fn ($a, $b) => $order($a) <=> $order($b));
+    // Poprawki z płatnego wsparcia można ukryć w ustawieniach; host, który już je dostaje (ma pakiety ESM), pokazuje je zawsze.
+    $hidePaid = !cve_paid_fixes() && empty($row['_has_esm']);
+    $component['paid_hidden'] = 0;
     foreach ($result['hits'] as $hit) {
+        if ($hidePaid && cve_distro_paid_only($hit)) {
+            $component['paid_hidden']++;
+            continue;
+        }
         $known = $meta[$hit['cve_id']] ?? ['severity' => null, 'score' => null, 'kev' => null];
         // Ocena z NVD (jeśli pobrana) ma pierwszeństwo przed oceną dystrybucji.
         $severity = $known['severity'] ?? $hit['severity'];
