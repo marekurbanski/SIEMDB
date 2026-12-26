@@ -1,5 +1,11 @@
 # Zmiany
 
+## 3.3.4
+
+- **Blok „Skrót danych dla AI”** wyciąga z dużych danych (logi SIEM, incydenty, kilka kroków naraz) to, czego AI potrzebuje: adresy IP z liczbą wystąpień (zewnętrzne osobno, sieci wewnętrzne do ustawienia), powtarzające się komunikaty z przykładem, hosty, programy i zakres czasu. Najczęstszy zewnętrzny adres jest od razu w `top_ip`.
+- **Krok AI nie przerywa się przy za dużych danych.** Zamiast błędu „Za dużo danych dla AI” sam skraca długie teksty i listy, a do danych dołącza skrót policzony z całości – adresy atakujących nie giną przy skracaniu.
+- Agent AI wstawia skrót danych przed krok AI, gdy ten dostaje logi albo wiele kroków.
+
 ## 3.3.3
 
 - **Poprawka aktualizacji do 3.3.2:** migracja dodająca pole „ostatni opis dla agenta AI” wywracała się, gdy przechodziła drugi raz w tym samym procesie, a aktualizacja wycofywała się do poprzedniej wersji. Teraz przechodzi za każdym razem.

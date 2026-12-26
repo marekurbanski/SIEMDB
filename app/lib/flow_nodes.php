@@ -194,6 +194,12 @@ function flow_catalog(): array
             ['name' => 'desc', 'type' => 'checkbox', 'label' => t('Malejąco'), 'default' => false],
             ['name' => 'limit', 'type' => 'number', 'label' => t('Najwięcej pozycji (0 = wszystkie)'), 'default' => 0],
         ], flow_common_fields())];
+    $c['data.digest'] = ['cat' => 'data', 'icon' => 'fa-compress-alt', 'label' => t('Skrót danych dla AI'), 'help' => t('Wyciąga z dużych danych (logi, incydenty, wyniki skryptów) to, co potrzebne: adresy IP z liczbą wystąpień (zewnętrzne osobno), powtarzające się komunikaty z przykładem, hosty, programy i zakres czasu. Wynik jest wielokrotnie mniejszy - podaj go do AI zamiast surowych danych. Najczęstszy zewnętrzny adres jest w {{ prev.top_ip }}.'),
+        'inputs' => 1, 'outputs' => $one, 'out' => ['top_ip', 'ips', 'internal_ips', 'messages', 'hosts', 'programs', 'fields', 'rows', 'time_from', 'time_to', 'text'], 'sum' => ['source', 'exclude'], 'fields' => array_merge([
+            ['name' => 'source', 'type' => 'text', 'tpl' => true, 'label' => t('Dane wejściowe'), 'default' => '{{ prev }}', 'help' => t('Może być kilka kroków naraz, np. {{ steps }} albo lista {{ steps.5.items }}.')],
+            ['name' => 'exclude', 'type' => 'textarea', 'tpl' => true, 'label' => t('Sieci wewnętrzne (nie są atakującym)'), 'default' => "10.0.0.0/8\n172.16.0.0/12\n192.168.0.0/16\n127.0.0.0/8\n100.64.0.0/10\n169.254.0.0/16\nfc00::/7\nfe80::/10\n::1/128", 'help' => t('Jedna sieć w linii albo po przecinku. Adresy z tych sieci trafiają do internal_ips.')],
+            ['name' => 'max_items', 'type' => 'number', 'label' => t('Najwięcej pozycji na listę'), 'default' => 20],
+        ], flow_common_fields())];
     $c['data.set'] = ['cat' => 'data', 'icon' => 'fa-equals', 'label' => t('Ustaw zmienne'), 'help' => t('Zapisuje wartości pod nazwami: dostępne dalej jako {{ vars.nazwa }} (np. licznik w pętli: {{ vars.n | number }} + 1 → użyj filtra).'),
         'inputs' => 1, 'outputs' => $one, 'out' => [], 'sum' => ['vars'], 'fields' => [
             ['name' => 'vars', 'type' => 'pairs', 'label' => t('Zmienne'), 'default' => [['name' => 'n', 'value' => '1']]],
@@ -730,6 +736,9 @@ function flow_exec(array $node, array $cfg, array $e, ?array $state, array &$ctx
             }
             return ['out' => ['items' => $items, 'count' => count($items), 'total' => $total], 'port' => 1];
 
+        case 'data.digest':
+            return ['out' => flow_digest($tpl('source'), (string) flow_text($cfg['exclude'] ?? '', $e), max(1, min(200, (int) ($cfg['max_items'] ?? 20)))), 'port' => 1];
+
         case 'data.siemdb':
             $op = (string) ($cfg['operation'] ?? 'incident.list');
             if (!in_array($op, ['incident.list', 'incident.get', 'incident.devices', 'incident.tasks', 'incident.digest', 'incident.progress', 'alert.list', 'element.list',
@@ -1029,6 +1038,178 @@ function flow_json_from_text(string $text): ?array
     return null;
 }
 
+/** Czy adres IP należy do sieci CIDR (IPv4 i IPv6). */
+function flow_ip_in_cidr(string $ip, string $cidr): bool
+{
+    [$net, $bits] = array_pad(explode('/', trim($cidr), 2), 2, null);
+    $a = @inet_pton($ip);
+    $b = @inet_pton((string) $net);
+    if ($a === false || $b === false || strlen($a) !== strlen($b)) {
+        return false;
+    }
+    $bits = $bits === null || $bits === '' ? strlen($a) * 8 : max(0, min(strlen($a) * 8, (int) $bits));
+    $bytes = intdiv($bits, 8);
+    if (substr($a, 0, $bytes) !== substr($b, 0, $bytes)) {
+        return false;
+    }
+    $rest = $bits % 8;
+    if ($rest === 0) {
+        return true;
+    }
+    $mask = (0xFF << (8 - $rest)) & 0xFF;
+    return (ord($a[$bytes]) & $mask) === (ord($b[$bytes]) & $mask);
+}
+
+/**
+ * Skrót danych dla AI: z dowolnych danych (lista logów, incydent, kilka kroków naraz) zbiera adresy IP z liczbą wystąpień,
+ * powtarzające się komunikaty (liczby i adresy zastąpione znakami #), hosty, programy, zakres czasu i krótkie pola główne.
+ */
+function flow_digest(mixed $data, string $exclude, int $max = 20): array
+{
+    $nets = array_values(array_filter(array_map('trim', preg_split('/[\s,;]+/', $exclude) ?: []), fn ($n) => $n !== '' && str_contains($n, '.') || str_contains($n, ':')));
+    $ipCount = [];
+    $patterns = [];
+    $hosts = [];
+    $programs = [];
+    $times = [];
+    $fields = [];
+    $rows = 0;
+    $ipRe = '/(?<![\w.:])(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?![\w.])|(?<![\w:])(?:[0-9a-f]{1,4}:){2,7}[0-9a-f]{0,4}(?![\w:])/i';
+    $count = function (array &$bag, string $key) {
+        if ($key !== '') {
+            $bag[$key] = ($bag[$key] ?? 0) + 1;
+        }
+    };
+    $walk = function (mixed $node, int $depth, string $path) use (&$walk, &$ipCount, &$patterns, &$hosts, &$programs, &$times, &$fields, &$rows, $ipRe, $count) {
+        if ($depth > 12) {
+            return;
+        }
+        if (is_string($node) || is_int($node) || is_float($node)) {
+            $str = (string) $node;
+            if (preg_match_all($ipRe, $str, $m)) {
+                foreach (array_unique($m[0]) as $ip) {
+                    if (@inet_pton($ip) !== false) {
+                        $ipCount[$ip] = ($ipCount[$ip] ?? 0) + 1;
+                    }
+                }
+            }
+            return;
+        }
+        if (!is_array($node)) {
+            return;
+        }
+        if (isset($node['message']) && is_scalar($node['message'])) {
+            $rows++;
+            $msg = trim(preg_replace('/\s+/', ' ', (string) $node['message']));
+            $pat = mb_substr(preg_replace(['/' . trim($ipRe, '/i') . '/i', '/\b[0-9a-f]{8,}\b/i', '/\d+/'], ['#ip', '#', '#'], $msg), 0, 240);
+            if (!isset($patterns[$pat])) {
+                $patterns[$pat] = ['pattern' => $pat, 'count' => 0, 'example' => mb_substr($msg, 0, 400)];
+            }
+            $patterns[$pat]['count']++;
+        }
+        foreach (['host', 'hostname', 'element', 'device'] as $k) {
+            if (isset($node[$k]) && is_scalar($node[$k])) {
+                $count($hosts, mb_substr((string) $node[$k], 0, 120));
+                break;
+            }
+        }
+        foreach (['program', 'process', 'service', 'rule_name'] as $k) {
+            if (isset($node[$k]) && is_scalar($node[$k])) {
+                $count($programs, mb_substr((string) $node[$k], 0, 120));
+                break;
+            }
+        }
+        foreach (['time', '@timestamp', 'last_seen', 'first_seen', 'created_at'] as $k) {
+            if (isset($node[$k]) && is_scalar($node[$k]) && strtotime((string) $node[$k])) {
+                $times[] = strtotime((string) $node[$k]);
+            }
+        }
+        foreach ($node as $k => $v) {
+            if ($depth <= 3 && is_string($k) && is_scalar($v) && !isset($fields[$path . $k]) && count($fields) < 60 && !in_array($k, ['message', 'output', 'body'], true)) {
+                $fields[$path . $k] = mb_substr((string) $v, 0, 300);
+            }
+            $walk($v, $depth + 1, $depth <= 2 && is_string($k) ? $path . $k . '.' : $path);
+        }
+    };
+    $walk(is_string($data) && is_array(json_decode($data, true)) ? json_decode($data, true) : $data, 0, '');
+    arsort($ipCount);
+    $ext = [];
+    $int = [];
+    foreach ($ipCount as $ip => $n) {
+        $internal = false;
+        foreach ($nets as $net) {
+            if (flow_ip_in_cidr((string) $ip, $net)) {
+                $internal = true;
+                break;
+            }
+        }
+        if ($internal) {
+            $int[] = ['ip' => (string) $ip, 'count' => $n];
+        } else {
+            $ext[] = ['ip' => (string) $ip, 'count' => $n];
+        }
+    }
+    usort($patterns, fn ($a, $b) => $b['count'] <=> $a['count']);
+    arsort($hosts);
+    arsort($programs);
+    $top = fn (array $bag) => array_map(fn ($k, $v) => ['name' => (string) $k, 'count' => $v], array_keys(array_slice($bag, 0, $max, true)), array_slice($bag, 0, $max, true));
+    $out = [
+        'top_ip' => $ext[0]['ip'] ?? '',
+        'ips' => array_slice($ext, 0, $max),
+        'internal_ips' => array_slice($int, 0, $max),
+        'messages' => array_slice($patterns, 0, $max),
+        'hosts' => $top($hosts),
+        'programs' => $top($programs),
+        'fields' => $fields,
+        'rows' => $rows,
+        'time_from' => $times ? date('Y-m-d H:i:s', min($times)) : '',
+        'time_to' => $times ? date('Y-m-d H:i:s', max($times)) : '',
+    ];
+    $lines = [t('Wierszy logów: {n}', ['n' => $rows]) . ($out['time_from'] !== '' ? ', ' . $out['time_from'] . ' - ' . $out['time_to'] : '')];
+    $lines[] = t('Zewnętrzne adresy IP: {list}', ['list' => implode(', ', array_map(fn ($i) => $i['ip'] . ' ×' . $i['count'], array_slice($ext, 0, 10))) ?: '-']);
+    foreach (array_slice($patterns, 0, 10) as $p) {
+        $lines[] = '×' . $p['count'] . ' ' . mb_substr($p['example'], 0, 200);
+    }
+    $out['text'] = implode("\n", $lines);
+    return $out;
+}
+
+/** Dane za duże dla AI: najpierw skraca długie teksty i listy, a gdy to nie wystarczy - zastępuje je skrótem (flow_digest). */
+function flow_ai_fit(mixed $data, int $limit = 200000): array
+{
+    $json = $data === null || $data === '' ? '' : (is_string($data) ? $data : flow_json($data));
+    if (mb_strlen($json) <= $limit) {
+        return [$data, false];
+    }
+    $trim = function (mixed $v, int $str, int $list, int $depth = 0) use (&$trim) {
+        if (is_string($v)) {
+            return mb_strlen($v) > $str ? mb_substr($v, 0, $str) . '…' : $v;
+        }
+        if (!is_array($v) || $depth > 12) {
+            return $v;
+        }
+        $isList = array_is_list($v);
+        if ($isList && count($v) > $list) {
+            $v = array_slice($v, 0, $list);
+        }
+        foreach ($v as $k => $x) {
+            $v[$k] = $trim($x, $str, $list, $depth + 1);
+        }
+        return $v;
+    };
+    $decoded = is_string($data) ? json_decode($data, true) : $data;
+    if (is_array($decoded)) {
+        foreach ([[1000, 100], [400, 40], [200, 15]] as [$str, $list]) {
+            $small = $trim($decoded, $str, $list);
+            if (mb_strlen(flow_json($small)) <= $limit) {
+                return [['digest' => flow_digest($decoded, "10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 127.0.0.0/8 100.64.0.0/10 169.254.0.0/16 fc00::/7 fe80::/10 ::1/128", 30), 'data_shortened' => $small], true];
+            }
+        }
+    }
+    $digest = flow_digest($decoded ?? $data, "10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 127.0.0.0/8 100.64.0.0/10 169.254.0.0/16 fc00::/7 fe80::/10 ::1/128", 50);
+    return [['digest' => $digest], true];
+}
+
 /** Wywołanie AI z danymi (maskowanie adresów IP jak w Asystencie). Zwraca ['text', 'model', 'cost_usd']. */
 function flow_ai_call(string $system, string $request, mixed $data): array
 {
@@ -1036,9 +1217,14 @@ function flow_ai_call(string $system, string $request, mixed $data): array
     if (!ai_configured()) {
         throw new RuntimeException(t('Asystent AI nie ma klucza API (Ustawienia → Asystent AI).'));
     }
+    // Za duże dane nie przerywają automatyzacji: skracamy je, a w ostateczności zastępujemy skrótem (adresy IP, powtarzające się komunikaty).
+    [$data, $shortened] = flow_ai_fit($data);
     $json = $data === null || $data === '' ? '' : (is_string($data) ? $data : flow_json($data));
     if (mb_strlen($json) > 200000) {
-        throw new RuntimeException(t('Za dużo danych dla AI (limit ok. 200 tys. znaków) - zawęź je wcześniejszym krokiem.'));
+        $json = mb_substr($json, 0, 200000);
+    }
+    if ($shortened) {
+        $request .= "\n\n" . 'Note: the input data was too large and was shortened automatically; "digest" counts every IP address and repeated message in the full data.';
     }
     // Maskowanie obejmuje polecenie i dane (polecenie bywa złożone z danych wyzwalacza).
     $content = $request . ($json !== '' ? "\n\nData:\n" . $json : '');
