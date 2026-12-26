@@ -107,14 +107,23 @@ function device_same_as(string $type, int $id, array $row, array $rows): ?string
     if ($type === 'virtual_machines') {
         // Router / firewall działający jako VM: to samo urządzenie co wpis w urządzeniach sieciowych.
         $ip = device_value($row['f_ip']);
+        $name = mb_strtolower(device_value($row['f_name']));
+        $sameName = $name === '' ? [] : array_keys(array_filter($rows['network_devices'], fn ($nd) => mb_strtolower(device_value($nd['f_name'])) === $name
+            && in_array($nd['type'], ['router', 'switch', 'firewall'], true)));
         foreach ($rows['network_devices'] as $nid => $nd) {
             $noted = preg_match('/Działa jako maszyna wirtualna:[^\n]*\(ID ' . $id . '\)/u', (string) $nd['notes']) === 1;
-            if ($noted || ($ip !== '' && device_value($nd['f_ip']) === $ip)) {
+            if ($noted || ($ip !== '' && device_value($nd['f_ip']) === $ip) || $sameName === [$nid]) {
                 return 'network_devices:' . $nid;
             }
         }
     }
     return null;
+}
+
+/** Ogólny opis systemu z wirtualizatora („Linux”, „l26”, „Other 4.x or later Linux”) - nie zastępuje dokładniejszego. */
+function device_generic_os(string $os): bool
+{
+    return preg_match('/^(l2[46]|other|(other\s)?([\d.x]+\s(or later\s)?)?linux(\s\(\d+-bit\))?)$/i', $os) === 1;
 }
 
 function devices_sync(?PDO $pdo = null): void
@@ -197,7 +206,8 @@ function device_sync_members(PDO $pdo): void
                 if (device_value($d[$field]) === '') {
                     $d[$field] = $v;
                 } elseif ($type !== 'discovered_hosts' && is_array($snap) && $v !== device_value($snap[$field] ?? '')
-                    && !in_array($field, $manual, true) && !in_array($field, DEVICE_NO_PUSH, true)) {
+                    && !in_array($field, $manual, true) && !in_array($field, DEVICE_NO_PUSH, true)
+                    && !($field === 'os' && device_generic_os($v) && !device_generic_os(device_value($d[$field])))) {
                     $d[$field] = $v;
                     $changed[$field] = true;
                 }
@@ -261,12 +271,20 @@ function device_sync_members(PDO $pdo): void
         }
         // Router / switch / firewall na VM to nie „linux” z opisu gościa w wirtualizatorze.
         foreach ($list as [$type, $id]) {
-            if ($type !== 'virtual_machines' || (int) $rows[$type][$id]['os_type_manual'] || $rows[$type][$id]['os_type'] === 'routeros') {
+            if ($type !== 'virtual_machines') {
                 continue;
             }
+            $vm = $rows[$type][$id];
             $text = device_value($d['vendor']) . ' ' . device_value($d['os']) . ' ' . device_value($d['model']);
-            if (preg_match('/mikrotik|routeros|\bCHR\b/i', $text)) {
+            if (preg_match('/mikrotik|routeros|\bCHR\b/i', $text) !== 1) {
+                continue;
+            }
+            if (!(int) $vm['os_type_manual'] && $vm['os_type'] !== 'routeros') {
                 $pdo->prepare("UPDATE virtual_machines SET os_type = 'routeros' WHERE id = ?")->execute([$id]);
+            }
+            $guest = device_value($vm['f_os']);
+            if (stripos(device_value($d['os']), 'routeros') !== false && ($guest === '' || device_generic_os($guest))) {
+                $pdo->prepare('UPDATE virtual_machines SET guest_os = ? WHERE id = ?')->execute([mb_substr(device_value($d['os']), 0, 120), $id]);
             }
         }
     }

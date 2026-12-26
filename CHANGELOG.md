@@ -1,5 +1,10 @@
 # Zmiany
 
+## 3.4.1
+
+- **Router na maszynie wirtualnej bez adresu IP** (np. MikroTik CHR na Proxmoxie) łączy się z urządzeniem sieciowym o tej samej nazwie i dostaje system RouterOS.
+- Ogólny opis „Linux” z wirtualizatora nie zastępuje dokładniejszego systemu urządzenia.
+
 ## 3.4.0
 
 - **Jedno urządzenie, wiele ról.** Serwer, wirtualizator, maszyna VM, urządzenie sieciowe, kontener i wykryty host opisujące to samo urządzenie mają wspólny rekord. Zmiana nazwy, systemu, producenta, modelu, osoby odpowiedzialnej albo położenia przechodzi na pozostałe wpisy, a pola poprawionego ręcznie skan nie nadpisze.
