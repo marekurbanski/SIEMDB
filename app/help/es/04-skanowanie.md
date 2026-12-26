@@ -7,6 +7,8 @@
 
 El formulario se abre desde el menú `Ajustes → Agentes → Añadir dispositivo` o con el botón situado sobre la lista; guardar y **Cancelar** devuelven a la lista. Al final de la edición de un host Linux están también las herramientas de seguridad ([SIEM](help:siem)). Debajo de la lista de dispositivos está la tabla **Informes de los hosts**: resultados de escaneos y agentes, no ajustes.
 
+**Directamente desde la ficha del elemento.** Los dispositivos de red, servidores físicos, hipervisores y máquinas virtuales tienen en la pestaña **Resumen** la tarjeta **Escaneo de este dispositivo**: elija el tipo y la conexión, introduzca usuario y contraseña, y el elemento llega aquí con su dirección de gestión, ya vinculado. Si el acceso ya existe, la tarjeta muestra su estado y el botón **Cambiar usuario y contraseña**. En servidores y máquinas hay además un enlace al agente, que envía el resultado al portal por sí mismo en lugar de usar una contraseña.
+
 Formulario «Añadir dispositivo para escanear»:
 
 1. Elija el **dispositivo** y la **conexión**; el puerto se rellena solo.

@@ -176,50 +176,6 @@ function discovery_moved_text(array $moved): string
         : t('Host powiązano z istniejącym urządzeniem sieciowym „{name}” (ten sam adres zarządzania). Maszyna wirtualna zostaje w ewidencji z odsyłaczem do urządzenia.', ['name' => $name]);
 }
 
-/**
- * Elementy ewidencji, które można usunąć razem z wykrytym hostem: powiązany element oraz elementy z tym samym adresem IP
- * (maszyna VM, urządzenie sieciowe, serwer fizyczny, wirtualizator). [['type','id','label','why','can'], ...]
- */
-function discovery_delete_candidates(PDO $pdo, array $host): array
-{
-    $types = sysmon_entity_types();
-    $found = [];
-    $add = function (string $type, int $id, string $why) use (&$found, $types): void {
-        if ($id <= 0 || !isset($types[$type])) {
-            return;
-        }
-        $key = $type . ':' . $id;
-        if (isset($found[$key])) {
-            return;
-        }
-        $label = row_label($id, $type, $types[$type][0], false);
-        if ($label === '') {
-            return;     // element już nie istnieje
-        }
-        $found[$key] = ['type' => $type, 'id' => $id, 'label' => $label, 'kind' => $types[$type][1], 'why' => $why, 'can' => user_can('delete', $type, $id)];
-    };
-    if (!empty($host['entity_type']) && !empty($host['entity_id'])) {
-        $add((string) $host['entity_type'], (int) $host['entity_id'], t('powiązany z hostem'));
-    }
-    $ip = (string) $host['ip'];
-    if (filter_var($ip, FILTER_VALIDATE_IP)) {
-        $queries = [
-            'network_devices' => 'SELECT id FROM network_devices WHERE management_ip = ?',
-            'physical_servers' => 'SELECT id FROM physical_servers WHERE management_ip = ? UNION SELECT physical_server_id FROM physical_server_networks WHERE ip_address = ?',
-            'hypervisors' => 'SELECT id FROM hypervisors WHERE management_ip = ?',
-            'virtual_machines' => 'SELECT id FROM virtual_machines WHERE ip_address = ? UNION SELECT virtual_machine_id FROM virtual_machine_networks WHERE ip_address = ?',
-        ];
-        foreach ($queries as $type => $sql) {
-            $stmt = $pdo->prepare($sql);
-            $stmt->execute(array_fill(0, substr_count($sql, '?'), $ip));
-            foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $id) {
-                $add($type, (int) $id, t('ten sam adres IP'));
-            }
-        }
-    }
-    return array_values($found);
-}
-
 /* ---------- Akcje ---------- */
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -238,6 +194,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     $listBack = $back . ((int) ($_POST['return_source'] ?? 0) !== 0 ? '&source=' . (int) $_POST['return_source'] : '');
+    // Usuwanie hurtem: najpierw podgląd (lista w sesji), potem potwierdzenie.
+    if ($action === 'bulk' && ($_POST['op'] ?? '') === 'purge') {
+        $ids = array_slice(array_values(array_unique(array_filter(array_map('intval', explode(',', (string) ($_POST['ids'] ?? '')))))), 0, DISCOVERY_PURGE_MAX);
+        if (!$ids || !user_has('manage_inventory')) {
+            discovery_flash('warning', t('Zaznacz hosty do usunięcia.'));
+            redirect($listBack);
+        }
+        $_SESSION['discovery_purge_ids'] = $ids;
+        redirect('index.php?page=discovery&view=purge');
+    }
+    if ($action === 'purge_confirm') {
+        $ids = array_slice(array_values(array_unique(array_filter(array_map('intval', explode(',', (string) ($_POST['ids'] ?? '')))))), 0, DISCOVERY_PURGE_MAX);
+        if (!$ids || empty($_POST['sure']) || !user_has('manage_inventory')) {
+            discovery_flash('warning', t('Nic nie usunięto – zaznacz potwierdzenie na dole podglądu.'));
+            redirect('index.php?page=discovery' . ($ids ? '&view=purge' : ''));
+        }
+        try {
+            $result = discovery_purge_run($pdo, discovery_purge_plan($pdo, $ids), $_POST);
+            unset($_SESSION['discovery_purge_ids']);
+            discovery_flash('warning', $result);
+        } catch (Throwable $e) {
+            discovery_flash('danger', td($e->getMessage()));
+        }
+        redirect('index.php?page=discovery&status=all');
+    }
     if ($action === 'bulk' && ($_POST['op'] ?? '') === 'merge') {
         $ids = array_slice(array_values(array_unique(array_filter(array_map('intval', explode(',', (string) ($_POST['ids'] ?? '')))))), 0, 60);
         if (count($ids) < 2) {
@@ -256,6 +237,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                  . ($result['skipped'] > 0 ? ', ' . t('pominięte (brak prawa edycji elementu albo host już nie istnieje)') . ': ' . $result['skipped'] : '') . '.');
         }
         redirect($listBack);
+    }
+
+    // Login i hasło z karty elementu ewidencji (Przegląd → Skanowanie tego urządzenia): element trafia do „Agentów skanujących”.
+    if ($action === 'entity_scan_add') {
+        $type = (string) ($_POST['entity_type'] ?? '');
+        $entityId = (int) ($_POST['entity_id'] ?? 0);
+        $returnTo = in_array($type, SCAN_ACCESS_ENTITY_TYPES, true) ? 'index.php?page=entity&type=' . $type . '&action=edit&id=' . $entityId . '#tab-overview' : $back;
+        try {
+            scan_access_entity_add($pdo, $type, $entityId, $_POST);
+            $_SESSION['entity_notice'] = t('Dodano dostęp do skanowania. Urządzenie jest w „Agentach skanujących”; wynik skanu pojawi się w karcie „Skanowanie tego urządzenia”.');
+        } catch (Throwable $e) {
+            $_SESSION['entity_error'] = td($e->getMessage());
+        }
+        redirect($returnTo);
     }
 
     // "Skanuj głęboko teraz" / znacznik z karty elementu ewidencji: adres może jeszcze nie być na liście wykrytych hostów.
@@ -509,6 +504,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 /* ---------- Dane ---------- */
+
+// Podgląd usuwania hurtem (zaznaczone hosty z sesji).
+if (($_GET['view'] ?? '') === 'purge') {
+    $purgeIds = (array) ($_SESSION['discovery_purge_ids'] ?? []);
+    if (!$purgeIds || !user_has('manage_inventory')) {
+        redirect('index.php?page=discovery');
+    }
+    $purgeMessage = '';
+    if (!empty($_SESSION['discovery_flash'])) {
+        $purgeMessage = '<div class="alert alert-' . e($_SESSION['discovery_flash']['class']) . '">' . e($_SESSION['discovery_flash']['text']) . '</div>';
+        unset($_SESSION['discovery_flash']);
+    }
+    render_layout(t('Wykryte hosty'), $purgeMessage . render_discovery_purge_preview(discovery_purge_plan($pdo, $purgeIds), $csrf), 'discovery');
+    return;
+}
 
 $message = '';
 if (!empty($_SESSION['discovery_flash'])) {

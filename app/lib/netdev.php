@@ -1041,7 +1041,7 @@ function netdev_render_overview(array $device): string
     ob_start();
     ?>
     <div class="text-muted small mb-2">
-        <?php if ($device['last_scan_at']): ?><i class="far fa-clock mr-1"></i><?= te('Dane z ostatniego skanu:') ?> <strong><?= e($device['last_scan_at']) ?></strong><?php else: ?><?= te('Brak skanu - dodaj urządzenie w') ?> <a href="index.php?page=agents"><?= te('Agentach skanujących') ?></a>, <?= te('żeby zebrać interfejsy, routing, VPN i konfigurację.') ?><?php endif; ?>
+        <?php if ($device['last_scan_at']): ?><i class="far fa-clock mr-1"></i><?= te('Dane z ostatniego skanu:') ?> <strong><?= e($device['last_scan_at']) ?></strong><?php else: ?><?= te('Brak skanu - dodaj urządzenie w') ?> <a href="<?= user_has('manage_inventory') ? '#entity-scan' : 'index.php?page=agents' ?>"><?= te('Agentach skanujących') ?></a>, <?= te('żeby zebrać interfejsy, routing, VPN i konfigurację.') ?><?php endif; ?>
     </div>
     <div class="row">
         <?= render_usage_tile('CPU', $device['cpu_usage_percent'] ?? null, !empty($extra['cpu']) ? (string) $extra['cpu'] : '', bell: monitor_bell('network_devices', (int) $device['id'], 'm:cpu_percent')) ?>

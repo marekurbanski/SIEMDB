@@ -121,6 +121,8 @@ Gdy wykryty host należy do elementu, który został zeskanowany (SSH, Telnet, A
 
 **Usuwanie hosta razem z ewidencją.** Gdy host ma powiązany element albo w ewidencji są elementy z jego adresem IP (maszyna VM, urządzenie sieciowe, serwer, wirtualizator), przycisk **Usuń host** otwiera okno z ich listą. Zaznaczone elementy znikają na stałe razem z hostem, każdy z tym, co należy tylko do niego; odznacz te, które mają zostać. Maszyna wirtualna wróci przy następnym skanie wirtualizatora, jeśli nadal na nim jest.
 
+**Usuwanie hurtem – czyste konto po zmianie adresacji.** Zaznacz hosty na liście (choćby wszystkie) i w zmianach hurtowych wybierz **Usuń hosty i wszystko, co z nimi związane**. Najpierw otwiera się podgląd, a nic nie znika przed potwierdzeniem. Usuwane są: wpisy hostów; elementy ewidencji z tymi adresami (urządzenia sieciowe, serwery, wirtualizatory z ich maszynami, maszyny VM – każdy można odznaczyć); dostępy skanujące z loginami i hasłami; dane dostępowe na agentach relay; raporty zainstalowanych agentów (stary agent jest blokowany, żeby nie wrócił ze starą adresacją); hosty wykryte wyłącznie przez usuwane urządzenia; wpisy adresów IP i sieci, w których nic nie zostaje. Agent relay zainstalowany na usuwanym hoście jest tylko proponowany i domyślnie odznaczony, bo bez niego nie da się skanować dalej. Przed dużym usuwaniem zrób kopię bazy.
+
 Producent i model widać pod rodzajem i systemem na liście oraz w karcie hosta. Producent karty sieciowej (z adresu MAC) pozostaje przy adresie MAC.
 
 ## Karta hosta

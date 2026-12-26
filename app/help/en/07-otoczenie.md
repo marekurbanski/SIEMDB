@@ -121,6 +121,8 @@ When a discovered host belongs to an item that has been scanned (SSH, Telnet, AP
 
 **Deleting a host together with the inventory.** When the host has a linked item or the inventory has items with its IP address (virtual machine, network device, server, hypervisor), the **Delete host** button opens a window listing them. The selected items are deleted permanently together with the host, each with what belongs only to it; untick the ones that should stay. A virtual machine comes back at the next hypervisor scan if it is still there.
 
+**Bulk delete – a clean slate after changing the addressing.** Select hosts in the list (all of them, if you like) and choose **Delete hosts and everything linked to them** in the bulk changes. A preview opens first, and nothing disappears before you confirm. Deleted are: the host entries; inventory items with these addresses (network devices, servers, hypervisors with their machines, virtual machines – each can be unticked); scan access with logins and passwords; access data on relay agents; reports of installed agents (the old agent is blocked so it does not return with the old addressing); hosts discovered only by the devices being deleted; IP address entries and networks in which nothing remains. A relay agent installed on a deleted host is only offered and unticked by default, because without it scanning cannot continue. Make a database backup before a large deletion.
+
 The vendor and model are shown under the kind and system in the list and on the host card. The network card vendor (from the MAC address) stays next to the MAC address.
 
 ## Host card

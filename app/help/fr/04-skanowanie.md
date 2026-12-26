@@ -7,6 +7,8 @@
 
 Le formulaire s’ouvre depuis le menu `Paramètres → Agents → Ajouter un équipement` ou avec le bouton au-dessus de la liste ; l’enregistrement et **Annuler** ramènent à la liste. En bas de la page de modification d’un hôte Linux se trouvent aussi les outils de sécurité ([SIEM](help:siem)). Sous la liste des équipements, le tableau **Rapports des hôtes** présente les résultats des scans et des agents, pas des paramètres.
 
+**Directement depuis la fiche de l'élément.** Les équipements réseau, serveurs physiques, hyperviseurs et machines virtuelles ont dans l'onglet **Aperçu** la carte **Scan de cet équipement** : choisissez le type et la connexion, saisissez l'identifiant et le mot de passe, et l'élément arrive ici avec son adresse de gestion, déjà lié. Si l'accès existe déjà, la carte affiche son état et le bouton **Modifier l'identifiant et le mot de passe**. Pour les serveurs et les machines, un lien mène aussi à l'agent, qui envoie seul le résultat au portail au lieu d'un mot de passe.
+
 Le formulaire « Ajouter un équipement à scanner » :
 
 1. Choisissez l'**équipement** et la **connexion** – le port se remplit tout seul.

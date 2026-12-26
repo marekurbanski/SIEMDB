@@ -736,7 +736,7 @@ $schedulerFresh = $scheduler && !empty($scheduler['interval_seconds']) && (time(
 </div>
 
 <div class="row">
-<div class="col-lg-6"><div class="card">
+<div class="col-lg-6"><div class="card" id="agent-linux">
     <div class="card-header"><h3 class="card-title"><?= te('Agent Linux') ?></h3></div>
     <div class="card-body">
         <p class="text-muted"><?= te('Agent generuje plik XML, zapisuje go lokalnie i próbuje wysłać do portalu po HTTPS z ignorowaniem certyfikatu.') ?></p>

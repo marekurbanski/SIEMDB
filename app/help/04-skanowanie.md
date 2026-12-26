@@ -7,6 +7,8 @@
 
 Formularz otwiera się z menu `Ustawienia → Agenty → Dodaj urządzenie` albo przyciskiem nad listą; zapis i **Anuluj** wracają do listy. Na dole edycji hosta z Linuksem są też narzędzia bezpieczeństwa ([SIEM](help:siem)). Pod listą urządzeń jest tabela **Raporty z hostów** – to wynik skanów i agentów, nie ustawienia.
 
+**Prosto z karty elementu.** Urządzenie sieciowe, serwer fizyczny, wirtualizator i maszyna VM mają w zakładce **Przegląd** kartę **Skanowanie tego urządzenia**: wybierz rodzaj i połączenie, wpisz login i hasło, a element trafia tu z adresem zarządzania i jest od razu do niego przypięty. Gdy dostęp już istnieje, karta pokazuje jego stan i przycisk **Zmień login i hasło**. Przy serwerach i maszynach jest też odnośnik do agenta, który zamiast hasła sam wysyła wynik do portalu.
+
 Formularz „Dodaj urządzenie do skanowania”:
 
 1. Wybierz **urządzenie** i **połączenie** – port podstawi się sam.

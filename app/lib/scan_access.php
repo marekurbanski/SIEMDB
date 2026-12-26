@@ -236,3 +236,163 @@ function scan_access_bulk_errors_text(array $result): string
     $lines = array_map(fn ($ip, $msg) => $ip . ' – ' . td($msg), array_keys($result['errors']), $result['errors']);
     return ' ' . t('Nie dodano') . ': ' . implode('; ', array_slice($lines, 0, 5)) . (count($lines) > 5 ? ' …' : '') . '.';
 }
+
+
+/* ====================== Karta elementu: dostęp do skanowania ====================== */
+
+const SCAN_ACCESS_ENTITY_TYPES = ['network_devices', 'physical_servers', 'hypervisors', 'virtual_machines'];
+
+/** Adres, pod którym skanować element (zarządzania / główny IP maszyny), pusty gdy brak. */
+function scan_access_entity_ip(PDO $pdo, string $type, int $id): string
+{
+    $column = $type === 'virtual_machines' ? 'ip_address' : 'management_ip';
+    if (!in_array($type, SCAN_ACCESS_ENTITY_TYPES, true)) {
+        return '';
+    }
+    $stmt = $pdo->prepare("SELECT {$column} FROM {$type} WHERE id = ?");
+    $stmt->execute([$id]);
+    $ip = trim((string) $stmt->fetchColumn());
+    if ($ip === '' && $type === 'virtual_machines') {
+        $stmt = $pdo->prepare('SELECT ip_address FROM virtual_machine_networks WHERE virtual_machine_id = ? AND ip_address <> "" ORDER BY id LIMIT 1');
+        $stmt->execute([$id]);
+        $ip = trim((string) $stmt->fetchColumn());
+    }
+    return $ip;
+}
+
+/** Podpowiedź rodzaju urządzenia skanowanego dla elementu (MikroTik, Cisco, FortiGate, Linux, Windows, ESXi...). */
+function scan_access_entity_device_type(PDO $pdo, string $type, int $id): string
+{
+    $text = '';
+    if ($type === 'network_devices') {
+        $stmt = $pdo->prepare('SELECT CONCAT_WS(" ", vendor, model, firmware, os_name) FROM network_devices WHERE id = ?');
+        $stmt->execute([$id]);
+        $text = (string) $stmt->fetchColumn();
+        return match (true) {
+            (bool) preg_match('/mikrotik|routeros/i', $text) => 'mikrotik',
+            (bool) preg_match('/cisco/i', $text) => 'cisco',
+            (bool) preg_match('/forti/i', $text) => 'fortigate',
+            default => 'snmp',
+        };
+    }
+    if ($type === 'hypervisors') {
+        $stmt = $pdo->prepare('SELECT type FROM hypervisors WHERE id = ?');
+        $stmt->execute([$id]);
+        return strtolower((string) $stmt->fetchColumn()) === 'proxmox' ? 'proxmox' : 'esxi';
+    }
+    if ($type === 'virtual_machines') {
+        $stmt = $pdo->prepare('SELECT CONCAT_WS(" ", os_type, guest_os, os_name) FROM virtual_machines WHERE id = ?');
+        $stmt->execute([$id]);
+        $text = (string) $stmt->fetchColumn();
+    } else {
+        $stmt = $pdo->prepare('SELECT CONCAT_WS(" ", os_name, os_version) FROM physical_servers WHERE id = ?');
+        $stmt->execute([$id]);
+        $text = (string) $stmt->fetchColumn();
+    }
+    return preg_match('/windows/i', $text) ? 'windows' : 'linux';
+}
+
+/** Dostępy skanujące przypięte do elementu albo ustawione na jego adres. */
+function scan_access_entity_targets(PDO $pdo, string $type, int $id, string $ip): array
+{
+    $stmt = $pdo->prepare('SELECT * FROM scan_targets WHERE (linked_type = ? AND linked_id = ?) OR (? <> "" AND host = ?) ORDER BY id');
+    $stmt->execute([$type, $id, $ip, $ip]);
+    return $stmt->fetchAll();
+}
+
+/**
+ * Karta „Skanowanie” w Przeglądzie elementu: istniejący dostęp skanujący (stan, edycja) albo formularz loginu i hasła,
+ * po którego zapisaniu element trafia do „Agentów skanujących”. Dla serwerów i maszyn - też odnośnik do agenta.
+ */
+function render_entity_scan_card(string $type, int $id): string
+{
+    if (!in_array($type, SCAN_ACCESS_ENTITY_TYPES, true) || !user_has('manage_inventory')) {
+        return '';
+    }
+    $pdo = db();
+    $ip = scan_access_entity_ip($pdo, $type, $id);
+    $targets = scan_access_entity_targets($pdo, $type, $id, $ip);
+    $types = scan_device_types();
+    ob_start();
+    ?>
+    <div class="card card-outline card-secondary mt-3" id="entity-scan">
+        <div class="card-header"><h3 class="card-title"><i class="fas fa-satellite-dish mr-1"></i><?= te('Skanowanie tego urządzenia') ?></h3></div>
+        <div class="card-body">
+        <?php if ($targets): ?>
+            <table class="table table-sm mb-2">
+                <thead><tr><th><?= te('Dostęp') ?></th><th><?= te('Kto skanuje') ?></th><th><?= te('Ostatni skan') ?></th><th></th></tr></thead>
+                <tbody>
+                <?php foreach ($targets as $t):
+                    $status = ['never' => t('jeszcze nie skanowano'), 'running' => t('skan w toku'), 'ok' => t('ostatni skan OK'), 'warning' => t('ostatni skan z uwagami'), 'error' => t('ostatni skan nieudany')][(string) $t['last_status']] ?? (string) $t['last_status'];
+                    $class = ['ok' => 'success', 'warning' => 'warning', 'error' => 'danger', 'running' => 'info'][(string) $t['last_status']] ?? 'secondary';
+                    $scanner = scan_access_choices()['scanners'][scan_access_scanner_of($t)] ?? t('Portal'); ?>
+                    <tr>
+                        <td><?= e(($types[(string) $t['device_type']]['label'] ?? (string) $t['device_type']) . ' · ' . strtoupper((string) $t['connection_type']) . ' ' . $t['host'] . ':' . (int) $t['port']) ?><?= $t['username'] !== null && $t['username'] !== '' ? ' <span class="text-muted small">(' . e((string) $t['username']) . ')</span>' : '' ?><?= empty($t['enabled']) ? ' <span class="badge badge-secondary">' . te('wyłączony') . '</span>' : '' ?></td>
+                        <td class="small"><?= e($scanner) ?></td>
+                        <td><span class="badge badge-<?= e($class) ?>"><?= e($status) ?></span> <span class="small text-muted"><?= e(substr((string) $t['last_scan_at'], 0, 16)) ?></span><?= (string) $t['last_status'] === 'error' && $t['last_message'] ? '<div class="small text-danger">' . e(mb_strimwidth(td((string) $t['last_message']), 0, 160, '…')) . '</div>' : '' ?></td>
+                        <td class="text-nowrap"><a class="btn btn-xs btn-default" href="index.php?page=agents&amp;edit=<?= (int) $t['id'] ?>"><i class="fas fa-edit mr-1"></i><?= te('Zmień login i hasło') ?></a></td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        <?php elseif ($ip === ''): ?>
+            <p class="text-muted mb-2"><?= te('Element nie ma adresu IP zarządzania – wpisz go w „Dane i edycja”, żeby dodać dostęp do skanowania.') ?></p>
+        <?php else: $defaultType = scan_access_entity_device_type($pdo, $type, $id); $route = scan_access_route($pdo, $ip); ?>
+            <p class="text-muted small"><?= te('Podaj dane logowania, a urządzenie {ip} trafi do „Agentów skanujących” i będzie skanowane (system, interfejsy, wersje, konfiguracja, podatności).', ['ip' => $ip]) ?></p>
+            <form method="post" action="index.php?page=discovery">
+                <input type="hidden" name="csrf" value="<?= e(sysmon_csrf()) ?>">
+                <input type="hidden" name="action" value="entity_scan_add">
+                <input type="hidden" name="entity_type" value="<?= e($type) ?>">
+                <input type="hidden" name="entity_id" value="<?= (int) $id ?>">
+                <div class="form-row">
+                    <div class="form-group col-md-5 mb-2"><label class="small mb-1"><?= te('Urządzenie') ?></label><select class="form-control form-control-sm" name="device_type">
+                        <?php foreach ($types as $key => $t): ?><option value="<?= e($key) ?>" <?= $key === $defaultType ? 'selected' : '' ?>><?= e($t['label']) ?></option><?php endforeach; ?>
+                    </select></div>
+                    <div class="form-group col-md-4 mb-2"><label class="small mb-1"><?= te('Połączenie') ?></label><select class="form-control form-control-sm" name="connection_type">
+                        <?php foreach (scan_access_connections() + ['winrm' => 'WinRM'] as $key => $label): ?><option value="<?= e($key) ?>"><?= e($label) ?></option><?php endforeach; ?>
+                    </select></div>
+                    <div class="form-group col-md-3 mb-2"><label class="small mb-1"><?= te('Port') ?></label><input class="form-control form-control-sm" type="number" min="1" max="65535" name="port" placeholder="<?= te('domyślny') ?>"></div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group col-md-4 mb-2"><label class="small mb-1"><?= te('Login') ?></label><input class="form-control form-control-sm" name="username" autocomplete="off"></div>
+                    <div class="form-group col-md-5 mb-2"><label class="small mb-1"><?= te('Hasło / token / community') ?></label><input class="form-control form-control-sm" type="password" name="password" autocomplete="new-password"></div>
+                    <div class="form-group col-md-3 mb-2"><label class="small mb-1">SNMP</label><select class="form-control form-control-sm" name="snmp_version"><option value="2c">v2c</option><option value="1">v1</option></select></div>
+                </div>
+                <?= render_scan_access_route_fields((string) $route['probe_id'], (int) $route['via_target_id'], false, (string) $route['why']) ?>
+                <div class="custom-control custom-checkbox mb-1"><input class="custom-control-input" type="checkbox" id="es-discover" name="discover_enabled" value="1" <?= $type === 'network_devices' ? 'checked' : '' ?>><label class="custom-control-label small" for="es-discover"><?= te('Używaj tego urządzenia także do skanowania jego otoczenia') ?></label></div>
+                <div class="custom-control custom-checkbox mb-2"><input class="custom-control-input" type="checkbox" id="es-now" name="scan_now" value="1" checked><label class="custom-control-label small" for="es-now"><?= te('Skanuj od razu (w tle)') ?></label></div>
+                <button class="btn btn-sm btn-primary"><i class="fas fa-plus mr-1"></i><?= te('Dodaj do skanowania') ?></button>
+                <span class="small text-muted ml-2"><i class="fas fa-lock mr-1"></i><?= te('Hasło jest szyfrowane w bazie.') ?></span>
+            </form>
+        <?php endif; ?>
+        <?php if ($type !== 'network_devices'): ?>
+            <p class="small text-muted mb-0 mt-2"><i class="fas fa-download mr-1"></i><?= te('Zamiast loginu i hasła możesz uruchomić agenta na samym hoście – sam wyśle wynik do portalu:') ?> <a href="index.php?page=agents#agent-linux"><?= te('agent Linux') ?></a> · <a href="index.php?page=agents#agent-windows"><?= te('agent Windows') ?></a></p>
+        <?php endif; ?>
+        </div>
+    </div>
+    <?php
+    return (string) ob_get_clean();
+}
+
+/** Zapis z karty elementu: nowy dostęp skanujący na adres elementu, od razu przypięty do elementu. Zwraca id. */
+function scan_access_entity_add(PDO $pdo, string $type, int $id, array $post): int
+{
+    if (!in_array($type, SCAN_ACCESS_ENTITY_TYPES, true) || !user_can('edit', $type, $id)) {
+        throw new RuntimeException(t('Brak prawa edycji tego elementu.'));
+    }
+    if (!user_has('manage_inventory')) {
+        throw new RuntimeException(t('Do dodawania urządzeń skanowanych potrzebne jest uprawnienie „Zarządza skanami”.'));
+    }
+    $ip = scan_access_entity_ip($pdo, $type, $id);
+    if (!filter_var($ip, FILTER_VALIDATE_IP)) {
+        throw new RuntimeException(t('Element nie ma adresu IP zarządzania – wpisz go w „Dane i edycja”, żeby dodać dostęp do skanowania.'));
+    }
+    $name = entity_display_name($type, $id) ?: $ip;
+    $targetId = scan_access_add($pdo, $ip, $name, $post, ['notes' => 'Dodane z karty elementu (' . date('Y-m-d') . ').']);
+    $pdo->prepare('UPDATE scan_targets SET linked_type = ?, linked_id = ? WHERE id = ?')->execute([$type, $id, $targetId]);
+    log_event('scan_targets', 'entity_add', 'Dodano dostęp do skanowania z karty elementu ' . $type . ' #' . $id . ' (' . $ip . ', ' . (string) ($post['connection_type'] ?? '') . ')');
+    if (!empty($post['scan_now'])) {
+        scan_queue_request($targetId);
+    }
+    return $targetId;
+}

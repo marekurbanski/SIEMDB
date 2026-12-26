@@ -121,6 +121,8 @@ Gehört ein entdeckter Host zu einem bereits gescannten Element (SSH, Telnet, AP
 
 **Host samt Inventar löschen.** Hat der Host ein verknüpftes Element oder gibt es im Inventar Elemente mit seiner IP-Adresse (virtuelle Maschine, Netzwerkgerät, Server, Hypervisor), öffnet die Schaltfläche **Host löschen** ein Fenster mit ihrer Liste. Die markierten Elemente werden zusammen mit dem Host dauerhaft gelöscht, jedes mit allem, was nur zu ihm gehört; entfernen Sie das Häkchen bei denen, die bleiben sollen. Eine virtuelle Maschine kehrt beim nächsten Hypervisor-Scan zurück, wenn sie dort noch existiert.
 
+**Sammellöschung – ein sauberer Neuanfang nach geänderter Adressierung.** Hosts in der Liste markieren (gern alle) und in den Sammeländerungen **Hosts und alles Zugehörige löschen** wählen. Zuerst öffnet sich eine Vorschau; vor der Bestätigung verschwindet nichts. Gelöscht werden: die Host-Einträge; Inventarelemente mit diesen Adressen (Netzwerkgeräte, Server, Hypervisoren samt Maschinen, virtuelle Maschinen – jedes lässt sich abwählen); Scanzugänge mit Login und Passwort; Zugangsdaten auf Relay-Agenten; Berichte installierter Agenten (der alte Agent wird gesperrt, damit er nicht mit der alten Adressierung zurückkommt); Hosts, die nur von den zu löschenden Geräten erkannt wurden; IP-Adresseinträge und Netze, in denen nichts übrig bleibt. Ein Relay-Agent auf einem gelöschten Host wird nur angeboten und ist standardmäßig nicht markiert, weil ohne ihn nicht weiter gescannt werden kann. Vor einer großen Löschung eine Datenbanksicherung anlegen.
+
 Hersteller und Modell stehen unter Art und System in der Liste und auf der Seite des Hosts. Der Hersteller der Netzwerkkarte (aus der MAC-Adresse) bleibt bei der MAC-Adresse.
 
 ## Host-Karte

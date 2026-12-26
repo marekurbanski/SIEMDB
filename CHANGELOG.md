@@ -1,5 +1,10 @@
 # Zmiany
 
+## 3.3.1
+
+- **Usuwanie hurtem z „Wykrytych hostów” – czyste konto po zmianie adresacji.** Nowa operacja w zmianach hurtowych: „Usuń hosty i wszystko, co z nimi związane”. Po podglądzie i potwierdzeniu znikają wpisy hostów, elementy ewidencji z ich adresami (urządzenia sieciowe, serwery, wirtualizatory z maszynami, maszyny VM – każdy do odznaczenia), dostępy skanujące z loginami i hasłami, dane dostępowe na agentach relay, raporty zainstalowanych agentów (stary agent jest blokowany), hosty wykryte wyłącznie przez usuwane urządzenia oraz wpisy adresów IP i sieci, w których nic nie zostaje. Agent relay na usuwanym hoście jest tylko proponowany.
+- **Karta „Skanowanie tego urządzenia” w zakładce Przegląd** urządzeń sieciowych, serwerów fizycznych, wirtualizatorów i maszyn VM: login i hasło (SSH, Telnet, SNMP, API, WinRM) dodają element do „Agentów skanujących” i od razu go do niego przypinają; gdy dostęp istnieje – jego stan i przycisk „Zmień login i hasło”; przy serwerach i maszynach odnośnik do agenta Linux / Windows.
+
 ## 3.3.0
 
 - **Usuwanie hosta razem z ewidencją.** W karcie wykrytego hosta przycisk „Usuń host” pokazuje powiązany element i elementy z tym samym adresem IP (maszyny VM, urządzenia sieciowe, serwery fizyczne, wirtualizatory). Zaznaczone znikają na stałe razem z hostem, każdy z tym, co należy tylko do niego; usunięcie trafia do dziennika zdarzeń.

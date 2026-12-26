@@ -758,7 +758,7 @@ function entity_detail_tabs(string $type, int $id, string $formHtml, array $row 
     if ($type === 'hypervisors') {
         $h = hypervisor_context($id);
         $inv = $h['inventory'] ?? [];
-        $tab($first, 'overview', t('Przegląd'), 'fas fa-tachometer-alt', render_availability_summary($type, $id) . render_hypervisor_overview($id));
+        $tab($first, 'overview', t('Przegląd'), 'fas fa-tachometer-alt', render_availability_summary($type, $id) . render_hypervisor_overview($id) . render_entity_scan_card($type, $id));
         $tab($rest, 'hv-vms', t('Maszyny VM'), 'fas fa-desktop', render_hypervisor_vms($id), count($h['vms'] ?? []));
         $tab($rest, 'hv-network', t('Sieć wirtualna'), 'fas fa-project-diagram', render_hypervisor_network($id), count($inv['vswitches'] ?? []) ?: null);
         $tab($rest, 'hv-storage', t('Datastore\'y'), 'fas fa-database', render_hypervisor_storage($id), count($inv['datastores'] ?? []) ?: null);
@@ -770,7 +770,7 @@ function entity_detail_tabs(string $type, int $id, string $formHtml, array $row 
         $tab($rest, 'geo', t('Położenie'), 'fas fa-map-marker-alt', render_device_geo_panel($type, $id));
     } elseif ($type === 'virtual_machines') {
         $vm = vm_context($id);
-        $tab($first, 'overview', t('Przegląd'), 'fas fa-tachometer-alt', render_availability_summary($type, $id) . render_vm_overview($id) . ($vm ? render_agent_hint($vm) : ''));
+        $tab($first, 'overview', t('Przegląd'), 'fas fa-tachometer-alt', render_availability_summary($type, $id) . render_vm_overview($id) . ($vm ? render_agent_hint($vm) : '') . render_entity_scan_card($type, $id));
         $tab($rest, 'vm-network', t('Sieć'), 'fas fa-network-wired', render_vm_hypervisor_nics($id) . render_virtual_machine_interfaces_panel($type, $id) . render_device_vlans_panel($type, $id) . render_l2_seen_by($type, $id), $vlanCount ?: null);
         $tab($rest, 'vm-ports', t('Porty i usługi'), 'fas fa-door-open', render_discovered_ports_panel($type, $id) . '<details class="mt-3"><summary class="text-muted">' . te('Powiązania portów z aplikacjami i ręczne dodawanie') . '</summary><div class="mt-2">' . render_virtual_machine_ports_panel($type, $id) . '</div></details>', $count('SELECT COUNT(*) FROM discovered_ports WHERE virtual_machine_id = ?', [$id]));
         $tab($rest, 'vm-disks', t('Dyski'), 'fas fa-hdd', render_machine_partitions_panel($type, $id), $count('SELECT COUNT(*) FROM virtual_machine_partitions WHERE virtual_machine_id = ?', [$id]));
@@ -778,7 +778,7 @@ function entity_detail_tabs(string $type, int $id, string $formHtml, array $row 
         $tab($rest, 'rce', 'RCE', 'fas fa-code', render_rce_device_panel($type, $id));
         $tab($rest, 'geo', t('Położenie'), 'fas fa-map-marker-alt', render_device_geo_panel($type, $id));
     } elseif ($type === 'physical_servers') {
-        $tab($first, 'overview', t('Przegląd'), 'fas fa-tachometer-alt', render_availability_summary($type, $id) . render_physical_server_overview($id));
+        $tab($first, 'overview', t('Przegląd'), 'fas fa-tachometer-alt', render_availability_summary($type, $id) . render_physical_server_overview($id) . render_entity_scan_card($type, $id));
         $tab($rest, 'ps-virt', t('Wirtualizacja i VM'), 'fas fa-layer-group', render_physical_server_virtualization($id), $count('SELECT COUNT(*) FROM virtual_machines vm JOIN hypervisors h ON h.id = vm.hypervisor_id WHERE h.physical_server_id = ?', [$id]) ?: null);
         $tab($rest, 'vm-disks', t('Dyski'), 'fas fa-hdd', render_machine_partitions_panel($type, $id), $count('SELECT COUNT(*) FROM physical_server_partitions WHERE physical_server_id = ?', [$id]));
         $tab($rest, 'console', t('Konsola'), 'fas fa-terminal', render_device_console($type, $id));
@@ -795,7 +795,7 @@ function entity_detail_tabs(string $type, int $id, string $formHtml, array $row 
         );
         foreach ($ndTabs as $t) {
             if ($t['key'] === 'overview') {
-                $tab($first, $t['key'], $t['label'], $t['icon'], render_availability_summary($type, $id) . $t['html'], $t['count'] ?? null);
+                $tab($first, $t['key'], $t['label'], $t['icon'], render_availability_summary($type, $id) . $t['html'] . render_entity_scan_card($type, $id), $t['count'] ?? null);
             } else {
                 $tab($rest, $t['key'], $t['label'], $t['icon'], $t['html'], $t['count'] ?? null);
             }

@@ -118,6 +118,7 @@ require_once __DIR__ . '/lib/telnet.php';
 require_once __DIR__ . '/lib/snmp.php';
 require_once __DIR__ . '/lib/scan_hop.php';
 require_once __DIR__ . '/lib/scan_access.php';
+require_once __DIR__ . '/lib/discovery_purge.php';
 require_once __DIR__ . '/lib/ai.php';
 require_once __DIR__ . '/lib/winrm.php';
 require_once __DIR__ . '/lib/discovery_neighbors.php';
