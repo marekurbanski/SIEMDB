@@ -119,6 +119,8 @@ Si un host descubierto pertenece a un elemento que se ha escaneado (SSH, Telnet,
 
 **Router en una máquina virtual.** Cuando guarda un host vinculado a una máquina virtual como router, switch o firewall, pasa a **dispositivos de red**: el portal lo vincula al dispositivo con la misma dirección de gestión o crea uno nuevo (con el nombre de la máquina). La máquina se queda en el inventario, porque sigue funcionando en el hipervisor, y ambos elementos reciben en sus notas una referencia mutua. Para un host guardado así antes, use el botón **Mover a dispositivos de red**.
 
+**Eliminar un host junto con el inventario.** Cuando el host tiene un elemento vinculado o en el inventario hay elementos con su dirección IP (máquina virtual, dispositivo de red, servidor, hipervisor), el botón **Eliminar host** abre una ventana con su lista. Los elementos marcados se eliminan de forma permanente junto con el host, cada uno con lo que solo le pertenece; desmarque los que deben quedarse. Una máquina virtual vuelve en el siguiente escaneo del hipervisor si sigue en él.
+
 El fabricante y el modelo se ven bajo el tipo y el sistema en la lista y en la ficha del host. El fabricante de la tarjeta de red (por la dirección MAC) se mantiene junto a la dirección MAC.
 
 ## Ficha del host

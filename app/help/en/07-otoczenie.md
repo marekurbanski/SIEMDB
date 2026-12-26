@@ -119,6 +119,8 @@ When a discovered host belongs to an item that has been scanned (SSH, Telnet, AP
 
 **A router on a virtual machine.** When you save a host linked to a virtual machine as a router, switch or firewall, it moves to **network devices**: the portal links it to the device with the same management address or creates a new one (named like the machine). The machine stays in the inventory, as it still runs on the hypervisor, and both items get a reference to each other in their notes. For a host saved like this earlier, use the **Move to network devices** button.
 
+**Deleting a host together with the inventory.** When the host has a linked item or the inventory has items with its IP address (virtual machine, network device, server, hypervisor), the **Delete host** button opens a window listing them. The selected items are deleted permanently together with the host, each with what belongs only to it; untick the ones that should stay. A virtual machine comes back at the next hypervisor scan if it is still there.
+
 The vendor and model are shown under the kind and system in the list and on the host card. The network card vendor (from the MAC address) stays next to the MAC address.
 
 ## Host card

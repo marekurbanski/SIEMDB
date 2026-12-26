@@ -119,6 +119,8 @@ Gehört ein entdeckter Host zu einem bereits gescannten Element (SSH, Telnet, AP
 
 **Router auf einer virtuellen Maschine.** Wenn Sie einen mit einer virtuellen Maschine verknüpften Host als Router, Switch oder Firewall speichern, wandert er zu den **Netzwerkgeräten**: Das Portal verknüpft ihn mit dem Gerät mit derselben Verwaltungsadresse oder legt ein neues an (benannt wie die Maschine). Die Maschine bleibt im Inventar, da sie weiterhin auf dem Hypervisor läuft, und beide Elemente erhalten in den Notizen einen Verweis aufeinander. Für einen früher so gespeicherten Host gibt es die Schaltfläche **Zu den Netzwerkgeräten verschieben**.
 
+**Host samt Inventar löschen.** Hat der Host ein verknüpftes Element oder gibt es im Inventar Elemente mit seiner IP-Adresse (virtuelle Maschine, Netzwerkgerät, Server, Hypervisor), öffnet die Schaltfläche **Host löschen** ein Fenster mit ihrer Liste. Die markierten Elemente werden zusammen mit dem Host dauerhaft gelöscht, jedes mit allem, was nur zu ihm gehört; entfernen Sie das Häkchen bei denen, die bleiben sollen. Eine virtuelle Maschine kehrt beim nächsten Hypervisor-Scan zurück, wenn sie dort noch existiert.
+
 Hersteller und Modell stehen unter Art und System in der Liste und auf der Seite des Hosts. Der Hersteller der Netzwerkkarte (aus der MAC-Adresse) bleibt bei der MAC-Adresse.
 
 ## Host-Karte

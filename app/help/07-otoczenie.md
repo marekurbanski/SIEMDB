@@ -119,6 +119,8 @@ Gdy wykryty host należy do elementu, który został zeskanowany (SSH, Telnet, A
 
 **Router na maszynie wirtualnej.** Gdy host powiązany z maszyną wirtualną zapiszesz jako router, switch albo firewall, trafia do **urządzeń sieciowych**: portal wiąże go z urządzeniem o tym samym adresie zarządzania albo tworzy nowe (nazwa jak maszyny). Maszyna zostaje w ewidencji, bo nadal działa na wirtualizatorze, a oba elementy dostają w notatkach odsyłacz do siebie. Dla hosta zapisanego tak wcześniej służy przycisk **Przenieś do urządzeń sieciowych**.
 
+**Usuwanie hosta razem z ewidencją.** Gdy host ma powiązany element albo w ewidencji są elementy z jego adresem IP (maszyna VM, urządzenie sieciowe, serwer, wirtualizator), przycisk **Usuń host** otwiera okno z ich listą. Zaznaczone elementy znikają na stałe razem z hostem, każdy z tym, co należy tylko do niego; odznacz te, które mają zostać. Maszyna wirtualna wróci przy następnym skanie wirtualizatora, jeśli nadal na nim jest.
+
 Producent i model widać pod rodzajem i systemem na liście oraz w karcie hosta. Producent karty sieciowej (z adresu MAC) pozostaje przy adresie MAC.
 
 ## Karta hosta

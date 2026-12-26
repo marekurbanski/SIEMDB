@@ -119,6 +119,8 @@ Lorsqu'un hôte découvert appartient à un élément qui a été scanné (SSH, 
 
 **Routeur sur une machine virtuelle.** Lorsque vous enregistrez un hôte lié à une machine virtuelle comme routeur, switch ou pare-feu, il passe dans les **équipements réseau** : le portail le lie à l'équipement ayant la même adresse de gestion ou en crée un nouveau (nommé comme la machine). La machine reste dans l'inventaire, puisqu'elle tourne toujours sur l'hyperviseur, et les deux éléments reçoivent dans leurs notes un renvoi l'un vers l'autre. Pour un hôte enregistré ainsi auparavant, utilisez le bouton **Déplacer vers les équipements réseau**.
 
+**Supprimer un hôte avec l'inventaire.** Quand l'hôte a un élément lié ou que l'inventaire contient des éléments avec son adresse IP (machine virtuelle, équipement réseau, serveur, hyperviseur), le bouton **Supprimer l'hôte** ouvre une fenêtre qui les liste. Les éléments cochés sont supprimés définitivement avec l'hôte, chacun avec ce qui n'appartient qu'à lui ; décochez ceux qui doivent rester. Une machine virtuelle revient au prochain scan de l'hyperviseur si elle s'y trouve encore.
+
 Le fabricant et le modèle s'affichent sous le type et le système dans la liste et sur la fiche de l'hôte. Le fabricant de la carte réseau (d'après l'adresse MAC) reste à côté de l'adresse MAC.
 
 ## Fiche de l'hôte

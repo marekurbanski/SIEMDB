@@ -176,6 +176,50 @@ function discovery_moved_text(array $moved): string
         : t('Host powiązano z istniejącym urządzeniem sieciowym „{name}” (ten sam adres zarządzania). Maszyna wirtualna zostaje w ewidencji z odsyłaczem do urządzenia.', ['name' => $name]);
 }
 
+/**
+ * Elementy ewidencji, które można usunąć razem z wykrytym hostem: powiązany element oraz elementy z tym samym adresem IP
+ * (maszyna VM, urządzenie sieciowe, serwer fizyczny, wirtualizator). [['type','id','label','why','can'], ...]
+ */
+function discovery_delete_candidates(PDO $pdo, array $host): array
+{
+    $types = sysmon_entity_types();
+    $found = [];
+    $add = function (string $type, int $id, string $why) use (&$found, $types): void {
+        if ($id <= 0 || !isset($types[$type])) {
+            return;
+        }
+        $key = $type . ':' . $id;
+        if (isset($found[$key])) {
+            return;
+        }
+        $label = row_label($id, $type, $types[$type][0], false);
+        if ($label === '') {
+            return;     // element już nie istnieje
+        }
+        $found[$key] = ['type' => $type, 'id' => $id, 'label' => $label, 'kind' => $types[$type][1], 'why' => $why, 'can' => user_can('delete', $type, $id)];
+    };
+    if (!empty($host['entity_type']) && !empty($host['entity_id'])) {
+        $add((string) $host['entity_type'], (int) $host['entity_id'], t('powiązany z hostem'));
+    }
+    $ip = (string) $host['ip'];
+    if (filter_var($ip, FILTER_VALIDATE_IP)) {
+        $queries = [
+            'network_devices' => 'SELECT id FROM network_devices WHERE management_ip = ?',
+            'physical_servers' => 'SELECT id FROM physical_servers WHERE management_ip = ? UNION SELECT physical_server_id FROM physical_server_networks WHERE ip_address = ?',
+            'hypervisors' => 'SELECT id FROM hypervisors WHERE management_ip = ?',
+            'virtual_machines' => 'SELECT id FROM virtual_machines WHERE ip_address = ? UNION SELECT virtual_machine_id FROM virtual_machine_networks WHERE ip_address = ?',
+        ];
+        foreach ($queries as $type => $sql) {
+            $stmt = $pdo->prepare($sql);
+            $stmt->execute(array_fill(0, substr_count($sql, '?'), $ip));
+            foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $id) {
+                $add($type, (int) $id, t('ten sam adres IP'));
+            }
+        }
+    }
+    return array_values($found);
+}
+
 /* ---------- Akcje ---------- */
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -431,12 +475,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             redirect('index.php?page=discovery&status=all&host=' . $hostId . '#host-form');
         }
         if ($action === 'delete') {
+            // Zaznaczone w oknie elementy ewidencji znikają razem z hostem (każdy z tym, co należy tylko do niego).
+            $wanted = array_map('strval', (array) ($_POST['elements'] ?? []));
+            $removed = [];
+            foreach (discovery_delete_candidates($pdo, $host) as $c) {
+                if (!in_array($c['type'] . ':' . $c['id'], $wanted, true) || !$c['can']) {
+                    continue;
+                }
+                $def = entity_definition($c['type']);
+                if (!$def) {
+                    continue;
+                }
+                delete_entity_with_dependencies($c['type'], (int) $c['id'], $def);
+                $removed[] = $c['kind'] . ' „' . $c['label'] . '”';
+            }
+            if ($removed) {
+                log_event('inventory', 'host_delete', 'Usunięto wykryty host ' . $host['ip'] . ' razem z elementami: ' . implode(', ', $removed), 'warning', ['host_id' => $hostId]);
+            }
             $pdo->prepare('DELETE FROM discovered_host_observations WHERE discovered_host_id = ?')->execute([$hostId]);
             $pdo->prepare('DELETE FROM discovered_ports WHERE source = "scan" AND discovered_host_id = ?')->execute([$hostId]);
             discovery_assign_forget($pdo, $hostId);
             $pdo->prepare('DELETE FROM discovered_host_aliases WHERE discovered_host_id = ?')->execute([$hostId]);
             $pdo->prepare('DELETE FROM discovered_hosts WHERE id = ?')->execute([$hostId]);
-            discovery_flash('warning', t('Usunięto wpis hosta {ip} (pojawi się ponownie, jeśli urządzenie znów go zobaczy).', ['ip' => $host['ip']]));
+            discovery_flash('warning', t('Usunięto wpis hosta {ip} (pojawi się ponownie, jeśli urządzenie znów go zobaczy).', ['ip' => $host['ip']])
+                . ($removed ? ' ' . t('Usunięto też z ewidencji: {list}.', ['list' => implode(', ', $removed)]) : ''));
             redirect($back);
         }
         throw new RuntimeException(t('Nieznana akcja.'));
@@ -816,7 +878,10 @@ ob_start();
                             }
                             $buttons[] = ['recheck_ports', 'btn-default', 'fas fa-door-open', t('Sprawdź porty przy najbliższym skanie'), ''];
                             $buttons[] = $selected['status'] === 'ignored' ? ['restore', 'btn-default', 'fas fa-eye', t('Przestań ignorować'), ''] : ['ignore', 'btn-default', 'fas fa-eye-slash', t('Ignoruj'), ''];
-                            $buttons[] = ['delete', 'btn-outline-danger', 'fas fa-trash', t('Usuń wpis'), t('Usunąć wpis hosta wraz z wykrytymi portami?')];
+                            $deleteCandidates = discovery_delete_candidates($pdo, $selected);
+                            if (!$deleteCandidates) {
+                                $buttons[] = ['delete', 'btn-outline-danger', 'fas fa-trash', t('Usuń wpis'), t('Usunąć wpis hosta wraz z wykrytymi portami?')];
+                            }
                             ?>
                             <?php foreach ($buttons as [$act, $class, $icon, $label, $confirm]): ?>
                                 <form method="post" class="mr-2 mb-2" <?= $confirm !== '' ? 'onsubmit="return confirm(' . e((string) json_encode($confirm, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP)) . ')"' : '' ?>>
@@ -827,6 +892,44 @@ ob_start();
                                     <button class="btn btn-sm <?= e($class) ?>"><i class="<?= e($icon) ?> mr-1"></i><?= e($label) ?></button>
                                 </form>
                             <?php endforeach; ?>
+                            <?php if ($deleteCandidates): ?>
+                                <button type="button" class="btn btn-sm btn-outline-danger mr-2 mb-2" data-toggle="modal" data-target="#delete-host-modal"><i class="fas fa-trash mr-1"></i><?= te('Usuń host') ?></button>
+                                <div class="modal fade" id="delete-host-modal" tabindex="-1" role="dialog" aria-hidden="true">
+                                    <div class="modal-dialog modal-lg" role="document">
+                                        <form method="post" class="modal-content text-left">
+                                            <div class="modal-header">
+                                                <h5 class="modal-title"><?= te('Usuń host {ip}', ['ip' => $selected['ip']]) ?></h5>
+                                                <button type="button" class="close" data-dismiss="modal" aria-label="<?= te('Zamknij') ?>"><span aria-hidden="true">&times;</span></button>
+                                            </div>
+                                            <div class="modal-body">
+                                                <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
+                                                <input type="hidden" name="host_id" value="<?= (int) $selected['id'] ?>">
+                                                <input type="hidden" name="return_status" value="<?= e($status) ?>">
+                                                <input type="hidden" name="action" value="delete">
+                                                <p><?= te('Wpis wykrytego hosta zniknie razem z wykrytymi portami. Zaznaczone elementy ewidencji zostaną usunięte na stałe, każdy z tym, co należy tylko do niego (karty sieciowe, dyski, porty, historia).') ?></p>
+                                                <table class="table table-sm mb-2">
+                                                    <thead><tr><th style="width:2.5rem"></th><th><?= te('Element') ?></th><th><?= te('Rodzaj') ?></th><th><?= te('Dlaczego na liście') ?></th></tr></thead>
+                                                    <tbody>
+                                                    <?php foreach ($deleteCandidates as $c): $cid = 'del-' . $c['type'] . '-' . $c['id']; ?>
+                                                        <tr>
+                                                            <td><input type="checkbox" name="elements[]" value="<?= e($c['type'] . ':' . $c['id']) ?>" id="<?= e($cid) ?>" <?= $c['can'] ? 'checked' : 'disabled' ?>></td>
+                                                            <td><label for="<?= e($cid) ?>" class="mb-0"><?= entity_link($c['type'], (int) $c['id'], $c['label']) ?></label><?= $c['can'] ? '' : ' <span class="small text-muted">(' . te('brak prawa usuwania') . ')</span>' ?></td>
+                                                            <td><?= e($c['kind']) ?></td>
+                                                            <td class="small text-muted"><?= e($c['why']) ?></td>
+                                                        </tr>
+                                                    <?php endforeach; ?>
+                                                    </tbody>
+                                                </table>
+                                                <p class="small text-muted mb-0"><?= te('Odznacz elementy, które mają zostać. Maszyna wirtualna wróci przy następnym skanie wirtualizatora, jeśli nadal na nim jest, a host - gdy urządzenie znów go zobaczy.') ?></p>
+                                            </div>
+                                            <div class="modal-footer">
+                                                <button type="button" class="btn btn-default" data-dismiss="modal"><?= te('Anuluj') ?></button>
+                                                <button class="btn btn-danger" onclick="return confirm(<?= e((string) json_encode(t('Usunąć host i zaznaczone elementy ewidencji? Tego nie da się cofnąć.'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP)) ?>)"><i class="fas fa-trash mr-1"></i><?= te('Usuń host i zaznaczone elementy') ?></button>
+                                            </div>
+                                        </form>
+                                    </div>
+                                </div>
+                            <?php endif; ?>
                             <?php if ($releaseAvailable): $releaseFields = discovery_release_fields($selected); ?>
                                 <button type="button" class="btn btn-sm btn-warning mr-2 mb-2" data-toggle="modal" data-target="#release-modal"><i class="fas fa-sync-alt mr-1"></i><?= te('Nadpisz danymi ze skanu głębokiego') ?></button>
                                 <div class="modal fade" id="release-modal" tabindex="-1" role="dialog" aria-hidden="true">

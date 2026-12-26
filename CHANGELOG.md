@@ -1,5 +1,9 @@
 # Zmiany
 
+## 3.3.0
+
+- **Usuwanie hosta razem z ewidencją.** W karcie wykrytego hosta przycisk „Usuń host” pokazuje powiązany element i elementy z tym samym adresem IP (maszyny VM, urządzenia sieciowe, serwery fizyczne, wirtualizatory). Zaznaczone znikają na stałe razem z hostem, każdy z tym, co należy tylko do niego; usunięcie trafia do dziennika zdarzeń.
+
 ## 3.2.9
 
 - **Przycisk „Scal” nad listami urządzeń sieciowych, serwerów fizycznych, wirtualizatorów i maszyn VM.** Po zaznaczeniu co najmniej dwóch wierszy od razu otwiera porównanie do scalenia – bez szukania operacji w oknie „Zmień hurtem”.
