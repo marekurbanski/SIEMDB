@@ -153,3 +153,5 @@ A physical server that runs a hypervisor has no separate system assessment – s
 Vulnerabilities fixed only in paid support (Ubuntu Pro, ELS) can be hidden: **Versions and software → Vulnerabilities**, the switch “Show vulnerabilities fixed only in paid support”. A host that already has Ubuntu Pro packages always shows them.
 
 Debian packages on a Proxmox VE host are checked on the physical server (a scan with the package list is required). The Proxmox kernel (pve-kernel) is not assessed.
+
+On a Proxmox VE hypervisor only Proxmox itself is assessed; programs from Debian packages (e.g. OpenSSH) are assessed on the physical server, if it has sent its package list.

@@ -6607,5 +6607,7 @@ falsa alarma',
         'Podatności z poprawką tylko w płatnym wsparciu (Ubuntu Pro, ELS) są ukryte.' => 'Las vulnerabilidades corregidas solo en el soporte de pago (Ubuntu Pro, ELS) están ocultas.',
         'Przebiegi automatyzacji' => 'Ejecuciones de automatización',
         'Żadna automatyzacja nie obsłużyła tego incydentu (albo historia przebiegu została już usunięta).' => 'Ninguna automatización ha tratado este incidente (o el historial ya se ha eliminado).',
+        'programy z pakietów Debiana: {from_distro}' => 'programas de paquetes de Debian: {from_distro}',
+        'sprawdzane przy serwerze fizycznym razem z pakietami systemu' => 'se comprueban en el servidor físico junto con los paquetes del sistema',
     ],
 ];

@@ -1,5 +1,9 @@
 # Zmiany
 
+## 4.1.4
+
+- Podatności: fałszywe alerty na Proxmox VE – poprawiony odczyt wersji („pve 9.3.1”), a programy z pakietów Debiana są oceniane przy serwerze fizycznym.
+
 ## 4.1.3
 
 - Incydent: w zakładce „Przegląd” lista przebiegów automatyzacji, które go dotyczyły, z linkami.

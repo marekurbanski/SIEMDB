@@ -153,3 +153,5 @@ Serwer fizyczny, na którym działa wirtualizator, nie ma osobnej oceny systemu 
 Podatności, na które poprawka jest tylko w płatnym wsparciu (Ubuntu Pro, ELS), można ukryć: **Wersje i oprogramowanie → Podatności**, przełącznik „Pokazuj podatności z poprawką tylko w płatnym wsparciu”. Host, który ma już pakiety z Ubuntu Pro, pokazuje je zawsze.
 
 Pakiety Debiana na hoście Proxmox VE są sprawdzane przy serwerze fizycznym (wymagany skan z listą pakietów). Jądro Proxmoxa (pve-kernel) nie jest oceniane.
+
+Na wirtualizatorze Proxmox VE oceniany jest sam Proxmox; programy z pakietów Debiana (np. OpenSSH) ocenia serwer fizyczny, jeśli przysłał listę pakietów.

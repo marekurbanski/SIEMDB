@@ -199,6 +199,8 @@ function cve_clean_version(string $version): string
 {
     $version = trim($version);
     $version = (string) preg_replace('/^v(?=\d)/i', '', $version);
+    // Proxmox: "pve 9.3.1" albo "pve-manager/9.3.1/skrót" - liczy się sam numer.
+    $version = (string) preg_replace('~^pve(?:-manager)?[ /-]+(\d[0-9.\-]*).*$~i', '$1', $version);
     return strtolower((string) (preg_split('/[\s,;]+/', $version)[0] ?? ''));
 }
 
@@ -638,6 +640,7 @@ function cve_components(string $type, array $row, array $software): array
     $windows = stripos($osName, 'windows') !== false;
     $map = cve_software_map();
     $packagesSkipped = 0;
+    $fromDistro = 0;
     // Na Debianie i Ubuntu program z pakietu bywa wykryty drugi raz - po wersji, którą sam podaje (np. pakiet openssh 10.0p1,
     // a "ssh -V" mówi 10.0p2). To wciąż program dystrybucji: ocenia go składnik "pakiety systemu", nie NVD.
     $distroHost = !$windows && cve_distro_of($row) !== null;
@@ -664,6 +667,12 @@ function cve_components(string $type, array $row, array $software): array
         if ($cpes === null || $version === '') {
             continue;
         }
+        // Proxmox to Debian: programy (np. OpenSSH) pochodzą z jego pakietów i są łatane bez zmiany numeru wersji.
+        // Gdy serwer pod spodem przysłał listę pakietów, ocenia je tam baza poprawek Debiana, nie porównanie z NVD.
+        if ($type === 'hypervisors' && !empty($row['_host_packages']) && stripos((string) ($row['type'] ?? ''), 'proxmox') !== false && $item['product'] !== 'Proxmox VE') {
+            $fromDistro++;
+            continue;
+        }
         if ($distroHost && $item['source'] === 'program' && isset($packaged[(string) $item['product']][$line($version)])) {
             continue;
         }
@@ -673,6 +682,9 @@ function cve_components(string $type, array $row, array $software): array
             continue;
         }
         $components[] = ['label' => $item['product'] . ' ' . $version, 'product' => (string) $item['product'], 'version' => $version, 'cpes' => $cpes, 'mode' => 'exact', 'kind' => 'program'];
+    }
+    if ($fromDistro > 0) {
+        $skipped[] = ['programy z pakietów Debiana: ' . $fromDistro, 'sprawdzane przy serwerze fizycznym razem z pakietami systemu'];
     }
     // Programy z pakietów Debiana i Ubuntu ocenia osobny składnik "pakiety systemu" (baza poprawek dystrybucji).
     if ($packagesSkipped > 0 && cve_distro_of($row) === null) {
@@ -897,7 +909,7 @@ function cve_entity_rows(string $type, ?int $onlyId = null): array
     $sql = [
         'network_devices' => 'SELECT id, name, vendor, model, firmware, os_name, os_version, last_scan_at FROM network_devices',
         'physical_servers' => 'SELECT p.id, p.hostname AS name, p.vendor, p.model, p.os_name, p.os_version, p.os_codename, p.last_agent_scan_at, REGEXP_SUBSTR(p.installed_packages, "base-files [0-9]+") AS _base_files, p.installed_packages REGEXP "[+~.]esm[0-9]" AS _has_esm, (SELECT COUNT(*) FROM hypervisors h WHERE h.physical_server_id = p.id) AS _has_hypervisor FROM physical_servers p',
-        'hypervisors' => 'SELECT h.id, h.name, h.type, h.version, h.last_agent_scan_at, p.model FROM hypervisors h LEFT JOIN physical_servers p ON p.id = h.physical_server_id',
+        'hypervisors' => 'SELECT h.id, h.name, h.type, h.version, h.last_agent_scan_at, p.model, p.installed_packages REGEXP "base-files [0-9]+" AS _host_packages FROM hypervisors h LEFT JOIN physical_servers p ON p.id = h.physical_server_id',
         'virtual_machines' => 'SELECT id, name, os_type, os_name, os_version, os_codename, guest_os, last_agent_scan_at, installed_packages REGEXP "[+~.]esm[0-9]" AS _has_esm FROM virtual_machines',
     ][$type] ?? null;
     if ($sql === null) {

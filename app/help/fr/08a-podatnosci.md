@@ -153,3 +153,5 @@ Un serveur physique qui héberge un hyperviseur n’a pas d’évaluation systè
 Les vulnérabilités corrigées uniquement dans le support payant (Ubuntu Pro, ELS) peuvent être masquées : **Versions et logiciels → Vulnérabilités**, option « Afficher les vulnérabilités corrigées uniquement dans le support payant ». Un hôte qui a déjà des paquets Ubuntu Pro les affiche toujours.
 
 Les paquets Debian d’un hôte Proxmox VE sont vérifiés sur le serveur physique (une analyse avec la liste des paquets est nécessaire). Le noyau Proxmox (pve-kernel) n’est pas évalué.
+
+Sur un hyperviseur Proxmox VE, seul Proxmox est évalué ; les programmes issus de paquets Debian (p. ex. OpenSSH) sont évalués sur le serveur physique, s’il a envoyé la liste des paquets.

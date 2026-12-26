@@ -6607,5 +6607,7 @@ Fehlalarm',
         'Podatności z poprawką tylko w płatnym wsparciu (Ubuntu Pro, ELS) są ukryte.' => 'Schwachstellen, die nur im kostenpflichtigen Support behoben sind (Ubuntu Pro, ELS), sind ausgeblendet.',
         'Przebiegi automatyzacji' => 'Automatisierungsläufe',
         'Żadna automatyzacja nie obsłużyła tego incydentu (albo historia przebiegu została już usunięta).' => 'Keine Automatisierung hat diesen Vorfall bearbeitet (oder der Verlauf wurde bereits gelöscht).',
+        'programy z pakietów Debiana: {from_distro}' => 'Programme aus Debian-Paketen: {from_distro}',
+        'sprawdzane przy serwerze fizycznym razem z pakietami systemu' => 'werden beim physischen Server zusammen mit den Systempaketen geprüft',
     ],
 ];

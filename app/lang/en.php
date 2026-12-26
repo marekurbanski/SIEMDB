@@ -6603,5 +6603,7 @@ return [
         'Podatności z poprawką tylko w płatnym wsparciu (Ubuntu Pro, ELS) są ukryte.' => 'Vulnerabilities fixed only in paid support (Ubuntu Pro, ELS) are hidden.',
         'Przebiegi automatyzacji' => 'Automation runs',
         'Żadna automatyzacja nie obsłużyła tego incydentu (albo historia przebiegu została już usunięta).' => 'No automation has handled this incident (or the run history has already been removed).',
+        'programy z pakietów Debiana: {from_distro}' => 'programs from Debian packages: {from_distro}',
+        'sprawdzane przy serwerze fizycznym razem z pakietami systemu' => 'checked on the physical server together with system packages',
     ],
 ];

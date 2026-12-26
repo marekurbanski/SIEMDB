@@ -153,3 +153,5 @@ Un servidor físico con hipervisor no tiene evaluación propia del sistema: cons
 Las vulnerabilidades corregidas solo en el soporte de pago (Ubuntu Pro, ELS) se pueden ocultar: **Versiones y software → Vulnerabilidades**, interruptor «Mostrar vulnerabilidades corregidas solo en el soporte de pago». Un host que ya tiene paquetes de Ubuntu Pro las muestra siempre.
 
 Los paquetes de Debian de un host Proxmox VE se comprueban en el servidor físico (hace falta un escaneo con la lista de paquetes). El kernel de Proxmox (pve-kernel) no se evalúa.
+
+En un hipervisor Proxmox VE solo se evalúa el propio Proxmox; los programas de paquetes Debian (p. ej. OpenSSH) se evalúan en el servidor físico, si ha enviado la lista de paquetes.

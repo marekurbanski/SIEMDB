@@ -153,3 +153,5 @@ Ein physischer Server mit Hypervisor hat keine eigene Systembewertung – siehe 
 Schwachstellen, die nur im kostenpflichtigen Support behoben sind (Ubuntu Pro, ELS), lassen sich ausblenden: **Versionen und Software → Schwachstellen**, Schalter „Schwachstellen anzeigen, die nur im kostenpflichtigen Support behoben sind“. Ein Host mit Paketen aus Ubuntu Pro zeigt sie immer.
 
 Debian-Pakete auf einem Proxmox-VE-Host werden beim physischen Server geprüft (ein Scan mit Paketliste ist nötig). Der Proxmox-Kernel (pve-kernel) wird nicht bewertet.
+
+Beim Proxmox-VE-Hypervisor wird nur Proxmox selbst bewertet; Programme aus Debian-Paketen (z. B. OpenSSH) werden beim physischen Server bewertet, wenn er eine Paketliste gesendet hat.
