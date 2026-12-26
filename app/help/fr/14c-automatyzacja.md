@@ -11,6 +11,7 @@ L'éditeur fait partie du portail (sans service ni connexion séparés). Accès 
 - **Automatisations** – la liste : activer / désactiver, **Lancer** (démarrage comme manuel), **Copier**, **Historique**, **Supprimer**. Les administrateurs voient tout, les autres personnes seulement les leurs.
 - **Historique des exécutions** – résultat, déclencheur, durée et nombre d'étapes ; **Détails** montre les données du déclencheur et le résultat de chaque étape, **Afficher dans l'éditeur** le parcours sur le schéma.
 - **À approuver** – étapes en attente d'approbation et dernières décisions. Quand quelque chose attend, la barre du haut affiche une icône avec un nombre.
+- **Exclusions** – groupes nommés d'adresses IP, de réseaux (CIDR) et de domaines, par ex. « Ne pas créer de règles IP » avec vos propres réseaux, le VPN et l'adresse du portail. Ils sont utilisés par le bloc **Exclusions** ; les groupes ne modifient ni les incidents ni les journaux SIEM. Le compteur **Correspondances** indique combien de fois une entrée a joué, et chaque groupe liste les automatisations qui l'utilisent. Modifiés par un administrateur.
 - **Nouvelle automatisation** – un éditeur vide.
 
 ## Éditeur
@@ -41,6 +42,7 @@ Une automatisation a un seul déclencheur. Seule une automatisation avec déclen
 
 - **Condition** – toutes les conditions ou n'importe laquelle (est égal à, supérieur, contient, commence par, motif regex, vide…) ; sorties **oui** / **non**.
 - **Choix du chemin** – compare une valeur à une liste de cas (un par ligne) ; chaque cas a sa sortie, la dernière est **autre**.
+- **Exclusions** – recherche les adresses IP (et les domaines, si le groupe en contient) dans la valeur indiquée, par ex. `{{ steps.8.data.ip }}` ou `{{ loop.item }}`, et les vérifie dans le groupe choisi. Une adresse du groupe va vers la sortie **exclu**, sinon vers **suite**. Mode **n'importe quelle adresse est dans le groupe** ou **toutes les adresses sont dans le groupe**. Les données passent sans changement, avec les champs `excluded`, `matched` (adresses du groupe) et `kept` (adresses hors du groupe) ajoutés. Placez-le avant une étape qui bloque une adresse (par ex. RCE avec une règle de pare-feu), pour que l'automatisation ne bloque jamais vos propres adresses.
 - **Boucle** – N fois, pour chaque élément d'une liste ou tant qu'une condition est remplie. La sortie **répéter** mène aux étapes de la boucle – reliez la dernière par une flèche à l'entrée de la boucle ; après la dernière répétition, la sortie **prêt** est utilisée. Dans la boucle : `{{ loop.item }}`, `{{ loop.index }}` (à partir de 0), `{{ loop.n }}` (à partir de 1). Limite : champ **Répétitions au maximum**, 1000 au plus.
 - **Pause** – attend des secondes, minutes ou heures.
 - **Approbation humaine** – attend une décision dans **À approuver** : sortie **approbation** ou **refusé** (aussi à l'expiration du délai).

@@ -1,17 +1,26 @@
 <?php
 
 /**
- * Wykluczenia SIEM (Incydenty → Wykluczenia): adresy IP, sieci i domeny, z których nie powstają incydenty.
- * Te same źródła są pomijane w logach SIEM podawanych do AI (Asystent, analiza incydentu) i do automatyzacji (blok „Logi SIEM”).
- * Dopasowanie: adres IP albo sieć CIDR (źródło zdarzenia, host albo oba), domena z poddomenami (nazwa hosta i domeny w zdarzeniu).
+ * Wykluczenia (Automatyzacja → Wykluczenia): nazwane grupy adresów IP, sieci (CIDR) i domen.
+ * Nie wpływają na incydenty ani logi SIEM - używa ich blok automatyzacji „Wykluczenia” (flow.exclusion),
+ * który kieruje dane z adresem z grupy na osobne wyjście (np. żeby nie blokować własnych adresów).
+ * Tabela siem_exclusions zostaje z wersji 3.3.5 (wpisy dostały group_id).
  */
-
-const SIEM_EXCLUSION_SCOPES = ['any', 'source', 'host'];
 
 function migrate_siem_exclusions(PDO $pdo): void
 {
+    $charset = 'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci';
+    $pdo->exec("CREATE TABLE IF NOT EXISTS siem_exclusion_groups (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        name VARCHAR(190) NOT NULL,
+        comment VARCHAR(500) NULL,
+        created_by VARCHAR(190) NULL,
+        created_at DATETIME NOT NULL,
+        UNIQUE KEY uq_siem_exclusion_groups (name)
+    ) {$charset}");
     $pdo->exec("CREATE TABLE IF NOT EXISTS siem_exclusions (
         id INT AUTO_INCREMENT PRIMARY KEY,
+        group_id INT NOT NULL DEFAULT 0,
         kind VARCHAR(10) NOT NULL,
         value VARCHAR(190) NOT NULL,
         scope VARCHAR(10) NOT NULL DEFAULT 'any',
@@ -21,30 +30,56 @@ function migrate_siem_exclusions(PDO $pdo): void
         last_hit_at DATETIME NULL,
         created_by VARCHAR(190) NULL,
         created_at DATETIME NOT NULL,
-        UNIQUE KEY uq_siem_exclusions (kind, value, scope)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
-}
-
-function siem_exclusion_scope_labels(): array
-{
-    return ['any' => t('źródło albo host'), 'source' => t('tylko źródło (np. atakujący)'), 'host' => t('tylko host (urządzenie, którego dotyczy zdarzenie)')];
-}
-
-/** Włączone wykluczenia (pamięć na czas żądania; reset po zmianie). */
-function siem_exclusions(bool $reset = false): array
-{
-    static $cache = null;
-    if ($reset) {
-        $cache = null;
+        UNIQUE KEY uq_siem_exclusions_group (group_id, kind, value)
+    ) {$charset}");
+    // 3.3.5 → 3.3.6: wpisy bez grupy trafiają do grupy „Wykluczenia z incydentów”.
+    if (!$pdo->query("SHOW COLUMNS FROM siem_exclusions LIKE 'group_id'")->fetch()) {
+        $pdo->exec('ALTER TABLE siem_exclusions ADD COLUMN group_id INT NOT NULL DEFAULT 0 AFTER id');
     }
-    if ($cache === null) {
+    if ($pdo->query("SHOW INDEX FROM siem_exclusions WHERE Key_name = 'uq_siem_exclusions'")->fetch()) {
+        $pdo->exec('ALTER TABLE siem_exclusions DROP INDEX uq_siem_exclusions');
+    }
+    if (!$pdo->query("SHOW INDEX FROM siem_exclusions WHERE Key_name = 'uq_siem_exclusions_group'")->fetch()) {
+        // Te same wartości z różnymi zakresami z 3.3.5 łączą się w jeden wpis.
+        $pdo->exec('DELETE a FROM siem_exclusions a JOIN siem_exclusions b ON a.group_id = b.group_id AND a.kind = b.kind AND a.value = b.value AND a.id > b.id');
+        $pdo->exec('ALTER TABLE siem_exclusions ADD UNIQUE KEY uq_siem_exclusions_group (group_id, kind, value)');
+    }
+    if ((int) $pdo->query('SELECT COUNT(*) FROM siem_exclusions WHERE group_id = 0')->fetchColumn() > 0) {
+        $pdo->prepare('INSERT IGNORE INTO siem_exclusion_groups (name, comment, created_by, created_at) VALUES (?, ?, ?, NOW())')
+            ->execute(['Wykluczenia z incydentów', 'Wpisy z Incydenty → Wykluczenia (wersja 3.3.5).', 'system']);
+        $gid = (int) $pdo->query("SELECT id FROM siem_exclusion_groups WHERE name = 'Wykluczenia z incydentów'")->fetchColumn();
+        $pdo->prepare('UPDATE IGNORE siem_exclusions SET group_id = ? WHERE group_id = 0')->execute([$gid]);
+    }
+}
+
+/** Grupy z liczbą wpisów: id => wiersz. */
+function siem_exclusion_groups(): array
+{
+    try {
+        $rows = db()->query('SELECT g.*, (SELECT COUNT(*) FROM siem_exclusions e WHERE e.group_id = g.id) AS entries FROM siem_exclusion_groups g ORDER BY g.name')->fetchAll(PDO::FETCH_ASSOC);
+    } catch (PDOException) {
+        return [];
+    }
+    return array_column($rows, null, 'id');
+}
+
+/** Włączone wpisy grupy (pamięć na czas żądania; reset po zmianie). */
+function siem_exclusion_entries(int $groupId, bool $reset = false): array
+{
+    static $cache = [];
+    if ($reset) {
+        $cache = [];
+    }
+    if (!isset($cache[$groupId])) {
         try {
-            $cache = db()->query('SELECT * FROM siem_exclusions WHERE enabled = 1 ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
+            $stmt = db()->prepare('SELECT * FROM siem_exclusions WHERE group_id = ? AND enabled = 1 ORDER BY id');
+            $stmt->execute([$groupId]);
+            $cache[$groupId] = $stmt->fetchAll(PDO::FETCH_ASSOC);
         } catch (PDOException) {
-            $cache = [];
+            $cache[$groupId] = [];
         }
     }
-    return $cache;
+    return $cache[$groupId];
 }
 
 /** Sprawdza i ujednolica wpis: [kind, value] albo wyjątek z komunikatem. */
@@ -82,108 +117,91 @@ function siem_exclusion_ip_matches(array $rule, string $ip): bool
     return $rule['kind'] === 'cidr' && flow_ip_in_cidr($ip, (string) $rule['value']);
 }
 
-/** Czy nazwa (host, domena z adresu) to wykluczona domena albo jej poddomena. */
+/** Czy nazwa to wykluczona domena albo jej poddomena. */
 function siem_exclusion_domain_matches(string $domain, string $name): bool
 {
     $name = rtrim(strtolower(trim($name)), '.');
     return $name !== '' && ($name === $domain || str_ends_with($name, '.' . $domain));
 }
 
-/** Nazwy domen ze zdarzenia (pola z nazwą hosta i domeną, adresy URL w treści). */
-function siem_exclusion_names(array $doc, string $host): array
+/** Adresy IP i nazwy domen z dowolnej wartości (tekst, lista, obiekt): ['ips' => [...], 'names' => [...]]. */
+function siem_exclusion_extract(mixed $value): array
 {
-    $names = [$host];
-    foreach ([['host', 'name'], ['host', 'hostname'], ['url', 'domain'], ['url', 'full'], ['http', 'host'], ['dns', 'question', 'name'], ['destination', 'domain'], ['server', 'domain'], ['source', 'domain'], ['hostname']] as $path) {
-        $v = $doc;
-        foreach ($path as $k) {
-            $v = is_array($v) ? ($v[$k] ?? null) : null;
-        }
-        if (is_scalar($v) && (string) $v !== '') {
-            $names[] = (string) $v;
+    $text = is_scalar($value) || $value === null ? (string) $value : (string) json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    $ips = [];
+    if (preg_match_all('~(?<![\d.])(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?![\d.])~', $text, $m)) {
+        $ips = $m[0];
+    }
+    if (preg_match_all('~(?<![0-9a-f:])(?:[0-9a-f]{0,4}:){2,7}[0-9a-f]{0,4}(?![0-9a-f:])~i', $text, $m)) {
+        foreach ($m[0] as $c) {
+            if (filter_var($c, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+                $ips[] = strtolower($c);
+            }
         }
     }
-    if (preg_match_all('~https?://([a-z0-9.-]+)~i', (string) ($doc['message'] ?? ''), $m)) {
-        array_push($names, ...$m[1]);
+    $names = [];
+    if (preg_match_all('~(?<![a-z0-9.@-])((?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63})(?![a-z0-9-])~i', $text, $m)) {
+        $names = array_map('strtolower', $m[1]);
     }
-    return array_values(array_unique(array_map(fn ($n) => (string) preg_replace('~^[a-z]+://|[:/].*$~i', '', strtolower($n)), array_filter($names, fn ($n) => trim((string) $n) !== ''))));
+    return ['ips' => array_values(array_unique($ips)), 'names' => array_values(array_unique($names))];
 }
 
 /**
- * Wykluczenie pasujące do zdarzenia albo null. $event: source (adres źródła), ip (adres hosta), host (nazwa hosta), sample (dokument zdarzenia).
- * Trafienie jest liczone przy wpisie (licznik i czas ostatniego), żeby było widać, że wykluczenie działa.
+ * Blok „Wykluczenia”: które adresy / domeny z wartości są w grupie.
+ * Zwraca ['excluded' => bool, 'matched' => [...], 'kept' => [...adresy spoza grupy], 'values' => [...wszystkie]].
+ * $mode: any - wykluczone, gdy którykolwiek adres jest w grupie; all - gdy wszystkie są w grupie.
  */
-function siem_exclusion_match(array $event, bool $count = true): ?array
+function siem_exclusion_check(int $groupId, mixed $value, string $mode = 'any', bool $count = true): array
 {
-    $doc = is_array($event['sample'] ?? null) ? $event['sample'] : [];
-    $source = (string) ($event['source'] ?? ($doc['source']['ip'] ?? ''));
-    $hostIp = (string) ($event['ip'] ?? ($doc['host']['ip'] ?? ''));
-    $names = null;
-    foreach (siem_exclusions() as $rule) {
-        $hit = false;
-        if ($rule['kind'] === 'domain') {
-            $names ??= siem_exclusion_names($doc, (string) ($event['host'] ?? ''));
-            foreach ($names as $n) {
-                if (siem_exclusion_domain_matches((string) $rule['value'], $n)) {
-                    $hit = true;
-                    break;
-                }
+    $found = siem_exclusion_extract($value);
+    $rules = siem_exclusion_entries($groupId);
+    // Nazwy domen liczą się tylko, gdy grupa ma wpisy domen (w danych bywa dużo słów z kropką).
+    if (!array_filter($rules, fn ($r) => $r['kind'] === 'domain')) {
+        $found['names'] = [];
+    }
+    $matched = [];
+    $kept = [];
+    $hitIds = [];
+    foreach ($found['ips'] as $ip) {
+        $hit = null;
+        foreach ($rules as $rule) {
+            if ($rule['kind'] !== 'domain' && siem_exclusion_ip_matches($rule, $ip)) {
+                $hit = $rule;
+                break;
             }
-        } else {
-            $hit = ($rule['scope'] !== 'host' && siem_exclusion_ip_matches($rule, $source)) || ($rule['scope'] !== 'source' && siem_exclusion_ip_matches($rule, $hostIp));
         }
         if ($hit) {
-            if ($count) {
-                try {
-                    db()->prepare('UPDATE siem_exclusions SET hits = hits + 1, last_hit_at = NOW() WHERE id = ?')->execute([(int) $rule['id']]);
-                } catch (PDOException) {
-                }
-            }
-            return $rule;
+            $matched[] = $ip;
+            $hitIds[(int) $hit['id']] = true;
+        } else {
+            $kept[] = $ip;
         }
     }
-    return null;
-}
-
-/** Warunki „must_not” do zapytań OpenSearch: logi z wykluczonych źródeł nie trafiają do AI ani do automatyzacji. */
-function siem_exclusion_must_not(): array
-{
-    $out = [];
-    foreach (siem_exclusions() as $rule) {
-        $v = (string) $rule['value'];
-        if ($rule['kind'] === 'domain') {
-            foreach (['host.name', 'url.domain', 'dns.question.name'] as $field) {
-                $out[] = ['term' => [$field => $v]];
-                $out[] = ['wildcard' => [$field => ['value' => '*.' . $v]]];
+    $namesLeft = 0;
+    foreach ($found['names'] as $name) {
+        $hit = null;
+        foreach ($rules as $rule) {
+            if ($rule['kind'] === 'domain' && siem_exclusion_domain_matches((string) $rule['value'], $name)) {
+                $hit = $rule;
+                break;
             }
-            continue;
         }
-        $fields = ['source' => ['source.ip'], 'host' => ['host.ip'], 'any' => ['source.ip', 'host.ip']][$rule['scope']] ?? ['source.ip', 'host.ip'];
-        foreach ($fields as $field) {
-            $out[] = ['term' => [$field => $v]];
+        if ($hit) {
+            $matched[] = $name;
+            $hitIds[(int) $hit['id']] = true;
+        } else {
+            $namesLeft++;
         }
     }
-    return $out;
-}
-
-/** Otwarte incydenty pasujące do wpisu (adres źródła / hosta, nazwa hosta, dokument zdarzenia). */
-function siem_exclusion_open_incidents(array $rule): array
-{
-    $found = [];
-    foreach (db()->query("SELECT id, host_name, host_ip, source_ip, sample FROM siem_incidents WHERE status NOT IN ('closed', 'mitigated', 'accepted')") as $r) {
-        $doc = json_decode((string) $r['sample'], true);
-        $event = ['source' => (string) $r['source_ip'], 'ip' => (string) $r['host_ip'], 'host' => (string) $r['host_name'], 'sample' => is_array($doc) ? $doc : []];
-        if ($rule['kind'] === 'domain') {
-            foreach (siem_exclusion_names($event['sample'], $event['host']) as $n) {
-                if (siem_exclusion_domain_matches((string) $rule['value'], $n)) {
-                    $found[] = (int) $r['id'];
-                    break;
-                }
-            }
-        } elseif (($rule['scope'] !== 'host' && siem_exclusion_ip_matches($rule, $event['source'])) || ($rule['scope'] !== 'source' && siem_exclusion_ip_matches($rule, $event['ip']))) {
-            $found[] = (int) $r['id'];
+    $all = array_merge($found['ips'], $found['names']);
+    $excluded = $mode === 'all' ? ($all !== [] && $kept === [] && $namesLeft === 0) : $matched !== [];
+    if ($count && $hitIds) {
+        try {
+            db()->exec('UPDATE siem_exclusions SET hits = hits + 1, last_hit_at = NOW() WHERE id IN (' . implode(',', array_map('intval', array_keys($hitIds))) . ')');
+        } catch (PDOException) {
         }
     }
-    return $found;
+    return ['excluded' => $excluded, 'matched' => array_values(array_unique($matched)), 'kept' => array_values(array_unique($kept)), 'values' => $all];
 }
 
 function siem_exclusion_can_edit(): bool
@@ -191,13 +209,53 @@ function siem_exclusion_can_edit(): bool
     return user_is_admin_role();
 }
 
-/** Dodaje wpisy (jeden na linię albo po przecinku). Zwraca [dodane, zamknięte incydenty]. */
-function siem_exclusion_add(string $values, string $scope, string $comment, bool $closeOpen): array
+function siem_exclusion_require_edit(): void
 {
     if (!siem_exclusion_can_edit()) {
         throw new RuntimeException(t('Brak uprawnień.'));
     }
-    $scope = in_array($scope, SIEM_EXCLUSION_SCOPES, true) ? $scope : 'any';
+}
+
+function siem_exclusion_group_add(string $name, string $comment): int
+{
+    siem_exclusion_require_edit();
+    $name = mb_substr(trim($name), 0, 190);
+    if ($name === '') {
+        throw new RuntimeException(t('Podaj nazwę grupy.'));
+    }
+    $stmt = db()->prepare('SELECT id FROM siem_exclusion_groups WHERE name = ?');
+    $stmt->execute([$name]);
+    if ($stmt->fetchColumn()) {
+        throw new RuntimeException(t('Grupa o tej nazwie już jest.'));
+    }
+    db()->prepare('INSERT INTO siem_exclusion_groups (name, comment, created_by, created_at) VALUES (?, ?, ?, NOW())')
+        ->execute([$name, mb_substr(trim($comment), 0, 500) ?: null, (string) (current_user()['name'] ?? '')]);
+    $id = (int) db()->lastInsertId();
+    log_event('data', 'exclusion_group_add', 'Wykluczenia: nowa grupa ' . $name);
+    return $id;
+}
+
+function siem_exclusion_group_delete(int $id): void
+{
+    siem_exclusion_require_edit();
+    $group = siem_exclusion_groups()[$id] ?? null;
+    if (!$group) {
+        throw new RuntimeException(t('Nie znaleziono wpisu.'));
+    }
+    db()->prepare('DELETE FROM siem_exclusions WHERE group_id = ?')->execute([$id]);
+    db()->prepare('DELETE FROM siem_exclusion_groups WHERE id = ?')->execute([$id]);
+    siem_exclusion_entries(0, true);
+    log_event('data', 'exclusion_group_delete', 'Wykluczenia: usunięto grupę ' . $group['name']);
+}
+
+/** Dodaje wpisy do grupy (jeden na linię albo po przecinku). Zwraca liczbę dodanych. */
+function siem_exclusion_add(int $groupId, string $values, string $comment): int
+{
+    siem_exclusion_require_edit();
+    $group = siem_exclusion_groups()[$groupId] ?? null;
+    if (!$group) {
+        throw new RuntimeException(t('Nie znaleziono wpisu.'));
+    }
     $items = array_values(array_filter(array_map('trim', preg_split('/[\s,;]+/', $values) ?: [])));
     if (!$items) {
         throw new RuntimeException(t('Wpisz adres IP, sieć albo domenę.'));
@@ -208,36 +266,22 @@ function siem_exclusion_add(string $values, string $scope, string $comment, bool
     $rules = [];
     foreach ($items as $raw) {
         [$kind, $value] = siem_exclusion_normalize($raw);
-        $rules[$kind . '|' . $value] = ['kind' => $kind, 'value' => $value, 'scope' => $kind === 'domain' ? 'any' : $scope];
+        $rules[$kind . '|' . $value] = ['kind' => $kind, 'value' => $value];
     }
-    $pdo = db();
-    $user = (string) (current_user()['name'] ?? '');
-    $ins = $pdo->prepare('INSERT INTO siem_exclusions (kind, value, scope, comment, enabled, created_by, created_at) VALUES (?, ?, ?, ?, 1, ?, NOW())
+    $ins = db()->prepare('INSERT INTO siem_exclusions (group_id, kind, value, comment, enabled, created_by, created_at) VALUES (?, ?, ?, ?, 1, ?, NOW())
         ON DUPLICATE KEY UPDATE enabled = 1, comment = COALESCE(VALUES(comment), comment)');
-    $added = 0;
-    $closed = 0;
-    $close = $pdo->prepare("UPDATE siem_incidents SET status = 'closed', note = CONCAT(COALESCE(CONCAT(note, '\n'), ''), ?), closed_by = ?, closed_at = COALESCE(closed_at, NOW()), resolved_at = COALESCE(resolved_at, NOW())
-        WHERE id = ? AND status NOT IN ('closed', 'mitigated', 'accepted')");
+    $user = (string) (current_user()['name'] ?? '');
     foreach ($rules as $rule) {
-        $ins->execute([$rule['kind'], $rule['value'], $rule['scope'], mb_substr(trim($comment), 0, 500) ?: null, $user]);
-        $added++;
-        if ($closeOpen) {
-            foreach (siem_exclusion_open_incidents($rule) as $id) {
-                $close->execute([t('Zamknięty: źródło wykluczone ({value}).', ['value' => $rule['value']]), $user, $id]);
-                $closed += $close->rowCount();
-            }
-        }
+        $ins->execute([$groupId, $rule['kind'], $rule['value'], mb_substr(trim($comment), 0, 500) ?: null, $user]);
     }
-    siem_exclusions(true);
-    log_event('data', 'siem_exclusion_add', 'Wykluczenia SIEM: dodano ' . implode(', ', array_map(fn ($r) => $r['value'], $rules)) . ($closed ? ' (zamknięte incydenty: ' . $closed . ')' : ''));
-    return [$added, $closed];
+    siem_exclusion_entries(0, true);
+    log_event('data', 'exclusion_add', 'Wykluczenia (' . $group['name'] . '): dodano ' . implode(', ', array_column($rules, 'value')));
+    return count($rules);
 }
 
 function siem_exclusion_set(int $id, string $op): void
 {
-    if (!siem_exclusion_can_edit()) {
-        throw new RuntimeException(t('Brak uprawnień.'));
-    }
+    siem_exclusion_require_edit();
     $pdo = db();
     $stmt = $pdo->prepare('SELECT value FROM siem_exclusions WHERE id = ?');
     $stmt->execute([$id]);
@@ -250,78 +294,110 @@ function siem_exclusion_set(int $id, string $op): void
     } else {
         $pdo->prepare('UPDATE siem_exclusions SET enabled = ? WHERE id = ?')->execute([$op === 'enable' ? 1 : 0, $id]);
     }
-    siem_exclusions(true);
-    log_event('data', 'siem_exclusion_' . $op, 'Wykluczenia SIEM: ' . $op . ' ' . $value);
+    siem_exclusion_entries(0, true);
+    log_event('data', 'exclusion_' . $op, 'Wykluczenia: ' . $op . ' ' . $value);
 }
 
-/** Strona Incydenty → Wykluczenia. */
+/** Automatyzacje, których blok „Wykluczenia” używa grupy: group_id => [[id, name], ...]. */
+function siem_exclusion_usage(): array
+{
+    $out = [];
+    try {
+        $flows = db()->query("SELECT id, name, graph FROM flows WHERE graph LIKE '%flow.exclusion%'")->fetchAll(PDO::FETCH_ASSOC);
+    } catch (PDOException) {
+        return [];
+    }
+    foreach ($flows as $f) {
+        foreach ((array) (json_decode((string) $f['graph'], true)['drawflow']['Home']['data'] ?? []) as $node) {
+            if (($node['name'] ?? '') === 'flow.exclusion') {
+                $gid = (int) ($node['data']['group'] ?? 0);
+                $out[$gid][(int) $f['id']] = [(int) $f['id'], (string) $f['name']];
+            }
+        }
+    }
+    return $out;
+}
+
+/** Strona Automatyzacja → Wykluczenia. */
 function render_siem_exclusions_page(): string
 {
-    $rows = db()->query('SELECT * FROM siem_exclusions ORDER BY enabled DESC, kind, value')->fetchAll(PDO::FETCH_ASSOC);
+    $groups = siem_exclusion_groups();
     $edit = siem_exclusion_can_edit();
+    $usage = siem_exclusion_usage();
     $kinds = ['ip' => t('adres IP'), 'cidr' => t('sieć'), 'domain' => t('domena')];
+    $url = 'index.php?page=automation&amp;view=exclusions';
+    $csrf = '<input type="hidden" name="csrf" value="' . e(sysmon_csrf()) . '">';
+    $entries = db()->prepare('SELECT * FROM siem_exclusions WHERE group_id = ? ORDER BY enabled DESC, kind, value');
     ob_start();
     ?>
-    <p class="text-muted"><?= te('Ze źródeł z tej listy nie powstają incydenty SIEM, a ich logi nie trafiają do AI ani do automatyzacji (raporty, analizy, akcje). Logi nadal są zapisywane w SIEM.') ?></p>
+    <p class="text-muted"><?= te('Grupy adresów IP, sieci i domen dla bloku automatyzacji „Wykluczenia”. Blok sprawdza adresy w danych i kieruje te z grupy na wyjście „wykluczone”, np. żeby automatyzacja nie blokowała własnych adresów. Incydentów i logów SIEM wykluczenia nie zmieniają.') ?></p>
     <?php if ($edit): ?>
     <div class="card mb-3"><div class="card-body">
-        <form method="post" action="index.php?page=incidents&amp;view=exclusions">
-            <input type="hidden" name="csrf" value="<?= e(sysmon_csrf()) ?>">
-            <input type="hidden" name="action" value="excl_add">
-            <div class="form-row">
-                <div class="form-group col-md-5">
-                    <label for="excl-values"><?= te('Adresy IP, sieci albo domeny') ?></label>
-                    <textarea class="form-control" id="excl-values" name="values" rows="3" required placeholder="198.51.100.7&#10;192.0.2.0/24&#10;example.com"></textarea>
-                    <small class="form-text text-muted"><?= te('Jeden wpis w linii albo po przecinku. Domena obejmuje też poddomeny.') ?></small>
-                </div>
-                <div class="form-group col-md-3">
-                    <label for="excl-scope"><?= te('Adres IP pasuje, gdy jest') ?></label>
-                    <select class="form-control" id="excl-scope" name="scope">
-                        <?php foreach (siem_exclusion_scope_labels() as $k => $label): ?><option value="<?= e($k) ?>"><?= e($label) ?></option><?php endforeach; ?>
-                    </select>
-                </div>
-                <div class="form-group col-md-4">
-                    <label for="excl-comment"><?= te('Powód') ?></label>
-                    <input class="form-control" id="excl-comment" name="comment" maxlength="500" placeholder="<?= e(t('np. własny skaner, monitoring dostawcy')) ?>">
-                    <div class="custom-control custom-checkbox mt-2">
-                        <input type="checkbox" class="custom-control-input" id="excl-close" name="close_open" value="1" checked>
-                        <label class="custom-control-label" for="excl-close"><?= te('Zamknij otwarte incydenty z tych źródeł') ?></label>
-                    </div>
-                </div>
-            </div>
-            <button class="btn btn-primary"><i class="fas fa-plus mr-1"></i><?= te('Dodaj wykluczenie') ?></button>
+        <form method="post" action="<?= $url ?>" class="form-row align-items-end">
+            <?= $csrf ?><input type="hidden" name="action" value="excl_group_add">
+            <div class="form-group col-md-4 mb-md-0"><label for="excl-group-name"><?= te('Nowa grupa') ?></label>
+                <input class="form-control" id="excl-group-name" name="name" maxlength="190" required placeholder="<?= e(t('np. Nie rób reguł IP')) ?>"></div>
+            <div class="form-group col-md-6 mb-md-0"><label for="excl-group-comment"><?= te('Opis') ?></label>
+                <input class="form-control" id="excl-group-comment" name="comment" maxlength="500"></div>
+            <div class="form-group col-md-2 mb-0"><button class="btn btn-primary btn-block"><i class="fas fa-plus mr-1"></i><?= te('Dodaj grupę') ?></button></div>
         </form>
     </div></div>
     <?php endif; ?>
-    <div class="card"><div class="card-body table-responsive p-0">
-    <?php if (!$rows): ?><p class="p-3 mb-0 text-muted"><?= te('Brak wykluczeń - incydenty powstają ze wszystkich źródeł.') ?></p><?php else: ?>
-    <table class="table table-hover mb-0 sysmon-data-table" data-page-size="50">
-        <thead><tr><th><?= te('Wpis') ?></th><th><?= te('Rodzaj') ?></th><th><?= te('Zakres') ?></th><th><?= te('Powód') ?></th><th><?= te('Pominięte zdarzenia') ?></th><th><?= te('Dodał') ?></th><th></th></tr></thead>
-        <tbody>
-        <?php foreach ($rows as $r): ?>
-            <tr class="<?= (int) $r['enabled'] ? '' : 'text-muted' ?>">
-                <td class="text-nowrap"><code><?= e($r['value']) ?></code><?= (int) $r['enabled'] ? '' : ' ' . badge(t('wyłączone'), 'secondary') ?></td>
-                <td><?= e($kinds[$r['kind']] ?? $r['kind']) ?></td>
-                <td class="text-wrap"><?= $r['kind'] === 'domain' ? te('nazwy i adresy w zdarzeniu') : e(siem_exclusion_scope_labels()[$r['scope']] ?? $r['scope']) ?></td>
-                <td class="text-wrap"><?= e((string) $r['comment']) ?></td>
-                <td class="text-nowrap"><?= (int) $r['hits'] ?><?= $r['last_hit_at'] ? ' <small class="text-muted">' . e(t('ostatnio')) . ' ' . e(substr((string) $r['last_hit_at'], 0, 16)) . '</small>' : '' ?></td>
-                <td class="text-nowrap small"><?= e((string) $r['created_by']) ?><br><span class="text-muted"><?= e(substr((string) $r['created_at'], 0, 16)) ?></span></td>
-                <td class="text-nowrap text-right">
-                    <?php if ($edit): ?>
-                    <form method="post" action="index.php?page=incidents&amp;view=exclusions" class="d-inline">
-                        <input type="hidden" name="csrf" value="<?= e(sysmon_csrf()) ?>">
-                        <input type="hidden" name="excl_id" value="<?= (int) $r['id'] ?>">
-                        <button class="btn btn-sm btn-outline-secondary" name="action" value="<?= (int) $r['enabled'] ? 'excl_disable' : 'excl_enable' ?>"><?= (int) $r['enabled'] ? te('Wyłącz') : te('Włącz') ?></button>
-                        <button class="btn btn-sm btn-outline-danger" name="action" value="excl_delete" data-confirm="<?= e(t('Usunąć wykluczenie {value}?', ['value' => $r['value']])) ?>"><i class="fas fa-trash"></i></button>
-                    </form>
-                    <?php endif; ?>
-                </td>
-            </tr>
-        <?php endforeach; ?>
-        </tbody>
-    </table>
-    <?php endif; ?>
-    </div></div>
+    <?php if (!$groups): ?><p class="text-muted"><?= te('Nie ma jeszcze żadnej grupy wykluczeń.') ?></p><?php endif; ?>
+    <?php foreach ($groups as $g):
+        $entries->execute([(int) $g['id']]);
+        $rows = $entries->fetchAll(PDO::FETCH_ASSOC);
+        $used = $usage[(int) $g['id']] ?? [];
+    ?>
+    <div class="card mb-3">
+        <div class="card-header d-flex align-items-center">
+            <h3 class="card-title mb-0"><i class="fas fa-ban mr-2 text-muted"></i><?= e($g['name']) ?> <small class="text-muted ml-2"><?= e((string) $g['comment']) ?></small></h3>
+            <span class="ml-auto small text-muted"><?php if ($used): ?><?= te('Używają:') ?> <?= implode(', ', array_map(fn ($f) => '<a href="index.php?page=automation&amp;view=editor&amp;id=' . $f[0] . '">' . e($f[1]) . '</a>', $used)) ?><?php else: ?><?= te('Żadna automatyzacja nie używa tej grupy.') ?><?php endif; ?></span>
+            <?php if ($edit): ?>
+            <form method="post" action="<?= $url ?>" class="d-inline ml-2"><?= $csrf ?><input type="hidden" name="group_id" value="<?= (int) $g['id'] ?>">
+                <button class="btn btn-sm btn-outline-danger" name="action" value="excl_group_delete" data-confirm="<?= e(t('Usunąć grupę {name} razem z wpisami?', ['name' => $g['name']])) ?>" title="<?= e(t('Usuń grupę')) ?>"><i class="fas fa-trash"></i></button>
+            </form>
+            <?php endif; ?>
+        </div>
+        <div class="card-body">
+            <?php if ($edit): ?>
+            <form method="post" action="<?= $url ?>" class="form-row mb-2">
+                <?= $csrf ?><input type="hidden" name="action" value="excl_add"><input type="hidden" name="group_id" value="<?= (int) $g['id'] ?>">
+                <div class="form-group col-md-6 mb-md-0">
+                    <textarea class="form-control" name="values" rows="2" required aria-label="<?= e(t('Adresy IP, sieci albo domeny')) ?>" placeholder="198.51.100.7&#10;192.0.2.0/24&#10;example.com"></textarea>
+                    <small class="form-text text-muted"><?= te('Jeden wpis w linii albo po przecinku. Domena obejmuje też poddomeny.') ?></small>
+                </div>
+                <div class="form-group col-md-4 mb-md-0"><input class="form-control" name="comment" maxlength="500" aria-label="<?= e(t('Powód')) ?>" placeholder="<?= e(t('Powód (np. własna sieć VPN)')) ?>"></div>
+                <div class="form-group col-md-2 mb-0"><button class="btn btn-outline-primary btn-block"><i class="fas fa-plus mr-1"></i><?= te('Dodaj') ?></button></div>
+            </form>
+            <?php endif; ?>
+            <?php if (!$rows): ?><p class="mb-0 text-muted"><?= te('Grupa jest pusta.') ?></p><?php else: ?>
+            <div class="table-responsive"><table class="table table-sm table-hover mb-0">
+                <thead><tr><th><?= te('Wpis') ?></th><th><?= te('Rodzaj') ?></th><th><?= te('Powód') ?></th><th><?= te('Trafienia') ?></th><th><?= te('Dodał') ?></th><th></th></tr></thead>
+                <tbody>
+                <?php foreach ($rows as $r): ?>
+                    <tr class="<?= (int) $r['enabled'] ? '' : 'text-muted' ?>">
+                        <td class="text-nowrap"><code><?= e($r['value']) ?></code><?= (int) $r['enabled'] ? '' : ' ' . badge(t('wyłączone'), 'secondary') ?></td>
+                        <td><?= e($kinds[$r['kind']] ?? $r['kind']) ?></td>
+                        <td class="text-wrap"><?= e((string) $r['comment']) ?></td>
+                        <td class="text-nowrap"><?= (int) $r['hits'] ?><?= $r['last_hit_at'] ? ' <small class="text-muted">' . e(t('ostatnio')) . ' ' . e(substr((string) $r['last_hit_at'], 0, 16)) . '</small>' : '' ?></td>
+                        <td class="text-nowrap small"><?= e((string) $r['created_by']) ?> <span class="text-muted"><?= e(substr((string) $r['created_at'], 0, 16)) ?></span></td>
+                        <td class="text-nowrap text-right">
+                            <?php if ($edit): ?>
+                            <form method="post" action="<?= $url ?>" class="d-inline"><?= $csrf ?><input type="hidden" name="excl_id" value="<?= (int) $r['id'] ?>">
+                                <button class="btn btn-xs btn-outline-secondary" name="action" value="<?= (int) $r['enabled'] ? 'excl_disable' : 'excl_enable' ?>"><?= (int) $r['enabled'] ? te('Wyłącz') : te('Włącz') ?></button>
+                                <button class="btn btn-xs btn-outline-danger" name="action" value="excl_delete" data-confirm="<?= e(t('Usunąć wykluczenie {value}?', ['value' => $r['value']])) ?>"><i class="fas fa-trash"></i></button>
+                            </form>
+                            <?php endif; ?>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table></div>
+            <?php endif; ?>
+        </div>
+    </div>
+    <?php endforeach; ?>
     <?php
     return (string) ob_get_clean();
 }

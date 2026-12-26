@@ -11,6 +11,7 @@ El editor forma parte del portal (sin servicio ni inicio de sesión aparte). Acc
 - **Automatizaciones** – la lista: activar / desactivar, **Ejecutar** (inicio como manual), **Copiar**, **Historial**, **Eliminar**. Los administradores ven todas; otras personas, solo las suyas.
 - **Historial de ejecuciones** – resultado, disparador, tiempo y número de pasos; **Detalles** muestran los datos del disparador y el resultado de cada paso, y **Mostrar en el editor**, el recorrido en el esquema.
 - **Por aprobar** – pasos que esperan aprobación y decisiones recientes. Cuando algo espera, la barra superior muestra un icono con un número.
+- **Exclusiones** – grupos con nombre de direcciones IP, redes (CIDR) y dominios, p. ej. «No crear reglas IP» con sus propias redes, la VPN y la dirección del portal. Los usa el bloque **Exclusiones**; los grupos no cambian los incidentes ni los registros SIEM. El contador **Coincidencias** muestra cuántas veces actuó una entrada, y cada grupo indica qué automatizaciones lo usan. Los modifica un administrador.
 - **Nueva automatización** – un editor vacío.
 
 ## Editor
@@ -41,6 +42,7 @@ Una automatización tiene un disparador. Solo se puede activar una automatizaci�
 
 - **Condición** – todas o cualquiera de las condiciones (es igual a, mayor, contiene, empieza por, patrón regex, vacío…); salidas **sí** / **no**.
 - **Elegir camino** – compara un valor con una lista de casos (uno por línea); cada caso tiene su salida, la última es **otros**.
+- **Exclusiones** – busca direcciones IP (y dominios, si el grupo los tiene) en el valor indicado, p. ej. `{{ steps.8.data.ip }}` o `{{ loop.item }}`, y las comprueba en el grupo elegido. Una dirección del grupo va a la salida **excluido**; si no, a **continuar**. Modo **alguna dirección está en el grupo** o **todas las direcciones están en el grupo**. Los datos siguen sin cambios, con los campos `excluded`, `matched` (direcciones del grupo) y `kept` (direcciones fuera del grupo) añadidos. Póngalo antes de un paso que bloquea una dirección (p. ej. RCE con una regla de firewall), para que la automatización nunca bloquee sus propias direcciones.
 - **Bucle** – N veces, para cada elemento de una lista o mientras se cumpla una condición. La salida **repetir** lleva a los pasos del bucle: une el último de ellos con una flecha de vuelta a la entrada del bucle; tras la última repetición se usa la salida **listo**. Dentro del bucle: `{{ loop.item }}`, `{{ loop.index }}` (desde 0), `{{ loop.n }}` (desde 1). Límite: campo **Máximo de repeticiones**, como mucho 1000.
 - **Pausa** – espera segundos, minutos u horas.
 - **Aprobación humana** – espera una decisión en **Por aprobar**: salida **aprobación** o **denegado** (también al agotarse el tiempo).

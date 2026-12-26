@@ -1,3 +1,11 @@
+// Przyciski i odnośniki z data-confirm pytają przed akcją (np. usunięcie).
+$(document).on('click', 'button[data-confirm], a[data-confirm], input[type="submit"][data-confirm]', function (e) {
+    if (!window.confirm($(this).attr('data-confirm'))) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+    }
+});
+
 $(function () {
     $('[data-toggle="tooltip"]').tooltip();
 });

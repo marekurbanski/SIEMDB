@@ -11,6 +11,7 @@ Der Editor ist Teil des Portals (kein eigener Dienst, keine eigene Anmeldung). Z
 - **Automatisierungen** – die Liste: ein- / ausschalten, **Starten** (wie manuell), **Kopieren**, **Verlauf**, **Löschen**. Administratoren sehen alle, andere Personen nur ihre eigenen.
 - **Ausführungsverlauf** – Ergebnis, Auslöser, Zeit und Anzahl der Schritte; **Details** zeigen die Auslöserdaten und das Ergebnis jedes Schritts, **Im Editor zeigen** den Weg im Diagramm.
 - **Zur Freigabe** – Schritte, die auf Freigabe warten, und letzte Entscheidungen. Wartet etwas, zeigt die obere Leiste ein Symbol mit einer Zahl.
+- **Ausschlüsse** – benannte Gruppen von IP-Adressen, Netzen (CIDR) und Domains, z. B. „Keine IP-Regeln anlegen“ mit eigenen Netzen, VPN und der Portaladresse. Sie werden vom Block **Ausschlüsse** verwendet; Vorfälle und SIEM-Logs ändern die Gruppen nicht. Der Zähler **Treffer** zeigt, wie oft ein Eintrag gegriffen hat, und bei jeder Gruppe steht, welche Automatisierungen sie nutzen. Änderungen nur durch Administratoren.
 - **Neue Automatisierung** – ein leerer Editor.
 
 ## Editor
@@ -41,6 +42,7 @@ Eine Automatisierung hat einen Auslöser. Nur eine Automatisierung mit Auslöser
 
 - **Bedingung** – alle oder irgendeine der Bedingungen (ist gleich, größer, enthält, beginnt mit, Regex-Muster, leer…); Ausgänge **ja** / **nein**.
 - **Wegauswahl** – vergleicht einen Wert mit einer Liste von Fällen (einer pro Zeile); jeder Fall hat einen eigenen Ausgang, der letzte ist **Sonstiges**.
+- **Ausschlüsse** – sucht IP-Adressen (und Domains, wenn die Gruppe welche hat) im angegebenen Wert, z. B. `{{ steps.8.data.ip }}` oder `{{ loop.item }}`, und prüft sie gegen die gewählte Gruppe. Eine Adresse aus der Gruppe geht zum Ausgang **ausgeschlossen**, sonst **weiter**. Modus **eine beliebige Adresse in der Gruppe ist** oder **alle Adressen in der Gruppe sind**. Die Daten gehen unverändert weiter, ergänzt um `excluded`, `matched` (Adressen aus der Gruppe) und `kept` (Adressen außerhalb der Gruppe). Setzen Sie ihn vor einen Schritt, der eine Adresse sperrt (z. B. RCE mit Firewallregel), damit die Automatisierung nie Ihre eigenen Adressen sperrt.
 - **Schleife** – N-mal, für jeden Listeneintrag oder solange eine Bedingung erfüllt ist. Der Ausgang **wiederholen** führt zu den Schritten der Schleife – verbinden Sie den letzten davon mit einem Pfeil zurück mit dem Eingang der Schleife; nach der letzten Wiederholung geht es über den Ausgang **bereit** weiter. In der Schleife: `{{ loop.item }}`, `{{ loop.index }}` (ab 0), `{{ loop.n }}` (ab 1). Grenze: Feld **Höchstens Wiederholungen**, maximal 1000.
 - **Pause** – wartet Sekunden, Minuten oder Stunden.
 - **Freigabe durch Menschen** – wartet auf eine Entscheidung unter **Zur Freigabe**: Ausgang **Freigabe** oder **abgelehnt** (auch bei Zeitablauf).

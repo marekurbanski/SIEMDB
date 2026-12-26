@@ -170,10 +170,10 @@ function menu_allowed(string $key): bool
     if ($key === 'risks_matrix') {
         return menu_allowed('risks');
     }
-    if (in_array($key, ['incidents_new', 'incidents_resolved', 'incidents_report', 'incidents_exclusions'], true)) {
+    if (in_array($key, ['incidents_new', 'incidents_resolved', 'incidents_report'], true)) {
         return menu_allowed('incidents');
     }
-    if (in_array($key, ['automation_runs', 'automation_approvals', 'automation_new'], true)) {
+    if (in_array($key, ['automation_runs', 'automation_approvals', 'automation_new', 'automation_exclusions'], true)) {
         return menu_allowed('automation');
     }
     if (in_array($key, PROFILE_OPT_IN_MENUS, true)) {
@@ -199,7 +199,7 @@ function menu_key_for_page(string $page, array $get): ?string
     }
     if ($page === 'automation') {
         return match ((string) ($get['view'] ?? '')) {
-            'runs' => 'automation_runs', 'approvals' => 'automation_approvals', default => 'automation',
+            'runs' => 'automation_runs', 'approvals' => 'automation_approvals', 'exclusions' => 'automation_exclusions', default => 'automation',
         };
     }
     if ($page === 'rce') {

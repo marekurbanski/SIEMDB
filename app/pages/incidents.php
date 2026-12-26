@@ -5,31 +5,35 @@
  * szczegóły z klasyfikacją NIS2 / DORA, terminami i treścią zgłoszeń, wnioskami i zadaniem.
  */
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && str_starts_with((string) ($_POST['action'] ?? ''), 'excl_')) {
-    page_action('index.php?page=incidents&view=exclusions', function (string $action): array {
-        if (!menu_allowed('incidents')) {
+/* Kasowanie zmitygowanych / zaakceptowanych / zamkniętych incydentów (też hurtem). Kolejne wykrycie założy nowy incydent. */
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'incidents_delete') {
+    page_action('index.php?page=incidents&view=resolved', function (): array {
+        if (!menu_allowed('incidents') || !user_is_admin_role()) {
             throw new RuntimeException(t('Brak uprawnień.'));
         }
-        if ($action === 'excl_add') {
-            [$added, $closed] = siem_exclusion_add((string) ($_POST['values'] ?? ''), (string) ($_POST['scope'] ?? 'any'), (string) ($_POST['comment'] ?? ''), !empty($_POST['close_open']));
-            return [t('Dodano wykluczenia: {n}.', ['n' => $added]) . ($closed ? ' ' . t('Zamknięte incydenty: {n}.', ['n' => $closed]) : '')];
+        $ids = array_values(array_unique(array_filter(array_map('intval', explode(',', (string) ($_POST['ids'] ?? ''))))));
+        if (!$ids) {
+            throw new RuntimeException(t('Zaznacz incydenty do usunięcia.'));
         }
-        $op = ['excl_enable' => 'enable', 'excl_disable' => 'disable', 'excl_delete' => 'delete'][$action] ?? null;
-        if ($op === null) {
-            throw new RuntimeException(t('Nieznana akcja.'));
+        $pdo = db();
+        $in = implode(',', array_fill(0, count($ids), '?'));
+        $stmt = $pdo->prepare("SELECT id FROM siem_incidents WHERE id IN ($in) AND status IN ('mitigated', 'accepted', 'closed')");
+        $stmt->execute($ids);
+        $ok = array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+        if ($ok) {
+            $in = implode(',', $ok);
+            foreach (['incident_links', 'incident_reports', 'incident_ai'] as $table) {
+                try {
+                    $pdo->exec("DELETE FROM {$table} WHERE incident_id IN ($in)");
+                } catch (PDOException) {
+                }
+            }
+            $pdo->exec("DELETE FROM siem_incidents WHERE id IN ($in)");
+            log_event('data', 'incidents_delete', 'Usunięto incydenty: ' . implode(', ', $ok));
         }
-        siem_exclusion_set((int) ($_POST['excl_id'] ?? 0), $op);
-        return [t('Zapisano.')];
+        $skipped = count($ids) - count($ok);
+        return [t('Usunięto incydenty: {n}.', ['n' => count($ok)]) . ($skipped ? ' ' . t('Pominięte (nie są zmitygowane, zaakceptowane ani zamknięte): {n}.', ['n' => $skipped]) : '')];
     });
-}
-
-if (($_GET['view'] ?? '') === 'exclusions') {
-    if (!menu_allowed('incidents')) {
-        http_response_code(403);
-        exit;
-    }
-    render_layout(t('Wykluczenia'), flash_render() . render_siem_exclusions_page(), 'incidents_exclusions');
-    return;
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -429,6 +433,7 @@ $where = [
     'report' => ' WHERE nis2_significant = 1 OR dora_major = 1',
 ][$view];
 $rows = array_values(array_filter(db()->query('SELECT * FROM siem_incidents' . $where . " ORDER BY status IN ('mitigated', 'accepted', 'closed'), FIELD(level, 'critical', 'high', 'medium', 'low'), last_seen DESC LIMIT 2000")->fetchAll(), 'siem_can_view'));
+$canDelete = $view === 'resolved' && user_is_admin_role();
 $deadlineCell = function (array $r): string {
     if ((int) ($r['nis2_significant'] ?? 0) !== 1 && (int) ($r['dora_major'] ?? 0) !== 1) {
         return '';
@@ -441,11 +446,11 @@ $deadlineCell = function (array $r): string {
 ob_start();
 ?>
     <?php if (!$rows): ?><p class="p-3 mb-0 text-muted"><?= $view !== 'open' || siem_configured() ? te('Brak incydentów.') : te('SIEM nie jest jeszcze połączony. Administrator ustawia go w Ustawienia → SIEM. Incydenty można też dodawać ręcznie.') ?></p><?php else: ?>
-    <table class="table table-hover mb-0 sysmon-data-table" data-page-size="50">
+    <table class="table table-hover mb-0 sysmon-data-table" data-page-size="50"<?= $canDelete ? ' data-bulk="#incidents-bulk"' : '' ?>>
         <thead><tr><th><?= te('Poziom') ?></th><th><?= te('Stan') ?></th><th><?= te('Co się stało') ?></th><th><?= te('Urządzenie') ?></th><th><?= te('Źródło') ?></th><th><?= te('Wykryto') ?></th><th><?= te('Zgłoszenia NIS2 / DORA') ?></th><th><?= te('Zadanie') ?></th></tr></thead>
         <tbody>
         <?php foreach ($rows as $r): ?>
-            <tr>
+            <tr data-id="<?= (int) $r['id'] ?>">
                 <td><?= siem_level_badge($r['level']) ?></td>
                 <td><?= siem_status_badge($r['status']) ?></td>
                 <td class="text-wrap"><a href="index.php?page=incidents&amp;id=<?= (int) $r['id'] ?>"><?= e(siem_rule_label($r)) ?></a><?= $r['incident_type'] ? ' <small class="text-muted">' . e(incident_types()[$r['incident_type']] ?? '') . '</small>' : '' ?></td>
@@ -477,17 +482,40 @@ ob_start();
     <li class="nav-item"><a class="nav-link<?= $view === 'resolved' ? ' active' : '' ?>" href="index.php?page=incidents&amp;view=resolved"><?= te('Zmitygowane / zaakceptowane') ?></a></li>
     <li class="nav-item"><a class="nav-link<?= $view === 'report' ? ' active' : '' ?>" href="index.php?page=incidents&amp;view=report"><?= te('Do zgłoszenia (NIS2 / DORA)') ?></a></li>
     <li class="nav-item"><a class="nav-link<?= $view === 'all' ? ' active' : '' ?>" href="index.php?page=incidents&amp;view=all"><?= te('Wszystkie') ?></a></li>
-    <li class="nav-item"><a class="nav-link" href="index.php?page=incidents&amp;view=exclusions"><i class="fas fa-ban mr-1"></i><?= te('Wykluczenia') ?></a></li>
     <li class="nav-item ml-auto align-self-center"><a class="btn btn-sm btn-primary" href="index.php?page=incidents&amp;action=new"><i class="fas fa-plus mr-1"></i><?= te('Dodaj incydent') ?></a></li>
     <li class="nav-item small text-muted align-self-center ml-3"><i class="fas fa-sync-alt mr-1"></i><?= te('odświeżane co 30 sekund') ?></li>
 </ul>
 <div class="card" id="incidents-live" data-url="<?= e($partialUrl) ?>"><div class="card-body table-responsive p-0"><?= $list ?></div></div>
+<?php if ($canDelete): ?>
+<div class="modal fade" id="incidents-bulk" tabindex="-1" role="dialog" aria-labelledby="incidents-bulk-title" aria-hidden="true">
+    <div class="modal-dialog" role="document">
+        <form class="modal-content" method="post" action="index.php?page=incidents&amp;view=resolved">
+            <input type="hidden" name="csrf" value="<?= e(sysmon_csrf()) ?>">
+            <input type="hidden" name="ids" value="">
+            <div class="modal-header">
+                <h5 class="modal-title" id="incidents-bulk-title"><i class="fas fa-layer-group mr-2"></i><?= te('Zmiany hurtowe: incydenty') ?></h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="<?= te('Zamknij') ?>"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body">
+                <p><?= te('Zaznaczone wiersze:') ?> <strong class="js-bulk-count">0</strong>.</p>
+                <div class="form-group"><label for="incidents-bulk-op"><?= te('Co zmienić') ?></label>
+                    <select class="form-control" id="incidents-bulk-op" name="action"><option value="incidents_delete"><?= te('Usuń incydenty') ?></option></select></div>
+                <p class="text-muted small mb-0"><?= te('Incydenty znikną na stałe razem z wnioskami, zgłoszeniami i analizą AI. Jeśli problem nadal występuje, kolejne wykrycie założy nowy incydent.') ?></p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal"><?= te('Anuluj') ?></button>
+                <button class="btn btn-danger" data-confirm="<?= e(t('Usunąć zaznaczone incydenty na stałe?')) ?>"><i class="fas fa-trash mr-1"></i><?= te('Usuń') ?></button>
+            </div>
+        </form>
+    </div>
+</div>
+<?php endif; ?>
 <script>
 (function () {
     // Odświeżanie w tle; pomijane, gdy ktoś właśnie pisze w filtrze tabeli albo karta jest ukryta.
     var box = document.getElementById('incidents-live');
     setInterval(function () {
-        if (document.hidden || (document.activeElement && box.contains(document.activeElement) && document.activeElement.tagName === 'INPUT')) {
+        if (document.hidden || box.querySelector('tbody input[type="checkbox"]:checked') || (document.activeElement && box.contains(document.activeElement) && document.activeElement.tagName === 'INPUT')) {
             return;
         }
         fetch(box.getAttribute('data-url'), { credentials: 'same-origin', cache: 'no-store' })

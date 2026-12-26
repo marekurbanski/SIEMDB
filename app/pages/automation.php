@@ -108,6 +108,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST['ajax'])) {
     }
 }
 
+/* ---------- Wykluczenia (grupy adresów dla bloku „Wykluczenia”) ---------- */
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && str_starts_with((string) ($_POST['action'] ?? ''), 'excl_')) {
+    page_action('index.php?page=automation&view=exclusions', function (string $action): array {
+        $group = (int) ($_POST['group_id'] ?? 0);
+        switch ($action) {
+            case 'excl_group_add':
+                siem_exclusion_group_add((string) ($_POST['name'] ?? ''), (string) ($_POST['comment'] ?? ''));
+                return [t('Dodano grupę.')];
+            case 'excl_group_delete':
+                siem_exclusion_group_delete($group);
+                return [t('Usunięto grupę.')];
+            case 'excl_add':
+                return [t('Dodano wykluczenia: {n}.', ['n' => siem_exclusion_add($group, (string) ($_POST['values'] ?? ''), (string) ($_POST['comment'] ?? ''))])];
+        }
+        $op = ['excl_enable' => 'enable', 'excl_disable' => 'disable', 'excl_delete' => 'delete'][$action] ?? null;
+        if ($op === null) {
+            throw new RuntimeException(t('Nieznana akcja.'));
+        }
+        siem_exclusion_set((int) ($_POST['excl_id'] ?? 0), $op);
+        return [t('Zapisano.')];
+    });
+}
+
 /* ---------- Formularze ---------- */
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     page_action($back, function (string $action): array {
@@ -186,6 +209,7 @@ $tabs = [
     'list' => [t('Automatyzacje'), 'fa-list'],
     'runs' => [t('Historia uruchomień'), 'fa-history'],
     'approvals' => [t('Do zatwierdzenia'), 'fa-user-check'],
+    'exclusions' => [t('Wykluczenia'), 'fa-ban'],
 ];
 $activeTab = $view === 'run' ? 'runs' : $view;
 ?>
@@ -417,6 +441,8 @@ $activeTab = $view === 'run' ? 'runs' : $view;
         <?php endif; ?>
     </div>
 </div>
+<?php elseif ($view === 'exclusions'): ?>
+<?= render_siem_exclusions_page() ?>
 <?php elseif ($view === 'approvals'):
     $labels = automation_operation_labels();
     $recent = array_values(array_filter(db()->query("SELECT * FROM automation_approvals WHERE status <> 'pending' OR expires_at < NOW() ORDER BY id DESC LIMIT 100")->fetchAll(PDO::FETCH_ASSOC), 'automation_can_decide'));
@@ -537,4 +563,4 @@ $activeTab = $view === 'run' ? 'runs' : $view;
 </div>
 <?php endif; ?>
 <?php
-render_layout(t('Automatyzacja'), (string) ob_get_clean(), $activeTab === 'runs' ? 'automation_runs' : ($view === 'approvals' ? 'automation_approvals' : ($view === 'editor' && !empty($_GET['new']) ? 'automation_new' : 'automation')));
+render_layout(t('Automatyzacja'), (string) ob_get_clean(), $activeTab === 'runs' ? 'automation_runs' : ($view === 'approvals' ? 'automation_approvals' : ($view === 'exclusions' ? 'automation_exclusions' : ($view === 'editor' && !empty($_GET['new']) ? 'automation_new' : 'automation'))));

@@ -1,6 +1,6 @@
 # Automatyzacja
 
-<!-- grupa: Skrypty | strony: automation, automation_runs, automation_approvals, automation_new | opis: Wbudowany edytor przepływów: wyzwalacze, warunki, pętle, parsowanie danych, AI, skrypty RCE, e-mail / SMS, zgody, historia uruchomień. -->
+<!-- grupa: Skrypty | strony: automation, automation_runs, automation_approvals, automation_exclusions, automation_new | opis: Wbudowany edytor przepływów: wyzwalacze, warunki, pętle, parsowanie danych, AI, skrypty RCE, e-mail / SMS, zgody, historia uruchomień. -->
 
 Menu **Automatyzacja** łączy kroki w przepływy: coś się dzieje (nowy incydent, alarm, wynik skanu, urządzenie przestaje odpowiadać, koniec skryptu RCE, wywołanie API) albo przychodzi pora z harmonogramu, a dalej strzałki prowadzą przez kolejne bloki. Każdy blok widzi wynik poprzedniego i wszystkich wcześniejszych.
 
@@ -11,6 +11,7 @@ Edytor jest częścią portalu (bez osobnej usługi i logowania). Dostęp: admin
 - **Automatyzacje** – lista: włącz / wyłącz, **Uruchom** (start jak ręczny), **Kopiuj**, **Historia**, **Usuń**. Administratorzy widzą wszystkie, inne osoby tylko swoje.
 - **Historia uruchomień** – wynik, wyzwalacz, czas i liczba kroków; **Szczegóły** pokazują dane wyzwalacza i wynik każdego kroku, a **Pokaż w edytorze** – przebieg na schemacie.
 - **Do zatwierdzenia** – kroki czekające na zgodę i ostatnie decyzje. Gdy coś czeka, w górnym pasku jest ikona z liczbą.
+- **Wykluczenia** – nazwane grupy adresów IP, sieci (CIDR) i domen, np. „Nie rób reguł IP” z własnymi sieciami, VPN i adresem portalu. Używa ich blok **Wykluczenia**; incydentów i logów SIEM grupy nie zmieniają. Licznik **Trafienia** pokazuje, ile razy wpis zadziałał, a przy grupie widać, które automatyzacje jej używają. Zmienia je administrator.
 - **Nowa automatyzacja** – pusty edytor.
 
 ## Edytor
@@ -41,6 +42,7 @@ Automatyzacja ma jeden wyzwalacz. Włączyć można tylko automatyzację z wyzwa
 
 - **Warunek** – wszystkie albo którykolwiek z warunków (równa się, większe, zawiera, zaczyna się, wzorzec regex, puste…); wyjścia **tak** / **nie**.
 - **Wybór drogi** – porównuje wartość z listą przypadków (jeden w linii); każdy przypadek ma swoje wyjście, ostatnie to **inne**.
+- **Wykluczenia** – szuka adresów IP (i domen, jeśli grupa je ma) w podanej wartości, np. `{{ steps.8.data.ip }}` albo `{{ loop.item }}`, i sprawdza je w wybranej grupie. Adres z grupy – wyjście **wykluczone**, inaczej **dalej**. Tryb **którykolwiek adres jest w grupie** albo **wszystkie adresy są w grupie**. Dane idą dalej bez zmian, z dopisanymi polami `excluded`, `matched` (adresy z grupy) i `kept` (adresy spoza grupy). Wstaw go przed krokiem, który blokuje adres (np. RCE z regułą firewalla), żeby automatyzacja nigdy nie zablokowała Twoich adresów.
 - **Pętla** – N razy, dla każdej pozycji listy albo dopóki warunek jest spełniony. Wyjście **powtórz** prowadzi do kroków pętli – ostatni z nich połącz strzałką z powrotem z wejściem pętli; po ostatnim powtórzeniu idzie wyjście **gotowe**. W krokach pętli: `{{ loop.item }}`, `{{ loop.index }}` (od 0), `{{ loop.n }}` (od 1). Limit powtórzeń: pole **Najwięcej powtórzeń**, najwyżej 1000.
 - **Pauza** – czeka sekundy, minuty albo godziny.
 - **Zgoda człowieka** – czeka na decyzję w **Do zatwierdzenia**: wyjście **zgoda** albo **odmowa** (także po upływie czasu).

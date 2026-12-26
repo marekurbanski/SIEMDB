@@ -1,5 +1,12 @@
 # Zmiany
 
+## 3.3.6
+
+- **Wykluczenia przeniesione do Automatyzacji.** Automatyzacja → Wykluczenia to teraz nazwane grupy adresów IP, sieci i domen (np. „Nie rób reguł IP”). Wykluczenia nie wyłączają już incydentów ani logów SIEM – incydent to incydent. Wpisy z 3.3.5 trafiły do grupy „Wykluczenia z incydentów”.
+- **Nowy blok automatyzacji „Wykluczenia”.** Szuka adresów IP i domen w wartości i sprawdza je w wybranej grupie: adres z grupy idzie wyjściem „wykluczone”, pozostałe „dalej”. Wstawiony przed blokadą adresu (np. RCE z regułą firewalla) chroni własne sieci, VPN i portal przed zablokowaniem. Agent AI budujący automatyzacje dodaje go przed krokami blokującymi adresy.
+- **Kasowanie incydentów.** W widoku Zmitygowane / zaakceptowane można zaznaczyć incydenty i usunąć je (też hurtem, tylko administrator). Jeśli problem nadal występuje, kolejne wykrycie założy nowy incydent.
+- **Poprawka:** przyciski z potwierdzeniem (np. usuń wykluczenie) pytają teraz przed akcją.
+
 ## 3.3.5
 
 - **Incydenty → Wykluczenia.** Lista adresów IP, sieci (CIDR) i domen, z których nie powstają incydenty SIEM. Adres może pasować jako źródło zdarzenia, host albo jedno i drugie, a domena obejmuje poddomeny. Logi z tych źródeł nie trafiają też do AI (Asystent, analiza incydentu) ani do automatyzacji (blok „SIEM: logi”). Przy dodawaniu można od razu zamknąć otwarte incydenty z tych źródeł, a licznik przy wpisie pokazuje, ile zdarzeń pominięto.

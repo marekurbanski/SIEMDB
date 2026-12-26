@@ -13,13 +13,13 @@ function menu_items_all(): array
             ['incidents_new', 'Dodaj incydent', 'fas fa-plus-circle', 'index.php?page=incidents&action=new'],
             ['incidents_resolved', 'Zmitygowane / zaakceptowane', 'fas fa-check-double', 'index.php?page=incidents&view=resolved'],
             ['incidents_report', 'Do zgłoszenia (NIS2 / DORA)', 'fas fa-flag', 'index.php?page=incidents&view=report'],
-            ['incidents_exclusions', 'Wykluczenia', 'fas fa-ban', 'index.php?page=incidents&view=exclusions'],
         ]],
         ['ai', 'Asystent AI', 'fas fa-robot', 'index.php?page=ai'],
         [null, 'Automatyzacja', 'fas fa-project-diagram', [
             ['automation', 'Automatyzacje', 'fas fa-list', 'index.php?page=automation'],
             ['automation_runs', 'Historia uruchomień', 'fas fa-history', 'index.php?page=automation&view=runs'],
             ['automation_approvals', 'Do zatwierdzenia', 'fas fa-user-check', 'index.php?page=automation&view=approvals'],
+            ['automation_exclusions', 'Wykluczenia', 'fas fa-ban', 'index.php?page=automation&view=exclusions'],
             ['automation_new', 'Nowa automatyzacja', 'fas fa-plus-circle', 'index.php?page=automation&view=editor&new=1'],
         ]],
         [null, 'Projekty', 'fas fa-folder-open', [
@@ -339,7 +339,7 @@ function render_layout(string $title, string $content, ?string $active = null): 
             return window.T(source, params).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; });
         };
     </script>
-    <script src="assets/app.js?v=20261224-containers"></script>
+    <script src="assets/app.js?v=20261226-confirm"></script>
     <script src="assets/records.js?v=20261220-foot2"></script>
     <script src="assets/tables.js?v=20261226-merge"></script>
     <?php foreach ($GLOBALS['sysmon_extra_scripts'] ?? [] as $src): ?><script src="<?= e($src) ?>"></script>

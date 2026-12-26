@@ -122,6 +122,12 @@ function flow_catalog(): array
             ['name' => 'match', 'type' => 'select', 'label' => t('Porównanie'), 'default' => 'eq', 'options' => [['eq', t('równa się')], ['contains', t('zawiera')], ['regex', t('wzorzec (regex)')]]],
             ['name' => 'cases', 'type' => 'textarea', 'label' => t('Przypadki (jeden w linii, max 10)'), 'default' => "critical\nhigh"],
         ]];
+    $c['flow.exclusion'] = ['cat' => 'flow', 'icon' => 'fa-ban', 'label' => t('Wykluczenia'), 'help' => t('Szuka adresów IP i domen w wartości i sprawdza je w grupie z Automatyzacja → Wykluczenia. Adres z grupy - wyjście „wykluczone” (np. pomiń blokadę), inaczej „dalej”. Dane idą dalej bez zmian, z dopisanymi polami excluded, matched (adresy z grupy) i kept (adresy spoza grupy).'),
+        'inputs' => 1, 'outputs' => [['label' => t('dalej'), 'color' => 'yes'], ['label' => t('wykluczone'), 'color' => 'no']], 'out' => ['excluded', 'matched', 'kept', 'values', 'data'], 'sum' => ['group', 'value'], 'fields' => [
+            ['name' => 'group', 'type' => 'select', 'label' => t('Grupa wykluczeń'), 'default' => '', 'opts' => 'exclusion_groups'],
+            ['name' => 'value', 'type' => 'text', 'tpl' => true, 'label' => t('Wartość z adresem IP albo domeną'), 'default' => '{{ prev }}'],
+            ['name' => 'mode', 'type' => 'select', 'label' => t('Wykluczone, gdy'), 'default' => 'any', 'options' => [['any', t('którykolwiek adres jest w grupie')], ['all', t('wszystkie adresy są w grupie')]]],
+        ]];
     $c['flow.loop'] = ['cat' => 'flow', 'icon' => 'fa-redo', 'label' => t('Pętla'), 'help' => t('Wyjście „powtórz” prowadzi do kroków pętli - ostatni z nich połącz z powrotem z wejściem pętli. Po ostatnim powtórzeniu idzie wyjście „gotowe”.'),
         'inputs' => 1, 'outputs' => [['label' => t('powtórz'), 'color' => 'loop'], ['label' => t('gotowe')]], 'out' => ['index', 'item', 'count'], 'sum' => ['mode', 'count'], 'fields' => [
             ['name' => 'mode', 'type' => 'select', 'label' => t('Rodzaj'), 'default' => 'count', 'options' => [['count', t('powtórz N razy (n < N)')], ['each', t('dla każdej pozycji listy')], ['while', t('dopóki warunek jest spełniony')]]],
@@ -462,6 +468,7 @@ function flow_options(): array
         'notifications' => array_merge([['', '-'], ['siem', t('powiadomienia o nowych incydentach (ustawienia SIEM)')]], $notifications),
         'projects' => array_merge([['', '-']], array_map(fn ($r) => [(string) $r['id'], $r['name']], $pdo->query('SELECT id, name FROM projects ORDER BY name')->fetchAll(PDO::FETCH_ASSOC))),
         'api_types' => $apiTypes,
+        'exclusion_groups' => array_merge([['', '-']], array_map(fn ($g) => [(string) $g['id'], $g['name']], array_values(siem_exclusion_groups()))),
         'incident_status' => $status,
         'users' => array_map(fn ($r) => [(string) $r['id'], $r['name']], $pdo->query('SELECT id, name FROM users WHERE active = 1 ORDER BY name')->fetchAll(PDO::FETCH_ASSOC)),
     ] + flow_test_options();
@@ -622,6 +629,17 @@ function flow_exec(array $node, array $cfg, array $e, ?array $state, array &$ctx
     switch ($type) {
         case 'flow.if':
             return ['out' => $e['prev'], 'port' => flow_conds((array) ($cfg['conditions'] ?? []), (string) ($cfg['mode'] ?? 'all'), $e) ? 1 : 2];
+
+        case 'flow.exclusion':
+            $gid = (int) ($cfg['group'] ?? 0);
+            if (!$gid || !isset(siem_exclusion_groups()[$gid])) {
+                throw new RuntimeException(t('Wybierz grupę wykluczeń (Automatyzacja → Wykluczenia).'));
+            }
+            $check = siem_exclusion_check($gid, $tpl('value', '{{ prev }}'), (string) ($cfg['mode'] ?? 'any'));
+            // Dane idą dalej bez zmian (jak w bloku „Warunek”), z dopisanym wynikiem sprawdzenia.
+            $prev = $e['prev'];
+            $out = is_array($prev) && !array_is_list($prev) ? array_merge($prev, $check) : $check + ['data' => $prev];
+            return ['out' => $out, 'port' => $check['excluded'] ? 2 : 1];
 
         case 'flow.switch':
             $value = $txt('value');
