@@ -1,5 +1,5 @@
 # Bezpieczeństwo i incydenty (SIEM)
-<!-- grupa: Dane i widoki | strony: incidents, siem, netsec | opis: Narzędzia bezpieczeństwa na hostach Linux, OpenSearch Security Analytics, incydenty i zadania z nich. -->
+<!-- grupa: Dane i widoki | strony: incidents, incidents_exclusions, siem, netsec | opis: Narzędzia bezpieczeństwa na hostach Linux, OpenSearch Security Analytics, incydenty i zadania z nich. -->
 
 ## Jak to działa
 
@@ -104,3 +104,7 @@ Portal zgłasza też incydent, gdy agent przyśle listę pakietów inną niż po
 Portal i agenci relay logują się na urządzenia przy każdym skanie, więc w logach SSH stale widać udane logowania typu `Accepted password for <użytkownik> from <adres>`. W części **Logowania samego portalu** wpisz adresy, spod których wychodzi portal i agenci (jeden adres IP albo sieć CIDR w wierszu, po spacji opis). Portal uczy się też ich sam: udane logowanie użytkownikiem skanu w trakcie skanu portalu na to urządzenie (do 5 minut przed końcem skanu) dopisuje adres do listy **Poznane same**.
 
 Udane logowanie z takiego adresu użytkownikiem, którym portal albo agent skanuje dane urządzenie, nie zakłada incydentu, a analiza AI (ogólna i incydentu) dostaje informację, że to zwykły skan. Nieudane logowania z tych adresów i logowania innymi użytkownikami są zgłaszane dalej. Już otwarte incydenty o takich logowaniach zamknij ręcznie.
+
+### Wykluczenia
+
+**Incydenty → Wykluczenia** to lista adresów IP, sieci (CIDR) i domen, z których nie powstają incydenty SIEM – np. własny skaner podatności, monitoring dostawcy albo zaufany serwis. Adres IP może pasować jako źródło zdarzenia (np. atakujący), jako host, którego zdarzenie dotyczy, albo w obu rolach. Domena obejmuje też poddomeny i jest szukana w nazwie hosta oraz w domenach i adresach URL zdarzenia. Logi z wykluczonych źródeł nadal są zapisywane w SIEM, ale nie trafiają do AI (Asystent, analiza incydentu) ani do automatyzacji (blok „SIEM: logi”), więc nie wpływają na raporty i akcje. Przy dodawaniu można od razu zamknąć otwarte incydenty z tych źródeł. Licznik „Pominięte zdarzenia” pokazuje, że wykluczenie działa. Listę zmienia administrator.

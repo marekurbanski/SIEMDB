@@ -13,6 +13,7 @@ function menu_items_all(): array
             ['incidents_new', 'Dodaj incydent', 'fas fa-plus-circle', 'index.php?page=incidents&action=new'],
             ['incidents_resolved', 'Zmitygowane / zaakceptowane', 'fas fa-check-double', 'index.php?page=incidents&view=resolved'],
             ['incidents_report', 'Do zgłoszenia (NIS2 / DORA)', 'fas fa-flag', 'index.php?page=incidents&view=report'],
+            ['incidents_exclusions', 'Wykluczenia', 'fas fa-ban', 'index.php?page=incidents&view=exclusions'],
         ]],
         ['ai', 'Asystent AI', 'fas fa-robot', 'index.php?page=ai'],
         [null, 'Automatyzacja', 'fas fa-project-diagram', [

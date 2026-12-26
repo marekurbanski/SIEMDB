@@ -170,7 +170,7 @@ function menu_allowed(string $key): bool
     if ($key === 'risks_matrix') {
         return menu_allowed('risks');
     }
-    if (in_array($key, ['incidents_new', 'incidents_resolved', 'incidents_report'], true)) {
+    if (in_array($key, ['incidents_new', 'incidents_resolved', 'incidents_report', 'incidents_exclusions'], true)) {
         return menu_allowed('incidents');
     }
     if (in_array($key, ['automation_runs', 'automation_approvals', 'automation_new'], true)) {

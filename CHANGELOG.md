@@ -1,5 +1,9 @@
 # Zmiany
 
+## 3.3.5
+
+- **Incydenty → Wykluczenia.** Lista adresów IP, sieci (CIDR) i domen, z których nie powstają incydenty SIEM. Adres może pasować jako źródło zdarzenia, host albo jedno i drugie, a domena obejmuje poddomeny. Logi z tych źródeł nie trafiają też do AI (Asystent, analiza incydentu) ani do automatyzacji (blok „SIEM: logi”). Przy dodawaniu można od razu zamknąć otwarte incydenty z tych źródeł, a licznik przy wpisie pokazuje, ile zdarzeń pominięto.
+
 ## 3.3.4
 
 - **Blok „Skrót danych dla AI”** wyciąga z dużych danych (logi SIEM, incydenty, kilka kroków naraz) to, czego AI potrzebuje: adresy IP z liczbą wystąpień (zewnętrzne osobno, sieci wewnętrzne do ustawienia), powtarzające się komunikaty z przykładem, hosty, programy i zakres czasu. Najczęstszy zewnętrzny adres jest od razu w `top_ip`.

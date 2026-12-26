@@ -5,6 +5,33 @@
  * szczegóły z klasyfikacją NIS2 / DORA, terminami i treścią zgłoszeń, wnioskami i zadaniem.
  */
 
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && str_starts_with((string) ($_POST['action'] ?? ''), 'excl_')) {
+    page_action('index.php?page=incidents&view=exclusions', function (string $action): array {
+        if (!menu_allowed('incidents')) {
+            throw new RuntimeException(t('Brak uprawnień.'));
+        }
+        if ($action === 'excl_add') {
+            [$added, $closed] = siem_exclusion_add((string) ($_POST['values'] ?? ''), (string) ($_POST['scope'] ?? 'any'), (string) ($_POST['comment'] ?? ''), !empty($_POST['close_open']));
+            return [t('Dodano wykluczenia: {n}.', ['n' => $added]) . ($closed ? ' ' . t('Zamknięte incydenty: {n}.', ['n' => $closed]) : '')];
+        }
+        $op = ['excl_enable' => 'enable', 'excl_disable' => 'disable', 'excl_delete' => 'delete'][$action] ?? null;
+        if ($op === null) {
+            throw new RuntimeException(t('Nieznana akcja.'));
+        }
+        siem_exclusion_set((int) ($_POST['excl_id'] ?? 0), $op);
+        return [t('Zapisano.')];
+    });
+}
+
+if (($_GET['view'] ?? '') === 'exclusions') {
+    if (!menu_allowed('incidents')) {
+        http_response_code(403);
+        exit;
+    }
+    render_layout(t('Wykluczenia'), flash_render() . render_siem_exclusions_page(), 'incidents_exclusions');
+    return;
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $id = (int) ($_POST['id'] ?? 0);
     $tab = preg_replace('/[^a-z-]/', '', (string) ($_POST['tab'] ?? ''));
@@ -450,6 +477,7 @@ ob_start();
     <li class="nav-item"><a class="nav-link<?= $view === 'resolved' ? ' active' : '' ?>" href="index.php?page=incidents&amp;view=resolved"><?= te('Zmitygowane / zaakceptowane') ?></a></li>
     <li class="nav-item"><a class="nav-link<?= $view === 'report' ? ' active' : '' ?>" href="index.php?page=incidents&amp;view=report"><?= te('Do zgłoszenia (NIS2 / DORA)') ?></a></li>
     <li class="nav-item"><a class="nav-link<?= $view === 'all' ? ' active' : '' ?>" href="index.php?page=incidents&amp;view=all"><?= te('Wszystkie') ?></a></li>
+    <li class="nav-item"><a class="nav-link" href="index.php?page=incidents&amp;view=exclusions"><i class="fas fa-ban mr-1"></i><?= te('Wykluczenia') ?></a></li>
     <li class="nav-item ml-auto align-self-center"><a class="btn btn-sm btn-primary" href="index.php?page=incidents&amp;action=new"><i class="fas fa-plus mr-1"></i><?= te('Dodaj incydent') ?></a></li>
     <li class="nav-item small text-muted align-self-center ml-3"><i class="fas fa-sync-alt mr-1"></i><?= te('odświeżane co 30 sekund') ?></li>
 </ul>

@@ -1239,7 +1239,7 @@ function incident_ai_context(array $incident): string
         try {
             $hits = siem_request('POST', 'siem-linux,siem-network,siem-tools/_search', ['size' => 150, 'sort' => [['@timestamp' => 'asc']],
                 '_source' => ['@timestamp', 'host.name', 'program', 'event_name', 'source.ip', 'user.name', 'url.domain', 'url.path', 'message'],
-                'query' => ['bool' => ['should' => $should, 'minimum_should_match' => 1,
+                'query' => ['bool' => ['should' => $should, 'minimum_should_match' => 1, 'must_not' => siem_exclusion_must_not(),
                     'filter' => [['range' => ['@timestamp' => ['gte' => gmdate('Y-m-d\TH:i:s\Z', $from), 'lte' => gmdate('Y-m-d\TH:i:s\Z', $to)]]]]]]])['hits']['hits'] ?? [];
             if ($hits) {
                 $lines[] = "\n# Log events around the incident (oldest first, max 150)";

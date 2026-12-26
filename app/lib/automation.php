@@ -583,7 +583,7 @@ function automation_perform(string $operation, array $p): array
             $index = automation_param_str($p, 'index', 40) === 'linux' ? 'siem-linux' : (automation_param_str($p, 'index', 40) === 'network' ? 'siem-network' : 'siem-linux,siem-network');
             try {
                 $res = siem_request('POST', $index . '/_search?ignore_unavailable=true', ['size' => $limit, 'sort' => [['@timestamp' => 'desc']], 'track_total_hits' => true,
-                    'query' => ['bool' => ['must' => $must]]]);
+                    'query' => ['bool' => ['must' => $must, 'must_not' => siem_exclusion_must_not()]]]);
             } catch (RuntimeException $ex) {
                 throw new ApiError(502, 'siem_error', $ex->getMessage());
             }

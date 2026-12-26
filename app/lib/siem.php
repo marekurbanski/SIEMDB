@@ -448,6 +448,10 @@ function siem_store_finding(string $type, array $finding): void
 function siem_incident_raise(array $new): void
 {
     ['host' => $host, 'ip' => $ip, 'entity_type' => $entityType, 'entity_id' => $entityId, 'source' => $source, 'at' => $at] = $new;
+    // Źródło z listy Incydenty → Wykluczenia: bez incydentu (trafienie liczone przy wpisie).
+    if (siem_exclusion_match(['source' => (string) $source, 'ip' => (string) $ip, 'host' => (string) $host, 'sample' => is_array($new['sample'] ?? null) ? $new['sample'] : []])) {
+        return;
+    }
     $key = hash('sha256', $new['rule_id'] . '|' . ($entityId ? $entityType . ':' . $entityId : $host . '@' . $ip));
     $sample = json_encode($new['sample'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT | JSON_PARTIAL_OUTPUT_ON_ERROR);
     $sample = mb_substr((string) $sample, 0, 60000);
