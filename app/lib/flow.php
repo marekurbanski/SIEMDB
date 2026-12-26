@@ -86,7 +86,8 @@ function migrate_flows(PDO $pdo): void
         INDEX idx_flow_run_steps_run (run_id, id)
     ) {$charset}");
     // Ostatni opis dla agenta AI - widoczny w edytorze, żeby można było go poprawić i zbudować schemat od nowa.
-    if (!table_has_column($pdo, 'flows', 'ai_prompt')) {
+    // Sprawdzenie bez pamięci podręcznej table_has_column: migracja może przejść dwa razy w jednym procesie.
+    if (!$pdo->query("SHOW COLUMNS FROM flows LIKE 'ai_prompt'")->fetch()) {
         $pdo->exec('ALTER TABLE flows ADD COLUMN ai_prompt MEDIUMTEXT NULL, ADD COLUMN ai_prompt_at DATETIME NULL');
     }
 }

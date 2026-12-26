@@ -1,5 +1,9 @@
 # Zmiany
 
+## 3.3.3
+
+- **Poprawka aktualizacji do 3.3.2:** migracja dodająca pole „ostatni opis dla agenta AI” wywracała się, gdy przechodziła drugi raz w tym samym procesie, a aktualizacja wycofywała się do poprzedniej wersji. Teraz przechodzi za każdym razem.
+
 ## 3.3.2
 
 - **Automatyzacje działają same, kiedy o to prosisz.** Agent AI zostawia zgodę przed krokiem wyłączoną, jeśli opis wprost prosi o automat bez pytania. W pętli po liście (np. incydentach z harmonogramu) sam zamienia `{{ trigger.… }}` na bieżący element `{{ loop.item.… }}`. Dostaje też id urządzeń wymienionych w opisie po adresie IP i osób wymienionych z imienia, a gdy brakuje skryptu RCE, mówi o tym w uwagach.
