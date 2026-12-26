@@ -1,5 +1,9 @@
 # Zmiany
 
+## 4.0.6
+
+- Incydenty: hurtowa zmiana stanu i poziomu oraz hurtowe kasowanie na każdej liście (kasuje tylko administrator, w dowolnym stanie).
+
 ## 4.0.5
 
 - **Łączenie urządzeń uwzględnia segmenty sieci**: ten sam adres IP w różnych segmentach to osobne urządzenia; maszyna wirtualna i urządzenie sieciowe łączą się tylko w jednym segmencie i przy zgodnych adresach MAC.

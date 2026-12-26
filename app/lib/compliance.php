@@ -148,6 +148,15 @@ function incident_done_statuses(): array
     return ['mitigated', 'accepted', 'closed'];
 }
 
+/** Zmiana stanu obsługi (z karty incydentu i hurtem). $keepNote: pusta notatka zostawia dotychczasową. */
+function incident_set_status(int $id, string $status, string $note, bool $keepNote = false): void
+{
+    $done = in_array($status, incident_done_statuses(), true);
+    db()->prepare('UPDATE siem_incidents SET status = ?, note = COALESCE(?, IF(?, note, NULL)), closed_by = ?, closed_at = ' . ($done ? 'COALESCE(closed_at, NOW())' : 'NULL') . ', resolved_at = ' . ($done ? 'COALESCE(resolved_at, NOW())' : 'resolved_at') . ' WHERE id = ?')
+        ->execute([$status, $note ?: null, (int) $keepNote, $done ? (string) (current_user()['name'] ?? '') : null, $id]);
+    log_event('data', 'siem_status', 'Incydent #' . $id . ': ' . $status);
+}
+
 /** Elementy, które można wskazać jako dotknięte incydentem. */
 function incident_link_types(): array
 {
