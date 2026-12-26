@@ -90,6 +90,7 @@ function device_load_roles(PDO $pdo): array
         'network_devices' => ['notes', 'type'], 'hypervisors' => ['physical_server_id'], 'virtual_machines' => ['hypervisor_id', 'os_type', 'os_type_manual'],
         'host_containers' => ['host_type', 'host_id', 'gone_at'], 'discovered_hosts' => ['entity_type', 'entity_id', 'status'],
     ];
+    host_net_element_map(true);
     $rows = [];
     foreach (device_role_map() as $type => $map) {
         $cols = ['id'];
@@ -108,6 +109,90 @@ function device_load_roles(PDO $pdo): array
     return $rows;
 }
 
+/** Segmenty sieci elementu („typ:id”). Element o nieznanym segmencie należy do sieci portalu (''). */
+function device_nets(string $key): array
+{
+    return array_keys(host_net_element_map()[$key] ?? ['' => true]);
+}
+
+/** Czy oba elementy mogą stać w tym samym segmencie - ten sam adres w różnych segmentach to różne urządzenia. */
+function device_nets_overlap(string $a, string $b): bool
+{
+    return (bool) array_intersect(device_nets($a), device_nets($b));
+}
+
+/** Adresy MAC elementu z jego interfejsów: VM albo urządzenie sieciowe. */
+function device_macs(string $type, int $id): array
+{
+    static $cache = [];
+    $sql = [
+        'virtual_machines' => 'SELECT mac_address FROM virtual_machine_networks WHERE virtual_machine_id = ?',
+        'network_devices' => 'SELECT mac_address FROM network_device_interfaces WHERE network_device_id = ?',
+    ][$type];
+    if (!isset($cache[$type][$id])) {
+        $q = db()->prepare($sql);
+        $q->execute([$id]);
+        $cache[$type][$id] = array_values(array_filter(array_map('netdev_mac', $q->fetchAll(PDO::FETCH_COLUMN))));
+    }
+    return $cache[$type][$id];
+}
+
+/**
+ * Wykryte hosty bez przypisanego elementu, które na pewno są czymś, co już jest w ewidencji.
+ * Przy jakiejkolwiek wątpliwości nie łączymy - dwa wpisy są lepsze niż błędne scalenie.
+ *  - kontener: host widziany wyłącznie przez serwer, na którym ten kontener działa (adresy 172.x powtarzają się),
+ *  - urządzenie sieciowe: adres jego interfejsu, ten sam segment, MAC (gdy znany) zgodny.
+ * $device: „rola:id” => id urządzenia. Zwraca „discovered_hosts:id” => „rola:id”.
+ */
+function device_same_by_ip(PDO $pdo, array $rows, array $device): array
+{
+    $containers = [];
+    foreach ($pdo->query('SELECT id, networks FROM host_containers WHERE gone_at IS NULL AND networks IS NOT NULL') as $r) {
+        foreach (json_decode((string) $r['networks'], true) ?: [] as $n) {
+            if (!empty($n['ip'])) {
+                $containers[$n['ip']][(int) $r['id']] = netdev_mac((string) ($n['mac'] ?? ''));
+            }
+        }
+    }
+    $routers = [];
+    foreach ($pdo->query('SELECT network_device_id, ip_address, mac_address FROM network_device_interfaces WHERE ip_address IS NOT NULL') as $r) {
+        $routers[trim(explode('/', (string) $r['ip_address'])[0])][(int) $r['network_device_id']] = netdev_mac((string) $r['mac_address']);
+    }
+    $seenBy = [];
+    foreach ($pdo->query('SELECT o.discovered_host_id AS id, t.linked_type, t.linked_id FROM discovered_host_observations o
+        LEFT JOIN scan_targets t ON t.id = o.scan_target_id') as $r) {
+        $seenBy[(int) $r['id']][] = $r['linked_type'] . ':' . (int) $r['linked_id'];
+    }
+    $nets = array_column($pdo->query('SELECT id, net FROM discovered_hosts')->fetchAll(PDO::FETCH_ASSOC), 'net', 'id');
+    $same = [];
+    foreach ($rows['discovered_hosts'] as $id => $row) {
+        $ip = device_value($row['f_ip']);
+        if ($ip === '' || device_value($row['entity_type']) !== '' || $row['status'] === 'ignored') {
+            continue;
+        }
+        $mac = netdev_mac((string) $row['f_mac']);
+        $macFits = fn (string $other): bool => $mac === '' || $other === '' || $mac === $other;
+        $found = [];
+        foreach ($containers[$ip] ?? [] as $cid => $cmac) {
+            $c = $rows['host_containers'][$cid] ?? null;
+            $host = $c ? ($device[$c['host_type'] . ':' . (int) $c['host_id']] ?? 0) : 0;
+            $viewers = array_unique(array_map(fn ($key) => $device[$key] ?? 0, $seenBy[$id] ?? []));
+            if ($host && $viewers === [$host] && $macFits($cmac)) {
+                $found[] = 'host_containers:' . $cid;
+            }
+        }
+        foreach ($routers[$ip] ?? [] as $nid => $rmac) {
+            if (isset($rows['network_devices'][$nid]) && in_array((string) ($nets[$id] ?? ''), device_nets('network_devices:' . $nid), true) && $macFits($rmac)) {
+                $found[] = 'network_devices:' . $nid;
+            }
+        }
+        if (count($found) === 1) {
+            $same['discovered_hosts:' . $id] = $found[0];
+        }
+    }
+    return $same;
+}
+
 /** Klucze wierszy ról, które opisują to samo urządzenie co dany wiersz. */
 function device_same_as(string $type, int $id, array $row, array $rows): ?string
 {
@@ -122,11 +207,24 @@ function device_same_as(string $type, int $id, array $row, array $rows): ?string
         $name = mb_strtolower(device_value($row['f_name']));
         $sameName = $name === '' ? [] : array_keys(array_filter($rows['network_devices'], fn ($nd) => mb_strtolower(device_value($nd['f_name'])) === $name
             && in_array($nd['type'], ['router', 'switch', 'firewall'], true)));
+        $found = [];
         foreach ($rows['network_devices'] as $nid => $nd) {
-            $noted = preg_match('/Działa jako maszyna wirtualna:[^\n]*\(ID ' . $id . '\)/u', (string) $nd['notes']) === 1;
-            if ($noted || ($ip !== '' && device_value($nd['f_ip']) === $ip) || $sameName === [$nid]) {
+            // Wpisane przy urządzeniu wprost - obowiązuje.
+            if (preg_match('/Działa jako maszyna wirtualna:[^\n]*\(ID ' . $id . '\)/u', (string) $nd['notes']) === 1) {
                 return 'network_devices:' . $nid;
             }
+            if ((!($ip !== '' && device_value($nd['f_ip']) === $ip) && $sameName !== [$nid])
+                || !device_nets_overlap('virtual_machines:' . $id, 'network_devices:' . $nid)) {
+                continue;
+            }
+            $vmMacs = device_macs('virtual_machines', $id);
+            $ndMacs = device_macs('network_devices', $nid);
+            if (!$vmMacs || !$ndMacs || array_intersect($vmMacs, $ndMacs)) {
+                $found[] = 'network_devices:' . $nid;
+            }
+        }
+        if (count($found) === 1) {
+            return $found[0];
         }
     }
     return null;

@@ -133,6 +133,8 @@ Ist der Host mit einem Inventarelement verknüpft, folgen **die Tabs dieses Elem
 
 Ein Host ohne Element hat den Tab **Inventar**: Element aus diesem Host anlegen oder mit einem vorhandenen verknüpfen. Das Element braucht keinen Zugang zum Gerät – nach dem Anlegen kehren Sie zur Host-Karte zurück, nun mit den Tabs des Elements.
 
+**Dieselbe Adresse in verschiedenen Segmenten bedeutet verschiedene Geräte.** Das Portal führt Einträge anhand der IP-Adresse nur innerhalb eines Netzsegments zusammen und nur, wenn sich die MAC-Adressen nicht widersprechen. Eine Container-Adresse wird nur dann mit dem Container verbunden, wenn ausschließlich der Server, auf dem der Container läuft, den Host gesehen hat. Im Zweifel bleiben zwei getrennte Einträge.
+
 ## Gleiche MAC-Adresse = derselbe Host
 
 Einträge mit gleicher MAC-Adresse sind ein Gerät mit mehreren IP-Adressen: ein Router oder Server in mehreren Netzwerken oder ein Host, der von DHCP eine neue Adresse erhalten hat. Die Liste kennzeichnet sie mit „derselbe Host ×N“, und die Seite des Hosts nennt die übrigen Adressen.

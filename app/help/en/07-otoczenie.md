@@ -133,6 +133,8 @@ When the host is linked to an inventory item, next to it are **that item's tabs*
 
 A host without an item has an **Inventory** tab: create an item from this host or link it to an existing one. The item does not need access to the device – after creating it you return to the host card, now with the item's tabs.
 
+**The same address in different segments means different devices.** The portal merges entries by IP address only within one network segment and when the MAC addresses do not contradict each other. A container address is merged with the container only when the host was seen solely by the server the container runs on. When in doubt, two separate entries remain.
+
 ## The same MAC address = the same host
 
 Entries with the same MAC address are one device under several IP addresses: a router or server in several networks, or a host that got a new address from DHCP. The list marks them “same host ×N”, and the host card gives the other addresses.

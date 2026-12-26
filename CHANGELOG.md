@@ -1,5 +1,10 @@
 # Zmiany
 
+## 4.0.5
+
+- **Łączenie urządzeń uwzględnia segmenty sieci**: ten sam adres IP w różnych segmentach to osobne urządzenia; maszyna wirtualna i urządzenie sieciowe łączą się tylko w jednym segmencie i przy zgodnych adresach MAC.
+- **Mniej powtórzeń**: adres kontenera widziany tylko przez jego serwer i adres interfejsu routera nie tworzą już osobnych urządzeń.
+
 ## 4.0.4
 
 - **Wspólna tabela urządzeń** (układ 4.0) dostaje nazwę, adres IP i MAC także wtedy, gdy zna je tylko wykryty host; wcześniej te pola zostawały puste.

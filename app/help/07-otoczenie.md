@@ -133,6 +133,8 @@ Gdy host jest powiązany z elementem ewidencji, obok są **zakładki tego elemen
 
 Host bez elementu ma zakładkę **Ewidencja**: utworzenie elementu z tego hosta albo powiązanie z istniejącym. Element nie wymaga dostępu do urządzenia – po utworzeniu wracasz do karty hosta, już z zakładkami elementu.
 
+**Ten sam adres w różnych segmentach to różne urządzenia.** Portal łączy wpisy po adresie IP tylko w jednym segmencie sieci i gdy adresy MAC się nie kłócą. Adres kontenera łączy z kontenerem tylko wtedy, gdy host widział wyłącznie serwer, na którym kontener działa. W razie wątpliwości zostają dwa osobne wpisy.
+
 ## Ten sam adres MAC = ten sam host
 
 Wpisy z jednakowym adresem MAC to jedno urządzenie pod kilkoma adresami IP: router lub serwer w kilku sieciach albo host, który dostał nowy adres z DHCP. Lista oznacza je „ten sam host ×N”, a karta hosta podaje pozostałe adresy.

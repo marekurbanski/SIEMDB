@@ -117,21 +117,27 @@ function device_store_link(PDO $pdo): void
             $device[$role . ':' . $r['id']] = (int) $r['device_id'];
         }
     }
+    $join = function (string $key, ?string $same) use ($pdo, &$device): void {
+        if ($same === null || !isset($device[$same], $device[$key]) || $device[$same] === $device[$key]) {
+            return;
+        }
+        [$role, $id] = explode(':', $key);
+        $to = $device[$same];
+        $q = $pdo->prepare('SELECT * FROM devices WHERE id = ?');
+        $q->execute([$device[$key]]);
+        $old = $q->fetch(PDO::FETCH_ASSOC) ?: [];
+        device_store_common($pdo, $to, array_intersect_key($old, array_flip(DEVICE_FIELDS)), 'guess');
+        $pdo->prepare("UPDATE `{$role}_details` SET device_id = ? WHERE id = ?")->execute([$to, (int) $id]);
+        $device[$key] = $to;
+    };
     foreach ($rows as $role => $list) {
         foreach ($list as $id => $row) {
-            $same = device_same_as($role, $id, $row, $rows);
-            if ($same === null || !isset($device[$same], $device[$role . ':' . $id]) || $device[$same] === $device[$role . ':' . $id]) {
-                continue;
-            }
-            $from = $device[$role . ':' . $id];
-            $to = $device[$same];
-            $q = $pdo->prepare('SELECT * FROM devices WHERE id = ?');
-            $q->execute([$from]);
-            $old = $q->fetch(PDO::FETCH_ASSOC) ?: [];
-            device_store_common($pdo, $to, array_intersect_key($old, array_flip(DEVICE_FIELDS)), 'guess');
-            $pdo->prepare("UPDATE `{$role}_details` SET device_id = ? WHERE id = ?")->execute([$to, $id]);
-            $device[$role . ':' . $id] = $to;
+            $join($role . ':' . $id, device_same_as($role, $id, $row, $rows));
         }
+    }
+    // Po powyższym wiadomo, które role to jedno urządzenie - dopiero teraz da się ocenić, kto widział dany adres.
+    foreach (device_same_by_ip($pdo, $rows, $device) as $key => $same) {
+        $join($key, $same);
     }
     // Nazwa, IP i MAC: u części ról to ich własne kolumny (np. wykryty host), więc dopisujemy je do urządzenia stąd.
     // Kolejność ról z device_role_map(): ewidencja przed wykrytym hostem. Nazwa raz nadana zostaje, adresy są aktualizowane.

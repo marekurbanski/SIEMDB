@@ -133,6 +133,8 @@ Lorsque l'hôte est lié à un élément d'inventaire, à côté se trouvent **l
 
 Un hôte sans élément a un onglet **Inventaire** : créer un élément à partir de cet hôte ou le lier à un élément existant. L'élément ne nécessite pas d'accès à l'équipement – après sa création, vous revenez à la fiche de l'hôte, désormais avec les onglets de l'élément.
 
+**La même adresse dans des segments différents désigne des appareils différents.** Le portail ne fusionne des entrées par adresse IP qu’au sein d’un même segment réseau et si les adresses MAC ne se contredisent pas. L’adresse d’un conteneur n’est associée au conteneur que si l’hôte a été vu uniquement par le serveur qui exécute le conteneur. En cas de doute, deux entrées distinctes sont conservées.
+
 ## Même adresse MAC = même hôte
 
 Les entrées ayant la même adresse MAC sont un seul équipement sous plusieurs adresses IP : un routeur ou un serveur présent dans plusieurs réseaux, ou un hôte qui a reçu une nouvelle adresse par DHCP. La liste les signale par « même hôte ×N », et la fiche de l'hôte indique les autres adresses.

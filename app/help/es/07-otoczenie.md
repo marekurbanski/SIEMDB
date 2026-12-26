@@ -133,6 +133,8 @@ Cuando el host está vinculado a un elemento del inventario, a su lado aparecen 
 
 Un host sin elemento tiene la pestaña **Inventario**: crear un elemento a partir de este host o vincularlo a uno existente. El elemento no necesita acceso al dispositivo; tras crearlo vuelve a la ficha del host, ya con las pestañas del elemento.
 
+**La misma dirección en segmentos distintos significa dispositivos distintos.** El portal une entradas por dirección IP solo dentro de un mismo segmento de red y cuando las direcciones MAC no se contradicen. La dirección de un contenedor se une con el contenedor solo cuando el host fue visto únicamente por el servidor en el que funciona el contenedor. En caso de duda quedan dos entradas separadas.
+
 ## La misma dirección MAC = el mismo host
 
 Las entradas con la misma dirección MAC son un solo dispositivo con varias direcciones IP: un router o servidor en varias redes, o un host que recibió una dirección nueva por DHCP. La lista las marca con «mismo host ×N», y la ficha del host indica las demás direcciones.
