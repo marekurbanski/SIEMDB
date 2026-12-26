@@ -272,6 +272,9 @@ function flow_catalog(): array
             ['name' => 'level', 'type' => 'select', 'label' => t('Ważność'), 'default' => '', 'options' => array_merge([['', t('bez zmian / średnia')]], flow_level_options(false))],
             ['name' => 'status', 'type' => 'select', 'label' => t('Status'), 'default' => '', 'opts' => 'incident_status', 'show' => ['mode' => ['update']]],
             ['name' => 'description', 'type' => 'textarea', 'tpl' => true, 'label' => t('Opis (przy zmianie dopisywany)'), 'default' => ''],
+            ['name' => 'root_cause', 'type' => 'textarea', 'tpl' => true, 'label' => t('Przyczyny'), 'default' => '', 'show' => ['mode' => ['update']]],
+            ['name' => 'mitigation', 'type' => 'textarea', 'tpl' => true, 'label' => t('Działania'), 'default' => '', 'show' => ['mode' => ['update']]],
+            ['name' => 'lessons', 'type' => 'textarea', 'tpl' => true, 'label' => t('Wnioski'), 'default' => '', 'show' => ['mode' => ['update']]],
             ['name' => 'elements', 'type' => 'text', 'tpl' => true, 'label' => t('Powiązane elementy (rodzaj:id, po przecinku)'), 'default' => '', 'show' => ['mode' => ['create']]],
         ], flow_common_fields(true))];
     $c['act.task'] = ['cat' => 'action', 'icon' => 'fa-tasks', 'label' => t('Zadanie w projekcie'), 'help' => t('Dodaje zadanie (albo zadania z listy, np. z AI) w wybranym projekcie. Z id incydentu zadania trafiają do jego planu naprawczego i raportów postępu.'),
@@ -283,6 +286,11 @@ function flow_catalog(): array
             ['name' => 'title', 'type' => 'text', 'tpl' => true, 'label' => t('Tytuł'), 'default' => ''],
             ['name' => 'description', 'type' => 'textarea', 'tpl' => true, 'label' => t('Opis'), 'default' => ''],
             ['name' => 'due_days', 'type' => 'text', 'tpl' => true, 'label' => t('Termin za (dni, 0 = bez)'), 'default' => '0'],
+            ['name' => 'start', 'type' => 'text', 'tpl' => true, 'label' => t('Start (RRRR-MM-DD, puste = dziś)'), 'default' => '', 'help' => t('Np. {{ item.start }} z listy od AI.')],
+            ['name' => 'end', 'type' => 'text', 'tpl' => true, 'label' => t('Koniec (RRRR-MM-DD, zastępuje termin w dniach)'), 'default' => '', 'help' => t('Np. {{ item.end }} z listy od AI.')],
+            ['name' => 'assignees', 'type' => 'multiselect', 'label' => t('Osoby odpowiedzialne'), 'default' => [], 'opts' => 'users'],
+            ['name' => 'depends', 'type' => 'text', 'tpl' => true, 'label' => t('Zależy od (tytuły wcześniejszych zadań z tej listy)'), 'default' => '', 'show' => ['mode' => ['list']],
+                'help' => t('Np. {{ item.depends_on }} - lista albo tytuły po przecinku. Zadanie dostaje te zadania jako nadrzędne (zależności w planie).')],
             ['name' => 'incident_id', 'type' => 'text', 'tpl' => true, 'label' => t('Incydent (id) - plan naprawczy'), 'default' => '', 'help' => t('Np. {{ trigger.id }}. Zadanie dostaje też urządzenia incydentu.')],
             ['name' => 'elements', 'type' => 'text', 'tpl' => true, 'label' => t('Powiązane urządzenia (rodzaj:id, po przecinku)'), 'default' => ''],
         ], flow_common_fields(true))];
@@ -449,6 +457,7 @@ function flow_options(): array
         'projects' => array_merge([['', '-']], array_map(fn ($r) => [(string) $r['id'], $r['name']], $pdo->query('SELECT id, name FROM projects ORDER BY name')->fetchAll(PDO::FETCH_ASSOC))),
         'api_types' => $apiTypes,
         'incident_status' => $status,
+        'users' => array_map(fn ($r) => [(string) $r['id'], $r['name']], $pdo->query('SELECT id, name FROM users WHERE active = 1 ORDER BY name')->fetchAll(PDO::FETCH_ASSOC)),
     ] + flow_test_options();
 }
 
@@ -798,7 +807,8 @@ function flow_exec(array $node, array $cfg, array $e, ?array $state, array &$ctx
         case 'act.incident':
             if (($cfg['mode'] ?? 'create') === 'update') {
                 $params = array_filter(['id' => (int) flow_text($cfg['id'] ?? '', $e), 'status' => (string) ($cfg['status'] ?? ''), 'level' => (string) ($cfg['level'] ?? ''),
-                    'description' => $txt('description'), 'append' => true], fn ($v) => $v !== '');
+                    'description' => $txt('description'), 'root_cause' => trim($txt('root_cause')), 'mitigation' => trim($txt('mitigation')), 'lessons' => trim($txt('lessons')),
+                    'append' => true], fn ($v) => $v !== '');
                 $op = 'incident.update';
                 $summary = t('Zmienić incydent #{id}?', ['id' => $params['id'] ?? 0]);
             } else {
@@ -828,9 +838,14 @@ function flow_exec(array $node, array $cfg, array $e, ?array $state, array &$ctx
                 if ($days <= 0 && is_array($ee['item'] ?? null) && is_numeric($ee['item']['days'] ?? null)) {
                     $days = (int) $ee['item']['days'];
                 }
+                $date = fn (string $field) => preg_match('/^\d{4}-\d{2}-\d{2}/', trim(flow_text((string) ($cfg[$field] ?? ''), $ee)), $m) ? $m[0] : '';
+                $depends = flow_tpl((string) ($cfg['depends'] ?? ''), $ee);
+                $depends = is_array($depends) ? $depends : preg_split('/\s*[,;\n]\s*/', flow_str($depends));
                 $tasks[] = ['project_id' => (int) ($cfg['project_id'] ?? 0), 'title' => mb_substr($title, 0, 190), 'description' => flow_text($cfg['description'] ?? '', $ee),
-                    'due_date' => $days > 0 ? date('Y-m-d', strtotime('+' . min(365, $days) . ' days')) : '', 'incident_id' => (int) flow_text($cfg['incident_id'] ?? '', $ee),
-                    'elements' => flow_refs_text(flow_tpl($cfg['elements'] ?? '', $ee))];
+                    'due_date' => $date('end') ?: ($days > 0 ? date('Y-m-d', strtotime('+' . min(365, $days) . ' days')) : ''), 'start_date' => $date('start'),
+                    'assignees' => array_values(array_filter(array_map('intval', (array) ($cfg['assignees'] ?? [])))),
+                    'depends' => array_values(array_filter(array_map(fn ($d) => mb_strtolower(trim(flow_str(is_array($d) ? ($d['title'] ?? '') : $d))), (array) $depends))),
+                    'incident_id' => (int) flow_text($cfg['incident_id'] ?? '', $ee), 'elements' => flow_refs_text(flow_tpl($cfg['elements'] ?? '', $ee))];
             }
             if (!$tasks) {
                 throw new RuntimeException(t('Brak zadań do dodania (pusty tytuł albo pusta lista).'));
@@ -839,11 +854,24 @@ function flow_exec(array $node, array $cfg, array $e, ?array $state, array &$ctx
                 : t('Dodać {n} zadań: {titles}?', ['n' => count($tasks), 'titles' => implode('; ', array_map(fn ($t) => $t['title'], array_slice($tasks, 0, 5))) . (count($tasks) > 5 ? '…' : '')]);
             $r = flow_with_approval($cfg, $state, $run, $node, 'task.create', ['tasks' => $tasks], $summary, function ($p) {
                 $ids = [];
+                $byTitle = [];
+                $deps = 0;
                 foreach ((array) ($p['tasks'] ?? [$p]) as $one) {
                     $res = automation_perform('task.create', (array) $one);
-                    $ids[] = (int) ($res['id'] ?? $res['item']['id'] ?? 0);
+                    $taskId = (int) ($res['id'] ?? $res['item']['id'] ?? 0);
+                    $ids[] = $taskId;
+                    // Zależności: tytuły wcześniejszych zadań z tej samej listy stają się zadaniami nadrzędnymi.
+                    foreach ((array) ($one['depends'] ?? []) as $parentTitle) {
+                        if ($taskId && isset($byTitle[$parentTitle]) && $byTitle[$parentTitle] !== $taskId) {
+                            db()->prepare('INSERT IGNORE INTO task_dependencies (task_id, parent_id) VALUES (?, ?)')->execute([$taskId, $byTitle[$parentTitle]]);
+                            $deps++;
+                        }
+                    }
+                    if ($taskId) {
+                        $byTitle[mb_strtolower(trim((string) ($one['title'] ?? '')))] = $taskId;
+                    }
                 }
-                return ['id' => $ids[0] ?? 0, 'ids' => $ids, 'count' => count($ids)];
+                return ['id' => $ids[0] ?? 0, 'ids' => $ids, 'count' => count($ids), 'dependencies' => $deps];
             });
             return isset($r['wait']) ? $r : ['out' => $r['done'], 'port' => 1];
 

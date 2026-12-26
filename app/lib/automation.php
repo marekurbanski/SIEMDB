@@ -686,8 +686,10 @@ function automation_perform(string $operation, array $p): array
             $due = automation_param_str($p, 'due_date', 10);
             $due = preg_match('/^\d{4}-\d{2}-\d{2}$/', $due) ? $due : '';
             $priority = automation_param_str($p, 'priority', 20) ?: (automation_param_int($p, 'incident_id') ? 'high' : '');
+            $start = automation_param_str($p, 'start_date', 10);
+            $start = preg_match('/^\d{4}-\d{2}-\d{2}$/', $start) ? $start : date('Y-m-d');
             $body = array_filter(['project_id' => $projectId, 'title' => $title, 'description' => automation_param_str($p, 'description') ?: null, 'status' => 'planned',
-                'start_date' => date('Y-m-d'), 'end_date' => $due !== '' ? max($due, date('Y-m-d')) : null, 'priority' => $priority ?: null], fn ($v) => $v !== null);
+                'start_date' => $start, 'end_date' => $due !== '' ? max($due, $start) : null, 'priority' => $priority ?: null], fn ($v) => $v !== null);
             $token = ['id' => 0, 'name' => automation_actor(), 'source' => 'automation'];
             [, $payload] = api_write('tasks', $def, null, $body, $token, '');
             $taskId = (int) ($payload['id'] ?? $payload['item']['id'] ?? 0);
@@ -697,6 +699,10 @@ function automation_perform(string $operation, array $p): array
                 $payload['incident_id'] = $incidentId;
             }
             if ($taskId) {
+                // Osoby odpowiedzialne: aktywni użytkownicy portalu.
+                foreach (array_slice(array_unique(array_map('intval', (array) ($p['assignees'] ?? []))), 0, 20) as $userId) {
+                    $pdo->prepare("INSERT IGNORE INTO task_assignees (task_id, person_type, person_id) SELECT ?, 'user', id FROM users WHERE id = ? AND active = 1")->execute([$taskId, $userId]);
+                }
                 foreach (automation_refs(automation_param_str($p, 'elements', 4000)) as $ref) {
                     [$type, $eid] = explode(':', $ref);
                     if (isset(task_device_types()[$type])) {

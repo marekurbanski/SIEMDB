@@ -595,6 +595,7 @@
         Object.keys(g.drawflow.Home.data).forEach(function (k) { g.drawflow.Home.data[k].html = ''; });
         return g;
     }
+    var pendingPrompt = '';
     function post(action, extra) {
         var body = new URLSearchParams();
         body.set('ajax', '1');
@@ -606,6 +607,9 @@
         body.set('name', nameEl.value);
         body.set('enabled', enabledEl.checked ? '1' : '');
         body.set('graph', JSON.stringify(graphForSave()));
+        if (pendingPrompt && (action === 'save' || action === 'test')) {
+            body.set('ai_prompt', pendingPrompt);
+        }
         Object.keys(extra || {}).forEach(function (k) { body.set(k, extra[k]); });
         return fetch('index.php?page=automation', { method: 'POST', body: body, credentials: 'same-origin' }).then(function (r) { return r.json(); });
     }
@@ -1042,13 +1046,15 @@
             agentGo.disabled = true;
             agentStatus.className = 'small mt-2 text-muted';
             agentStatus.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i>' + esc(T.agentBusy);
-            post('ai_build', { prompt: agentPrompt.value }).then(function (res) {
+            var usedPrompt = agentPrompt.value;
+            post('ai_build', { prompt: usedPrompt }).then(function (res) {
                 agentGo.disabled = false;
                 if (res.error) {
                     agentStatus.className = 'small mt-2 text-danger';
                     agentStatus.textContent = res.error;
                     return;
                 }
+                pendingPrompt = usedPrompt;
                 editor.clear();
                 loadGraph(res.graph, true);
                 if (!flowId || nameEl.value === T.newName || nameEl.value.trim() === '') {
@@ -1073,6 +1079,15 @@
                 agentStatus.textContent = String(e);
             });
         });
+    }
+
+    // Ostatni opis dla agenta: w polu opisu, z datą - do poprawienia i ponownego zbudowania.
+    var agentLast = document.getElementById('fe-agent-last');
+    if (C.flow && C.flow.ai_prompt && document.getElementById('fe-agent-prompt')) {
+        document.getElementById('fe-agent-prompt').value = C.flow.ai_prompt;
+        if (agentLast) {
+            agentLast.textContent = T.agentLast.replace('{time}', C.flow.ai_prompt_at);
+        }
     }
 
     if (C.flow) {

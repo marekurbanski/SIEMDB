@@ -85,6 +85,19 @@ function migrate_flows(PDO $pdo): void
         ms INT NULL,
         INDEX idx_flow_run_steps_run (run_id, id)
     ) {$charset}");
+    // Ostatni opis dla agenta AI - widoczny w edytorze, żeby można było go poprawić i zbudować schemat od nowa.
+    if (!table_has_column($pdo, 'flows', 'ai_prompt')) {
+        $pdo->exec('ALTER TABLE flows ADD COLUMN ai_prompt MEDIUMTEXT NULL, ADD COLUMN ai_prompt_at DATETIME NULL');
+    }
+}
+
+/** Zapamiętuje opis, z którego agent AI zbudował schemat tej automatyzacji. */
+function flow_store_prompt(int $flowId, string $prompt): void
+{
+    $prompt = trim($prompt);
+    if ($flowId > 0 && $prompt !== '') {
+        db()->prepare('UPDATE flows SET ai_prompt = ?, ai_prompt_at = NOW() WHERE id = ?')->execute([mb_substr($prompt, 0, FLOW_AGENT_PROMPT_MAX), $flowId]);
+    }
 }
 
 /* ====================== Wyrażenia {{ … }} ====================== */

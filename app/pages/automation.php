@@ -67,7 +67,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST['ajax'])) {
         if ($action === 'ai_build') {
             // Agent AI: szkic schematu z opisu. Nic nie zapisuje - wynik trafia do edytora do przejrzenia.
             set_time_limit(300);
-            $json(flow_agent_build((string) ($_POST['prompt'] ?? '')));
+            $built = flow_agent_build((string) ($_POST['prompt'] ?? ''));
+            if ($id) {
+                flow_store_prompt($id, (string) $_POST['prompt']);
+            }
+            $json($built);
         }
         if ($action === 'save' || $action === 'test') {
             $graph = json_decode((string) ($_POST['graph'] ?? ''), true);
@@ -75,6 +79,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST['ajax'])) {
                 throw new RuntimeException(t('Uszkodzony zapis schematu.'));
             }
             $id = flow_save($id, (string) ($_POST['name'] ?? ''), !empty($_POST['enabled']), $graph);
+            // Nowa automatyzacja ze szkicu agenta: opis zapisuje się razem z pierwszym zapisem schematu.
+            flow_store_prompt($id, (string) ($_POST['ai_prompt'] ?? ''));
             $out = ['id' => $id, 'message' => t('Zapisano.')];
             if ($action === 'test') {
                 // Wyzwalacz zdarzenia (incydent, alarm, skan, dostępność, RCE): test dostaje wybrane albo najnowsze prawdziwe zdarzenie.
@@ -208,7 +214,8 @@ $activeTab = $view === 'run' ? 'runs' : $view;
         }
         $config = [
             'csrf' => sysmon_csrf(),
-            'flow' => $flow ? ['id' => (int) $flow['id'], 'name' => (string) $flow['name'], 'enabled' => (bool) $flow['enabled'], 'graph' => json_decode((string) $flow['graph'], true)] : null,
+            'flow' => $flow ? ['id' => (int) $flow['id'], 'name' => (string) $flow['name'], 'enabled' => (bool) $flow['enabled'], 'graph' => json_decode((string) $flow['graph'], true),
+                'ai_prompt' => (string) ($flow['ai_prompt'] ?? ''), 'ai_prompt_at' => substr((string) ($flow['ai_prompt_at'] ?? ''), 0, 16)] : null,
             'catalog' => $catalog,
             'categories' => flow_categories(),
             'options' => flow_options(),
@@ -224,7 +231,7 @@ $activeTab = $view === 'run' ? 'runs' : $view;
                 'waitRce' => t('Czeka na wynik skryptu RCE, najdłużej do {time}.'), 'approve' => t('Zatwierdź'), 'reject' => t('Odrzuć'), 'toApprovals' => t('Przejdź do „Do zatwierdzenia”'),
                 'agentBusy' => t('Agent AI układa schemat… (zwykle 20-90 s)'), 'agentDone' => t('Gotowe - szkic jest na schemacie. Sprawdź bloki i zapisz.'),
                 'agentReplace' => t('Zastąpić obecny schemat szkicem od agenta? Niezapisane zmiany przepadną.'), 'agentNotes' => t('Do sprawdzenia'),
-                'agentCost' => t('koszt AI: {cost} USD'),
+                'agentCost' => t('koszt AI: {cost} USD'), 'agentLast' => t('Ostatni opis dla agenta ({time}) - możesz go poprawić i zbudować schemat od nowa.'),
                 'newName' => t('Nowa automatyzacja'), 'saved' => t('Zapisano.'), 'search' => t('Szukaj bloku…'),
                 'empty' => t('Kliknij wyzwalacz po lewej stronie, potem kolejne bloki - każdy staje za zaznaczonym i dostaje od niego strzałkę. Bloki można też przeciągać. Strzałkę dodasz, ciągnąc od kropki wyjścia (prawa strona bloku) do wejścia innego bloku; kliknięta strzałka znika klawiszem Delete.'),
                 'settings' => t('Ustawienia kroku'), 'noSelection' => t('Kliknij blok, żeby zobaczyć jego ustawienia. Blok usuniesz klawiszem Delete albo krzyżykiem.'),
@@ -241,7 +248,7 @@ $activeTab = $view === 'run' ? 'runs' : $view;
         layout_add_style('https://cdn.jsdelivr.net/npm/drawflow@0.0.60/dist/drawflow.min.css');
         layout_add_style('assets/flow-editor.css?v=8');
         layout_add_script('https://cdn.jsdelivr.net/npm/drawflow@0.0.60/dist/drawflow.min.js');
-        layout_add_script('assets/flow-editor.js?v=11');
+        layout_add_script('assets/flow-editor.js?v=12');
 ?>
 <div id="flow-editor" class="fe">
     <div class="fe-toolbar">
@@ -282,6 +289,7 @@ $activeTab = $view === 'run' ? 'runs' : $view;
                 <textarea class="form-control form-control-sm" id="fe-agent-prompt" rows="5" maxlength="4000"<?= ai_configured() ? '' : ' disabled' ?> aria-label="<?= te('Opis automatyzacji dla agenta AI') ?>"
                     placeholder="<?= te('Np. Gdy pojawi się nowy incydent o wysokiej ważności: niech AI go przeanalizuje, wyślij mi raport PDF e-mailem i zrób ping 8.8.8.8 na urządzeniu z incydentu.') ?>"></textarea>
                 <div class="mt-2"><?= ai_button('<button type="button" class="btn btn-primary btn-sm btn-block" id="fe-agent-go"><i class="fas fa-magic mr-1"></i>' . te('Zbuduj schemat') . '</button>') ?></div>
+                <div class="small text-muted mt-1" id="fe-agent-last"></div>
                 <div class="small mt-2" id="fe-agent-status" role="status"></div>
                 <?php endif; ?>
             </details>

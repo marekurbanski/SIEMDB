@@ -1,5 +1,13 @@
 # Zmiany
 
+## 3.3.2
+
+- **Automatyzacje działają same, kiedy o to prosisz.** Agent AI zostawia zgodę przed krokiem wyłączoną, jeśli opis wprost prosi o automat bez pytania. W pętli po liście (np. incydentach z harmonogramu) sam zamienia `{{ trigger.… }}` na bieżący element `{{ loop.item.… }}`. Dostaje też id urządzeń wymienionych w opisie po adresie IP i osób wymienionych z imienia, a gdy brakuje skryptu RCE, mówi o tym w uwagach.
+- **Ostatni opis dla agenta AI** zapisuje się przy automatyzacji i wraca w edytorze z datą – można go poprawić i zbudować schemat od nowa.
+- **Blok „Zadanie w projekcie”**: daty od–do, osoby odpowiedzialne i zależności między zadaniami z tej samej listy (np. z planu od AI).
+- **Blok „Incydent: dodaj / zmień”**: przy zmianie pola Przyczyny, Działania i Wnioski.
+- **Powiadomienia rozumieją pola w klamrach** – `{element}` działa jak `[element]`, a pola nieznane danemu zdarzeniu znikają zamiast trafić do SMS-a dosłownie.
+
 ## 3.3.1
 
 - **Usuwanie hurtem z „Wykrytych hostów” – czyste konto po zmianie adresacji.** Nowa operacja w zmianach hurtowych: „Usuń hosty i wszystko, co z nimi związane”. Po podglądzie i potwierdzeniu znikają wpisy hostów, elementy ewidencji z ich adresami (urządzenia sieciowe, serwery, wirtualizatory z maszynami, maszyny VM – każdy do odznaczenia), dostępy skanujące z loginami i hasłami, dane dostępowe na agentach relay, raporty zainstalowanych agentów (stary agent jest blokowany), hosty wykryte wyłącznie przez usuwane urządzenia oraz wpisy adresów IP i sieci, w których nic nie zostaje. Agent relay na usuwanym hoście jest tylko proponowany.

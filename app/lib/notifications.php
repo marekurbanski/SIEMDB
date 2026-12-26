@@ -237,8 +237,14 @@ function notification_fields(): array
 function notification_fill(string $template, array $values, ?callable $encode = null): string
 {
     $map = [];
+    // Pola, których to zdarzenie nie zna (np. [param] w wiadomości z automatyzacji), znikają zamiast zostać dosłownie.
+    foreach (array_keys(notification_fields()) as $key) {
+        $map['[' . $key . ']'] = $map['{' . $key . '}'] = '';
+    }
     foreach ($values as $key => $value) {
         $map['[' . $key . ']'] = $encode ? $encode((string) $value) : (string) $value;
+        // Pole w klamrach {element} też działa - częsty zapis w szablonach (bez tego SMS przychodził z „{param}”).
+        $map['{' . $key . '}'] = $map['[' . $key . ']'];
     }
     return strtr($template, $map);
 }

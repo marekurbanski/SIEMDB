@@ -55,7 +55,7 @@ function flow_agent_catalog_text(array $options): string
             }
             if (in_array($f['type'], ['select', 'multiselect'], true)) {
                 $opts = $f['opts'] ?? '';
-                if (in_array($opts, ['scripts', 'scripts_any', 'notifications', 'projects', 'credentials'], true)) {
+                if (in_array($opts, ['scripts', 'scripts_any', 'notifications', 'projects', 'credentials', 'users'], true)) {
                     $line .= ' - values: ids from RESOURCES (' . $opts . ')';
                 } else {
                     $vals = array_map(fn ($o) => json_encode((string) $o[0], JSON_UNESCAPED_UNICODE) . (($o[1] ?? '') !== '' ? '=' . $o[1] : ''), flow_agent_field_options($f, $options));
@@ -79,7 +79,7 @@ function flow_agent_catalog_text(array $options): string
 }
 
 /** Skrypty RCE, powiadomienia i projekty, z których AI może wybierać (adresy e-mail i numery w nazwach zamaskowane). */
-function flow_agent_resources(): string
+function flow_agent_resources(string $prompt = ''): string
 {
     $pdo = db();
     $mask = fn (string $s) => (string) preg_replace(['/[\w.+-]+@[\w-]+\.[\w.-]+/', '/\+?\d[\d \-]{7,}\d/'], ['[e-mail]', '[phone]'], $s);
@@ -97,6 +97,31 @@ function flow_agent_resources(): string
     $lines[] = 'Projects (id | name):';
     foreach ($pdo->query('SELECT id, name FROM projects ORDER BY name LIMIT 150')->fetchAll(PDO::FETCH_ASSOC) as $r) {
         $lines[] = '  ' . $r['id'] . ' | ' . $mask((string) $r['name']);
+    }
+    // Tylko to, co użytkownik sam wymienił w opisie (adres IP, imię) - bez wysyłania całej ewidencji do AI.
+    preg_match_all('/\b(?:\d{1,3}\.){3}\d{1,3}\b/', $prompt, $m);
+    $ips = array_slice(array_values(array_unique($m[0])), 0, 30);
+    if ($ips) {
+        $lines[] = 'Devices named by IP in the request (element_type | element_id | name | IP | RCE kind) - use these ids in element_id with script_mode "fixed":';
+        $in = implode(',', array_fill(0, count($ips), '?'));
+        foreach (['network_devices' => 'management_ip', 'physical_servers' => 'management_ip', 'hypervisors' => 'management_ip', 'virtual_machines' => 'ip_address'] as $table => $col) {
+            $stmt = $pdo->prepare("SELECT *, {$col} AS ip FROM {$table} WHERE {$col} IN ({$in}) LIMIT 30");
+            $stmt->execute($ips);
+            foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $r) {
+                $lines[] = '  ' . $table . ' | ' . $r['id'] . ' | ' . $r['name'] . ' | ' . $r['ip'] . ' | ' . rce_kind($table, $r);
+            }
+        }
+    }
+    $users = [];
+    foreach ($pdo->query('SELECT id, name FROM users WHERE active = 1 LIMIT 500')->fetchAll(PDO::FETCH_ASSOC) as $r) {
+        $first = trim((string) strtok((string) $r['name'], ' '));
+        if ($first !== '' && mb_strlen($first) > 2 && preg_match('/\b' . preg_quote(mb_substr($first, 0, max(3, mb_strlen($first) - 2)), '/') . '/iu', $prompt)) {
+            $users[] = '  ' . $r['id'] . ' | ' . $r['name'];
+        }
+    }
+    if ($users) {
+        $lines[] = 'Portal users named in the request (id | name) - for act.task assignees:';
+        array_push($lines, ...array_slice($users, 0, 20));
     }
     return implode("\n", $lines);
 }
@@ -143,6 +168,11 @@ Reply with ONE JSON object only, no other text:
 - RCE: prefer script_mode "kind" with scripts_allowed = the ids of all scripts doing the requested thing for the different device kinds (e.g. all "Ping…" scripts), so the right one is picked per device. Use "fixed" + script_id for one known device. Set on_error "continue" when a failed script should not stop the rest.
 - Reports: vulnerability report PDF = data.report; any other report = data.file with format "pdf" and content from earlier steps (text or Markdown); attach with act.notify attachments "{{ steps.N.file }}". Daily summaries of incidents: data.siemdb incident.digest (ready text in "text"); task progress: incident.progress.
 - Messages (e-mail / SMS) only through act.notify with a notification from RESOURCES.
+- Loops over a list (e.g. incidents from data.siemdb incident.list in a scheduled flow): inside the loop body the current item is {{ loop.item }} - use {{ loop.item.id }}, {{ loop.item.title }}, {{ loop.item.source_ip }}, never {{ trigger.x }} (a schedule trigger has no incident).
+- Devices the user names by IP are listed in RESOURCES with their ids: use element_type of that row, element_id = its id, script_mode "fixed". If no RCE script does what is asked, leave script_id empty and put the exact command in "notes" so the user can add the script (RCE → Scripts) with variables [FLOW:name]; pass values through "variables" with a rule (ip for addresses, number for ids).
+- Tasks (act.task): owners → "assignees" (user ids from RESOURCES); dates → "start" / "end" (YYYY-MM-DD, e.g. {{ item.start }}, {{ item.end }}); dependencies between tasks of the same list → "depends" (e.g. {{ item.depends_on }}, titles of earlier tasks).
+- Incident update (act.incident mode "update"): causes → root_cause, actions taken → mitigation, conclusions → lessons.
+- Approvals: every act.* block has "approval". When the user asks for a fully automatic flow (no questions, no confirmation), set approval false everywhere.
 - Keep the flow minimal: only the blocks the request needs, plus data steps they depend on.
 - Write the flow name, step labels, texts (subjects, bodies, prompts for AI) and notes in the language of the user's request.
 - "notes": 1-5 short points for the user: what to check or fill in before enabling (empty ids, assumptions you made, scripts that do not exist yet). No notes about JSON.
@@ -167,20 +197,46 @@ function flow_agent_build(string $prompt): array
         throw new RuntimeException(t('Opis jest za długi (najwyżej {n} znaków).', ['n' => FLOW_AGENT_PROMPT_MAX]));
     }
     $options = flow_options();
-    $request = "RESOURCES\n" . flow_agent_resources() . "\n\nUSER REQUEST\n" . $prompt;
+    $request = "RESOURCES\n" . flow_agent_resources($prompt) . "\n\nUSER REQUEST\n" . $prompt;
     $r = flow_ai_call(flow_agent_system($options), $request, null);
     $parsed = flow_json_from_text($r['text']);
     if (!is_array($parsed) || !is_array($parsed['nodes'] ?? null)) {
         throw new RuntimeException(t('AI nie zwróciło schematu - spróbuj opisać to inaczej.'));
     }
-    $result = flow_agent_graph($parsed, $options);
+    $result = flow_agent_graph($parsed, $options, flow_agent_wants_auto($prompt));
     $result['cost_usd'] = $r['cost_usd'];
     log_event('data', 'automation_agent', 'Agent AI zbudował szkic automatyzacji „' . $result['name'] . '” (' . count((array) $result['graph']['drawflow']['Home']['data']) . ' bloków)');
     return $result;
 }
 
+/** Czy użytkownik wprost prosi o automat bez pytania o zgodę (pl, en, de, es, fr). */
+function flow_agent_wants_auto(string $prompt): bool
+{
+    return (bool) preg_match('/nie\s+pyta|bez\s+(pytania|pytań|zgody|zatwierdz|potwierdz)|ma\s+to\s+by[cć]\s+automat|w\s+pe[lł]ni\s+automat|without\s+(asking|approval|confirmation)|no\s+(approvals?|confirmation)|fully\s+automat|ohne\s+(nachfrage|best[äa]tigung|freigabe)|sin\s+(preguntar|aprobaci[oó]n|confirmaci[oó]n)|sans\s+(demander|approbation|confirmation)/iu', $prompt);
+}
+
+/** Kroki w ciele pętli: od wyjścia „powtórz” do powrotu do pętli (bez wychodzenia przez samą pętlę). */
+function flow_agent_loop_body(array $nodes, int $loopId): array
+{
+    $seen = [];
+    $queue = array_map(fn ($c) => (int) $c['node'], $nodes[$loopId]['outputs']['output_1']['connections'] ?? []);
+    while ($queue) {
+        $id = array_shift($queue);
+        if ($id === $loopId || isset($seen[$id]) || !isset($nodes[$id])) {
+            continue;
+        }
+        $seen[$id] = true;
+        foreach ($nodes[$id]['outputs'] as $out) {
+            foreach ($out['connections'] ?? [] as $c) {
+                $queue[] = (int) $c['node'];
+            }
+        }
+    }
+    return array_keys($seen);
+}
+
 /** Sprawdza odpowiedź AI z katalogiem bloków i zasobami portalu; zwraca czysty schemat i uwagi. */
-function flow_agent_graph(array $parsed, array $options): array
+function flow_agent_graph(array $parsed, array $options, bool $auto = false): array
 {
     $catalog = flow_catalog();
     $notes = array_values(array_filter(array_map(fn ($n) => mb_substr(trim((string) $n), 0, 300), array_slice((array) ($parsed['notes'] ?? []), 0, 8)), fn ($n) => $n !== ''));
@@ -232,8 +288,11 @@ function flow_agent_graph(array $parsed, array $options): array
             }
             $data[$f['name']] = $value;
         }
-        // Skrypt RCE i wiadomość ze szkicu agenta: najpierw zgoda człowieka (można odznaczyć po sprawdzeniu).
-        if (in_array($type, ['act.rce', 'act.notify'], true)) {
+        // Skrypt RCE i wiadomość ze szkicu agenta: najpierw zgoda człowieka (można odznaczyć po sprawdzeniu) -
+        // chyba że użytkownik wprost poprosił o automat bez pytania; wtedy żaden krok nie czeka na zgodę.
+        if ($auto && array_key_exists('approval', array_column($def['fields'], null, 'name'))) {
+            $data['approval'] = false;
+        } elseif (in_array($type, ['act.rce', 'act.notify'], true)) {
             $data['approval'] = true;
         }
         $nodes[$id] = ['id' => $id, 'name' => $type, 'data' => $data, 'outputs' => [], 'pos_x' => 0, 'pos_y' => 0];
@@ -256,10 +315,38 @@ function flow_agent_graph(array $parsed, array $options): array
         }
         $nodes[$from]['outputs']['output_' . $port]['connections'][] = ['node' => (string) $to, 'output' => 'input_1'];
     }
+    // Pętla po liście w automatyzacji bez zdarzenia (harmonogram, ręczna): {{ trigger.id }} w ciele pętli to błąd -
+    // chodzi o bieżącą pozycję, więc zamieniamy na {{ loop.item.… }}.
+    if ($trigger !== null && in_array($nodes[$trigger]['name'], ['trigger.schedule', 'trigger.manual'], true)) {
+        $changed = 0;
+        foreach ($nodes as $loopId => $loop) {
+            if ($loop['name'] !== 'flow.loop') {
+                continue;
+            }
+            foreach (flow_agent_loop_body($nodes, $loopId) as $bodyId) {
+                array_walk_recursive($nodes[$bodyId]['data'], function (&$v) use (&$changed) {
+                    if (is_string($v)) {
+                        $v = (string) preg_replace('/\{\{\s*trigger\.(id|title|level|source_ip|host_ip|host|entity_type|entity_id|link|status)\b/', '{{ loop.item.$1', $v, -1, $n);
+                        $changed += $n;
+                    }
+                });
+            }
+        }
+        if ($changed) {
+            $fixes[] = t('W krokach pętli {{ trigger.… }} zamieniono na {{ loop.item.… }} (bieżący element listy), liczba zmian: {n}.', ['n' => $changed]);
+        }
+    }
     [$cleanGraph] = flow_graph_clean(['drawflow' => ['Home' => ['data' => $nodes]]]);
     $clean = (array) $cleanGraph['drawflow']['Home']['data'];
-    if (array_filter($clean, fn ($n) => $n['name'] === 'act.rce' || $n['name'] === 'act.notify')) {
+    if ($auto) {
+        $fixes[] = t('Na Twoją prośbę żaden krok nie czeka na zgodę - automatyzacja wykona skrypty RCE i wyśle wiadomości sama. Sprawdź schemat przed włączeniem.');
+    } elseif (array_filter($clean, fn ($n) => $n['name'] === 'act.rce' || $n['name'] === 'act.notify')) {
         $fixes[] = t('Skrypty RCE i wiadomości mają zaznaczoną zgodę przed wykonaniem - odznacz po sprawdzeniu, jeśli mają działać same.');
+    }
+    foreach ($clean as $n) {
+        if ($n['name'] === 'act.rce' && (($n['data']['script_mode'] ?? 'fixed') === 'fixed') && (string) ($n['data']['script_id'] ?? '') === '') {
+            $fixes[] = t('„{step}”: nie wybrano skryptu RCE - dodaj skrypt w RCE → Skrypty i wskaż go w bloku.', ['step' => $n['data']['_label'] ?? 'RCE']);
+        }
     }
     $name = mb_substr(trim((string) ($parsed['name'] ?? '')), 0, 190) ?: t('Nowa automatyzacja');
     return ['graph' => $cleanGraph, 'name' => $name, 'notes' => array_merge($notes, $fixes)];
