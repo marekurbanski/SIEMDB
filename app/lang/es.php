@@ -6598,5 +6598,8 @@ falsa alarma',
         'tylko groźne (Alert)' => 'solo graves (Alert)',
         '„W trakcie naprawy” zostawia pozycję na liście nieobsłużonych. Pozostałe statusy przenoszą ją do obsłużonych i wymagają komentarza.' => '«En corrección» deja el elemento en la lista sin gestionar. Los demás estados lo pasan a gestionados y requieren un comentario.',
         'sprawdzane przy wirtualizatorze na tym serwerze' => 'se comprueba en el hipervisor de este servidor',
+        'nadal wykrywana po naprawie' => 'sigue detectándose tras la corrección',
+        'potwierdzi następny skan' => 'lo confirmará el próximo escaneo',
+        '„Naprawione ręcznie” sprawdza następny skan: jeśli nadal wykryje podatność, pozycja wróci.' => '«Corregido manualmente» lo comprueba el próximo escaneo: si sigue detectando la vulnerabilidad, el elemento vuelve.',
     ],
 ];

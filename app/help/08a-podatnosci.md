@@ -142,6 +142,8 @@ Po zaznaczeniu wierszy możesz hurtem:
 
 Zmiana obejmuje urządzenia widoczne w zaznaczonych wierszach, do których masz prawo edycji. Gdy skan przestanie wykrywać podatność (po aktualizacji), pozycja znika z obu list. „W trakcie naprawy” nie zmienia statusu urządzenia.
 
+**Naprawione ręcznie** obowiązuje do następnego skanu urządzenia. Jeśli nowszy skan nadal wykrywa podatność, pozycja wraca do nieobsłużonych z dopiskiem „nadal wykrywana po naprawie”. Gdy to fałszywe wykrycie (np. poprawka bez zmiany numeru wersji), wybierz „Nie dotyczy” albo „Zabezpieczone inaczej” – te decyzje obowiązują także po kolejnych skanach.
+
 Stan pobranych baz i ustawienia są w `Aplikacje → Wersje i oprogramowanie → Podatności (CVE)`. Te same dane są w [API](help:api): `GET /vulnerabilities`.
 
 Serwer fizyczny, na którym działa wirtualizator, nie ma osobnej oceny systemu – patrz wirtualizator.

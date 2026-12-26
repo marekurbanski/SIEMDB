@@ -6598,5 +6598,8 @@ Fehlalarm',
         'tylko groźne (Alert)' => 'nur schwerwiegende (Alert)',
         '„W trakcie naprawy” zostawia pozycję na liście nieobsłużonych. Pozostałe statusy przenoszą ją do obsłużonych i wymagają komentarza.' => '„Wird behoben“ belässt den Eintrag bei den unbearbeiteten. Die anderen Status verschieben ihn zu den bearbeiteten und erfordern einen Kommentar.',
         'sprawdzane przy wirtualizatorze na tym serwerze' => 'wird beim Hypervisor auf diesem Server geprüft',
+        'nadal wykrywana po naprawie' => 'nach der Behebung weiterhin erkannt',
+        'potwierdzi następny skan' => 'der nächste Scan bestätigt es',
+        '„Naprawione ręcznie” sprawdza następny skan: jeśli nadal wykryje podatność, pozycja wróci.' => '„Manuell behoben“ prüft der nächste Scan: Erkennt er die Schwachstelle weiterhin, kommt der Eintrag zurück.',
     ],
 ];

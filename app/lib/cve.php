@@ -769,10 +769,17 @@ function cve_hit_level(string $certainty, ?string $severity, bool $kev): string
     return $certainty === 'confirmed' && ($kev || in_array($severity, ['CRITICAL', 'HIGH'], true)) ? 'alert' : 'warning';
 }
 
-/** Decyzja "w trakcie naprawy" nie zdejmuje podatności z urządzenia: zwraca [decyzja zamykająca, postęp]. */
-function cve_review_split(?array $review): array
+/**
+ * Zwraca [decyzja zamykająca, postęp]. "W trakcie naprawy" nie zdejmuje podatności z urządzenia. "Naprawione ręcznie"
+ * obowiązuje do następnego skanu: jeśli nowszy skan nadal ją wykrywa ($scanAt po decyzji), wraca jako nieobsłużona.
+ */
+function cve_review_split(?array $review, string $scanAt = ''): array
 {
-    return $review !== null && $review['state'] === 'in_progress' ? [null, $review] : [$review, null];
+    if ($review === null) {
+        return [null, null];
+    }
+    $open = $review['state'] === 'in_progress' || ($review['state'] === 'fixed' && $scanAt > (string) $review['reviewed_at']);
+    return $open ? [null, $review] : [$review, null];
 }
 
 /**
@@ -783,6 +790,8 @@ function cve_entity_report(string $type, array $row, array $software, array $rev
 {
     [$components, $skipped] = cve_components($type, $row, $software);
     $report = ['level' => 'none', 'alerts' => 0, 'warnings' => 0, 'reviewed' => 0, 'components' => [], 'skipped' => $skipped, 'pending' => 0, 'eol' => null];
+    // Ostatni skan, który odczytał wersje i pakiety urządzenia.
+    $scanAt = (string) ($row['last_agent_scan_at'] ?? $row['last_scan_at'] ?? '');
     // Po czym poznać, czy warunek "działa na ..." jest spełniony: model sprzętu oraz system hosta.
     $osType = (string) ($row['os_type'] ?? '');
     $hints = [(string) ($row['model'] ?? ''), (string) ($row['os_name'] ?? ''), (string) ($row['guest_os'] ?? ''), in_array($osType, ['linux', 'windows'], true) ? $osType : ''];
@@ -813,7 +822,7 @@ function cve_entity_report(string $type, array $row, array $software, array $rev
                         $note = trim('dotyczy tylko wybranych modeli / konfiguracji: ' . implode(', ', array_slice($platforms, 0, 6)) . (count($platforms) > 6 ? '…' : '') . ($note !== '' ? '; ' . $note : ''));
                     }
                 }
-                [$review, $progress] = cve_review_split($reviews[$hit['cve_id']] ?? null);
+                [$review, $progress] = cve_review_split($reviews[$hit['cve_id']] ?? null, $scanAt);
                 $level = cve_hit_level($certainty, $hit['severity'], $hit['kev_added'] !== null);
                 $component['hits'][] = ['cve_id' => $hit['cve_id'], 'certainty' => $certainty, 'fix' => $hit['fix_version'], 'note' => $note, 'level' => $level, 'review' => $review, 'progress' => $progress,
                     'severity' => $hit['severity'], 'score' => $hit['score'], 'kev' => $hit['kev_added'] !== null];
@@ -843,7 +852,7 @@ function cve_entity_report(string $type, array $row, array $software, array $rev
         } else {
             $checked++;
             foreach ($packages['hits'] as $i => $hit) {
-                [$hit['review'], $hit['progress']] = cve_review_split($hit['review']);
+                [$hit['review'], $hit['progress']] = cve_review_split($hit['review'], $scanAt);
                 $packages['hits'][$i] = $hit;
                 if ($hit['review']) {
                     $report['reviewed']++;

@@ -104,7 +104,7 @@ ob_start();
                         <?php foreach ($row['devices'] as $key => $item): ?>
                             <div class="text-nowrap"><a href="<?= e(entity_url($item['device']['type'], (int) $item['device']['id'])) ?>"><?= e($item['device']['alias'] ?? $item['device']['name']) ?></a>
                                 <a class="js-cve-open ml-1 small" href="index.php?page=cve&amp;entity=<?= e(urlencode($key)) ?>" title="<?= te('Szczegóły podatności tego urządzenia') ?>" aria-label="<?= te('Szczegóły podatności tego urządzenia') ?>"><i class="fas fa-bug"></i></a>
-                                <?php if ($item['progress']): ?><span class="badge badge-info font-weight-normal" title="<?= e((string) $item['progress']['note']) ?>"><?= e($states['in_progress']) ?></span><?php endif; ?></div>
+                                <?php if ($item['progress']): ?><?php $still = $item['progress']['state'] === 'fixed'; ?><span class="badge badge-<?= $still ? 'warning' : 'info' ?> font-weight-normal" title="<?= e(trim($item['progress']['note'] . ' (' . $item['progress']['reviewed_by'] . ', ' . substr((string) $item['progress']['reviewed_at'], 0, 16) . ')')) ?>"><?= $still ? te('nadal wykrywana po naprawie') : e($states['in_progress']) ?></span><?php endif; ?></div>
                         <?php endforeach; ?>
                     </td>
                     <td>
@@ -121,7 +121,8 @@ ob_start();
                             ?>
                             <?php foreach ($decisions as $review): ?>
                                 <div class="mb-1"><strong><?= e($states[$review['state']] ?? $review['state']) ?></strong><?= $review['note'] ? ' – ' . e((string) $review['note']) : '' ?>
-                                    <div class="small text-muted"><?= e((string) $review['reviewed_by']) ?>, <?= e(substr((string) $review['reviewed_at'], 0, 16)) ?><?= !empty($review['global']) ? ', ' . te('dla wszystkich urządzeń') : '' ?></div></div>
+                                    <div class="small text-muted"><?= e((string) $review['reviewed_by']) ?>, <?= e(substr((string) $review['reviewed_at'], 0, 16)) ?><?= !empty($review['global']) ? ', ' . te('dla wszystkich urządzeń') : '' ?></div>
+                                    <?php if ($review['state'] === 'fixed'): ?><div class="small text-muted"><i class="fas fa-hourglass-half mr-1"></i><?= te('potwierdzi następny skan') ?></div><?php endif; ?></div>
                             <?php endforeach; ?>
                         <?php endif; ?>
                     </td>
@@ -156,7 +157,7 @@ ob_start();
                         <select class="form-control" id="vulns-state" name="state"><?php foreach ($states as $key => $label): ?><option value="<?= e($key) ?>"><?= e($label) ?></option><?php endforeach; ?></select></div>
                     <div class="form-group mb-0"><label for="vulns-note"><?= te('Komentarz') ?></label>
                         <textarea class="form-control" id="vulns-note" name="note" rows="3" maxlength="255"></textarea>
-                        <small class="form-text text-muted"><?= te('„W trakcie naprawy” zostawia pozycję na liście nieobsłużonych. Pozostałe statusy przenoszą ją do obsłużonych i wymagają komentarza.') ?></small></div>
+                        <small class="form-text text-muted"><?= te('„W trakcie naprawy” zostawia pozycję na liście nieobsłużonych. Pozostałe statusy przenoszą ją do obsłużonych i wymagają komentarza.') ?> <?= te('„Naprawione ręcznie” sprawdza następny skan: jeśli nadal wykryje podatność, pozycja wróci.') ?></small></div>
                 </div>
                 <?php if ($canTask): ?><div data-op="vulns_task" hidden>
                     <div class="form-group"><label for="vulns-title"><?= te('Tytuł zadania') ?></label><input class="form-control" id="vulns-title" name="title" maxlength="255" value="<?= te('Usunięcie podatności') ?>"></div>

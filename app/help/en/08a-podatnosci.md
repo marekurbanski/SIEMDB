@@ -142,6 +142,8 @@ With rows selected you can, in bulk:
 
 The change applies to the devices shown in the selected rows that you are allowed to edit. When a scan no longer detects a vulnerability (after an update), the item disappears from both lists. “Being fixed” does not change the device status.
 
+**Fixed manually** holds until the next scan of the device. If a newer scan still detects the vulnerability, the item returns to unhandled, marked “still detected after the fix”. If it is a false detection (for example a fix without a version change), choose “Not affected” or “Mitigated otherwise” – those decisions also hold after later scans.
+
 The downloaded databases and settings are in `Applications → Versions and software → Vulnerabilities (CVE)`. The same data is in the [API](help:api): `GET /vulnerabilities`.
 
 A physical server that runs a hypervisor has no separate system assessment – see the hypervisor.

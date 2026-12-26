@@ -1,5 +1,9 @@
 # Zmiany
 
+## 4.1.1
+
+- Podatności: „Naprawione ręcznie” weryfikuje następny skan; nadal wykrywana pozycja wraca do nieobsłużonych z dopiskiem.
+
 ## 4.1.0 — Menu „Podatności”
 
 - Nowe menu **Podatności**: nieobsłużone i obsłużone pozycje ze wszystkich urządzeń, z filtrami i linkami do urządzeń.

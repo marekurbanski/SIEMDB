@@ -6598,5 +6598,8 @@ fausse alerte',
         'tylko groźne (Alert)' => 'graves seulement (Alert)',
         '„W trakcie naprawy” zostawia pozycję na liście nieobsłużonych. Pozostałe statusy przenoszą ją do obsłużonych i wymagają komentarza.' => '« En cours de correction » laisse l’élément dans les non traités. Les autres statuts le déplacent vers les traités et exigent un commentaire.',
         'sprawdzane przy wirtualizatorze na tym serwerze' => 'vérifié avec l’hyperviseur de ce serveur',
+        'nadal wykrywana po naprawie' => 'toujours détectée après la correction',
+        'potwierdzi następny skan' => 'la prochaine analyse le confirmera',
+        '„Naprawione ręcznie” sprawdza następny skan: jeśli nadal wykryje podatność, pozycja wróci.' => '« Corrigé manuellement » est vérifié par la prochaine analyse : si la vulnérabilité est toujours détectée, l’élément revient.',
     ],
 ];

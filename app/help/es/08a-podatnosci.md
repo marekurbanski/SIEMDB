@@ -142,6 +142,8 @@ Con filas seleccionadas puede, en bloque:
 
 El cambio se aplica a los dispositivos de las filas seleccionadas que puede editar. Cuando un escaneo deja de detectar una vulnerabilidad (tras una actualización), el elemento desaparece de ambas listas. «En corrección» no cambia el estado del dispositivo.
 
+**Corregido manualmente** vale hasta el próximo escaneo del dispositivo. Si un escaneo más reciente sigue detectando la vulnerabilidad, el elemento vuelve a sin gestionar con la indicación «sigue detectándose tras la corrección». Si es una detección falsa (por ejemplo, un parche sin cambio de versión), elija «No le afecta» o «Protegido de otra forma»: esas decisiones se mantienen tras otros escaneos.
+
 Las bases descargadas y los ajustes están en `Aplicaciones → Versiones y software → Vulnerabilidades (CVE)`. Los mismos datos están en la [API](help:api): `GET /vulnerabilities`.
 
 Un servidor físico con hipervisor no tiene evaluación propia del sistema: consulte el hipervisor.

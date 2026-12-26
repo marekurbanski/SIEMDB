@@ -142,6 +142,8 @@ Mit markierten Zeilen können Sie gesammelt:
 
 Die Änderung gilt für die Geräte der markierten Zeilen, die Sie bearbeiten dürfen. Erkennt ein Scan eine Schwachstelle nicht mehr (nach einem Update), verschwindet der Eintrag aus beiden Listen. „Wird behoben“ ändert den Gerätestatus nicht.
 
+**Manuell behoben** gilt bis zum nächsten Scan des Geräts. Erkennt ein neuerer Scan die Schwachstelle weiterhin, kommt der Eintrag zu den unbearbeiteten zurück, mit dem Hinweis „nach der Behebung weiterhin erkannt“. Bei einer Fehlerkennung (z. B. Korrektur ohne Versionsänderung) wählen Sie „Nicht betroffen“ oder „Anderweitig abgesichert“ – diese Entscheidungen gelten auch nach späteren Scans.
+
 Heruntergeladene Datenbanken und Einstellungen: `Anwendungen → Versionen und Software → Schwachstellen (CVE)`. Dieselben Daten liefert die [API](help:api): `GET /vulnerabilities`.
 
 Ein physischer Server mit Hypervisor hat keine eigene Systembewertung – siehe Hypervisor.

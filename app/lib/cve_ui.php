@@ -396,6 +396,9 @@ function render_cve_report(string $type, int $id, string $name, array $report, b
                         <?php if ($review): ?>
                             <p class="small text-muted mt-2 mb-1"><?= te('Decyzja:') ?> <strong><?= e($states[$review['state']] ?? $review['state']) ?></strong><?= $review['note'] ? ' – ' . e((string) $review['note']) : '' ?> (<?= e((string) $review['reviewed_by']) ?>, <?= e(substr((string) $review['reviewed_at'], 0, 16)) ?><?= !empty($review['global']) ? ', ' . te('dla wszystkich urządzeń') : '' ?>). <?= te('Podatność nie wpływa na status urządzenia.') ?></p>
                         <?php endif; ?>
+                        <?php if (($chosen['state'] ?? '') === 'fixed' && !$review): ?>
+                            <p class="small text-warning mt-2 mb-1"><?= te('nadal wykrywana po naprawie') ?> (<?= e((string) $chosen['reviewed_by']) ?>, <?= e(substr((string) $chosen['reviewed_at'], 0, 16)) ?>)</p>
+                        <?php endif; ?>
                         <?php if ($canEdit): ?>
                             <form method="post" action="index.php?page=cve" class="form-inline cve-review mt-2">
                                 <input type="hidden" name="csrf" value="<?= e(sysmon_csrf()) ?>">

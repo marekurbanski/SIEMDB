@@ -142,6 +142,8 @@ Avec des lignes sélectionnées, vous pouvez en lot :
 
 La modification s’applique aux appareils des lignes sélectionnées que vous pouvez modifier. Quand une analyse ne détecte plus une vulnérabilité (après mise à jour), l’élément disparaît des deux listes. « En cours de correction » ne change pas le statut de l’appareil.
 
+**Corrigé manuellement** vaut jusqu’à la prochaine analyse de l’appareil. Si une analyse plus récente détecte toujours la vulnérabilité, l’élément revient dans les non traités avec la mention « toujours détectée après la correction ». S’il s’agit d’une fausse détection (par exemple un correctif sans changement de version), choisissez « Non concerné » ou « Protégé autrement » : ces décisions restent valables après les analyses suivantes.
+
 Les bases téléchargées et les réglages sont dans `Applications → Versions et logiciels → Vulnérabilités (CVE)`. Les mêmes données sont dans l’[API](help:api) : `GET /vulnerabilities`.
 
 Un serveur physique qui héberge un hyperviseur n’a pas d’évaluation système propre : voir l’hyperviseur.

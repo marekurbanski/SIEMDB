@@ -6594,5 +6594,8 @@ return [
         'tylko groźne (Alert)' => 'serious only (Alert)',
         '„W trakcie naprawy” zostawia pozycję na liście nieobsłużonych. Pozostałe statusy przenoszą ją do obsłużonych i wymagają komentarza.' => '“Being fixed” keeps the item on the unhandled list. The other statuses move it to handled and require a comment.',
         'sprawdzane przy wirtualizatorze na tym serwerze' => 'checked at the hypervisor on this server',
+        'nadal wykrywana po naprawie' => 'still detected after the fix',
+        'potwierdzi następny skan' => 'the next scan will confirm it',
+        '„Naprawione ręcznie” sprawdza następny skan: jeśli nadal wykryje podatność, pozycja wróci.' => '“Fixed manually” is checked by the next scan: if it still detects the vulnerability, the item comes back.',
     ],
 ];
