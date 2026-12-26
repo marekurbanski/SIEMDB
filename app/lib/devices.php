@@ -47,7 +47,7 @@ function migrate_devices(PDO $pdo): void
         created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
         updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
         KEY idx_devices_parent (parent_id)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
     $pdo->exec('CREATE TABLE IF NOT EXISTS device_members (
         member_type VARCHAR(32) NOT NULL,
         member_id BIGINT UNSIGNED NOT NULL,
@@ -55,13 +55,25 @@ function migrate_devices(PDO $pdo): void
         snapshot TEXT NULL,
         PRIMARY KEY (member_type, member_id),
         KEY idx_device_members_device (device_id)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
+    // to samo porównywanie tekstów co w pozostałych tabelach (inaczej złączenia i widoki zgłaszają błąd)
+    foreach (['devices', 'device_members'] as $table) {
+        if ($pdo->query("SELECT table_type = 'BASE TABLE' AND table_collation <> 'utf8mb4_unicode_ci' FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = '{$table}'")->fetchColumn()) {
+            $pdo->exec("ALTER TABLE {$table} CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+        }
+    }
     $col = $pdo->query("SHOW COLUMNS FROM virtual_machines LIKE 'os_type'")->fetch();
     if ($col && !str_contains((string) $col['Type'], 'routeros')) {
         $pdo->exec("ALTER TABLE virtual_machines MODIFY os_type ENUM('linux','windows','bsd','other','routeros') NOT NULL DEFAULT 'linux'");
     }
     if (!$pdo->query("SHOW COLUMNS FROM virtual_machines LIKE 'os_type_manual'")->fetch()) {
         $pdo->exec('ALTER TABLE virtual_machines ADD os_type_manual TINYINT(1) NOT NULL DEFAULT 0');
+    }
+    // nazwa u źródła (wirtualizator / Docker): po niej skan rozpoznaje wpis także po ręcznej zmianie nazwy
+    foreach (['virtual_machines', 'hypervisors', 'host_containers'] as $table) {
+        if (!$pdo->query("SHOW COLUMNS FROM `{$table}` LIKE 'source_name'")->fetch()) {
+            $pdo->exec("ALTER TABLE `{$table}` ADD source_name VARCHAR(255) NULL");
+        }
     }
     devices_sync($pdo);
 }
@@ -138,7 +150,11 @@ function devices_sync(?PDO $pdo = null): void
     }
     $running = true;
     try {
-        device_sync_members($pdo);
+        if (device_store_auto_install($pdo)) {
+            device_store_link($pdo);
+        } else {
+            device_sync_members($pdo);
+        }
     } finally {
         $running = false;
         $pdo->query("SELECT RELEASE_LOCK('sysmon_devices')");
@@ -324,6 +340,17 @@ function device_manual_save(PDO $pdo, string $type, int $id, array $before, arra
 {
     $map = device_role_map()[$type] ?? null;
     if (!$map) {
+        return;
+    }
+    if (device_layout_active($pdo)) {
+        if ($type === 'virtual_machines' && isset($data['os_type']) && $data['os_type'] !== ($before['os_type'] ?? null)) {
+            $pdo->prepare('UPDATE virtual_machines SET os_type_manual = 1 WHERE id = ?')->execute([$id]);
+        }
+        // nazwa wpisana w wykrytym hoście to nazwa urządzenia (sam host trzyma nazwę z DNS)
+        if ($type === 'discovered_hosts' && array_key_exists('hostname', $data) && device_value($data['hostname']) !== device_value($before['hostname'] ?? '')) {
+            device_store_common($pdo, device_of($pdo, $type, $id), ['name' => $data['hostname']], 'manual');
+        }
+        devices_sync($pdo);     // pozostałe pola wspólne zapisał już sam formularz (device_write_source)
         return;
     }
     if ($type === 'virtual_machines' && isset($data['os_type']) && $data['os_type'] !== ($before['os_type'] ?? null)) {

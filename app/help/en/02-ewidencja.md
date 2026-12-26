@@ -118,4 +118,6 @@ Deleting an item deletes what belonged only to it (charts, history, photos, assi
 
 ## One device, several records
 
-A server, hypervisor, virtual machine, network device, container and discovered host that describe the same device are linked. On the **Overview** tab the **One device** section shows all its records, **what it runs on** (machine → hypervisor → server) and **what runs on it**. A change of name, system, vendor, model, responsible person or location in one record is copied to the others. A field corrected by hand stays – scans do not overwrite it. A VM keeps the name it has in the hypervisor, and every record has its own IP addresses. A MikroTik router in a virtual machine has the system **RouterOS**, not Linux.
+Since version 4.0 the name, vendor, model, system, kind, responsible person and location of a device are stored **once** and look the same in all its records (server, hypervisor, virtual machine, network device, container, discovered host). On the **Overview** tab the **One device** section shows the records, **what it runs on** and **what runs on it**. A field corrected by hand stays – scans do not overwrite it, and the network sweep only fills empty fields. Every record has its own IP addresses. A renamed VM is still recognised by its name in the hypervisor.
+
+**Moving to the 4.0 layout.** A new installation has it from the start. An installation with data moves to it only when it has no devices – after the data is wiped; the devices then have to be scanned again.

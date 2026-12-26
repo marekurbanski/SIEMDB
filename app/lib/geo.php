@@ -144,6 +144,7 @@ function geo_device_position(string $type, int $id): ?array
 /** Zapisuje własne położenie (albo czyści je, wtedy urządzenie dziedziczy). */
 function geo_save_position(string $type, int $id, ?array $point, string $address): void
 {
+    device_write_source('manual');     // zmiana człowieka obowiązuje i nie nadpisze jej skan
     if (!in_array($type, GEO_EDITABLE_TYPES, true)) {
         throw new InvalidArgumentException(t('Nieznany typ urządzenia.'));
     }

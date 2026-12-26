@@ -622,7 +622,7 @@ function agent_ensure_hypervisor(PDO $pdo, int $physicalId, array $payload, ?str
     $stmt->execute([$physicalId]);
     $row = $stmt->fetch();
     if (!$row && !agent_generic_hostname($hostname)) {
-        $stmt = $pdo->prepare('SELECT id, 1 FROM hypervisors WHERE name = ? OR hostname = ? ORDER BY id LIMIT 50');
+        $stmt = $pdo->prepare('SELECT id, 1 FROM hypervisors WHERE COALESCE(source_name, name) = ? OR hostname = ? ORDER BY id LIMIT 50');
         $stmt->execute([$hostname, $hostname]);
         $sameId = host_net_pick_element($pdo, 'hypervisors', $stmt->fetchAll(PDO::FETCH_KEY_PAIR), $net);
         $stmt = $pdo->prepare('SELECT id, name FROM hypervisors WHERE id = ?');
@@ -805,7 +805,7 @@ function import_hypervisor_inventory(PDO $pdo, int $hypervisorId, array $payload
         'inlet_temp_c' => $summary['inlet_temp_c'] ?? null,
     ] + $dsMetrics, $now);
 
-    $select = $pdo->prepare('SELECT id FROM virtual_machines WHERE hypervisor_id = ? AND name = ? LIMIT 1');
+    $select = $pdo->prepare('SELECT id FROM virtual_machines WHERE hypervisor_id = ? AND COALESCE(source_name, name) = ? LIMIT 1');
     $selectByIp = $pdo->prepare('SELECT id, name FROM virtual_machines WHERE hypervisor_id = ? AND ip_address = ? ORDER BY id');
     $inventoryNames = array_flip(array_map(static fn ($vm) => mb_strtolower(trim((string) ($vm['name'] ?? ''))), $vms));
     $insert = $pdo->prepare('INSERT INTO virtual_machines (hypervisor_id, vlan_id, name, os_type, cpu_count, ram_gb, storage_gb, ip_address, power_state, guest_os, hypervisor_path, notes, last_hypervisor_scan_at) VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())');
@@ -1041,7 +1041,7 @@ function import_adopt_discovered_vm(PDO $pdo, int $hypervisorId, string $name, a
 
 function agent_default_hypervisor_id(PDO $pdo): int
 {
-    $stmt = $pdo->prepare('SELECT id FROM hypervisors WHERE name = ? LIMIT 1');
+    $stmt = $pdo->prepare('SELECT id FROM hypervisors WHERE COALESCE(source_name, name) = ? LIMIT 1');
     $stmt->execute(['agent-discovered']);
     $id = $stmt->fetchColumn();
     if ($id) {

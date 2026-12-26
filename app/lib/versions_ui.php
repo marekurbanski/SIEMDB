@@ -222,6 +222,7 @@ function render_versions_maintainer_modal(string $view): string
  */
 function versions_set_maintainer(array $refs, ?int $contactId): array
 {
+    device_write_source('manual');     // zmiana człowieka obowiązuje i nie nadpisze jej skan
     $result = ['changed' => 0, 'skipped' => 0, 'error' => null, 'name' => ''];
     if ($contactId !== null) {
         $contact = versions_contacts(true)[$contactId] ?? null;

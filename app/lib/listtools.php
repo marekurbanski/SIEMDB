@@ -454,6 +454,7 @@ function bulk_replace_link(PDO $pdo, array $link, string $type, int $id, int $ta
  */
 function bulk_apply(string $type, array $ids, string $op, array $post): array
 {
+    device_write_source('manual');     // zmiana człowieka obowiązuje i nie nadpisze jej skan
     $def = entity_definition($type);
     $result = ['changed' => 0, 'skipped' => 0, 'unchanged' => 0, 'error' => null, 'what' => ''];
     if (!$def || !isset(bulk_operations($type, $def)[$op])) {

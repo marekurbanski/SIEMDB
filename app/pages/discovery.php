@@ -313,6 +313,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         // Szybkie potwierdzenie z listy (dwuklik na "Rodzaj / system" albo "Pewność") - wraca na listę.
+        if ($action === 'quick_confirm' || $action === 'confirm') {
+            device_write_source('manual');
+        }
         if ($action === 'quick_confirm') {
             $kind = (string) ($_POST['device_kind'] ?? '');
             if (!isset($kinds[$kind])) {

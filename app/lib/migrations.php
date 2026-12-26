@@ -298,7 +298,6 @@ function run_migration_steps(PDO $pdo): void
     migrate_tasks($pdo);
     migrate_siem($pdo);
     migrate_siem_exclusions($pdo);
-    migrate_devices($pdo);
     migrate_netsec($pdo);
     migrate_syslog_routes($pdo);
     migrate_zones($pdo);
@@ -320,6 +319,7 @@ function run_migration_steps(PDO $pdo): void
     migrate_automation($pdo);
     migrate_flows($pdo);
     migrate_vendor_backfill($pdo);
+    migrate_devices($pdo);     // na końcu: przebudowuje tabele urządzeń, więc wszystkie muszą już istnieć
 
     // Przykładowe dane tylko na wyraźne życzenie (SYSMON_DEMO_DATA=1 w .env) - zwykła instalacja startuje pusta.
     if (getenv('SYSMON_DEMO_DATA') !== '1') {

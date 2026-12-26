@@ -118,4 +118,6 @@ Usunięcie elementu usuwa to, co należało tylko do niego (wykresy, historię, 
 
 ## Jedno urządzenie, kilka wpisów
 
-Serwer, wirtualizator, maszyna VM, urządzenie sieciowe, kontener i wykryty host opisujące to samo urządzenie są ze sobą połączone. Na karcie **Przegląd** sekcja **Jedno urządzenie** pokazuje wszystkie jego wpisy, **na czym działa** (maszyna → wirtualizator → serwer) i **co działa na nim**. Zmiana nazwy, systemu, producenta, modelu, osoby odpowiedzialnej albo położenia w jednym wpisie przechodzi na pozostałe. Pole poprawione ręcznie obowiązuje – skan go nie nadpisze. Nazwa maszyny VM zostaje taka jak w wirtualizatorze, a adresy IP każdy wpis ma własne. Router MikroTik na maszynie wirtualnej ma system **RouterOS**, nie Linux.
+Od wersji 4.0 nazwa, producent, model, system, rodzaj, osoba odpowiedzialna i położenie urządzenia są zapisane **raz** i widać je tak samo we wszystkich jego wpisach (serwer, wirtualizator, maszyna VM, urządzenie sieciowe, kontener, wykryty host). Na karcie **Przegląd** sekcja **Jedno urządzenie** pokazuje wpisy, **na czym działa** i **co działa na nim**. Pole poprawione ręcznie obowiązuje – skan go nie nadpisze, a skan otoczenia tylko uzupełnia puste pola. Adresy IP każdy wpis ma własne. Maszynę VM po zmianie nazwy skan nadal rozpoznaje po nazwie z wirtualizatora.
+
+**Przejście na układ 4.0.** Świeża instalacja ma go od początku. Instalacja z danymi przechodzi na niego dopiero, gdy nie ma w niej żadnych urządzeń – po wyczyszczeniu danych; potem trzeba je zeskanować od nowa.

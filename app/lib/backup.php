@@ -91,6 +91,12 @@ function backup_dump_sql(string $file, bool $withHistory = true): void
         $pdo->setAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY, true);
         $write(($buffer !== '' ? $buffer . ";\n" : '') . "\n");
     }
+    // Widoki (układ urządzeń: dawne nazwy tabel to widoki na devices + szczegóły) - po tabelach, bo się do nich odwołują.
+    foreach ($pdo->query("SELECT table_name FROM information_schema.views WHERE table_schema = DATABASE() ORDER BY table_name")->fetchAll(PDO::FETCH_COLUMN) as $view) {
+        $create = (string) $pdo->query("SHOW CREATE VIEW `{$view}`")->fetch(PDO::FETCH_NUM)[1];
+        $create = preg_replace('/^CREATE .*? VIEW /', 'CREATE VIEW ', $create);     // bez DEFINER: konto na innym serwerze może się nazywać inaczej
+        $write("DROP TABLE IF EXISTS `{$view}`;\nDROP VIEW IF EXISTS `{$view}`;\n{$create};\n");
+    }
     $pdo->exec('COMMIT');
     $write("SET FOREIGN_KEY_CHECKS = 1;\nSET UNIQUE_CHECKS = 1;\n");
     fclose($out);

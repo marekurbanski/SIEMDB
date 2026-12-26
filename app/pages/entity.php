@@ -189,6 +189,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $formError === '') {
     }
 }
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $formError === '') {
+    device_write_source('manual');
 
     if ($action === 'edit' && $id) {
         $sets = array_map(fn ($field) => "{$field} = :{$field}", array_keys($data));

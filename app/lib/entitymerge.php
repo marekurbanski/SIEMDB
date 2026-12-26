@@ -30,7 +30,7 @@ function entitymerge_refs(PDO $pdo, string $type): array
     $short = cleanup_short_type($type);
     $refs = [];
     $cols = [];
-    foreach ($pdo->query('SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = DATABASE()')->fetchAll(PDO::FETCH_NUM) as [$table, $column]) {
+    foreach ($pdo->query('SELECT c.table_name, c.column_name FROM information_schema.columns c JOIN information_schema.tables t ON t.table_schema = c.table_schema AND t.table_name = c.table_name AND t.table_type = "BASE TABLE" WHERE c.table_schema = DATABASE()')->fetchAll(PDO::FETCH_NUM) as [$table, $column]) {
         $cols[$table][$column] = true;
     }
     foreach ($cols as $table => $columns) {

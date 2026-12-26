@@ -1,5 +1,11 @@
 # Zmiany
 
+## 4.0.0
+
+- **Nowy układ urządzeń w bazie.** Nazwa, producent, model, system, rodzaj, osoba odpowiedzialna i położenie są zapisane tylko w jednej wspólnej tabeli urządzeń; serwery, wirtualizatory, maszyny VM, urządzenia sieciowe, kontenery i wykryte hosty trzymają wyłącznie własne cechy. Zmiana w jednym miejscu jest widoczna wszędzie.
+- **Przejście wymaga wyczyszczenia urządzeń.** Świeża instalacja ma nowy układ od razu. Instalacja z danymi działa jak dotąd i przełącza się sama po wyczyszczeniu danych – potem trzeba zeskanować urządzenia od nowa.
+- Kopia zapasowa obejmuje także widoki bazy.
+
 ## 3.4.1
 
 - **Router na maszynie wirtualnej bez adresu IP** (np. MikroTik CHR na Proxmoxie) łączy się z urządzeniem sieciowym o tej samej nazwie i dostaje system RouterOS.
