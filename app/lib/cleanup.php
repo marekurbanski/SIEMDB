@@ -99,6 +99,8 @@ function cleanup_entity_links(PDO $pdo, string $type, int $id): array
         // brak tabeli dostępów skanujących
     }
 
+    cleanup_host_containers($pdo, $type, $id);
+
     // Zdjęcia: razem z plikami na dysku.
     try {
         foreach (attachments_for($type, $id) as $photo) {
@@ -239,6 +241,13 @@ function cleanup_entity_links(PDO $pdo, string $type, int $id): array
     return $notes;
 }
 
+/** Usuwa kontenery (i ich zdarzenia) działające na usuwanym elemencie. */
+function cleanup_host_containers(PDO $pdo, string $type, int $id): int
+{
+    cleanup_exec($pdo, 'DELETE FROM host_container_events WHERE host_type = ? AND host_id = ?', [$type, $id]);
+    return cleanup_exec($pdo, 'DELETE FROM host_containers WHERE host_type = ? AND host_id = ?', [$type, $id]);
+}
+
 /* ====================== Wpisy osierocone (po dawnych usunięciach) ====================== */
 
 /** Typy, na które mogą wskazywać pary (entity_type, entity_id): wszystkie tabele z definicji elementów + dwa typy techniczne. */
@@ -329,6 +338,17 @@ function cleanup_orphans_run(PDO $pdo, bool $dryRun): array
     foreach ($types('access_path_hops') as $type) {
         if (in_array($type, $known, true)) {
             $add(t('hopy ścieżek (zamienione na opis)'), cleanup_exec($pdo, "UPDATE access_path_hops h LEFT JOIN {$type} t ON t.id = h.entity_id SET h.label = COALESCE(h.label, '(usunięty element)'), h.entity_type = NULL, h.entity_id = NULL WHERE h.entity_type = ? AND t.id IS NULL", [$type]));
+        }
+    }
+    // Kontenery po usuniętych maszynach i serwerach. Parami (typ, id), bo w układzie 4.0 host_containers jest widokiem.
+    foreach ($types('host_containers', 'host_type') as $type) {
+        if (!in_array($type, $known, true)) {
+            continue;
+        }
+        $stmt = $pdo->prepare("SELECT DISTINCT c.host_id FROM host_containers c LEFT JOIN {$type} t ON t.id = c.host_id WHERE c.host_type = ? AND t.id IS NULL");
+        $stmt->execute([$type]);
+        foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $hostId) {
+            $add(t('kontenery'), cleanup_host_containers($pdo, $type, (int) $hostId));
         }
     }
     // 2. Tabele z typem skróconym (wykresy, członkostwo w VLAN-ach).

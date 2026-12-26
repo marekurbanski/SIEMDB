@@ -244,6 +244,14 @@ function vm_merge(PDO $pdo, int $mainId, int $otherId): void
             $run("DELETE FROM {$table} WHERE entity_type = ? AND entity_id = ?", [$type, $otherId]);
         }
 
+        // Kontenery przechodzą na zostawiany wpis (to samo, co ma już on sam, usunie sprzątanie niżej).
+        $ids = $pdo->prepare('SELECT id FROM host_containers WHERE host_type = ? AND host_id = ?');
+        $ids->execute([$type, $otherId]);
+        foreach ($ids->fetchAll(PDO::FETCH_COLUMN) as $containerId) {
+            $run('UPDATE IGNORE host_containers SET host_id = ? WHERE id = ?', [$mainId, (int) $containerId]);
+            $run('UPDATE host_container_events SET host_id = ? WHERE container_row_id = ? AND host_type = ?', [$mainId, (int) $containerId, $type]);
+        }
+
         // Agent i dostęp skanujący wskazują już na zostawiany wpis, więc sprzątanie niczego nie blokuje ani nie wyłącza.
         cleanup_entity_links($pdo, $type, $otherId);
         $run('DELETE FROM virtual_machines WHERE id = ?', [$otherId]);

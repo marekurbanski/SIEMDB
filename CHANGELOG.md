@@ -1,5 +1,10 @@
 # Zmiany
 
+## 4.0.3
+
+- **Usunięcie maszyny lub serwera** usuwa też jego kontenery; przy scalaniu maszyn kontenery przechodzą na zostawiany wpis. Sprzątanie osieroconych wpisów usuwa kontenery po dawnych usunięciach.
+- **SIEM** po usunięciu urządzenia sieciowego nie zgłasza już co minutę błędu zapisu jego stanu.
+
 ## 4.0.2
 
 - **Czyszczenie bazy przerywa trwające skany** i inne prace w tle, zamiast odmawiać komunikatem „Właśnie trwa skan albo inna praca w tle” (pojawiał się nawet bez skanu).

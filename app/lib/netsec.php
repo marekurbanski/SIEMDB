@@ -840,7 +840,10 @@ function netsec_uid_filter(array $ids): array
 /** Urządzenie sieciowe, od którego przyszedł log. */
 function netsec_find_device(string $uid, string $host, string $ip): ?int
 {
-    static $cache = [];
+    static $cache = [], $since = 0;
+    if (time() - $since >= 30) {      // zadanie w tle żyje godzinę - usunięte urządzenie nie może zostać w pamięci
+        [$cache, $since] = [[], time()];
+    }
     $key = $uid . '|' . $host . '|' . $ip;
     if (array_key_exists($key, $cache)) {
         return $cache[$key];

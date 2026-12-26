@@ -5,6 +5,7 @@ return [
     'name' => 'Español',
     'flag' => '<rect width="16" height="11" fill="#aa151b"/><rect y="2.75" width="16" height="5.5" fill="#f1bf00"/>',
     'phrases' => [
+        'kontenery' => 'contenedores',
         'Tylko urządzenia' => 'Solo los dispositivos',
         'Znikają urządzenia i wszystko, co o nich zebrano: skany, wykryte hosty, porty, oprogramowanie, historia, monitory, aplikacje, dane dostępowe i konta zapisane przy urządzeniach. Zostają dostępy skanujące, hasła i skrypty RCE, automatyzacje i wykluczenia, projekty, zadania, dokumenty, sieci, VLAN-y, incydenty, użytkownicy i ustawienia.' => 'Se eliminan los dispositivos y todo lo recogido sobre ellos: escaneos, hosts detectados, puertos, software, historial, monitores, aplicaciones, y las credenciales y cuentas guardadas en los dispositivos. Se conservan los accesos de escaneo, las contraseñas y los scripts RCE, las automatizaciones y exclusiones, proyectos, tareas, documentos, redes, VLAN, incidentes, usuarios y configuración.',
         'urządzenia i zebrane o nich dane, reszta zostaje' => 'los dispositivos y los datos recogidos sobre ellos; el resto se conserva',
