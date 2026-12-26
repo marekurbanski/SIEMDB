@@ -115,3 +115,7 @@ Zakładka **Uczestnicy** w karcie projektu zbiera w jednej tabeli ludzi z kont n
 ## Usuwanie
 
 Usunięcie elementu usuwa to, co należało tylko do niego (wykresy, historię, zdjęcia, przypisania), a zasoby wspólne zostawia. Przy firmie i projekcie najpierw pokazuje się podgląd: co zniknie, a co zostanie. Szczegóły: [Ustawienia i porządki](help:ustawienia#usuwanie-elementow).
+
+## Jedno urządzenie, kilka wpisów
+
+Serwer, wirtualizator, maszyna VM, urządzenie sieciowe, kontener i wykryty host opisujące to samo urządzenie są ze sobą połączone. Na karcie **Przegląd** sekcja **Jedno urządzenie** pokazuje wszystkie jego wpisy, **na czym działa** (maszyna → wirtualizator → serwer) i **co działa na nim**. Zmiana nazwy, systemu, producenta, modelu, osoby odpowiedzialnej albo położenia w jednym wpisie przechodzi na pozostałe. Pole poprawione ręcznie obowiązuje – skan go nie nadpisze. Nazwa maszyny VM zostaje taka jak w wirtualizatorze, a adresy IP każdy wpis ma własne. Router MikroTik na maszynie wirtualnej ma system **RouterOS**, nie Linux.

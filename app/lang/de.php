@@ -5,6 +5,11 @@ return [
     'name' => 'Deutsch',
     'flag' => '<rect width="16" height="11" fill="#ffce00"/><rect width="16" height="7.34" fill="#d00"/><rect width="16" height="3.67" fill="#000"/>',
     'phrases' => [
+        'RouterOS' => 'RouterOS',
+        'Jedno urządzenie' => 'Ein Gerät',
+        'Wpisy o tym urządzeniu' => 'Einträge zu diesem Gerät',
+        'Działa na' => 'Läuft auf',
+        'Na nim działa' => 'Darauf läuft',
         'Dodaj grupę' => 'Gruppe hinzufügen',
         'Dodano grupę.' => 'Gruppe hinzugefügt.',
         'Grupa jest pusta.' => 'Die Gruppe ist leer.',

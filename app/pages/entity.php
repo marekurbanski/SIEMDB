@@ -194,11 +194,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $formError === '') {
         $sets = array_map(fn ($field) => "{$field} = :{$field}", array_keys($data));
         $stmt = db()->prepare('UPDATE ' . $def['table'] . ' SET ' . implode(', ', $sets) . ' WHERE id = :id');
         $data['id'] = $id;
+        $old = db()->prepare('SELECT * FROM ' . $def['table'] . ' WHERE id = ?');
+        $old->execute([$id]);
+        $before = $old->fetch() ?: [];
         $stmt->execute($data);
         if ($handler !== '') {
             ($handler . '_after_save')((int) $id, $_POST);
         }
         versions_log_os(db(), $type, (int) $id);     // ręczna zmiana systemu / wersji trafia do historii wersji
+        device_manual_save(db(), $def['table'], (int) $id, $before, $data);
         redirect("index.php?page=entity&type={$type}&action=edit&id={$id}&saved=1");
     }
 

@@ -133,6 +133,7 @@ require_once __DIR__ . '/lib/scan_network.php';
 require_once __DIR__ . '/lib/siem.php';
 require_once __DIR__ . '/lib/siem_tools.php';
 require_once __DIR__ . '/lib/siem_exclusions.php';
+require_once __DIR__ . '/lib/devices.php';
 require_once __DIR__ . '/lib/siem_scanners.php';
 require_once __DIR__ . '/lib/netsec.php';
 require_once __DIR__ . '/lib/syslog_routes.php';
@@ -143,3 +144,4 @@ require_once __DIR__ . '/lib/tls.php';
 require_once __DIR__ . '/lib/layout.php';
 
 run_migrations();
+devices_sync_on_shutdown();

@@ -5,6 +5,11 @@ return [
     'name' => 'Español',
     'flag' => '<rect width="16" height="11" fill="#aa151b"/><rect y="2.75" width="16" height="5.5" fill="#f1bf00"/>',
     'phrases' => [
+        'RouterOS' => 'RouterOS',
+        'Jedno urządzenie' => 'Un solo dispositivo',
+        'Wpisy o tym urządzeniu' => 'Registros de este dispositivo',
+        'Działa na' => 'Se ejecuta en',
+        'Na nim działa' => 'Se ejecutan en él',
         'Dodaj grupę' => 'Añadir grupo',
         'Dodano grupę.' => 'Grupo añadido.',
         'Grupa jest pusta.' => 'El grupo está vacío.',

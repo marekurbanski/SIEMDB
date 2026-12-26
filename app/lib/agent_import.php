@@ -809,7 +809,7 @@ function import_hypervisor_inventory(PDO $pdo, int $hypervisorId, array $payload
     $selectByIp = $pdo->prepare('SELECT id, name FROM virtual_machines WHERE hypervisor_id = ? AND ip_address = ? ORDER BY id');
     $inventoryNames = array_flip(array_map(static fn ($vm) => mb_strtolower(trim((string) ($vm['name'] ?? ''))), $vms));
     $insert = $pdo->prepare('INSERT INTO virtual_machines (hypervisor_id, vlan_id, name, os_type, cpu_count, ram_gb, storage_gb, ip_address, power_state, guest_os, hypervisor_path, notes, last_hypervisor_scan_at) VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())');
-    $updateVm = $pdo->prepare('UPDATE virtual_machines SET os_type = ?, cpu_count = COALESCE(?, cpu_count), ram_gb = COALESCE(?, ram_gb), storage_gb = COALESCE(?, storage_gb), ip_address = COALESCE(NULLIF(?, ""), ip_address), power_state = COALESCE(NULLIF(?, ""), power_state), guest_os = COALESCE(NULLIF(?, ""), guest_os), hypervisor_path = COALESCE(NULLIF(?, ""), hypervisor_path), notes = COALESCE(notes, ?), last_hypervisor_scan_at = NOW() WHERE id = ?');
+    $updateVm = $pdo->prepare('UPDATE virtual_machines SET os_type = IF(os_type_manual = 1 OR os_type = "routeros", os_type, ?), cpu_count = COALESCE(?, cpu_count), ram_gb = COALESCE(?, ram_gb), storage_gb = COALESCE(?, storage_gb), ip_address = COALESCE(NULLIF(?, ""), ip_address), power_state = COALESCE(NULLIF(?, ""), power_state), guest_os = COALESCE(NULLIF(?, ""), guest_os), hypervisor_path = COALESCE(NULLIF(?, ""), hypervisor_path), notes = COALESCE(notes, ?), last_hypervisor_scan_at = NOW() WHERE id = ?');
     $updateStats = $pdo->prepare('UPDATE virtual_machines SET tools_status = ?, guest_hostname = NULLIF(?, ""), cpu_usage_percent = ?, memory_usage_percent = ?, disk_usage_percent = COALESCE(?, disk_usage_percent), uptime_seconds = ?, stats_json = ?, stats_at = NOW() WHERE id = ?');
 
     $count = 0;
@@ -1095,7 +1095,7 @@ function agent_update_virtual_machine_from_payload(PDO $pdo, ?int $vmId, array $
     if (!$vmId) {
         return;
     }
-    $stmt = $pdo->prepare('UPDATE virtual_machines SET ip_address = COALESCE(NULLIF(?, ""), ip_address), os_type = ?, cpu_count = COALESCE(?, cpu_count), ram_gb = COALESCE(?, ram_gb), storage_gb = COALESCE(?, storage_gb) WHERE id = ?');
+    $stmt = $pdo->prepare('UPDATE virtual_machines SET ip_address = COALESCE(NULLIF(?, ""), ip_address), os_type = IF(os_type_manual = 1 OR os_type = "routeros", os_type, ?), cpu_count = COALESCE(?, cpu_count), ram_gb = COALESCE(?, ram_gb), storage_gb = COALESCE(?, storage_gb) WHERE id = ?');
     $stmt->execute([
         $payload['primary_ip'] ?? '',
         agent_detect_os_type($payload),

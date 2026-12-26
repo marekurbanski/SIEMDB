@@ -115,3 +115,7 @@ The **Participants** tab on the project card gathers in one table the people fro
 ## Deleting
 
 Deleting an item deletes what belonged only to it (charts, history, photos, assignments) and leaves shared resources. For a company and a project a preview comes first: what will disappear and what will stay. Details: [Settings and housekeeping](help:ustawienia#usuwanie-elementow).
+
+## One device, several records
+
+A server, hypervisor, virtual machine, network device, container and discovered host that describe the same device are linked. On the **Overview** tab the **One device** section shows all its records, **what it runs on** (machine → hypervisor → server) and **what runs on it**. A change of name, system, vendor, model, responsible person or location in one record is copied to the others. A field corrected by hand stays – scans do not overwrite it. A VM keeps the name it has in the hypervisor, and every record has its own IP addresses. A MikroTik router in a virtual machine has the system **RouterOS**, not Linux.

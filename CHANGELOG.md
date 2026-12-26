@@ -1,5 +1,12 @@
 # Zmiany
 
+## 3.4.0
+
+- **Jedno urządzenie, wiele ról.** Serwer, wirtualizator, maszyna VM, urządzenie sieciowe, kontener i wykryty host opisujące to samo urządzenie mają wspólny rekord. Zmiana nazwy, systemu, producenta, modelu, osoby odpowiedzialnej albo położenia przechodzi na pozostałe wpisy, a pola poprawionego ręcznie skan nie nadpisze.
+- **Sekcja „Jedno urządzenie” na przeglądzie:** wszystkie wpisy, „działa na” i „na nim działa” (serwer → wirtualizator → VM → kontener).
+- **MikroTik na maszynie wirtualnej** ma system RouterOS zamiast Linux; ręcznie ustawiony rodzaj systemu VM nie wraca już po skanie.
+- Przy aktualizacji połączenie powstaje samo i nie nadpisuje istniejących danych.
+
 ## 3.3.6
 
 - **Wykluczenia przeniesione do Automatyzacji.** Automatyzacja → Wykluczenia to teraz nazwane grupy adresów IP, sieci i domen (np. „Nie rób reguł IP”). Wykluczenia nie wyłączają już incydentów ani logów SIEM – incydent to incydent. Wpisy z 3.3.5 trafiły do grupy „Wykluczenia z incydentów”.

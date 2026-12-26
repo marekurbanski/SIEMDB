@@ -5,6 +5,11 @@ return [
     'name' => 'English',
     'flag' => '<rect width="16" height="11" fill="#012169"/><path d="M0 0l16 11M16 0L0 11" stroke="#fff" stroke-width="2.2"/><path d="M0 0l16 11M16 0L0 11" stroke="#c8102e" stroke-width=".9"/><path d="M8 0v11M0 5.5h16" stroke="#fff" stroke-width="3.6"/><path d="M8 0v11M0 5.5h16" stroke="#c8102e" stroke-width="2.1"/>',
     'phrases' => [
+        'RouterOS' => 'RouterOS',
+        'Jedno urządzenie' => 'One device',
+        'Wpisy o tym urządzeniu' => 'Records of this device',
+        'Działa na' => 'Runs on',
+        'Na nim działa' => 'Running on it',
         'Dodaj grupę' => 'Add group',
         'Dodano grupę.' => 'Group added.',
         'Grupa jest pusta.' => 'The group is empty.',

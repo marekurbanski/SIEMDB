@@ -115,3 +115,7 @@ Die Registerkarte **Beteiligte** auf der Projektseite fasst in einer Tabelle die
 ## Löschen
 
 Beim Löschen eines Elements wird gelöscht, was nur zu ihm gehörte (Diagramme, Verlauf, Fotos, Zuweisungen); gemeinsam genutzte Ressourcen bleiben erhalten. Bei Firmen und Projekten erscheint zuerst eine Vorschau: was verschwindet und was bleibt. Einzelheiten: [Einstellungen und Bereinigung](help:ustawienia#usuwanie-elementow).
+
+## Ein Gerät, mehrere Einträge
+
+Server, Hypervisor, virtuelle Maschine, Netzwerkgerät, Container und gefundener Host, die dasselbe Gerät beschreiben, sind verbunden. Auf der Karte **Übersicht** zeigt der Abschnitt **Ein Gerät** alle Einträge, **worauf es läuft** (Maschine → Hypervisor → Server) und **was darauf läuft**. Eine Änderung von Name, System, Hersteller, Modell, verantwortlicher Person oder Standort in einem Eintrag wird auf die anderen übertragen. Ein von Hand korrigiertes Feld bleibt – Scans überschreiben es nicht. Eine VM behält den Namen aus dem Hypervisor, und jeder Eintrag hat eigene IP-Adressen. Ein MikroTik-Router in einer virtuellen Maschine hat das System **RouterOS**, nicht Linux.

@@ -115,3 +115,7 @@ L'onglet **Participants** de la fiche du projet réunit dans un même tableau le
 ## Suppression
 
 Supprimer un élément supprime ce qui n'appartenait qu'à lui (graphiques, historique, photos, affectations) et conserve les ressources partagées. Pour une entreprise et un projet, un aperçu s'affiche d'abord : ce qui disparaîtra et ce qui restera. Détails : [Paramètres et maintenance](help:ustawienia#usuwanie-elementow).
+
+## Un appareil, plusieurs fiches
+
+Le serveur, l'hyperviseur, la machine virtuelle, l'équipement réseau, le conteneur et l'hôte détecté qui décrivent le même appareil sont reliés. Dans l'onglet **Aperçu**, la section **Un seul appareil** montre toutes ses fiches, **sur quoi il fonctionne** (machine → hyperviseur → serveur) et **ce qui fonctionne dessus**. Une modification du nom, du système, du fabricant, du modèle, du responsable ou de l'emplacement dans une fiche est reportée dans les autres. Un champ corrigé à la main est conservé – les analyses ne l'écrasent pas. La VM garde le nom qu'elle a dans l'hyperviseur et chaque fiche a ses propres adresses IP. Un routeur MikroTik dans une machine virtuelle a le système **RouterOS**, et non Linux.

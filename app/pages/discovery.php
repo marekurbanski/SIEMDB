@@ -326,6 +326,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $pdo->prepare('UPDATE discovered_hosts SET device_kind = NULL WHERE id = ? AND ? = ""')->execute([$hostId, $kind]);
             $host = discovery_load_host($hostId);
             $changed = discovery_guess_confirm($pdo, $host, $kind !== '' ? $kind : null, $os);
+            device_manual_save($pdo, 'discovered_hosts', $hostId, $host, discovery_load_host($hostId) ?? []);
             discovery_flash('success', $changed ? t('Potwierdzono host {ip}: {os}. Kolejne skany tego nie nadpiszą.', ['ip' => $host['ip'], 'os' => trim(($kind !== '' ? $kinds[$kind] : '') . ($os !== '' ? ' · ' . $os : ''), ' ·')]) : t('Host {ip} był już potwierdzony z tymi danymi.', ['ip' => $host['ip']]));
             redirect($listBack);
         }
@@ -372,6 +373,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 vendor_fill_empty($pdo, (string) $host['entity_type'], (int) $host['entity_id']);
             }
             $moved = discovery_move_to_netdev($pdo, discovery_load_host($hostId) ?? $host);
+            // ręczna zmiana nazwy / systemu / rodzaju obowiązuje we wszystkich wpisach tego urządzenia
+            device_manual_save($pdo, 'discovered_hosts', $hostId, $host, discovery_load_host($hostId) ?? []);
             discovery_flash('success', t('Potwierdzono dane hosta {ip}. Kolejne skany ich nie nadpiszą.', ['ip' => $host['ip']])
                 . ($moved ? ' ' . discovery_moved_text($moved) : ''));
             redirect($backHost);

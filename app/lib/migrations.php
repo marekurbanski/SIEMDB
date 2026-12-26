@@ -298,6 +298,7 @@ function run_migration_steps(PDO $pdo): void
     migrate_tasks($pdo);
     migrate_siem($pdo);
     migrate_siem_exclusions($pdo);
+    migrate_devices($pdo);
     migrate_netsec($pdo);
     migrate_syslog_routes($pdo);
     migrate_zones($pdo);

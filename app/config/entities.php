@@ -356,7 +356,7 @@ function entity_definitions_source(): array
             'fields' => [
                 'hypervisor_id' => ['label' => 'Wirtualizator', 'type' => 'select', 'ref' => 'hypervisors', 'required' => true],
                 'name' => ['label' => 'Nazwa VM', 'type' => 'text', 'required' => true],
-                'os_type' => ['label' => 'Rodzaj systemu', 'type' => 'select_static', 'options' => ['linux' => 'Linux', 'windows' => 'Windows', 'bsd' => 'BSD', 'other' => 'Inny']],
+                'os_type' => ['label' => 'Rodzaj systemu', 'type' => 'select_static', 'options' => ['linux' => 'Linux', 'windows' => 'Windows', 'bsd' => 'BSD', 'routeros' => 'RouterOS', 'other' => 'Inny']],
                 'os_name' => ['label' => 'System', 'type' => 'text'],
                 'os_version' => ['label' => 'Wersja systemu', 'type' => 'text'],
                 'hardware_version' => ['label' => 'Wersja sprzętu wirtualnego', 'type' => 'text'],

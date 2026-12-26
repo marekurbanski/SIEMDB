@@ -115,3 +115,7 @@ La pestaña **Participantes** de la ficha del proyecto reúne en una tabla a las
 ## Eliminación
 
 Al eliminar un elemento se elimina lo que solo le pertenecía a él (gráficos, historial, fotos, asignaciones) y se conservan los recursos compartidos. En el caso de una empresa o un proyecto aparece antes una vista previa: qué desaparecerá y qué se conservará. Más detalles: [Configuración y mantenimiento](help:ustawienia#usuwanie-elementow).
+
+## Un dispositivo, varios registros
+
+El servidor, el hipervisor, la máquina virtual, el dispositivo de red, el contenedor y el host detectado que describen el mismo dispositivo están enlazados. En la pestaña **Resumen**, la sección **Un solo dispositivo** muestra todos sus registros, **en qué se ejecuta** (máquina → hipervisor → servidor) y **qué se ejecuta en él**. Un cambio de nombre, sistema, fabricante, modelo, persona responsable o ubicación en un registro se copia a los demás. Un campo corregido a mano se conserva: los escaneos no lo sobrescriben. La máquina virtual conserva el nombre del hipervisor y cada registro tiene sus propias direcciones IP. Un router MikroTik en una máquina virtual tiene el sistema **RouterOS**, no Linux.
