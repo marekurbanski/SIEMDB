@@ -79,6 +79,7 @@ Na tej samej stronie, tylko dla administratora:
 
 | Tryb | Co zostaje |
 |---|---|
+| Tylko urządzenia | dostępy skanujące, RCE, automatyzacje i wykluczenia, projekty, zadania, dokumenty, sieci, VLAN-y, incydenty, konta i ustawienia; znikają urządzenia, to co o nich zebrano, i hasła zapisane przy nich |
 | Same dane | użytkownicy, profile, ustawienia, powiadomienia, harmonogramy, tłumaczenia, tokeny API, agenty relay |
 | Wszystko | tylko Twoje konto, słowniki i katalog podatności CVE |
 

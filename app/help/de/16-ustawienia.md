@@ -79,6 +79,7 @@ Auf derselben Seite, nur für Administratoren:
 
 | Modus | Was bleibt |
 |---|---|
+| Nur Geräte | Scan-Zugänge, RCE, Automatisierungen und Ausnahmen, Projekte, Aufgaben, Dokumente, Netze, VLANs, Vorfälle, Konten und Einstellungen; Geräte, alles über sie Gesammelte und die bei ihnen gespeicherten Passwörter werden entfernt |
 | Nur Daten | Benutzer, Profile, Einstellungen, Benachrichtigungen, Zeitpläne, Übersetzungen, API-Tokens, Relay-Agenten |
 | Alles | nur Ihr Konto, die Wörterbücher und der CVE-Katalog |
 

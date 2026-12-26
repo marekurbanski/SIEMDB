@@ -48,7 +48,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($action === 'wipe_prepare') {
             unset($_SESSION['wipe']);
             $mode = (string) ($_POST['mode'] ?? '');
-            if (!in_array($mode, ['data', 'all'], true)) {
+            if (!in_array($mode, ['devices', 'data', 'all'], true)) {
                 throw new RuntimeException(t('Wybierz, co ma zostać wyczyszczone.'));
             }
             $checkPassword();
@@ -65,8 +65,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 throw new RuntimeException(t('Nic nie usunięto: zaznacz potwierdzenie i przepisz dokładnie {phrase}.', ['phrase' => WIPE_PHRASE]));
             }
             unset($_SESSION['wipe']);
-            [$backup, $rows] = wipe_database($wipe['mode'] === 'all', (int) $me['id']);
-            log_event('settings', 'wipe', 'Wyczyszczono bazę (' . ($wipe['mode'] === 'all' ? 'wszystko' : 'same dane') . '), kopia: ' . $backup, 'warning', ['wierszy' => $rows]);
+            [$backup, $rows] = wipe_database($wipe['mode'], (int) $me['id']);
+            log_event('settings', 'wipe', 'Wyczyszczono bazę (' . (['devices' => 'same urządzenia', 'data' => 'same dane', 'all' => 'wszystko'][$wipe['mode']] ?? $wipe['mode']) . '), kopia: ' . $backup, 'warning', ['wierszy' => $rows]);
             return [t('Baza wyczyszczona. Kopia sprzed czyszczenia: {name}.', ['name' => $backup])];
         }
         throw new RuntimeException(t('Nieznana akcja.'));
@@ -119,11 +119,11 @@ ob_start();
 <div class="card card-outline card-danger" id="wipe">
     <div class="card-header"><h3 class="card-title text-danger"><i class="fas fa-bomb mr-1"></i><?= te('Czyszczenie całej bazy') ?></h3></div>
     <?php if ($confirm): ?>
-        <?php $tables = array_filter(wipe_tables($wipe['mode'] === 'all')); arsort($tables); ?>
+        <?php $tables = array_filter(wipe_tables($wipe['mode'])); arsort($tables); ?>
         <form method="post" action="index.php?page=backup">
             <input type="hidden" name="csrf" value="<?= e($csrf) ?>"><input type="hidden" name="action" value="wipe_run"><input type="hidden" name="nonce" value="<?= e($wipe['nonce']) ?>">
             <div class="card-body">
-                <p class="mb-1"><strong><?= te('Krok 2 z 2. Zostanie usunięte:') ?></strong> <?= $wipe['mode'] === 'all' ? te('wszystko poza Twoim kontem') : te('wszystkie dane, konta i ustawienia zostają') ?></p>
+                <p class="mb-1"><strong><?= te('Krok 2 z 2. Zostanie usunięte:') ?></strong> <?= $wipe['mode'] === 'all' ? te('wszystko poza Twoim kontem') : ($wipe['mode'] === 'devices' ? te('urządzenia i zebrane o nich dane, reszta zostaje') : te('wszystkie dane, konta i ustawienia zostają')) ?></p>
                 <p><?= te('Wierszy w bazie') ?>: <strong><?= number_format(array_sum($tables), 0, '', ' ') ?></strong>, <?= te('tabel') ?>: <strong><?= count($tables) ?></strong>. <?= te('Usunięte zostaną też pliki załączników.') ?></p>
                 <details class="mb-3"><summary><?= te('Pokaż tabele') ?></summary><div class="small text-muted mt-1"><?php foreach ($tables as $table => $count): ?><span class="mr-3 text-nowrap"><?= e($table) ?>: <?= number_format($count, 0, '', ' ') ?></span> <?php endforeach; ?></div></details>
                 <div class="custom-control custom-checkbox mb-2"><input type="checkbox" class="custom-control-input" id="w-sure" name="sure" value="1" required><label class="custom-control-label" for="w-sure"><?= te('Rozumiem, że dane znikną z portalu i odzyskam je tylko z kopii.') ?></label></div>
@@ -136,7 +136,8 @@ ob_start();
             <input type="hidden" name="csrf" value="<?= e($csrf) ?>"><input type="hidden" name="action" value="wipe_prepare">
             <div class="card-body">
                 <p><?= te('Przed czyszczeniem portal sam zapisze pełną kopię na serwerze. Jeśli kopia się nie uda, nic nie zostanie usunięte.') ?></p>
-                <div class="custom-control custom-radio mb-2"><input type="radio" class="custom-control-input" id="w-data" name="mode" value="data" required><label class="custom-control-label" for="w-data"><strong><?= te('Same dane') ?></strong><br><span class="text-muted font-weight-normal"><?= te('Znika cała ewidencja: projekty, urządzenia, sieci, dokumenty, zadania, hasła, skrypty, wyniki skanów, historia i logi. Zostają użytkownicy, profile, ustawienia, powiadomienia, harmonogramy, tłumaczenia, tokeny API i połączenia agentów relay.') ?></span></label></div>
+                <div class="custom-control custom-radio mb-2"><input type="radio" class="custom-control-input" id="w-devices" name="mode" value="devices" required><label class="custom-control-label" for="w-devices"><strong><?= te('Tylko urządzenia') ?></strong><br><span class="text-muted font-weight-normal"><?= te('Znikają urządzenia i wszystko, co o nich zebrano: skany, wykryte hosty, porty, oprogramowanie, historia, monitory, aplikacje, dane dostępowe i konta zapisane przy urządzeniach. Zostają dostępy skanujące, hasła i skrypty RCE, automatyzacje i wykluczenia, projekty, zadania, dokumenty, sieci, VLAN-y, incydenty, użytkownicy i ustawienia.') ?></span></label></div>
+                <div class="custom-control custom-radio mb-2"><input type="radio" class="custom-control-input" id="w-data" name="mode" value="data"><label class="custom-control-label" for="w-data"><strong><?= te('Same dane') ?></strong><br><span class="text-muted font-weight-normal"><?= te('Znika cała ewidencja: projekty, urządzenia, sieci, dokumenty, zadania, hasła, skrypty, wyniki skanów, historia i logi. Zostają użytkownicy, profile, ustawienia, powiadomienia, harmonogramy, tłumaczenia, tokeny API i połączenia agentów relay.') ?></span></label></div>
                 <div class="custom-control custom-radio mb-3"><input type="radio" class="custom-control-input" id="w-all" name="mode" value="all"><label class="custom-control-label" for="w-all"><strong><?= te('Wszystko') ?></strong><br><span class="text-muted font-weight-normal"><?= te('Jak wyżej, a do tego pozostali użytkownicy, własne profile, ustawienia (także e-mail i SMS), powiadomienia, tokeny i agenty. Zostaje Twoje konto, słowniki i katalog podatności CVE.') ?></span></label></div>
                 <div class="form-group mb-0" style="max-width: 20rem"><label for="w-pass"><?= te('Twoje hasło') ?></label><input class="form-control" type="password" id="w-pass" name="password" autocomplete="current-password" required></div>
             </div>

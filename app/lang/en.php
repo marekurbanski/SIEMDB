@@ -5,6 +5,9 @@ return [
     'name' => 'English',
     'flag' => '<rect width="16" height="11" fill="#012169"/><path d="M0 0l16 11M16 0L0 11" stroke="#fff" stroke-width="2.2"/><path d="M0 0l16 11M16 0L0 11" stroke="#c8102e" stroke-width=".9"/><path d="M8 0v11M0 5.5h16" stroke="#fff" stroke-width="3.6"/><path d="M8 0v11M0 5.5h16" stroke="#c8102e" stroke-width="2.1"/>',
     'phrases' => [
+        'Tylko urządzenia' => 'Devices only',
+        'Znikają urządzenia i wszystko, co o nich zebrano: skany, wykryte hosty, porty, oprogramowanie, historia, monitory, aplikacje, dane dostępowe i konta zapisane przy urządzeniach. Zostają dostępy skanujące, hasła i skrypty RCE, automatyzacje i wykluczenia, projekty, zadania, dokumenty, sieci, VLAN-y, incydenty, użytkownicy i ustawienia.' => 'Devices and everything collected about them are removed: scans, discovered hosts, ports, software, history, monitors, applications, and the credentials and accounts saved with devices. Scan accesses, RCE passwords and scripts, automations and exclusions, projects, tasks, documents, networks, VLANs, incidents, users and settings stay.',
+        'urządzenia i zebrane o nich dane, reszta zostaje' => 'devices and the data collected about them, the rest stays',
         'RouterOS' => 'RouterOS',
         'Jedno urządzenie' => 'One device',
         'Wpisy o tym urządzeniu' => 'Records of this device',

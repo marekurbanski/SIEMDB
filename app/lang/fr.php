@@ -5,6 +5,9 @@ return [
     'name' => 'Français',
     'flag' => '<rect width="16" height="11" fill="#fff"/><rect width="5.34" height="11" fill="#002654"/><rect x="10.66" width="5.34" height="11" fill="#ce1126"/>',
     'phrases' => [
+        'Tylko urządzenia' => 'Appareils seulement',
+        'Znikają urządzenia i wszystko, co o nich zebrano: skany, wykryte hosty, porty, oprogramowanie, historia, monitory, aplikacje, dane dostępowe i konta zapisane przy urządzeniach. Zostają dostępy skanujące, hasła i skrypty RCE, automatyzacje i wykluczenia, projekty, zadania, dokumenty, sieci, VLAN-y, incydenty, użytkownicy i ustawienia.' => 'Les appareils et tout ce qui a été collecté à leur sujet sont supprimés : scans, hôtes détectés, ports, logiciels, historique, moniteurs, applications, ainsi que les identifiants et les comptes enregistrés sur les appareils. Les accès de scan, les mots de passe et scripts RCE, les automatisations et exclusions, les projets, les tâches, les documents, les réseaux, les VLAN, les incidents, les utilisateurs et les paramètres sont conservés.',
+        'urządzenia i zebrane o nich dane, reszta zostaje' => 'les appareils et les données collectées à leur sujet ; le reste est conservé',
         'RouterOS' => 'RouterOS',
         'Jedno urządzenie' => 'Un seul appareil',
         'Wpisy o tym urządzeniu' => 'Fiches de cet appareil',

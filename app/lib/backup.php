@@ -154,18 +154,70 @@ function backup_path(string $name): string
 
 /* ====================== Czyszczenie ====================== */
 
-/** Tabele do wyczyszczenia: [tabela => liczba wierszy]. $all = także konta i ustawienia. */
-function wipe_tables(bool $all): array
+/** „Tylko urządzenia”: te tabele zawierają wyłącznie urządzenia i to, co o nich zebrano - czyszczone w całości. */
+const WIPE_DEVICE_TABLES = [
+    // to, co wisi na urządzeniu (przed samymi urządzeniami)
+    'application_users', 'system_applications', 'system_virtual_machines', 'applications', 'agent_scan_results', 'agent_hosts',
+    'detected_software', 'version_changes', 'version_os_state', 'package_state', 'package_changes', 'cve_host_cache', 'cve_reviews',
+    'discovered_ports', 'discovered_host_aliases', 'discovered_host_assignments', 'discovered_host_observations', 'relay_hosts', 'relay_net_assigned',
+    'scan_runs', 'scan_target_assigned', 'network_device_interfaces', 'network_device_users', 'network_links', 'netsec_configs', 'netsec_logins',
+    'netsec_risks', 'netsec_state', 'wifi_clients', 'wifi_radios', 'wifi_access_points', 'wifi_networks', 'l2_links', 'physical_server_networks',
+    'physical_server_partitions', 'physical_server_users', 'virtual_machine_networks', 'virtual_machine_partitions', 'virtual_machine_users',
+    'hypervisor_users', 'server_components', 'vlan_members', 'metric_samples', 'availability_spans', 'siem_host_tools', 'management_accesses',
+    'monitor_notifications', 'alert_events', 'monitors', 'zone_overrides',
+    // same urządzenia: układ dawny (tabele) albo wspólny (tabele *_details i devices)
+    'host_containers', 'host_containers_details', 'discovered_hosts', 'discovered_hosts_details', 'virtual_machines', 'virtual_machines_details',
+    'hypervisors', 'hypervisors_details', 'physical_servers', 'physical_servers_details', 'network_devices', 'network_devices_details',
+    'device_members', 'devices',
+];
+
+/** Hasła zapisane przy konkretnym urządzeniu (dostępy skanujące, hasła do RCE i hasła projektów zostają). */
+const WIPE_DEVICE_CREDENTIALS = 'virtual_machine_id IS NOT NULL OR physical_server_id IS NOT NULL OR hypervisor_id IS NOT NULL OR network_device_id IS NOT NULL OR application_id IS NOT NULL';
+
+/** Tabele do wyczyszczenia: [tabela => liczba wierszy]. $mode: 'devices' = same urządzenia, 'data' = dane, 'all' = także konta i ustawienia. */
+function wipe_tables(string $mode): array
 {
+    $all = $mode === 'all';
     $keep = array_flip($all ? [...WIPE_KEEP_ALWAYS, 'users', 'permission_profiles'] : [...WIPE_KEEP_ALWAYS, ...WIPE_KEEP_CONFIG]);
     $pdo = db();
     $tables = [];
     foreach ($pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' ORDER BY table_name")->fetchAll(PDO::FETCH_COLUMN) as $table) {
-        if (!isset($keep[$table])) {
+        if ($mode === 'devices' ? in_array($table, WIPE_DEVICE_TABLES, true) : !isset($keep[$table])) {
             $tables[$table] = (int) $pdo->query("SELECT COUNT(*) FROM `{$table}`")->fetchColumn();
         }
     }
+    if ($mode === 'devices') {
+        $tables['access_credentials'] = (int) $pdo->query('SELECT COUNT(*) FROM access_credentials WHERE ' . WIPE_DEVICE_CREDENTIALS)->fetchColumn();
+    }
     return $tables;
+}
+
+/**
+ * Usuwa urządzenia i zebrane o nich dane; reszta (dostępy skanujące, automatyzacje, projekty, sieci…) zostaje.
+ * DELETE zamiast TRUNCATE i jedna transakcja: numery nie są używane ponownie, więc stary wpis historii nie wskaże nowego urządzenia.
+ */
+function wipe_devices(PDO $pdo): void
+{
+    $present = array_flip($pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'")->fetchAll(PDO::FETCH_COLUMN));
+    $pdo->beginTransaction();
+    try {
+        $pdo->exec('DELETE FROM access_credentials WHERE ' . WIPE_DEVICE_CREDENTIALS);
+        foreach (WIPE_DEVICE_TABLES as $table) {
+            if (isset($present[$table])) {
+                $pdo->exec("DELETE FROM `{$table}`");
+            }
+        }
+        // to, co zostaje, traci tylko wskazanie na usunięte urządzenie
+        $pdo->exec('UPDATE scan_targets SET linked_type = NULL, linked_id = NULL');
+        $pdo->exec('UPDATE sim_cards SET device_type = NULL, device_id = NULL');
+        $pdo->exec("UPDATE siem_incidents SET entity_type = NULL, entity_id = NULL WHERE entity_type IN ('network_devices', 'physical_servers', 'hypervisors', 'virtual_machines', 'host_containers', 'discovered_hosts')");
+        $pdo->commit();
+    } catch (Throwable $e) {
+        $pdo->rollBack();
+        throw $e;
+    }
+    cleanup_orphans($pdo);      // przypisania do projektów, zadań, tagów, zdjęcia itp.
+    devices_sync($pdo);         // baza bez urządzeń przechodzi na wspólny układ
 }
 
 /** Zatrzymuje na czas czyszczenia pracę w tle; skan w toku = odmowa, bo dopisałby dane do pustej bazy. */
@@ -186,14 +238,23 @@ function wipe_lock_workers(): array
 }
 
 /** Czyści bazę. Najpierw robi kopię; bez udanej kopii nic nie usuwa. Zwraca [nazwa kopii, liczba usuniętych wierszy]. */
-function wipe_database(bool $all, int $myId): array
+function wipe_database(string $mode, int $myId): array
 {
+    require_once __DIR__ . '/cleanup.php';
+    $all = $mode === 'all';
     @set_time_limit(0);
     ignore_user_abort(true);
     $locks = wipe_lock_workers();
     $backup = backup_create('przed-czyszczeniem');
-    $tables = wipe_tables($all);
+    $tables = wipe_tables($mode);
     $pdo = db();
+    if ($mode === 'devices') {
+        wipe_devices($pdo);
+        foreach ($locks as $lock) {
+            fclose($lock);
+        }
+        return [$backup, array_sum($tables)];
+    }
     $pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
     try {
         foreach (array_keys($tables) as $table) {

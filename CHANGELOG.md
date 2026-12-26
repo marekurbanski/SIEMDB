@@ -1,5 +1,9 @@
 # Zmiany
 
+## 4.0.1
+
+- **Czyszczenie „Tylko urządzenia”** (Ustawienia → Eksport i czyszczenie): usuwa urządzenia i to, co o nich zebrano, a zostawia dostępy skanujące, automatyzacje i wykluczenia, RCE, projekty, zadania, dokumenty, sieci, incydenty, konta i ustawienia. Po nim baza przechodzi na układ 4.0.
+
 ## 4.0.0
 
 - **Nowy układ urządzeń w bazie.** Nazwa, producent, model, system, rodzaj, osoba odpowiedzialna i położenie są zapisane tylko w jednej wspólnej tabeli urządzeń; serwery, wirtualizatory, maszyny VM, urządzenia sieciowe, kontenery i wykryte hosty trzymają wyłącznie własne cechy. Zmiana w jednym miejscu jest widoczna wszędzie.

@@ -79,6 +79,7 @@ En la misma página, solo para administradores:
 
 | Modo | Qué se conserva |
 |---|---|
+| Solo los dispositivos | accesos de escaneo, RCE, automatizaciones y exclusiones, proyectos, tareas, documentos, redes, VLAN, incidentes, cuentas y configuración; se eliminan los dispositivos, todo lo recogido sobre ellos y las contraseñas guardadas en ellos |
 | Solo los datos | usuarios, perfiles, configuración, notificaciones, horarios, traducciones, tokens de API, agentes relay |
 | Todo | solo su cuenta, los diccionarios y el catálogo CVE |
 

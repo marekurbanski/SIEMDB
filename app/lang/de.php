@@ -5,6 +5,9 @@ return [
     'name' => 'Deutsch',
     'flag' => '<rect width="16" height="11" fill="#ffce00"/><rect width="16" height="7.34" fill="#d00"/><rect width="16" height="3.67" fill="#000"/>',
     'phrases' => [
+        'Tylko urządzenia' => 'Nur Geräte',
+        'Znikają urządzenia i wszystko, co o nich zebrano: skany, wykryte hosty, porty, oprogramowanie, historia, monitory, aplikacje, dane dostępowe i konta zapisane przy urządzeniach. Zostają dostępy skanujące, hasła i skrypty RCE, automatyzacje i wykluczenia, projekty, zadania, dokumenty, sieci, VLAN-y, incydenty, użytkownicy i ustawienia.' => 'Geräte und alles über sie Gesammelte werden entfernt: Scans, gefundene Hosts, Ports, Software, Verlauf, Monitore, Anwendungen sowie bei Geräten gespeicherte Zugangsdaten und Konten. Scan-Zugänge, RCE-Passwörter und -Skripte, Automatisierungen und Ausnahmen, Projekte, Aufgaben, Dokumente, Netze, VLANs, Vorfälle, Benutzer und Einstellungen bleiben.',
+        'urządzenia i zebrane o nich dane, reszta zostaje' => 'Geräte und die über sie gesammelten Daten, der Rest bleibt',
         'RouterOS' => 'RouterOS',
         'Jedno urządzenie' => 'Ein Gerät',
         'Wpisy o tym urządzeniu' => 'Einträge zu diesem Gerät',

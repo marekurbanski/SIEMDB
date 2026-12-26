@@ -79,6 +79,7 @@ Sur la même page, pour les administrateurs uniquement :
 
 | Mode | Ce qui reste |
 |---|---|
+| Appareils seulement | accès de scan, RCE, automatisations et exclusions, projets, tâches, documents, réseaux, VLAN, incidents, comptes et paramètres ; les appareils, tout ce qui a été collecté à leur sujet et les mots de passe qui y sont enregistrés sont supprimés |
 | Données seulement | utilisateurs, profils, paramètres, notifications, plannings, traductions, jetons API, agents relais |
 | Tout | seulement votre compte, les dictionnaires et le catalogue CVE |
 

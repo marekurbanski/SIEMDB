@@ -79,6 +79,7 @@ On the same page, administrators only:
 
 | Mode | What stays |
 |---|---|
+| Devices only | scan accesses, RCE, automations and exclusions, projects, tasks, documents, networks, VLANs, incidents, accounts and settings; devices, everything collected about them and the passwords saved with them are removed |
 | Data only | users, profiles, settings, notifications, schedules, translations, API tokens, relay agents |
 | Everything | only your account, the dictionaries and the CVE catalog |
 
