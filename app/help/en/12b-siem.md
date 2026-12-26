@@ -106,3 +106,5 @@ The portal also raises an incident when the agent sends a package list different
 The portal and relay agents log in to devices on every scan, so SSH logs constantly show successful logins such as `Accepted password for <user> from <address>`. In the **The portal's own logins** section enter the addresses the portal and agents connect from (one IP address or CIDR network per line, optionally followed by a space and a description). The portal also learns them by itself: a successful login with the scan user during the portal's scan of that device (up to 5 minutes before the scan ends) adds the address to the **Learned automatically** list.
 
 A successful login from such an address with the user the portal or an agent scans that device with raises no incident, and the AI analysis (general and incident) is told it is a normal scan. Failed logins from these addresses and logins with other users are still reported. Close already open incidents about such logins by hand.
+
+**Why an automation did or did not do something:** in the incident, on the “Overview” tab, the “Automation runs” list is at the bottom. The link opens the run step by step.

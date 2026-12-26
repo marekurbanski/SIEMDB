@@ -1,5 +1,9 @@
 # Zmiany
 
+## 4.1.3
+
+- Incydent: w zakładce „Przegląd” lista przebiegów automatyzacji, które go dotyczyły, z linkami.
+
 ## 4.1.2
 
 - Podatności: pakiety Debiana na hostach Proxmox VE są sprawdzane (wydanie odczytywane z base-files).

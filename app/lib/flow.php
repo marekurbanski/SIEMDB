@@ -712,6 +712,24 @@ function flow_duplicate(int $id): int
 
 /* ====================== Uruchomienia ====================== */
 
+/**
+ * Przebiegi automatyzacji dotyczące incydentu (najnowsze pierwsze, tylko widoczne dla zalogowanej osoby): uruchomione
+ * zdarzeniem tego incydentu albo takie, w których krok pracował na nim (pętla po incydentach, działanie na incydencie).
+ */
+function flow_runs_for_incident(int $incidentId, int $limit = 50): array
+{
+    $id = (int) $incidentId;
+    $json = fn (string $column, string $path) => "JSON_UNQUOTE(JSON_EXTRACT(IF(JSON_VALID({$column}), {$column}, '{}'), '{$path}')) = '{$id}'";
+    $rows = db()->query("SELECT r.id, r.flow_id, r.flow_name, r.trigger_label, r.test, r.status, r.steps, r.error, r.created_at FROM flow_runs r
+        WHERE (r.trigger_type = 'trigger.incident' AND " . $json('r.context', '$.trigger.id') . ")
+           OR r.id IN (SELECT s.run_id FROM flow_run_steps s WHERE (s.node_type LIKE '%incident%' AND (" . $json('s.output', '$.incident_id') . " OR " . $json('s.output', '$.incident.id') . "))
+                OR (" . $json('s.output', '$.item.id') . " AND JSON_EXTRACT(IF(JSON_VALID(s.output), s.output, '{}'), '$.item.rule_id') IS NOT NULL)
+                OR (JSON_EXTRACT(IF(JSON_VALID(s.output), s.output, '{}'), '$.items[0].rule_id') IS NOT NULL AND JSON_CONTAINS(JSON_EXTRACT(IF(JSON_VALID(s.output), s.output, '{}'), '$.items[*].id'), '{$id}')))
+        ORDER BY r.id DESC LIMIT " . (int) $limit)->fetchAll(PDO::FETCH_ASSOC);
+    $visible = array_column(flow_list(), null, 'id');
+    return array_values(array_filter($rows, fn ($r) => isset($visible[(int) $r['flow_id']]) || user_is_admin_role()));
+}
+
 function flow_run_get(int $id): ?array
 {
     $stmt = db()->prepare('SELECT * FROM flow_runs WHERE id = ?');

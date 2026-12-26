@@ -299,6 +299,33 @@ if ($id > 0) {
                     </div>
                     <div class="col-xl-7"><?= $canEdit ? $incidentForm($incident) : '<p class="mb-0">' . nl2br(e((string) $incident['description'])) . '</p>' ?></div>
                 </div>
+                <?php if (menu_allowed('automation')): $flowRuns = flow_runs_for_incident($id); ?>
+                <h5 class="mt-3"><i class="fas fa-project-diagram mr-1"></i><?= te('Przebiegi automatyzacji') ?></h5>
+                <?php if (!$flowRuns): ?>
+                <p class="small text-muted mb-0"><?= te('Żadna automatyzacja nie obsłużyła tego incydentu (albo historia przebiegu została już usunięta).') ?></p>
+                <?php else: ?>
+                <div class="table-responsive">
+                    <table class="table table-sm table-striped mb-0">
+                        <thead><tr><th>#</th><th><?= te('Automatyzacja') ?></th><th><?= te('Wynik') ?></th><th><?= te('Start') ?></th><th><?= te('Kroki') ?></th></tr></thead>
+                        <tbody>
+                        <?php foreach ($flowRuns as $run): $runUrl = 'index.php?page=automation&view=run&id=' . (int) $run['id']; ?>
+                            <?php [$runClass, $runLabel] = match ((string) $run['status']) {
+                                'ok' => ['success', t('udane')], 'error' => ['danger', t('błąd')], 'running' => ['info', t('trwa')], 'queued' => ['secondary', t('w kolejce')],
+                                'waiting' => ['warning', t('czeka')], 'cancelled' => ['secondary', t('przerwane')], default => ['secondary', (string) $run['status']],
+                            }; ?>
+                            <tr>
+                                <td><a href="<?= e($runUrl) ?>">#<?= (int) $run['id'] ?></a></td>
+                                <td><a href="<?= e($runUrl) ?>"><?= e((string) $run['flow_name']) ?></a><?php if ($run['test']): ?> <span class="badge badge-light"><?= te('test') ?></span><?php endif; ?></td>
+                                <td><span class="badge badge-<?= $runClass ?>"><?= e($runLabel) ?></span><?php if ($run['error']): ?><div class="small text-danger"><?= e(mb_strimwidth(td((string) $run['error']), 0, 140, '…')) ?></div><?php endif; ?></td>
+                                <td><?= e(substr((string) $run['created_at'], 0, 19)) ?></td>
+                                <td><?= (int) $run['steps'] ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+                <?php endif; ?>
+                <?php endif; ?>
             </div>
 
             <?php if ($regime !== 'none'): ?>

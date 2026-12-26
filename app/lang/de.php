@@ -6605,5 +6605,7 @@ Fehlalarm',
         'Po wyłączeniu nie liczą się do statusu ani do listy. Host, który ma już pakiety z Ubuntu Pro, pokazuje je zawsze.' => 'Wenn deaktiviert, zählen sie weder zum Status noch zur Liste. Ein Host, der bereits Pakete aus Ubuntu Pro hat, zeigt sie immer.',
         'Ukryte podatności z poprawką tylko w płatnym wsparciu: {n}. Zmienisz to w ustawieniach bazy podatności.' => 'Ausgeblendete Schwachstellen, die nur im kostenpflichtigen Support behoben sind: {n}. Ändern Sie dies in den Einstellungen der Schwachstellendatenbank.',
         'Podatności z poprawką tylko w płatnym wsparciu (Ubuntu Pro, ELS) są ukryte.' => 'Schwachstellen, die nur im kostenpflichtigen Support behoben sind (Ubuntu Pro, ELS), sind ausgeblendet.',
+        'Przebiegi automatyzacji' => 'Automatisierungsläufe',
+        'Żadna automatyzacja nie obsłużyła tego incydentu (albo historia przebiegu została już usunięta).' => 'Keine Automatisierung hat diesen Vorfall bearbeitet (oder der Verlauf wurde bereits gelöscht).',
     ],
 ];

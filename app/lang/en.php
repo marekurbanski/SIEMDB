@@ -6601,5 +6601,7 @@ return [
         'Po wyłączeniu nie liczą się do statusu ani do listy. Host, który ma już pakiety z Ubuntu Pro, pokazuje je zawsze.' => 'When off, they count neither towards the status nor the list. A host that already has Ubuntu Pro packages always shows them.',
         'Ukryte podatności z poprawką tylko w płatnym wsparciu: {n}. Zmienisz to w ustawieniach bazy podatności.' => 'Hidden vulnerabilities fixed only in paid support: {n}. You can change this in the vulnerability database settings.',
         'Podatności z poprawką tylko w płatnym wsparciu (Ubuntu Pro, ELS) są ukryte.' => 'Vulnerabilities fixed only in paid support (Ubuntu Pro, ELS) are hidden.',
+        'Przebiegi automatyzacji' => 'Automation runs',
+        'Żadna automatyzacja nie obsłużyła tego incydentu (albo historia przebiegu została już usunięta).' => 'No automation has handled this incident (or the run history has already been removed).',
     ],
 ];

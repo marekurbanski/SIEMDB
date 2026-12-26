@@ -6605,5 +6605,7 @@ falsa alarma',
         'Po wyłączeniu nie liczą się do statusu ani do listy. Host, który ma już pakiety z Ubuntu Pro, pokazuje je zawsze.' => 'Si se desactiva, no cuentan ni para el estado ni para la lista. Un host que ya tiene paquetes de Ubuntu Pro las muestra siempre.',
         'Ukryte podatności z poprawką tylko w płatnym wsparciu: {n}. Zmienisz to w ustawieniach bazy podatności.' => 'Vulnerabilidades ocultas corregidas solo en el soporte de pago: {n}. Puede cambiarlo en los ajustes de la base de vulnerabilidades.',
         'Podatności z poprawką tylko w płatnym wsparciu (Ubuntu Pro, ELS) są ukryte.' => 'Las vulnerabilidades corregidas solo en el soporte de pago (Ubuntu Pro, ELS) están ocultas.',
+        'Przebiegi automatyzacji' => 'Ejecuciones de automatización',
+        'Żadna automatyzacja nie obsłużyła tego incydentu (albo historia przebiegu została już usunięta).' => 'Ninguna automatización ha tratado este incidente (o el historial ya se ha eliminado).',
     ],
 ];
