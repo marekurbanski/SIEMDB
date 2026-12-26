@@ -208,7 +208,7 @@ function wipe_devices(PDO $pdo): void
             }
         }
         // to, co zostaje, traci tylko wskazanie na usunięte urządzenie
-        $pdo->exec('UPDATE scan_targets SET linked_type = NULL, linked_id = NULL');
+        $pdo->exec('UPDATE scan_targets SET linked_type = NULL, linked_id = NULL, scan_requested_at = NULL');
         $pdo->exec('UPDATE sim_cards SET device_type = NULL, device_id = NULL');
         $pdo->exec("UPDATE siem_incidents SET entity_type = NULL, entity_id = NULL WHERE entity_type IN ('network_devices', 'physical_servers', 'hypervisors', 'virtual_machines', 'host_containers', 'discovered_hosts')");
         $pdo->commit();
@@ -220,21 +220,34 @@ function wipe_devices(PDO $pdo): void
     devices_sync($pdo);         // baza bez urządzeń przechodzi na wspólny układ
 }
 
-/** Zatrzymuje na czas czyszczenia pracę w tle; skan w toku = odmowa, bo dopisałby dane do pustej bazy. */
-function wipe_lock_workers(): array
+/**
+ * Przerywa wszystko, co właśnie pracuje na bazie (skany, pętle w tle, inne żądania): zamyka ich połączenia, więc nic już
+ * nie zapiszą. Działa także między kontenerami (panel i harmonogram), bo każde zadanie pracuje przez bazę. Potem bierze
+ * wolne blokady, żeby w czasie czyszczenia nie ruszyło nowe zadanie; na zajęte nie czeka. Zwraca [blokady, przerwane].
+ */
+function wipe_stop_jobs(): array
 {
+    @unlink(storage_path('scan-queue.flag'));
+    $pdo = db();
+    $ids = $pdo->query("SELECT id FROM information_schema.processlist WHERE db = DATABASE() AND user = SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AND id <> CONNECTION_ID()")->fetchAll(PDO::FETCH_COLUMN);
+    $stopped = 0;
+    foreach ($ids as $id) {
+        try {
+            $pdo->exec('KILL ' . (int) $id);
+            $stopped++;
+        } catch (PDOException $e) {
+            // połączenie skończyło się samo
+        }
+    }
+    usleep(1500000);       // przerwane programy kończą się i zwalniają blokady
     $locks = [];
     foreach (glob(storage_path('*.lock')) ?: [] as $file) {
         $lock = @fopen($file, 'c');
-        for ($i = 0; $lock && !($locked = flock($lock, LOCK_EX | LOCK_NB)) && $i < 20; $i++) {
-            usleep(500000);       // wysyłka wiadomości i kolejka skryptów trzymają blokadę tylko chwilę
+        if ($lock && flock($lock, LOCK_EX | LOCK_NB)) {
+            $locks[] = $lock;
         }
-        if (!$lock || !$locked) {
-            throw new RuntimeException(t('Właśnie trwa skan albo inna praca w tle. Spróbuj ponownie za kilka minut.'));
-        }
-        $locks[] = $lock;
     }
-    return $locks;
+    return [$locks, $stopped];
 }
 
 /** Czyści bazę. Najpierw robi kopię; bez udanej kopii nic nie usuwa. Zwraca [nazwa kopii, liczba usuniętych wierszy]. */
@@ -244,7 +257,7 @@ function wipe_database(string $mode, int $myId): array
     $all = $mode === 'all';
     @set_time_limit(0);
     ignore_user_abort(true);
-    $locks = wipe_lock_workers();
+    [$locks] = wipe_stop_jobs();
     $backup = backup_create('przed-czyszczeniem');
     $tables = wipe_tables($mode);
     $pdo = db();

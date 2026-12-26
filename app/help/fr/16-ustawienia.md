@@ -86,4 +86,4 @@ Sur la même page, pour les administrateurs uniquement :
 1. Choisissez le mode et saisissez votre mot de passe.
 2. Sur le deuxième écran, vérifiez combien de données vont disparaître, cochez la confirmation et saisissez la phrase indiquée. Vous avez 5 minutes.
 
-Le portail enregistre d'abord lui-même une copie complète sur le serveur. Sans copie réussie, il ne supprime rien. Si un scan est en cours, recommencez le vidage une fois qu'il est terminé.
+Le portail enregistre d'abord lui-même une copie complète sur le serveur. Sans copie réussie, il ne supprime rien. Les scans en cours et les autres tâches d’arrière-plan sont interrompus : inutile de les attendre.

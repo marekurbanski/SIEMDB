@@ -4394,7 +4394,6 @@ return [
     'Właściciel' => ['lib/peek.php', 'lib/sim.php', 'lib/topology.php', 'pages/automation.php', 'pages/dashboard.php', 'pages/project.php', 'config/entities.php'],
     'Właściciel ryzyka' => ['lib/risks.php', 'config/entities.php'],
     'Właściciel usługi' => ['lib/services.php', 'config/entities.php'],
-    'Właśnie trwa skan albo inna praca w tle. Spróbuj ponownie za kilka minut.' => ['lib/backup.php'],
     'Włącz' => ['lib/power.php', 'lib/siem_exclusions.php', 'pages/automation.php'],
     'Włącz SSH na ESXi (Host → Actions → Services → Enable SSH). Login zwykle root.' => ['lib/scan_core.php'],
     'Włącz agenta' => ['pages/relay.php'],

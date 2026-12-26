@@ -4924,7 +4924,6 @@ return [
         'Własny opis (np. Użytkownik VPN, Jumper)' => 'Own description (e.g. VPN user, Jumper)',
         'Własny opis hopa' => 'Own hop description',
         'Właściciel' => 'Owner',
-        'Właśnie trwa skan albo inna praca w tle. Spróbuj ponownie za kilka minut.' => 'A scan or other background work is running. Try again in a few minutes.',
         'Włącz SSH na ESXi (Host → Actions → Services → Enable SSH). Login zwykle root.' => 'Turn on SSH on ESXi (Host → Actions → Services → Enable SSH). The login is usually root.',
         'Włącz agenta' => 'Enable agent',
         'Włącz konto' => 'Enable account',

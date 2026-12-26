@@ -86,4 +86,4 @@ Auf derselben Seite, nur für Administratoren:
 1. Wählen Sie den Modus und geben Sie Ihr Passwort ein.
 2. Prüfen Sie auf der zweiten Seite, wie viele Daten verschwinden, kreuzen Sie die Bestätigung an und geben Sie die angezeigte Zeichenfolge ein. Sie haben dafür 5 Minuten.
 
-Das Portal speichert zuerst selbst eine vollständige Sicherung auf dem Server. Ohne erfolgreiche Sicherung löscht es nichts. Läuft gerade ein Scan, wiederholen Sie das Leeren nach dessen Ende.
+Das Portal speichert zuerst selbst eine vollständige Sicherung auf dem Server. Ohne erfolgreiche Sicherung löscht es nichts. Laufende Scans und andere Hintergrundarbeiten werden dabei abgebrochen – man muss nicht darauf warten.

@@ -86,4 +86,4 @@ On the same page, administrators only:
 1. Choose the mode and enter your password.
 2. On the second screen check how much data will disappear, tick the confirmation and type the given phrase. You have 5 minutes.
 
-The portal first saves a full copy on the server. Without a successful copy it deletes nothing. If a scan is running, repeat the wipe after it finishes.
+The portal first saves a full copy on the server. Without a successful copy it deletes nothing. Running scans and other background work are stopped – there is no need to wait for them.

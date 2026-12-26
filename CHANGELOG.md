@@ -1,5 +1,9 @@
 # Zmiany
 
+## 4.0.2
+
+- **Czyszczenie bazy przerywa trwające skany** i inne prace w tle, zamiast odmawiać komunikatem „Właśnie trwa skan albo inna praca w tle” (pojawiał się nawet bez skanu).
+
 ## 4.0.1
 
 - **Czyszczenie „Tylko urządzenia”** (Ustawienia → Eksport i czyszczenie): usuwa urządzenia i to, co o nich zebrano, a zostawia dostępy skanujące, automatyzacje i wykluczenia, RCE, projekty, zadania, dokumenty, sieci, incydenty, konta i ustawienia. Po nim baza przechodzi na układ 4.0.

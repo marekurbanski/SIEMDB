@@ -4433,7 +4433,6 @@ return [
         'Właściciel ryzyka' => 'Propriétaire du risque',
         'Właściciel usługi' => 'Propriétaire du service',
         'Właściciel' => 'Propriétaire',
-        'Właśnie trwa skan albo inna praca w tle. Spróbuj ponownie za kilka minut.' => 'Un scan ou une autre tâche de fond est en cours. Réessayez dans quelques minutes.',
         'Włącz SSH na ESXi (Host → Actions → Services → Enable SSH). Login zwykle root.' => 'Activez SSH sur ESXi (Host → Actions → Services → Enable SSH). L\'identifiant est généralement root.',
         'Włącz agenta' => 'Activer l’agent',
         'Włącz konto' => 'Activer le compte',

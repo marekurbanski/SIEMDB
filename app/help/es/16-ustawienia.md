@@ -86,4 +86,4 @@ En la misma página, solo para administradores:
 1. Elija el modo e introduzca su contraseña.
 2. En la segunda pantalla compruebe cuántos datos desaparecerán, marque la confirmación y escriba la frase indicada. Tiene 5 minutos.
 
-El portal guarda primero una copia completa en el servidor. Si la copia falla, no elimina nada. Si hay un escaneo en curso, repita el vaciado cuando termine.
+El portal guarda primero una copia completa en el servidor. Si la copia falla, no elimina nada. Los escaneos en curso y otras tareas en segundo plano se interrumpen: no hace falta esperarlos.

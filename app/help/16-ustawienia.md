@@ -86,4 +86,4 @@ Na tej samej stronie, tylko dla administratora:
 1. Wybierz tryb i wpisz swoje hasło.
 2. Na drugim ekranie sprawdź, ile danych zniknie, zaznacz potwierdzenie i przepisz podaną frazę. Masz na to 5 minut.
 
-Portal najpierw sam zapisuje pełną kopię na serwerze. Bez udanej kopii nic nie usuwa. Gdy trwa skan, czyszczenie trzeba powtórzyć po jego zakończeniu.
+Portal najpierw sam zapisuje pełną kopię na serwerze. Bez udanej kopii nic nie usuwa. Trwające skany i inne prace w tle są przy tym przerywane – nie trzeba na nie czekać.
