@@ -117,6 +117,8 @@ Options : `--router=ID` (appareil réseau pour le premier exemple ; par défaut 
 
 Quand une heure planifiée arrive alors que l’exécution précédente de cette automatisation est encore en cours, cette heure est ignorée (entrée dans le journal des événements) : deux exécutions ne doublent pas les tâches ni les messages.
 
+Le bloc **Récupérer des données SIEMDB** classe les incidents du plus dangereux au moins dangereux, une automatisation les traite donc en premier. Les journaux SIEM avec les deux sources couvrent aussi les événements des outils et des serveurs web.
+
 Les exécutions se font en arrière-plan (le planning est vérifié environ toutes les 10 s) : au plus 5 à la fois, 1000 étapes par exécution, 200 blocs par automatisation, 50 exécutions en attente d'une même automatisation. Une automatisation ne se lance pas elle-même, et une chaîne d'événements (une automatisation crée un incident qui en lance une autre) a au plus 3 niveaux. L'historique garde les 200 dernières exécutions de chaque automatisation.
 
 ## Passage depuis n8n (jusqu'à la version 2.9)

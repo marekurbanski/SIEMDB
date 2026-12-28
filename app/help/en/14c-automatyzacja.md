@@ -117,6 +117,8 @@ Options: `--router=ID` (network device for the first example; by default the fir
 
 When a scheduled time comes and the previous run of this automation is still going, that time is skipped (an entry in the event log) – two runs do not duplicate tasks and messages.
 
+The **Fetch SIEMDB data** block lists incidents from the most dangerous, so an automation handles those first. SIEM logs with both sources selected also cover tool and web server events.
+
 Runs execute in the background (the schedule is checked about every 10 s): at most 5 at a time, 1000 steps per run, 200 blocks per automation, 50 waiting runs of one automation. An automation does not start itself, and an event chain (an automation creates an incident that starts another one) has at most 3 levels. History keeps the last 200 runs of each automation.
 
 ## Moving from n8n (up to version 2.9)

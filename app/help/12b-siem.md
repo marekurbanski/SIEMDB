@@ -80,13 +80,15 @@ ruleset(name="siemdbAccess") {
 input(type="imfile" File="/var/log/apache2/*access.log" Tag="apache-access:" Facility="local1" Severity="info" freshStartTail="on" ruleset="siemdbAccess")
 ```
 
-Jeśli inny plik rsyslog ładuje już `imfile`, usuń pierwszy wiersz. Parametry adresu z hasłem, tokenem albo sesją są w SIEM zasłaniane. Portal robi z tych logów trzy rodzaje incydentów, osobny dla każdego adresu atakującego:
+Jeśli inny plik rsyslog ładuje już `imfile`, usuń pierwszy wiersz. Parametry adresu z hasłem, tokenem albo sesją są w SIEM zasłaniane. Portal robi z tych logów pięć rodzajów incydentów, osobny dla każdego adresu atakującego:
 
-- **serwer WWW oddał wrażliwy plik**, poziom wysoki, od razu: odpowiedź 200 na `.env`, `.git`, `.inc`, `.md`, kopie, klucze i pliki konfiguracji. Strona, która na każdy nieznany adres odpowiada kodem 200, też to wywoła – najlepiej zablokuj takie pliki w serwerze WWW.
-- **ataki na serwer WWW z jednego adresu**, poziom średni: SQL injection, XSS, wyjście z katalogu, szukanie plików i luk, narzędzia skanujące. Domyślnie od 5 żądań w 10 minut.
-- **wiele prób logowania na stronie WWW**, poziom średni: domyślnie od 20 żądań POST na stronę logowania w 10 minut.
+- **serwer WWW oddał wrażliwy plik**, poziom wysoki, od razu: odpowiedź 200 na `.env`, `.git`, `.inc`, `.md`, kopie, archiwa kopii, klucze i pliki konfiguracji. Strona, która na każdy nieznany adres odpowiada kodem 200, też to wywoła – najlepiej zablokuj takie pliki w serwerze WWW.
+- **próba włamania na serwer WWW**, poziom wysoki, domyślnie od pierwszego żądania: w adresie jest ładunek ataku – SQL injection, XSS, wyjście z katalogu, wykonanie poleceń (także Log4Shell i Shellshock w nagłówku przeglądarki), SSRF, SSTI. Gdy to samo żądanie zgłosił mod_security, oba trafiają do jednego incydentu.
+- **ataki na serwer WWW z jednego adresu**, poziom średni: szukanie wrażliwych plików, adresów znanych dziur, paneli i API, których serwer nie ma (WordPress, phpMyAdmin, swagger – tylko przy odpowiedzi 4xx), narzędzia skanujące. Domyślnie od 5 żądań w 10 minut.
+- **wiele prób logowania na stronie WWW**, poziom średni: domyślnie od 20 żądań POST na stronę logowania albo odpowiedzi 401 w 10 minut.
+- **skanowanie adresów serwera WWW**, poziom średni: domyślnie od 30 odpowiedzi 400, 403, 404 lub 405 w 10 minut albo od razu, gdy jeden adres z internetu pyta w minutę o 60 różnych adresów strony (to łapie też strony, które na wszystko odpowiadają kodem 200). Serii nie liczy się dla adresów prywatnych, bo tak wygląda serwer pośredniczący.
 
-Progi zmieniasz w **Ustawienia → SIEM**, w części o reakcjach.
+Progi zmieniasz w **Ustawienia → SIEM**, w części o reakcjach. Pole `attack_class` w zdarzeniu mówi, co rozpoznano (np. `sqli`, `traversal`, `scanner_tool`).
 
 Wszystkie ataki (także z mod_security i zgadywanie haseł na urządzeniach) mają osobny incydent na każdy adres źródłowy, więc automatyzacja może zablokować każdego atakującego. Z MikroTika SIEM liczy też nieudane zestawienia L2TP i IPsec – router musi wysyłać tematy `l2tp`, `ipsec` i `ppp`.
 

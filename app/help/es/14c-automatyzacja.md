@@ -117,6 +117,8 @@ Opciones: `--router=ID` (dispositivo de red para el primer ejemplo; por defecto 
 
 Cuando llega una hora programada y la ejecución anterior de esta automatización sigue en curso, esa hora se omite (queda en el registro de eventos): dos ejecuciones no duplican tareas ni mensajes.
 
+El bloque **Obtener datos de SIEMDB** ordena los incidentes desde los más peligrosos, así una automatización los atiende primero. Los registros SIEM con ambas fuentes incluyen también eventos de herramientas y de servidores web.
+
 Las ejecuciones se hacen en segundo plano (el horario se comprueba cada unos 10 s): como máximo 5 a la vez, 1000 pasos por ejecución, 200 bloques por automatización, 50 ejecuciones en espera de una automatización. Una automatización no se inicia a sí misma, y una cadena de eventos (una automatización crea un incidente que inicia otra) tiene como máximo 3 niveles. El historial guarda las últimas 200 ejecuciones de cada automatización.
 
 ## Paso desde n8n (hasta la versión 2.9)

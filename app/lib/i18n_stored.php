@@ -674,6 +674,8 @@ function i18n_stored_templates(): array
         tm('mod_security - atak na serwer WWW'),
         tm('serwer WWW oddał wrażliwy plik'),
         tm('ataki na serwer WWW z jednego adresu'),
+        tm('próba włamania na serwer WWW'),
+        tm('skanowanie adresów serwera WWW'),
         tm('wiele prób logowania na stronie WWW'),
         tm('Pakietu nie ma w repozytoriach hosta. Dodaj repozytorium producenta i spróbuj ponownie.'),
         tm('Reguły auditd nie dały się załadować.'),

@@ -83,7 +83,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             setting_set('siem_notify_level', isset(SIEM_LEVELS[$notifyLevel]) ? $notifyLevel : 'high');
             $packagesLevel = (string) ($_POST['packages_level'] ?? 'low');
             setting_set('packages_incident_level', isset(SIEM_LEVELS[$packagesLevel]) ? $packagesLevel : 'none');
-            foreach (['web_probe_hits' => 5, 'web_login_hits' => 20, 'web_minutes' => 10] as $field => $default) {
+            foreach (['web_exploit_hits' => 1, 'web_probe_hits' => 5, 'web_login_hits' => 20, 'web_notfound_hits' => 30, 'web_minutes' => 10] as $field => $default) {
                 setting_set('siem_' . $field, (string) max(1, min(1000, (int) ($_POST[$field] ?? $default))));
             }
             // Starsze incydenty nie mają nagle wyjść hurtem po wybraniu powiadomienia.
@@ -257,11 +257,15 @@ ob_start();
                     </div>
                     <h5 class="mt-3"><?= te('Ataki na serwery WWW (access.log)') ?></h5>
                     <div class="form-row">
-                        <div class="form-group col-md-4 mb-0"><label for="r-probe"><?= te('Podejrzane żądania z jednego adresu') ?></label><input class="form-control" type="number" id="r-probe" name="web_probe_hits" min="1" max="1000" value="<?= setting_int('siem_web_probe_hits', 5) ?>"></div>
-                        <div class="form-group col-md-4 mb-0"><label for="r-login"><?= te('Próby logowania z jednego adresu') ?></label><input class="form-control" type="number" id="r-login" name="web_login_hits" min="1" max="1000" value="<?= setting_int('siem_web_login_hits', 20) ?>"></div>
+                        <div class="form-group col-md-4"><label for="r-exploit"><?= te('Żądania z ładunkiem ataku z jednego adresu') ?></label><input class="form-control" type="number" id="r-exploit" name="web_exploit_hits" min="1" max="1000" value="<?= setting_int('siem_web_exploit_hits', 1) ?>"></div>
+                        <div class="form-group col-md-4"><label for="r-probe"><?= te('Podejrzane żądania z jednego adresu') ?></label><input class="form-control" type="number" id="r-probe" name="web_probe_hits" min="1" max="1000" value="<?= setting_int('siem_web_probe_hits', 5) ?>"></div>
+                        <div class="form-group col-md-4"><label for="r-login"><?= te('Próby logowania z jednego adresu') ?></label><input class="form-control" type="number" id="r-login" name="web_login_hits" min="1" max="1000" value="<?= setting_int('siem_web_login_hits', 20) ?>"></div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group col-md-4 mb-0"><label for="r-notfound"><?= te('Błędy 404 / 403 z jednego adresu') ?></label><input class="form-control" type="number" id="r-notfound" name="web_notfound_hits" min="1" max="1000" value="<?= setting_int('siem_web_notfound_hits', 30) ?>"></div>
                         <div class="form-group col-md-4 mb-0"><label for="r-window"><?= te('W ciągu ilu minut') ?></label><input class="form-control" type="number" id="r-window" name="web_minutes" min="1" max="1000" value="<?= setting_int('siem_web_minutes', 10) ?>"></div>
                     </div>
-                    <small class="form-text text-muted"><?= te('Od tylu żądań powstaje incydent dla adresu atakującego. Pobranie wrażliwego pliku (.env, .git, .inc, kopie, klucze) zgłaszane jest od razu.') ?></small>
+                    <small class="form-text text-muted"><?= te('Od tylu żądań powstaje incydent dla adresu atakującego. Ładunek ataku to SQL injection, XSS, wyjście z katalogu, wykonanie poleceń. Pobranie wrażliwego pliku (.env, .git, .inc, kopie, klucze) i seria 60 różnych adresów w minutę zgłaszane są od razu.') ?></small>
                 </div>
                 <div class="card-footer"><button class="btn btn-primary"><i class="fas fa-save mr-1"></i><?= te('Zapisz') ?></button></div>
             </form>

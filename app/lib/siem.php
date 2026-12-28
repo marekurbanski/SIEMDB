@@ -445,7 +445,7 @@ function siem_store_finding(string $type, array $finding): void
 }
 
 /** Zdarzenia z adresem atakującego: każdy adres ma własny incydent, żeby żaden nie został pominięty przy blokowaniu. */
-const SIEM_PER_SOURCE_EVENTS = ['web_attack', 'web_download', 'web_probe', 'web_login', 'net_bruteforce', 'net_bruteforce_success', 'ssh_bruteforce', 'ssh_bruteforce_success'];
+const SIEM_PER_SOURCE_EVENTS = ['web_attack', 'web_exploit', 'web_download', 'web_probe', 'web_login', 'web_notfound', 'web_crawl', 'net_bruteforce', 'net_bruteforce_success', 'ssh_bruteforce', 'ssh_bruteforce_success'];
 
 /** Nowy incydent albo kolejne trafienie w otwartym (ta sama reguła i to samo urządzenie, a dla ataków także ten sam adres źródłowy). */
 function siem_incident_raise(array $new): void

@@ -80,13 +80,15 @@ ruleset(name="siemdbAccess") {
 input(type="imfile" File="/var/log/apache2/*access.log" Tag="apache-access:" Facility="local1" Severity="info" freshStartTail="on" ruleset="siemdbAccess")
 ```
 
-If another rsyslog file already loads `imfile`, remove the first line. Address parameters with a password, token or session are hidden in the SIEM. The portal turns these logs into three kinds of incidents, a separate one for each attacking address:
+If another rsyslog file already loads `imfile`, remove the first line. Address parameters with a password, token or session are hidden in the SIEM. The portal turns these logs into five kinds of incidents, a separate one for each attacking address:
 
-- **web server returned a sensitive file**, level high, at once: a 200 answer to `.env`, `.git`, `.inc`, `.md`, copies, keys and configuration files. A site that answers 200 to every unknown address triggers it too – best block such files in the web server.
-- **web server attacks from one address**, level medium: SQL injection, XSS, path traversal, probing for files and holes, scanning tools. By default from 5 requests in 10 minutes.
-- **many login attempts on a website**, level medium: by default from 20 POST requests to a login page in 10 minutes.
+- **web server returned a sensitive file**, level high, at once: a 200 answer to `.env`, `.git`, `.inc`, `.md`, copies, backup archives, keys and configuration files. A site that answers 200 to every unknown address triggers it too – best block such files in the web server.
+- **break-in attempt on a web server**, level high, by default from the first request: the address carries an attack payload – SQL injection, XSS, path traversal, command execution (also Log4Shell and Shellshock in the browser header), SSRF, SSTI. When mod_security reported the same request, both go to one incident.
+- **web server attacks from one address**, level medium: probing for sensitive files, addresses of known holes, panels and APIs the server does not have (WordPress, phpMyAdmin, swagger – only on a 4xx answer), scanning tools. By default from 5 requests in 10 minutes.
+- **many login attempts on a website**, level medium: by default from 20 POST requests to a login page or 401 answers in 10 minutes.
+- **scanning of web server addresses**, level medium: by default from 30 answers 400, 403, 404 or 405 in 10 minutes, or at once when one internet address asks for 60 different page addresses in a minute (this also catches sites that answer 200 to everything). The series is not counted for private addresses, because that is what a reverse proxy looks like.
 
-You change the thresholds in **Settings → SIEM**, in the reactions part.
+You change the thresholds in **Settings → SIEM**, in the reactions part. The `attack_class` field of an event says what was recognised (e.g. `sqli`, `traversal`, `scanner_tool`).
 
 All attacks (also from mod_security and password guessing on devices) get a separate incident for each source address, so an automation can block every attacker. From MikroTik the SIEM also counts failed L2TP and IPsec connections – the router has to send the topics `l2tp`, `ipsec` and `ppp`.
 

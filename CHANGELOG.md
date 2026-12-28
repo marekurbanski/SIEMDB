@@ -1,5 +1,14 @@
 # Zmiany
 
+## 4.2.2 — szybsze i szersze wykrywanie ataków na serwery WWW
+
+- Żądanie z ładunkiem ataku (SQL injection, XSS, wyjście z katalogu, wykonanie poleceń, Log4Shell, Shellshock, SSRF, SSTI) tworzy incydent o poziomie wysokim już od pierwszego żądania – „próba włamania na serwer WWW”. Gdy to samo żądanie zgłosił mod_security, oba trafiają do jednego incydentu.
+- Nowy incydent „skanowanie adresów serwera WWW”: od 30 błędów 400/403/404/405 z jednego adresu w 10 minut albo od razu, gdy adres z internetu pyta w minutę o 60 różnych adresów strony (działa też na stronach, które na wszystko odpowiadają kodem 200).
+- Więcej rozpoznawanych wzorców: archiwa kopii, `.htpasswd`, `.gitignore`, `.kube`, `.docker`, adresy znanych dziur, rozpoznanie API, kolejne narzędzia skanujące; odpowiedź 401 liczy się jako próba logowania.
+- Mniej fałszywych alarmów: adresy WordPressa, phpMyAdmina i podobnych aplikacji są podejrzane tylko wtedy, gdy serwer ich nie ma (odpowiedź 4xx).
+- Zdarzenie ma pole `attack_class` z rodzajem ataku. Nowe progi w **Ustawienia → SIEM**.
+- Automatyzacja: lista incydentów jest ułożona od najgroźniejszych, a blok logów SIEM obejmuje też zdarzenia narzędzi i serwerów WWW.
+
 ## 4.2.1
 
 - MikroTik: nieudane negocjacje IPsec z powodu błędu wysyłki, przekroczenia czasu albo fazy 2 nie są już liczone jako zgadywanie hasła (fałszywe incydenty na tunelach między routerami).

@@ -80,13 +80,15 @@ ruleset(name="siemdbAccess") {
 input(type="imfile" File="/var/log/apache2/*access.log" Tag="apache-access:" Facility="local1" Severity="info" freshStartTail="on" ruleset="siemdbAccess")
 ```
 
-Si un autre fichier rsyslog charge déjà `imfile`, supprimez la première ligne. Les paramètres d’adresse contenant un mot de passe, un jeton ou une session sont masqués dans le SIEM. Le portail tire de ces journaux trois types d’incidents, un distinct pour chaque adresse attaquante :
+Si un autre fichier rsyslog charge déjà `imfile`, supprimez la première ligne. Les paramètres d’adresse contenant un mot de passe, un jeton ou une session sont masqués dans le SIEM. Le portail tire de ces journaux cinq types d’incidents, un distinct pour chaque adresse attaquante :
 
-- **le serveur web a renvoyé un fichier sensible**, niveau élevé, immédiatement : réponse 200 sur `.env`, `.git`, `.inc`, `.md`, copies, clés et fichiers de configuration. Un site qui répond 200 à toute adresse inconnue le déclenche aussi – le mieux est de bloquer ces fichiers dans le serveur web.
-- **attaques du serveur web depuis une adresse**, niveau moyen : injection SQL, XSS, traversée de répertoires, recherche de fichiers et de failles, scanners. Par défaut à partir de 5 requêtes en 10 minutes.
-- **nombreuses tentatives de connexion sur un site**, niveau moyen : par défaut à partir de 20 requêtes POST vers une page de connexion en 10 minutes.
+- **le serveur web a renvoyé un fichier sensible**, niveau élevé, immédiatement : réponse 200 sur `.env`, `.git`, `.inc`, `.md`, copies, archives de sauvegarde, clés et fichiers de configuration. Un site qui répond 200 à toute adresse inconnue le déclenche aussi – le mieux est de bloquer ces fichiers dans le serveur web.
+- **tentative d’intrusion sur le serveur web**, niveau élevé, par défaut dès la première requête : l’adresse contient une charge d’attaque – injection SQL, XSS, traversée de répertoires, exécution de commandes (aussi Log4Shell et Shellshock dans l’en-tête du navigateur), SSRF, SSTI. Si mod_security a signalé la même requête, les deux vont dans un seul incident.
+- **attaques du serveur web depuis une adresse**, niveau moyen : recherche de fichiers sensibles, d’adresses de failles connues, de panneaux et d’API que le serveur n’a pas (WordPress, phpMyAdmin, swagger – seulement sur une réponse 4xx), scanners. Par défaut à partir de 5 requêtes en 10 minutes.
+- **nombreuses tentatives de connexion sur un site**, niveau moyen : par défaut à partir de 20 requêtes POST vers une page de connexion ou réponses 401 en 10 minutes.
+- **balayage des adresses du serveur web**, niveau moyen : par défaut à partir de 30 réponses 400, 403, 404 ou 405 en 10 minutes, ou immédiatement quand une adresse d’internet demande 60 adresses de page différentes en une minute (cela détecte aussi les sites qui répondent 200 à tout). La série n’est pas comptée pour les adresses privées, car c’est ainsi que se présente un proxy inverse.
 
-Les seuils se modifient dans **Paramètres → SIEM**, dans la partie des réactions.
+Les seuils se modifient dans **Paramètres → SIEM**, dans la partie des réactions. Le champ `attack_class` de l’événement indique ce qui a été reconnu (p. ex. `sqli`, `traversal`, `scanner_tool`).
 
 Toutes les attaques (aussi celles de mod_security et la recherche de mots de passe sur les équipements) ont un incident distinct par adresse source, une automatisation peut donc bloquer chaque attaquant. Depuis MikroTik, le SIEM compte aussi les connexions L2TP et IPsec échouées – le routeur doit envoyer les sujets `l2tp`, `ipsec` et `ppp`.
 

@@ -343,7 +343,7 @@ function automation_perform(string $operation, array $p): array
                 array_push($args, ...array_fill(0, 4, '%' . $search . '%'));
             }
             $limit = max(1, min(500, automation_param_int($p, 'limit', 50)));
-            $stmt = $pdo->prepare('SELECT * FROM siem_incidents' . ($where ? ' WHERE ' . implode(' AND ', $where) : '') . ' ORDER BY id DESC LIMIT ' . $limit);
+            $stmt = $pdo->prepare('SELECT * FROM siem_incidents' . ($where ? ' WHERE ' . implode(' AND ', $where) : '') . ' ORDER BY FIELD(level, "low", "medium", "high", "critical") DESC, id DESC LIMIT ' . $limit);
             $stmt->execute($args);
             $items = array_map('automation_incident_out', $stmt->fetchAll(PDO::FETCH_ASSOC));
             if (!automation_is_system() && user_is_restricted()) {
@@ -580,7 +580,7 @@ function automation_perform(string $operation, array $p): array
                 return ['items' => [], 'count' => 0, 'total' => 0, 'note' => 'Puste zapytanie - brak logów do pobrania.'];
             }
             $must = [['range' => ['@timestamp' => ['gte' => 'now-' . $minutes . 'm']]], ['query_string' => ['query' => $query, 'default_operator' => 'AND', 'lenient' => true]]];
-            $index = automation_param_str($p, 'index', 40) === 'linux' ? 'siem-linux' : (automation_param_str($p, 'index', 40) === 'network' ? 'siem-network' : 'siem-linux,siem-network');
+            $index = automation_param_str($p, 'index', 40) === 'linux' ? 'siem-linux' : (automation_param_str($p, 'index', 40) === 'network' ? 'siem-network' : 'siem-linux,siem-network,siem-tools');
             try {
                 $res = siem_request('POST', $index . '/_search?ignore_unavailable=true', ['size' => $limit, 'sort' => [['@timestamp' => 'desc']], 'track_total_hits' => true,
                     'query' => ['bool' => ['must' => $must]]]);

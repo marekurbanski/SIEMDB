@@ -102,12 +102,22 @@ const SIEM_WEB_EVENTS = [
     'web_scan' => ['SIEMDB: próba skanowania serwera WWW (wejście na adres IP)', 'low', true],
     'web_attack' => ['SIEMDB: mod_security - atak na serwer WWW', 'medium', false],
     'web_download' => ['SIEMDB: serwer WWW oddał wrażliwy plik', 'high', false],
+    'web_exploit' => ['SIEMDB: próba włamania na serwer WWW', 'high', false],
     'web_probe' => ['SIEMDB: ataki na serwer WWW z jednego adresu', 'medium', false],
     'web_login' => ['SIEMDB: wiele prób logowania na stronie WWW', 'medium', false],
+    'web_notfound' => ['SIEMDB: skanowanie adresów serwera WWW', 'medium', false],
+    'web_crawl' => ['SIEMDB: skanowanie adresów serwera WWW', 'medium', false],
 ];
 
 /** Zdarzenia z access.log, które są incydentem dopiero od progu trafień z jednego adresu: zdarzenie => [ustawienie, domyślnie]. */
-const SIEM_WEB_THRESHOLDS = ['web_probe' => ['siem_web_probe_hits', 5], 'web_login' => ['siem_web_login_hits', 20]];
+const SIEM_WEB_THRESHOLDS = ['web_exploit' => ['siem_web_exploit_hits', 1], 'web_probe' => ['siem_web_probe_hits', 5], 'web_login' => ['siem_web_login_hits', 20],
+    'web_notfound' => ['siem_web_notfound_hits', 30]];
+
+/** Zdarzenia, które trafiają do incydentu innej reguły: błędy 404 i seria różnych adresów to jedno skanowanie. */
+const SIEM_WEB_RULE = ['web_notfound' => 'web_crawl'];
+
+/** Ten sam atak widziany dwa razy (mod_security w error.log i ładunek w access.log) ma jeden incydent na adres źródłowy. */
+const SIEM_WEB_SAME_ATTACK = ['web_attack', 'web_exploit'];
 
 function siem_web_log_sync(): void
 {
@@ -141,6 +151,7 @@ function siem_web_log_sync(): void
 /** Trafienie liczone do progu: otwarty incydent tego adresu zbiera je od razu, nowy powstaje po przekroczeniu progu w oknie czasu. */
 function siem_web_threshold(array $doc): void
 {
+    static $memo = [];
     $event = (string) $doc['event_name'];
     $source = (string) ($doc['source']['ip'] ?? '');
     if (!filter_var($source, FILTER_VALIDATE_IP)) {
@@ -149,37 +160,63 @@ function siem_web_threshold(array $doc): void
     [$setting, $default] = SIEM_WEB_THRESHOLDS[$event];
     $need = max(1, setting_int($setting, $default));
     $host = (string) ($doc['host']['name'] ?? '');
+    if ($need === 1) {
+        siem_web_incident($doc);
+        return;
+    }
     $open = db()->prepare("SELECT COUNT(*) FROM siem_incidents WHERE rule_id = ? AND source_ip = ? AND COALESCE(host_name, '') = ? AND status NOT IN ('closed', 'mitigated', 'accepted')");
-    $open->execute(['web-' . $event, $source, $host]);
+    $open->execute(['web-' . (SIEM_WEB_RULE[$event] ?? $event), $source, $host]);
     if ($open->fetchColumn()) {
         siem_web_incident($doc);
         return;
     }
     $to = strtotime((string) ($doc['@timestamp'] ?? '')) ?: time();
-    $filter = [['term' => ['event_name' => $event]], ['match' => ['source.ip' => $source]],
-        ['range' => ['@timestamp' => ['gt' => gmdate('Y-m-d\TH:i:s\Z', $to - 60 * max(1, setting_int('siem_web_minutes', 10))), 'lte' => gmdate('Y-m-d\TH:i:s\Z', $to + 1)]]]];
-    if ($host !== '') {
-        $filter[] = ['match_phrase' => ['host.name' => $host]];
+    // Seria z jednego adresu: po pierwszym zapytaniu do OpenSearch kolejne trafienia z tej samej minuty liczone są w pamięci.
+    $key = $event . '|' . $source . '|' . $host;
+    if (isset($memo[$key]) && $to >= $memo[$key][1] && $to - $memo[$key][1] < 60) {
+        $count = ++$memo[$key][0];
+    } else {
+        $filter = [['term' => ['event_name' => $event]], ['match' => ['source.ip' => $source]],
+            ['range' => ['@timestamp' => ['gt' => gmdate('Y-m-d\TH:i:s\Z', $to - 60 * max(1, setting_int('siem_web_minutes', 10))), 'lte' => gmdate('Y-m-d\TH:i:s\Z', $to + 1)]]]];
+        if ($host !== '') {
+            $filter[] = ['match_phrase' => ['host.name' => $host]];
+        }
+        $count = (int) (siem_request('POST', 'siem-tools/_count', ['query' => ['bool' => ['filter' => $filter]]])['count'] ?? 0);
+        if (count($memo) > 2000) {
+            $memo = [];
+        }
+        $memo[$key] = [$count, $to];
     }
-    $count = (int) (siem_request('POST', 'siem-tools/_count', ['query' => ['bool' => ['filter' => $filter]]])['count'] ?? 0);
     if ($count >= $need) {
+        unset($memo[$key]);
         siem_web_incident($doc, $count);
     }
 }
 
 function siem_web_incident(array $doc, int $hits = 1): void
 {
-    [$title, $level] = SIEM_WEB_EVENTS[(string) ($doc['event_name'] ?? '')] ?? [null, null];
+    $event = (string) ($doc['event_name'] ?? '');
+    [$title, $level] = SIEM_WEB_EVENTS[$event] ?? [null, null];
     if ($title === null) {
         return;
     }
+    $rule = 'web-' . (SIEM_WEB_RULE[$event] ?? $event);
     $host = mb_substr((string) ($doc['host']['name'] ?? ''), 0, 190);
     $ip = mb_substr((string) ($doc['host']['ip'] ?? ''), 0, 80);
     [$entityType, $entityId] = siem_find_element((string) ($doc['host']['uid'] ?? ''), $host, $ip);
     $source = (string) ($doc['source']['ip'] ?? '');
-    siem_incident_raise(['rule_id' => 'web-' . $doc['event_name'], 'rule_name' => $title, 'level' => $level, 'log_type' => 'others_application',
-        'tags' => $doc['event_name'] === 'web_scan' ? 'attack.reconnaissance attack.t1595' : 'attack.initial_access attack.t1190',
-        'host' => $host, 'ip' => $ip, 'entity_type' => $entityType, 'entity_id' => $entityId, 'source' => filter_var($source, FILTER_VALIDATE_IP) ? $source : '',
+    $source = filter_var($source, FILTER_VALIDATE_IP) ? $source : '';
+    if ($source !== '' && in_array($event, SIEM_WEB_SAME_ATTACK, true)) {
+        $same = db()->prepare("SELECT rule_id, rule_name FROM siem_incidents WHERE rule_id IN ('web-" . implode("', 'web-", SIEM_WEB_SAME_ATTACK) . "') AND source_ip = ? AND COALESCE(host_name, '') = ?"
+            . " AND status NOT IN ('closed', 'mitigated', 'accepted') ORDER BY id DESC LIMIT 1");
+        $same->execute([$source, $host]);
+        if ($row = $same->fetch(PDO::FETCH_ASSOC)) {
+            [$rule, $title] = [(string) $row['rule_id'], (string) $row['rule_name']];
+        }
+    }
+    siem_incident_raise(['rule_id' => $rule, 'rule_name' => $title, 'level' => $level, 'log_type' => 'others_application',
+        'tags' => in_array($event, ['web_scan', 'web_notfound', 'web_crawl'], true) ? 'attack.reconnaissance attack.t1595' : 'attack.initial_access attack.t1190',
+        'host' => $host, 'ip' => $ip, 'entity_type' => $entityType, 'entity_id' => $entityId, 'source' => $source,
         'sample' => $doc, 'hits' => $hits, 'at' => date('Y-m-d H:i:s', strtotime((string) ($doc['@timestamp'] ?? '')) ?: time())]);
 }
 

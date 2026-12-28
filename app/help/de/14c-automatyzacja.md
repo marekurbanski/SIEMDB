@@ -117,6 +117,8 @@ Optionen: `--router=ID` (Netzwerkgerät für das erste Beispiel; standardmäßig
 
 Kommt ein geplanter Zeitpunkt und der vorherige Lauf dieser Automatisierung läuft noch, wird der Zeitpunkt übersprungen (Eintrag im Ereignisprotokoll) – zwei Läufe verdoppeln keine Aufgaben und Nachrichten.
 
+Der Block **SIEMDB-Daten abrufen** ordnet Vorfälle nach Gefährlichkeit, eine Automatisierung bearbeitet die gefährlichsten zuerst. SIEM-Logs mit beiden Quellen umfassen auch Ereignisse von Werkzeugen und Webservern.
+
 Läufe werden im Hintergrund ausgeführt (der Zeitplan wird etwa alle 10 s geprüft): höchstens 5 gleichzeitig, 1000 Schritte pro Lauf, 200 Blöcke pro Automatisierung, 50 wartende Läufe einer Automatisierung. Eine Automatisierung startet sich nicht selbst, und eine Ereigniskette (eine Automatisierung legt einen Vorfall an, der eine weitere startet) hat höchstens 3 Ebenen. Der Verlauf behält die letzten 200 Läufe jeder Automatisierung.
 
 ## Umstieg von n8n (bis Version 2.9)

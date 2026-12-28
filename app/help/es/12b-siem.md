@@ -80,13 +80,15 @@ ruleset(name="siemdbAccess") {
 input(type="imfile" File="/var/log/apache2/*access.log" Tag="apache-access:" Facility="local1" Severity="info" freshStartTail="on" ruleset="siemdbAccess")
 ```
 
-Si otro archivo de rsyslog ya carga `imfile`, quite la primera línea. Los parámetros de la dirección con contraseña, token o sesión se ocultan en el SIEM. El portal crea con estos registros tres tipos de incidentes, uno distinto por cada dirección atacante:
+Si otro archivo de rsyslog ya carga `imfile`, quite la primera línea. Los parámetros de la dirección con contraseña, token o sesión se ocultan en el SIEM. El portal crea con estos registros cinco tipos de incidentes, uno distinto por cada dirección atacante:
 
-- **el servidor web entregó un archivo sensible**, nivel alto, al instante: respuesta 200 a `.env`, `.git`, `.inc`, `.md`, copias, claves y archivos de configuración. Un sitio que responde 200 a cualquier dirección desconocida también lo provoca; lo mejor es bloquear esos archivos en el servidor web.
-- **ataques al servidor web desde una dirección**, nivel medio: inyección SQL, XSS, salida de directorio, búsqueda de archivos y fallos, escáneres. Por defecto a partir de 5 peticiones en 10 minutos.
-- **muchos intentos de inicio de sesión en una web**, nivel medio: por defecto a partir de 20 peticiones POST a una página de acceso en 10 minutos.
+- **el servidor web entregó un archivo sensible**, nivel alto, al instante: respuesta 200 a `.env`, `.git`, `.inc`, `.md`, copias, archivos de copia de seguridad, claves y archivos de configuración. Un sitio que responde 200 a cualquier dirección desconocida también lo provoca; lo mejor es bloquear esos archivos en el servidor web.
+- **intento de intrusión en el servidor web**, nivel alto, por defecto desde la primera petición: la dirección lleva una carga de ataque: inyección SQL, XSS, salto de directorio, ejecución de comandos (también Log4Shell y Shellshock en la cabecera del navegador), SSRF, SSTI. Si mod_security notificó la misma petición, ambas van a un solo incidente.
+- **ataques al servidor web desde una dirección**, nivel medio: búsqueda de archivos sensibles, direcciones de fallos conocidos, paneles y API que el servidor no tiene (WordPress, phpMyAdmin, swagger; solo con respuesta 4xx), escáneres. Por defecto a partir de 5 peticiones en 10 minutos.
+- **muchos intentos de inicio de sesión en una web**, nivel medio: por defecto a partir de 20 peticiones POST a una página de acceso o respuestas 401 en 10 minutos.
+- **escaneo de direcciones del servidor web**, nivel medio: por defecto a partir de 30 respuestas 400, 403, 404 o 405 en 10 minutos, o al instante cuando una dirección de internet pide 60 direcciones distintas de la página en un minuto (esto detecta también sitios que responden 200 a todo). La serie no se cuenta para direcciones privadas, porque así se ve un proxy inverso.
 
-Los umbrales se cambian en **Ajustes → SIEM**, en la parte de reacciones.
+Los umbrales se cambian en **Ajustes → SIEM**, en la parte de reacciones. El campo `attack_class` del evento indica qué se reconoció (p. ej. `sqli`, `traversal`, `scanner_tool`).
 
 Todos los ataques (también los de mod_security y los intentos de adivinar contraseñas en equipos) tienen un incidente distinto por cada dirección de origen, así que una automatización puede bloquear a cada atacante. De MikroTik el SIEM cuenta también las conexiones L2TP e IPsec fallidas: el router debe enviar los temas `l2tp`, `ipsec` y `ppp`.
 

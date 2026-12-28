@@ -80,13 +80,15 @@ ruleset(name="siemdbAccess") {
 input(type="imfile" File="/var/log/apache2/*access.log" Tag="apache-access:" Facility="local1" Severity="info" freshStartTail="on" ruleset="siemdbAccess")
 ```
 
-Lädt bereits eine andere rsyslog-Datei `imfile`, entfernen Sie die erste Zeile. Adressparameter mit Passwort, Token oder Sitzung werden im SIEM verdeckt. Das Portal macht aus diesen Logs drei Arten von Vorfällen, je angreifender Adresse einen eigenen:
+Lädt bereits eine andere rsyslog-Datei `imfile`, entfernen Sie die erste Zeile. Adressparameter mit Passwort, Token oder Sitzung werden im SIEM verdeckt. Das Portal macht aus diesen Logs fünf Arten von Vorfällen, je angreifender Adresse einen eigenen:
 
-- **Webserver hat eine sensible Datei ausgeliefert**, Stufe hoch, sofort: Antwort 200 auf `.env`, `.git`, `.inc`, `.md`, Kopien, Schlüssel und Konfigurationsdateien. Eine Seite, die auf jede unbekannte Adresse mit 200 antwortet, löst das auch aus – am besten solche Dateien im Webserver sperren.
-- **Angriffe auf den Webserver von einer Adresse**, Stufe mittel: SQL-Injection, XSS, Pfad-Traversal, Suche nach Dateien und Lücken, Scanner. Standardmäßig ab 5 Anfragen in 10 Minuten.
-- **viele Anmeldeversuche auf einer Website**, Stufe mittel: standardmäßig ab 20 POST-Anfragen an eine Anmeldeseite in 10 Minuten.
+- **Webserver hat eine sensible Datei ausgeliefert**, Stufe hoch, sofort: Antwort 200 auf `.env`, `.git`, `.inc`, `.md`, Kopien, Sicherungsarchive, Schlüssel und Konfigurationsdateien. Eine Seite, die auf jede unbekannte Adresse mit 200 antwortet, löst das ebenfalls aus – sperren Sie solche Dateien am besten im Webserver.
+- **Einbruchsversuch auf den Webserver**, Stufe hoch, standardmäßig ab der ersten Anfrage: Die Adresse enthält eine Angriffsnutzlast – SQL-Injection, XSS, Pfad-Traversal, Befehlsausführung (auch Log4Shell und Shellshock im Browser-Header), SSRF, SSTI. Hat mod_security dieselbe Anfrage gemeldet, landen beide in einem Vorfall.
+- **Angriffe auf den Webserver von einer Adresse**, Stufe mittel: Suche nach sensiblen Dateien, Adressen bekannter Lücken, Panels und APIs, die der Server nicht hat (WordPress, phpMyAdmin, swagger – nur bei Antwort 4xx), Scanner. Standardmäßig ab 5 Anfragen in 10 Minuten.
+- **viele Anmeldeversuche auf einer Website**, Stufe mittel: standardmäßig ab 20 POST-Anfragen an eine Anmeldeseite oder Antworten 401 in 10 Minuten.
+- **Scannen von Adressen des Webservers**, Stufe mittel: standardmäßig ab 30 Antworten 400, 403, 404 oder 405 in 10 Minuten oder sofort, wenn eine Internetadresse in einer Minute 60 verschiedene Seitenadressen abfragt (das erfasst auch Seiten, die auf alles mit 200 antworten). Für private Adressen wird die Serie nicht gezählt, denn so sieht ein Reverse-Proxy aus.
 
-Die Schwellen ändern Sie unter **Einstellungen → SIEM** im Abschnitt zu den Reaktionen.
+Die Schwellen ändern Sie unter **Einstellungen → SIEM** im Abschnitt zu den Reaktionen. Das Feld `attack_class` des Ereignisses sagt, was erkannt wurde (z. B. `sqli`, `traversal`, `scanner_tool`).
 
 Alle Angriffe (auch aus mod_security und Passwortraten auf Geräten) bekommen je Quelladresse einen eigenen Vorfall, sodass eine Automatisierung jeden Angreifer sperren kann. Von MikroTik zählt das SIEM auch fehlgeschlagene L2TP- und IPsec-Verbindungen – der Router muss die Themen `l2tp`, `ipsec` und `ppp` senden.
 
