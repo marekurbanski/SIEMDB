@@ -26,3 +26,5 @@ Le jeu choisi à l'exécution **remplace** l'identifiant et le mot de passe attr
 ## Historique des exécutions
 
 Tableau de toutes les tâches : quand, script, élément, chemin (avec le nom du jeu d'identifiants, s'il a été utilisé), état et résultat. **afficher le résultat** déplie la sortie du script. La page se rafraîchit d'elle-même tant qu'une tâche attend ou s'exécute.
+
+Le même script n'est pas mis une seconde fois en file d'attente tant que sa tâche précédente sur cet élément attend ou s'exécute. Un script lancé par une automatisation avec d'autres variables (par exemple une autre adresse IP à bloquer) est une tâche distincte et se place dans la file à côté.

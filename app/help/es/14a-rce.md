@@ -26,3 +26,5 @@ El conjunto elegido al ejecutar **sustituye** el login y la contraseña asignado
 ## Historial de ejecuciones
 
 Tabla de todas las órdenes: cuándo, script, elemento, ruta (con el nombre del conjunto de credenciales, si se usó), estado y resultado. **ver resultado** despliega la salida del script. La página se actualiza sola mientras algo está en cola o en ejecución.
+
+El mismo script no entra por segunda vez en la cola mientras su orden anterior en ese elemento espera o se ejecuta. Un script iniciado por una automatización con otras variables (por ejemplo, otra dirección IP que bloquear) es una orden aparte y se pone en la cola junto a ella.

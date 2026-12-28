@@ -313,7 +313,8 @@ function rce_queue(array $scriptIds, array $elements, string $user, int $credent
     }
     $insert = $pdo->prepare('INSERT INTO rce_runs (script_id, script_name, script_body, script_connection, device_kind, element_type, element_id, element_name, ip, device_version, route, via_agent, target_id, port, variables_row_id, credential_id, status, requested_by, requested_at, batch)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "queued", ?, NOW(), ?)');
-    $dupe = $pdo->prepare('SELECT 1 FROM rce_runs WHERE script_id = ? AND element_type = ? AND element_id = ? AND status IN ("queued", "sent", "running") LIMIT 1');
+    // Duplikat = ten sam skrypt z tą samą treścią po podstawieniu zmiennych. Inne zmienne z automatyzacji (np. inny adres do zablokowania) to osobne zlecenie.
+    $dupe = $pdo->prepare('SELECT 1 FROM rce_runs WHERE script_id = ? AND element_type = ? AND element_id = ? AND script_body = ? AND status IN ("queued", "sent", "running") LIMIT 1');
     foreach ($elements as [$type, $id]) {
         $type = (string) $type;
         $id = (int) $id;
@@ -360,7 +361,7 @@ function rce_queue(array $scriptIds, array $elements, string $user, int $credent
                 }
                 $body = preg_replace_callback('/\[FLOW:([A-Za-z0-9_]{1,40})\]/', fn ($x) => (string) $flowVars[$x[1]], $body);
             }
-            $dupe->execute([(int) $script['id'], $type, $id]);
+            $dupe->execute([(int) $script['id'], $type, $id, $body]);
             if ($dupe->fetchColumn()) {
                 $summary['skipped'][] = [$label, t('ten skrypt już czeka w kolejce albo działa')];
                 continue;

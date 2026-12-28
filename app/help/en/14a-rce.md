@@ -26,3 +26,5 @@ A set chosen at run time **replaces** the login and password assigned to the dev
 ## Run history
 
 A table of all jobs: when, script, element, route (with the Credentials set name, if one was used), status and output. **show result** expands the script's output. The page refreshes itself while something is queued or running.
+
+The same script is not queued a second time while its previous job on that element is waiting or running. A script started by an automation with different variables (for example another IP address to block) is a separate job and is queued next to it.

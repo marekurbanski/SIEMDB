@@ -26,3 +26,5 @@ Zestaw wybrany przy uruchomieniu **zastępuje** login i hasło, które urządzen
 ## Historia uruchomień
 
 Tabela wszystkich zleceń: kiedy, skrypt, element, droga (z nazwą zestawu Credentials, jeśli był użyty), status i wynik. **pokaż wynik** rozwija wyjście skryptu. Strona odświeża się sama, dopóki coś czeka w kolejce albo działa.
+
+Ten sam skrypt nie trafia do kolejki drugi raz, dopóki jego poprzednie zlecenie na tym elemencie czeka albo działa. Skrypt uruchomiony z automatyzacji z innymi zmiennymi (np. z innym adresem IP do zablokowania) to osobne zlecenie i ustawia się w kolejce obok.

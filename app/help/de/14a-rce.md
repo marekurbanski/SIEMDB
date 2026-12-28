@@ -26,3 +26,5 @@ Ein beim Ausf체hren gew채hlter Satz **ersetzt** Login und Passwort, die dem Ger�
 ## Ausf체hrungsverlauf
 
 Eine Tabelle aller Auftr채ge: wann, Skript, Element, Weg (mit dem Namen des Zugangsdatensatzes, falls verwendet), Status und Ergebnis. **Ergebnis anzeigen** klappt die Ausgabe des Skripts auf. Die Seite aktualisiert sich selbst, solange etwas wartet oder l채uft.
+
+Dasselbe Skript kommt nicht ein zweites Mal in die Warteschlange, solange sein vorheriger Auftrag auf diesem Element wartet oder l채uft. Ein Skript, das eine Automatisierung mit anderen Variablen startet (z. B. mit einer anderen zu sperrenden IP-Adresse), ist ein eigener Auftrag und reiht sich daneben ein.

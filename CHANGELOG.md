@@ -1,5 +1,9 @@
 # Zmiany
 
+## 4.2.3 — automatyzacja: blokady wielu adresów naraz
+
+- Skrypt RCE uruchomiony z automatyzacji z innymi zmiennymi (np. z innym adresem IP do zablokowania) ustawia się w kolejce obok poprzedniego zlecenia. Wcześniej drugie zlecenie tego samego skryptu na tym samym urządzeniu było pomijane, dopóki pierwsze czekało albo działało – przy kilku atakach jednocześnie blokowany był tylko pierwszy adres.
+
 ## 4.2.2 — szybsze i szersze wykrywanie ataków na serwery WWW
 
 - Żądanie z ładunkiem ataku (SQL injection, XSS, wyjście z katalogu, wykonanie poleceń, Log4Shell, Shellshock, SSRF, SSTI) tworzy incydent o poziomie wysokim już od pierwszego żądania – „próba włamania na serwer WWW”. Gdy to samo żądanie zgłosił mod_security, oba trafiają do jednego incydentu.
