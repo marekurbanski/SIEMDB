@@ -21,7 +21,7 @@ exec('php ' . escapeshellarg(__DIR__ . '/health-check.php') . ' >> /proc/1/fd/1 
 require_once __DIR__ . '/../bootstrap.php';
 
 $lockFile = dirname(__DIR__) . '/storage/rce-worker.lock';
-$lock = fopen($lockFile, 'c');
+$lock = fopen($lockFile, 'ce');
 if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) {
     exit(0);   // już działa
 }

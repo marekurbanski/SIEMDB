@@ -9,7 +9,7 @@ if (PHP_SAPI !== 'cli') {
 define('SYSMON_I18N_CLI', true);
 require_once __DIR__ . '/../bootstrap.php';
 
-$lock = fopen(dirname(__DIR__) . '/storage/siem-sync.lock', 'c');
+$lock = fopen(dirname(__DIR__) . '/storage/siem-sync.lock', 'ce');
 if (!$lock || !flock($lock, LOCK_EX | LOCK_NB) || !siem_configured() || !setting_get('siem_detection_at')) {
     exit(0);
 }

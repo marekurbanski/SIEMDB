@@ -242,7 +242,7 @@ function wipe_stop_jobs(): array
     usleep(1500000);       // przerwane programy kończą się i zwalniają blokady
     $locks = [];
     foreach (glob(storage_path('*.lock')) ?: [] as $file) {
-        $lock = @fopen($file, 'c');
+        $lock = @fopen($file, 'ce');
         if ($lock && flock($lock, LOCK_EX | LOCK_NB)) {
             $locks[] = $lock;
         }

@@ -1,5 +1,9 @@
 # Zmiany
 
+## 4.2.4 — programy w tle nie blokują się nawzajem
+
+- Długi przebieg automatyzacji nie wstrzymuje już pozostałych: wznawiania przebiegów czekających na wynik skryptu RCE albo na koniec pauzy, harmonogramu automatyzacji, wysyłki e-maili i SMS-ów ani sprawdzania monitorowanych wartości. Program uruchomiony w tle przejmował blokadę pliku programu, który go uruchomił, i trzymał ją do swojego końca – przy kilkuminutowym przebiegu z AI reszta czekała tyle samo. To samo poprawione w pozostałych programach w tle (wykrywanie SIEM, skany, kolejka RCE, synchronizacja agentów, CVE).
+
 ## 4.2.3 — automatyzacja: blokady wielu adresów naraz
 
 - Skrypt RCE uruchomiony z automatyzacji z innymi zmiennymi (np. z innym adresem IP do zablokowania) ustawia się w kolejce obok poprzedniego zlecenia. Wcześniej drugie zlecenie tego samego skryptu na tym samym urządzeniu było pomijane, dopóki pierwsze czekało albo działało – przy kilku atakach jednocześnie blokowany był tylko pierwszy adres.

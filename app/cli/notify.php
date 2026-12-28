@@ -13,7 +13,7 @@ define('SYSMON_I18N_CLI', true);       // powiadomienia idą w języku z panelu,
 require_once __DIR__ . '/../bootstrap.php';
 
 $storage = dirname(__DIR__) . '/storage';
-$lock = fopen($storage . '/notify.lock', 'c');
+$lock = fopen($storage . '/notify.lock', 'ce');
 if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) {
     exit(0);
 }

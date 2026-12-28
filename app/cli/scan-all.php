@@ -42,7 +42,7 @@ $storageDir = dirname(__DIR__) . '/storage';
 if (!is_dir($storageDir)) {
     @mkdir($storageDir, 0770, true);
 }
-$lock = $child ? false : @fopen($storageDir . '/scan-all.lock', 'c');
+$lock = $child ? false : @fopen($storageDir . '/scan-all.lock', 'ce');
 if ($lock && !flock($lock, LOCK_EX | LOCK_NB)) {
     if (!$queued) {
         printf("[%s] poprzedni skan jeszcze trwa - pomijam ten przebieg\n", date('Y-m-d H:i:s'));

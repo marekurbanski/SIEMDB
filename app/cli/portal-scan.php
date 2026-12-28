@@ -9,7 +9,7 @@ require __DIR__ . '/../bootstrap.php';
 if (!portal_scan_enabled()) {
     exit;
 }
-$lock = fopen(scan_storage_dir() . '/portal-scan.lock', 'c');
+$lock = fopen(scan_storage_dir() . '/portal-scan.lock', 'ce');
 if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) {
     exit;       // poprzedni skan jeszcze trwa
 }

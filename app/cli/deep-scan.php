@@ -48,7 +48,7 @@ if (!isset($options['slot'])) {
     $started = 0;
     for ($slot = 1; $slot <= $config['workers'] && $started < $want; $slot++) {
         // Zajęte miejsce = proces z poprzedniego wywołania jeszcze pracuje; liczy się do limitu.
-        $lock = @fopen($storage . '/deep-scan-' . $slot . '.lock', 'c');
+        $lock = @fopen($storage . '/deep-scan-' . $slot . '.lock', 'ce');
         if (!$lock) {
             continue;
         }
@@ -66,7 +66,7 @@ if (!isset($options['slot'])) {
 }
 
 $slot = max(1, min(16, (int) $options['slot']));
-$lock = fopen($storage . '/deep-scan-' . $slot . '.lock', 'c');
+$lock = fopen($storage . '/deep-scan-' . $slot . '.lock', 'ce');
 if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) {
     exit(0);   // to miejsce jest już zajęte
 }

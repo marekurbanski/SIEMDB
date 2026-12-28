@@ -10,7 +10,7 @@ exec('php ' . escapeshellarg(__DIR__ . '/siem-sync.php') . ' >> /proc/1/fd/1 2>&
 require __DIR__ . '/../bootstrap.php';
 
 // Wysyłka do wielu agentów może potrwać dłużej niż minutę - wtedy następny przebieg odpuszcza.
-$lock = fopen(dirname(__DIR__) . '/storage/relay-sync.lock', 'c');
+$lock = fopen(dirname(__DIR__) . '/storage/relay-sync.lock', 'ce');
 if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) {
     exit;
 }

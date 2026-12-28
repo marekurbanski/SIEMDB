@@ -13,7 +13,7 @@ if (PHP_SAPI !== 'cli') {
 
 require_once __DIR__ . '/../bootstrap.php';
 
-$lock = fopen(dirname(__DIR__) . '/storage/portal-metrics.lock', 'c');
+$lock = fopen(dirname(__DIR__) . '/storage/portal-metrics.lock', 'ce');
 if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) {
     exit(0);   // już działa
 }
