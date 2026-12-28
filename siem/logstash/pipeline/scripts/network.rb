@@ -30,6 +30,13 @@ def classify(text)
     return ["net_config_change", pick(text, /\bby (\S+)/), pick(text, /\(([0-9a-fA-F:.]+)\)/)]
   when /%SYS-\d-(RESTART|RELOAD)/
     return ["net_reboot", nil, nil]
+  # MikroTik: nieudane zestawienie L2TP / IPsec (złe hasło wspólne albo hasło użytkownika).
+  when /\b(\d{1,3}(?:\.\d{1,3}){3}) (?:parsing packet failed, possible cause: wrong password|failed to pre-process ph\d packet|invalid pre-?shared key)/i
+    return ["net_login_failed", "ipsec", $1]
+  when /phase1 negotiation failed.*?(?:<=>|and) ?(\d{1,3}(?:\.\d{1,3}){3})(?:\[\d+\])?/i
+    return ["net_login_failed", "ipsec", $1]
+  when /(?:\A|[,:] ?|\s)user <?([^\s<>]+)>? authentication failed/i
+    return ["net_login_failed", $1, pick(text, /\b(?:from|<)\s*(\d{1,3}(?:\.\d{1,3}){3})/) ]
   when /\blogin failure for user (.*?) from (\S+)/
     return ["net_login_failed", $1, $2]
   when /\Auser (\S+) logged in(?: from (\S+))?/
@@ -84,7 +91,7 @@ def brute_force(event, name, device, user, ip)
       row[:users] |= [user.to_s] if row[:users].size < 10
       return nil if row[:times].size < LIMIT || row[:fired] > now - WINDOW
       row[:fired] = now
-      return extra(event, "net_bruteforce", "#{row[:times].size} failed logins from #{ip} (users: #{row[:users].join(', ')})")
+      return extra(event, "net_bruteforce", "#{row[:times].size} failed logins from #{ip || 'unknown address'} (users: #{row[:users].join(', ')})")
     end
     count = row[:times].size
     @fails.delete(key)
@@ -93,6 +100,9 @@ def brute_force(event, name, device, user, ip)
 end
 
 def filter(event)
+  # Logi serwera WWW zawierają tekst od odwiedzającego (adres, przeglądarka) - nie mogą udawać logu routera.
+  return [event] if event.get("program").to_s =~ /\A(apache|nginx)-/
+
   text = "#{event.get('tag')} #{event.get('message')}".strip.gsub(/\s+/, " ")
   found = nil
   device = nil
@@ -137,7 +147,7 @@ def filter(event)
     nil
   end
   event.set("[source][ip]", ip) if valid
-  return [event] unless %w[net_login net_login_failed].include?(name) && ip
+  return [event] unless %w[net_login net_login_failed].include?(name) && (ip || text.include?("authentication failed"))
 
   more = brute_force(event, name, device || event.get("[host][name]"), user, ip)
   more ? [event, more] : [event]

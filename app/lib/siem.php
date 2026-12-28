@@ -444,11 +444,17 @@ function siem_store_finding(string $type, array $finding): void
         'host' => $host, 'ip' => $ip, 'entity_type' => $entityType, 'entity_id' => $entityId, 'source' => $source, 'sample' => $doc, 'at' => $at]);
 }
 
-/** Nowy incydent albo kolejne trafienie w otwartym (ta sama reguła i to samo urządzenie). */
+/** Zdarzenia z adresem atakującego: każdy adres ma własny incydent, żeby żaden nie został pominięty przy blokowaniu. */
+const SIEM_PER_SOURCE_EVENTS = ['web_attack', 'web_download', 'web_probe', 'web_login', 'net_bruteforce', 'net_bruteforce_success', 'ssh_bruteforce', 'ssh_bruteforce_success'];
+
+/** Nowy incydent albo kolejne trafienie w otwartym (ta sama reguła i to samo urządzenie, a dla ataków także ten sam adres źródłowy). */
 function siem_incident_raise(array $new): void
 {
     ['host' => $host, 'ip' => $ip, 'entity_type' => $entityType, 'entity_id' => $entityId, 'source' => $source, 'at' => $at] = $new;
     $key = hash('sha256', $new['rule_id'] . '|' . ($entityId ? $entityType . ':' . $entityId : $host . '@' . $ip));
+    if ($source !== '' && in_array((string) ($new['sample']['event_name'] ?? ''), SIEM_PER_SOURCE_EVENTS, true)) {
+        $key = hash('sha256', $key . '|' . $source);
+    }
     $sample = json_encode($new['sample'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT | JSON_PARTIAL_OUTPUT_ON_ERROR);
     $sample = mb_substr((string) $sample, 0, 60000);
 
@@ -459,9 +465,9 @@ function siem_incident_raise(array $new): void
         $pdo->prepare('UPDATE siem_incidents SET hits = hits + 1, last_seen = GREATEST(last_seen, ?), sample = ?, source_ip = COALESCE(?, source_ip), level = IF(FIELD(?, "low", "medium", "high", "critical") > FIELD(level, "low", "medium", "high", "critical"), ?, level) WHERE id = ?')->execute([$at, $sample, $source ?: null, $new['level'], $new['level'], $id]);
         return;
     }
-    $pdo->prepare('INSERT INTO siem_incidents (dedup_key, rule_id, rule_name, level, log_type, tags, host_name, host_ip, entity_type, entity_id, source_ip, sample, first_seen, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    $pdo->prepare('INSERT INTO siem_incidents (dedup_key, rule_id, rule_name, level, log_type, tags, host_name, host_ip, entity_type, entity_id, source_ip, sample, first_seen, last_seen, hits) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
         ->execute([$key, mb_substr($new['rule_id'], 0, 80), mb_substr($new['rule_name'], 0, 255), $new['level'], $new['log_type'], mb_substr($new['tags'] ?? '', 0, 500) ?: null,
-            $host ?: null, $ip ?: null, $entityType, $entityId, $source ?: null, $sample, $at, $at]);
+            $host ?: null, $ip ?: null, $entityType, $entityId, $source ?: null, $sample, $at, $at, max(1, (int) ($new['hits'] ?? 1))]);
     siem_react((int) $pdo->lastInsertId());
 }
 

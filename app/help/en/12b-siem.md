@@ -68,6 +68,28 @@ ruleset(name="apache_siemdb") {
 input(type="imfile" File="/var/log/apache2/*error.log" Tag="apache-error:" Facility="local1" Severity="warning" freshStartTail="on" ruleset="apache_siemdb")
 ```
 
+### Web server: access.log
+
+mod_security only reports requests that the CRS rules judged to be an attack. So that the SIEM also sees file downloads and address guessing, the server sends its access log as program `apache-access` (or `nginx-access`). File `/etc/rsyslog.d/92-access-siemdb.conf` (put in your portal address and port):
+
+```
+module(load="imfile")
+ruleset(name="siemdbAccess") {
+    action(type="omfwd" target="192.0.2.10" port="5514" protocol="tcp" template="RSYSLOG_SyslogProtocol23Format")
+}
+input(type="imfile" File="/var/log/apache2/*access.log" Tag="apache-access:" Facility="local1" Severity="info" freshStartTail="on" ruleset="siemdbAccess")
+```
+
+If another rsyslog file already loads `imfile`, remove the first line. Address parameters with a password, token or session are hidden in the SIEM. The portal turns these logs into three kinds of incidents, a separate one for each attacking address:
+
+- **web server returned a sensitive file**, level high, at once: a 200 answer to `.env`, `.git`, `.inc`, `.md`, copies, keys and configuration files. A site that answers 200 to every unknown address triggers it too – best block such files in the web server.
+- **web server attacks from one address**, level medium: SQL injection, XSS, path traversal, probing for files and holes, scanning tools. By default from 5 requests in 10 minutes.
+- **many login attempts on a website**, level medium: by default from 20 POST requests to a login page in 10 minutes.
+
+You change the thresholds in **Settings → SIEM**, in the reactions part.
+
+All attacks (also from mod_security and password guessing on devices) get a separate incident for each source address, so an automation can block every attacker. From MikroTik the SIEM also counts failed L2TP and IPsec connections – the router has to send the topics `l2tp`, `ipsec` and `ppp`.
+
 ## Routers, switches and firewalls
 
 Nothing is installed on these devices. The portal watches them in three ways and shows the result in `Network → Network security` and in the device’s **Security** tab.

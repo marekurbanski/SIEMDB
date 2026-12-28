@@ -68,6 +68,28 @@ ruleset(name="apache_siemdb") {
 input(type="imfile" File="/var/log/apache2/*error.log" Tag="apache-error:" Facility="local1" Severity="warning" freshStartTail="on" ruleset="apache_siemdb")
 ```
 
+### Webserver: access.log
+
+mod_security meldet nur Anfragen, die die CRS-Regeln als Angriff bewertet haben. Damit das SIEM auch Datei-Downloads und das Erraten von Adressen sieht, sendet der Server sein Zugriffsprotokoll als Programm `apache-access` (oder `nginx-access`). Datei `/etc/rsyslog.d/92-access-siemdb.conf` (eigene Portaladresse und Port eintragen):
+
+```
+module(load="imfile")
+ruleset(name="siemdbAccess") {
+    action(type="omfwd" target="192.0.2.10" port="5514" protocol="tcp" template="RSYSLOG_SyslogProtocol23Format")
+}
+input(type="imfile" File="/var/log/apache2/*access.log" Tag="apache-access:" Facility="local1" Severity="info" freshStartTail="on" ruleset="siemdbAccess")
+```
+
+Lädt bereits eine andere rsyslog-Datei `imfile`, entfernen Sie die erste Zeile. Adressparameter mit Passwort, Token oder Sitzung werden im SIEM verdeckt. Das Portal macht aus diesen Logs drei Arten von Vorfällen, je angreifender Adresse einen eigenen:
+
+- **Webserver hat eine sensible Datei ausgeliefert**, Stufe hoch, sofort: Antwort 200 auf `.env`, `.git`, `.inc`, `.md`, Kopien, Schlüssel und Konfigurationsdateien. Eine Seite, die auf jede unbekannte Adresse mit 200 antwortet, löst das auch aus – am besten solche Dateien im Webserver sperren.
+- **Angriffe auf den Webserver von einer Adresse**, Stufe mittel: SQL-Injection, XSS, Pfad-Traversal, Suche nach Dateien und Lücken, Scanner. Standardmäßig ab 5 Anfragen in 10 Minuten.
+- **viele Anmeldeversuche auf einer Website**, Stufe mittel: standardmäßig ab 20 POST-Anfragen an eine Anmeldeseite in 10 Minuten.
+
+Die Schwellen ändern Sie unter **Einstellungen → SIEM** im Abschnitt zu den Reaktionen.
+
+Alle Angriffe (auch aus mod_security und Passwortraten auf Geräten) bekommen je Quelladresse einen eigenen Vorfall, sodass eine Automatisierung jeden Angreifer sperren kann. Von MikroTik zählt das SIEM auch fehlgeschlagene L2TP- und IPsec-Verbindungen – der Router muss die Themen `l2tp`, `ipsec` und `ppp` senden.
+
 ## Router, Switches und Firewalls
 
 Auf diesen Geräten wird nichts installiert. Das Portal überwacht sie auf drei Arten und zeigt das Ergebnis unter `Netzwerk → Netzwerksicherheit` und im Reiter **Sicherheit** des Geräts.

@@ -115,6 +115,8 @@ Opcje: `--router=ID` (urządzenie sieciowe dla pierwszego przykładu; domyślnie
 
 ## Limity i działanie w tle
 
+Gdy przychodzi pora z harmonogramu, a poprzedni przebieg tej automatyzacji jeszcze trwa, termin jest pomijany (wpis w dzienniku zdarzeń) – dwa przebiegi nie dublują zadań i wiadomości.
+
 Uruchomienia wykonują się w tle (harmonogram sprawdzany co ok. 10 s): najwyżej 5 naraz, 1000 kroków na uruchomienie, 200 bloków w automatyzacji, 50 czekających uruchomień jednej automatyzacji. Automatyzacja nie uruchamia sama siebie, a łańcuch zdarzeń (automatyzacja zakłada incydent, który startuje kolejną) ma najwyżej 3 poziomy. Historia trzyma 200 ostatnich uruchomień każdej automatyzacji.
 
 ## Przejście z n8n (do wersji 2.9)

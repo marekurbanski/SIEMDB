@@ -971,6 +971,14 @@ function flow_tick(string $storage): int
             if ($flow['next_run_at'] === null) {
                 continue;     // pierwsze wyliczenie terminu, bez uruchamiania
             }
+            // Poprzedni przebieg jeszcze trwa: drugi obok niego dublowałby zadania i wiadomości. Czekanie na zgodę człowieka nie blokuje.
+            $busy = $pdo->prepare("SELECT COUNT(*) FROM flow_runs r WHERE r.flow_id = ? AND (r.status IN ('queued', 'running') OR (r.status = 'waiting' AND r.updated_at > DATE_SUB(NOW(), INTERVAL 1 HOUR)
+                AND NOT EXISTS (SELECT 1 FROM automation_approvals a WHERE a.run_id = r.id AND a.status = 'pending')))");
+            $busy->execute([(int) $flow['id']]);
+            if ((int) $busy->fetchColumn() > 0) {
+                log_event('system', 'automation_busy', 'Automatyzacja „' . $flow['name'] . '”: poprzedni przebieg jeszcze trwa, pominięto termin z harmonogramu');
+                continue;
+            }
             flow_run_create($flow, 'trigger.schedule', ['time' => date('Y-m-d H:i:s'), 'date' => date('Y-m-d'), 'scheduled_at' => (string) $flow['next_run_at']],
                 t('Harmonogram: {time}', ['time' => substr((string) $flow['next_run_at'], 0, 16)]));
         }

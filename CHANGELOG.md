@@ -1,5 +1,12 @@
 # Zmiany
 
+## 4.2.0 — ataki na serwery WWW i VPN w SIEM
+
+- SIEM czyta dzienniki dostępu Apache i nginx (program `apache-access` / `nginx-access`): od razu zgłasza oddanie wrażliwego pliku, a od progu trafień ataki i zgadywanie haseł z jednego adresu. Progi w **Ustawienia → SIEM**, konfiguracja rsyslog w Pomocy.
+- Ataki mają osobny incydent na każdy adres źródłowy, więc automatyzacja może zablokować każdego atakującego (wcześniej jeden incydent na serwer i jeden adres).
+- MikroTik: nieudane zestawienia L2TP i IPsec liczą się do wykrywania zgadywania haseł (router musi wysyłać tematy `l2tp`, `ipsec`, `ppp`).
+- Automatyzacja: termin z harmonogramu jest pomijany, gdy poprzedni przebieg jeszcze trwa.
+
 ## 4.1.4
 
 - Podatności: fałszywe alerty na Proxmox VE – poprawiony odczyt wersji („pve 9.3.1”), a programy z pakietów Debiana są oceniane przy serwerze fizycznym.

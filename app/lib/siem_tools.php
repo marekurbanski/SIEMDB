@@ -101,7 +101,13 @@ function siem_host_log_sync(): void
 const SIEM_WEB_EVENTS = [
     'web_scan' => ['SIEMDB: próba skanowania serwera WWW (wejście na adres IP)', 'low', true],
     'web_attack' => ['SIEMDB: mod_security - atak na serwer WWW', 'medium', false],
+    'web_download' => ['SIEMDB: serwer WWW oddał wrażliwy plik', 'high', false],
+    'web_probe' => ['SIEMDB: ataki na serwer WWW z jednego adresu', 'medium', false],
+    'web_login' => ['SIEMDB: wiele prób logowania na stronie WWW', 'medium', false],
 ];
+
+/** Zdarzenia z access.log, które są incydentem dopiero od progu trafień z jednego adresu: zdarzenie => [ustawienie, domyślnie]. */
+const SIEM_WEB_THRESHOLDS = ['web_probe' => ['siem_web_probe_hits', 5], 'web_login' => ['siem_web_login_hits', 20]];
 
 function siem_web_log_sync(): void
 {
@@ -121,7 +127,7 @@ function siem_web_log_sync(): void
                 $after = $hit['sort'];
                 $seen->execute([mb_substr('web:' . $hit['_id'], 0, 80)]);
                 if ($seen->rowCount() > 0) {
-                    siem_web_incident($hit['_source']);
+                    isset(SIEM_WEB_THRESHOLDS[$hit['_source']['event_name'] ?? '']) ? siem_web_threshold($hit['_source']) : siem_web_incident($hit['_source']);
                 }
             }
             if (count($hits) < 500) {
@@ -132,7 +138,36 @@ function siem_web_log_sync(): void
     setting_set('siem_weblog_at', date('Y-m-d H:i:s', $started));
 }
 
-function siem_web_incident(array $doc): void
+/** Trafienie liczone do progu: otwarty incydent tego adresu zbiera je od razu, nowy powstaje po przekroczeniu progu w oknie czasu. */
+function siem_web_threshold(array $doc): void
+{
+    $event = (string) $doc['event_name'];
+    $source = (string) ($doc['source']['ip'] ?? '');
+    if (!filter_var($source, FILTER_VALIDATE_IP)) {
+        return;
+    }
+    [$setting, $default] = SIEM_WEB_THRESHOLDS[$event];
+    $need = max(1, setting_int($setting, $default));
+    $host = (string) ($doc['host']['name'] ?? '');
+    $open = db()->prepare("SELECT COUNT(*) FROM siem_incidents WHERE rule_id = ? AND source_ip = ? AND COALESCE(host_name, '') = ? AND status NOT IN ('closed', 'mitigated', 'accepted')");
+    $open->execute(['web-' . $event, $source, $host]);
+    if ($open->fetchColumn()) {
+        siem_web_incident($doc);
+        return;
+    }
+    $to = strtotime((string) ($doc['@timestamp'] ?? '')) ?: time();
+    $filter = [['term' => ['event_name' => $event]], ['match' => ['source.ip' => $source]],
+        ['range' => ['@timestamp' => ['gt' => gmdate('Y-m-d\TH:i:s\Z', $to - 60 * max(1, setting_int('siem_web_minutes', 10))), 'lte' => gmdate('Y-m-d\TH:i:s\Z', $to + 1)]]]];
+    if ($host !== '') {
+        $filter[] = ['match_phrase' => ['host.name' => $host]];
+    }
+    $count = (int) (siem_request('POST', 'siem-tools/_count', ['query' => ['bool' => ['filter' => $filter]]])['count'] ?? 0);
+    if ($count >= $need) {
+        siem_web_incident($doc, $count);
+    }
+}
+
+function siem_web_incident(array $doc, int $hits = 1): void
 {
     [$title, $level] = SIEM_WEB_EVENTS[(string) ($doc['event_name'] ?? '')] ?? [null, null];
     if ($title === null) {
@@ -145,7 +180,7 @@ function siem_web_incident(array $doc): void
     siem_incident_raise(['rule_id' => 'web-' . $doc['event_name'], 'rule_name' => $title, 'level' => $level, 'log_type' => 'others_application',
         'tags' => $doc['event_name'] === 'web_scan' ? 'attack.reconnaissance attack.t1595' : 'attack.initial_access attack.t1190',
         'host' => $host, 'ip' => $ip, 'entity_type' => $entityType, 'entity_id' => $entityId, 'source' => filter_var($source, FILTER_VALIDATE_IP) ? $source : '',
-        'sample' => $doc, 'at' => date('Y-m-d H:i:s', strtotime((string) ($doc['@timestamp'] ?? '')) ?: time())]);
+        'sample' => $doc, 'hits' => $hits, 'at' => date('Y-m-d H:i:s', strtotime((string) ($doc['@timestamp'] ?? '')) ?: time())]);
 }
 
 /** Polecenia włączające wysyłkę logów systemowych serwera Linux do SIEM (rsyslog, TCP, z kolejką na dysku). */

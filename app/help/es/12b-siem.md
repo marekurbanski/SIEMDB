@@ -68,6 +68,28 @@ ruleset(name="apache_siemdb") {
 input(type="imfile" File="/var/log/apache2/*error.log" Tag="apache-error:" Facility="local1" Severity="warning" freshStartTail="on" ruleset="apache_siemdb")
 ```
 
+### Servidor web: access.log
+
+mod_security solo informa de las peticiones que las reglas CRS consideran un ataque. Para que el SIEM vea también las descargas de archivos y la búsqueda de direcciones, el servidor envía su registro de acceso como programa `apache-access` (o `nginx-access`). Archivo `/etc/rsyslog.d/92-access-siemdb.conf` (ponga la dirección y el puerto de su portal):
+
+```
+module(load="imfile")
+ruleset(name="siemdbAccess") {
+    action(type="omfwd" target="192.0.2.10" port="5514" protocol="tcp" template="RSYSLOG_SyslogProtocol23Format")
+}
+input(type="imfile" File="/var/log/apache2/*access.log" Tag="apache-access:" Facility="local1" Severity="info" freshStartTail="on" ruleset="siemdbAccess")
+```
+
+Si otro archivo de rsyslog ya carga `imfile`, quite la primera línea. Los parámetros de la dirección con contraseña, token o sesión se ocultan en el SIEM. El portal crea con estos registros tres tipos de incidentes, uno distinto por cada dirección atacante:
+
+- **el servidor web entregó un archivo sensible**, nivel alto, al instante: respuesta 200 a `.env`, `.git`, `.inc`, `.md`, copias, claves y archivos de configuración. Un sitio que responde 200 a cualquier dirección desconocida también lo provoca; lo mejor es bloquear esos archivos en el servidor web.
+- **ataques al servidor web desde una dirección**, nivel medio: inyección SQL, XSS, salida de directorio, búsqueda de archivos y fallos, escáneres. Por defecto a partir de 5 peticiones en 10 minutos.
+- **muchos intentos de inicio de sesión en una web**, nivel medio: por defecto a partir de 20 peticiones POST a una página de acceso en 10 minutos.
+
+Los umbrales se cambian en **Ajustes → SIEM**, en la parte de reacciones.
+
+Todos los ataques (también los de mod_security y los intentos de adivinar contraseñas en equipos) tienen un incidente distinto por cada dirección de origen, así que una automatización puede bloquear a cada atacante. De MikroTik el SIEM cuenta también las conexiones L2TP e IPsec fallidas: el router debe enviar los temas `l2tp`, `ipsec` y `ppp`.
+
 ## Routers, switches y cortafuegos
 
 En estos dispositivos no se instala nada. El portal los vigila de tres formas y muestra el resultado en `Red → Seguridad de red` y en la pestaña **Seguridad** del dispositivo.

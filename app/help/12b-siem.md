@@ -68,6 +68,28 @@ ruleset(name="apache_siemdb") {
 input(type="imfile" File="/var/log/apache2/*error.log" Tag="apache-error:" Facility="local1" Severity="warning" freshStartTail="on" ruleset="apache_siemdb")
 ```
 
+### Serwer WWW: access.log
+
+mod_security zgłasza tylko żądania, które reguły CRS uznały za atak. Żeby SIEM widział też pobieranie plików i zgadywanie adresów, serwer wysyła dziennik dostępu jako program `apache-access` (albo `nginx-access`). Plik `/etc/rsyslog.d/92-access-siemdb.conf` (adres i port portalu wpisz swoje):
+
+```
+module(load="imfile")
+ruleset(name="siemdbAccess") {
+    action(type="omfwd" target="192.0.2.10" port="5514" protocol="tcp" template="RSYSLOG_SyslogProtocol23Format")
+}
+input(type="imfile" File="/var/log/apache2/*access.log" Tag="apache-access:" Facility="local1" Severity="info" freshStartTail="on" ruleset="siemdbAccess")
+```
+
+Jeśli inny plik rsyslog ładuje już `imfile`, usuń pierwszy wiersz. Parametry adresu z hasłem, tokenem albo sesją są w SIEM zasłaniane. Portal robi z tych logów trzy rodzaje incydentów, osobny dla każdego adresu atakującego:
+
+- **serwer WWW oddał wrażliwy plik**, poziom wysoki, od razu: odpowiedź 200 na `.env`, `.git`, `.inc`, `.md`, kopie, klucze i pliki konfiguracji. Strona, która na każdy nieznany adres odpowiada kodem 200, też to wywoła – najlepiej zablokuj takie pliki w serwerze WWW.
+- **ataki na serwer WWW z jednego adresu**, poziom średni: SQL injection, XSS, wyjście z katalogu, szukanie plików i luk, narzędzia skanujące. Domyślnie od 5 żądań w 10 minut.
+- **wiele prób logowania na stronie WWW**, poziom średni: domyślnie od 20 żądań POST na stronę logowania w 10 minut.
+
+Progi zmieniasz w **Ustawienia → SIEM**, w części o reakcjach.
+
+Wszystkie ataki (także z mod_security i zgadywanie haseł na urządzeniach) mają osobny incydent na każdy adres źródłowy, więc automatyzacja może zablokować każdego atakującego. Z MikroTika SIEM liczy też nieudane zestawienia L2TP i IPsec – router musi wysyłać tematy `l2tp`, `ipsec` i `ppp`.
+
 ## Routery, przełączniki i zapory
 
 Na tych urządzeniach nic się nie instaluje. Portal pilnuje ich na trzy sposoby, a wynik pokazuje w menu `Sieć → Bezpieczeństwo sieci` i w zakładce **Bezpieczeństwo** urządzenia.

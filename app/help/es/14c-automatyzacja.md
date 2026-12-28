@@ -115,6 +115,8 @@ Opciones: `--router=ID` (dispositivo de red para el primer ejemplo; por defecto 
 
 ## Límites y trabajo en segundo plano
 
+Cuando llega una hora programada y la ejecución anterior de esta automatización sigue en curso, esa hora se omite (queda en el registro de eventos): dos ejecuciones no duplican tareas ni mensajes.
+
 Las ejecuciones se hacen en segundo plano (el horario se comprueba cada unos 10 s): como máximo 5 a la vez, 1000 pasos por ejecución, 200 bloques por automatización, 50 ejecuciones en espera de una automatización. Una automatización no se inicia a sí misma, y una cadena de eventos (una automatización crea un incidente que inicia otra) tiene como máximo 3 niveles. El historial guarda las últimas 200 ejecuciones de cada automatización.
 
 ## Paso desde n8n (hasta la versión 2.9)
