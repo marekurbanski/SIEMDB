@@ -30,10 +30,9 @@ def classify(text)
     return ["net_config_change", pick(text, /\bby (\S+)/), pick(text, /\(([0-9a-fA-F:.]+)\)/)]
   when /%SYS-\d-(RESTART|RELOAD)/
     return ["net_reboot", nil, nil]
-  # MikroTik: nieudane zestawienie L2TP / IPsec (złe hasło wspólne albo hasło użytkownika).
-  when /\b(\d{1,3}(?:\.\d{1,3}){3}) (?:parsing packet failed, possible cause: wrong password|failed to pre-process ph\d packet|invalid pre-?shared key)/i
-    return ["net_login_failed", "ipsec", $1]
-  when /phase1 negotiation failed.*?(?:<=>|and) ?(\d{1,3}(?:\.\d{1,3}){3})(?:\[\d+\])?/i
+  # MikroTik: złe hasło wspólne IPsec albo hasło użytkownika L2TP. Sam "phase1 negotiation failed"
+  # (send error, time up) i błędy ph2 to kłopoty z łączem albo konfiguracją - nie są próbą zgadnięcia hasła.
+  when /\b(\d{1,3}(?:\.\d{1,3}){3}) (?:parsing packet failed, possible cause: wrong password|failed to pre-process ph1 packet|invalid pre-?shared key)/i
     return ["net_login_failed", "ipsec", $1]
   when /(?:\A|[,:] ?|\s)user <?([^\s<>]+)>? authentication failed/i
     return ["net_login_failed", $1, pick(text, /\b(?:from|<)\s*(\d{1,3}(?:\.\d{1,3}){3})/) ]

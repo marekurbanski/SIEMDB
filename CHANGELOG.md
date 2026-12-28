@@ -1,5 +1,9 @@
 # Zmiany
 
+## 4.2.1
+
+- MikroTik: nieudane negocjacje IPsec z powodu błędu wysyłki, przekroczenia czasu albo fazy 2 nie są już liczone jako zgadywanie hasła (fałszywe incydenty na tunelach między routerami).
+
 ## 4.2.0 — ataki na serwery WWW i VPN w SIEM
 
 - SIEM czyta dzienniki dostępu Apache i nginx (program `apache-access` / `nginx-access`): od razu zgłasza oddanie wrażliwego pliku, a od progu trafień ataki i zgadywanie haseł z jednego adresu. Progi w **Ustawienia → SIEM**, konfiguracja rsyslog w Pomocy.
