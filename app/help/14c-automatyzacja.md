@@ -9,7 +9,7 @@ Edytor jest częścią portalu (bez osobnej usługi i logowania). Dostęp: admin
 ## Podstrony
 
 - **Automatyzacje** – lista: włącz / wyłącz, **Uruchom** (start jak ręczny), **Kopiuj**, **Historia**, **Usuń**. Administratorzy widzą wszystkie, inne osoby tylko swoje.
-- **Historia uruchomień** – wynik, wyzwalacz, czas i liczba kroków; **Szczegóły** pokazują dane wyzwalacza i wynik każdego kroku, a **Pokaż w edytorze** – przebieg na schemacie.
+- **Historia uruchomień** – wynik, wyzwalacz, czas i liczba kroków; **Szczegóły** pokazują dane wyzwalacza i wynik każdego kroku, a **Pokaż w edytorze** – przebieg na schemacie. Zaznaczone uruchomienia można puścić jeszcze raz przyciskiem **Uruchom ponownie zaznaczone** (np. po awarii AI); **Zaznacz zakończone błędem** wybiera wszystkie nieudane. Nowe uruchomienie dostaje te same dane wyzwalacza i obecny schemat, a jego kroki wykonują się naprawdę.
 - **Do zatwierdzenia** – kroki czekające na zgodę i ostatnie decyzje. Gdy coś czeka, w górnym pasku jest ikona z liczbą.
 - **Wykluczenia** – nazwane grupy adresów IP, sieci (CIDR) i domen, np. „Nie rób reguł IP” z własnymi sieciami, VPN i adresem portalu. Używa ich blok **Wykluczenia**; incydentów i logów SIEM grupy nie zmieniają. Licznik **Trafienia** pokazuje, ile razy wpis zadziałał, a przy grupie widać, które automatyzacje jej używają. Zmienia je administrator.
 - **Nowa automatyzacja** – pusty edytor.

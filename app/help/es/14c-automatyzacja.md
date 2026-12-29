@@ -9,7 +9,7 @@ El editor forma parte del portal (sin servicio ni inicio de sesión aparte). Acc
 ## Páginas
 
 - **Automatizaciones** – la lista: activar / desactivar, **Ejecutar** (inicio como manual), **Copiar**, **Historial**, **Eliminar**. Los administradores ven todas; otras personas, solo las suyas.
-- **Historial de ejecuciones** – resultado, disparador, tiempo y número de pasos; **Detalles** muestran los datos del disparador y el resultado de cada paso, y **Mostrar en el editor**, el recorrido en el esquema.
+- **Historial de ejecuciones** – resultado, disparador, tiempo y número de pasos; **Detalles** muestran los datos del disparador y el resultado de cada paso, y **Mostrar en el editor**, el recorrido en el esquema. Las ejecuciones seleccionadas se pueden lanzar otra vez con **Volver a ejecutar las seleccionadas** (p. ej. tras una caída de la IA); **Seleccionar las terminadas con error** elige todas las fallidas. La nueva ejecución recibe los mismos datos del disparador y el flujo actual, y sus pasos se ejecutan de verdad.
 - **Por aprobar** – pasos que esperan aprobación y decisiones recientes. Cuando algo espera, la barra superior muestra un icono con un número.
 - **Exclusiones** – grupos con nombre de direcciones IP, redes (CIDR) y dominios, p. ej. «No crear reglas IP» con sus propias redes, la VPN y la dirección del portal. Los usa el bloque **Exclusiones**; los grupos no cambian los incidentes ni los registros SIEM. El contador **Coincidencias** muestra cuántas veces actuó una entrada, y cada grupo indica qué automatizaciones lo usan. Los modifica un administrador.
 - **Nueva automatización** – un editor vacío.

@@ -809,6 +809,28 @@ function flow_run_manual(array $flow, array $data = [], bool $test = false): int
     return $id;
 }
 
+/**
+ * Jeszcze raz to samo uruchomienie: obecny schemat automatyzacji, wyzwalacz i dane wyzwalacza z tamtego uruchomienia
+ * (np. ten sam incydent). Zwraca id nowego uruchomienia; 0, gdy kolejka tej automatyzacji jest pełna.
+ */
+function flow_run_again(int $runId): int
+{
+    $run = flow_run_get($runId);
+    $flow = $run ? flow_get((int) $run['flow_id']) : null;
+    if (!$run || !$flow || !flow_visible($flow)) {
+        throw new RuntimeException(t('Nie ma takiego uruchomienia.'));
+    }
+    if (!empty($run['test'])) {
+        throw new RuntimeException(t('Testu z edytora nie da się uruchomić ponownie - uruchom go w edytorze.'));
+    }
+    $ctx = (array) json_decode((string) $run['context'], true);
+    $label = (string) $run['trigger_label'];
+    $prefix = t('Ponownie') . ': ';
+    $id = flow_run_create($flow, (string) $run['trigger_type'], (array) ($ctx['trigger'] ?? []), str_starts_with($label, $prefix) ? $label : $prefix . $label, false, 0, (string) (current_user()['name'] ?? ''));
+    flow_run_spawn($id);
+    return $id;
+}
+
 function flow_run_cancel(int $id): void
 {
     $run = flow_run_get($id);

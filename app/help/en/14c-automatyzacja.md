@@ -9,7 +9,7 @@ The editor is part of the portal (no separate service or sign-in). Access: admin
 ## Pages
 
 - **Automations** – the list: turn on / off, **Run** (starts as manual), **Copy**, **History**, **Delete**. Administrators see all, other people only their own.
-- **Run history** – result, trigger, time and number of steps; **Details** show the trigger data and the result of every step, and **Show in editor** shows the path on the diagram.
+- **Run history** – result, trigger, time and number of steps; **Details** show the trigger data and the result of every step, and **Show in editor** shows the path on the diagram. Selected runs can be started once more with **Run selected again** (e.g. after an AI outage); **Select those ended with an error** picks all failed ones. The new run gets the same trigger data and the current flow, and its steps really run.
 - **To approve** – steps waiting for approval and recent decisions. When something is waiting, the top bar shows an icon with a number.
 - **Exclusions** – named groups of IP addresses, networks (CIDR) and domains, e.g. “Don't create IP rules” with your own networks, VPN and the portal address. They are used by the **Exclusions** block; the groups do not change incidents or SIEM logs. The **Hits** counter shows how many times an entry matched, and each group lists the automations that use it. Changed by an administrator.
 - **New automation** – an empty editor.

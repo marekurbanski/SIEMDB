@@ -9,7 +9,7 @@ L'éditeur fait partie du portail (sans service ni connexion séparés). Accès 
 ## Pages
 
 - **Automatisations** – la liste : activer / désactiver, **Lancer** (démarrage comme manuel), **Copier**, **Historique**, **Supprimer**. Les administrateurs voient tout, les autres personnes seulement les leurs.
-- **Historique des exécutions** – résultat, déclencheur, durée et nombre d'étapes ; **Détails** montre les données du déclencheur et le résultat de chaque étape, **Afficher dans l'éditeur** le parcours sur le schéma.
+- **Historique des exécutions** – résultat, déclencheur, durée et nombre d'étapes ; **Détails** montre les données du déclencheur et le résultat de chaque étape, **Afficher dans l'éditeur** le parcours sur le schéma. Les exécutions sélectionnées peuvent être relancées avec **Relancer la sélection** (par ex. après une panne de l'IA) ; **Sélectionner celles en erreur** choisit toutes celles qui ont échoué. La nouvelle exécution reçoit les mêmes données de déclencheur et le flux actuel, et ses étapes s'exécutent réellement.
 - **À approuver** – étapes en attente d'approbation et dernières décisions. Quand quelque chose attend, la barre du haut affiche une icône avec un nombre.
 - **Exclusions** – groupes nommés d'adresses IP, de réseaux (CIDR) et de domaines, par ex. « Ne pas créer de règles IP » avec vos propres réseaux, le VPN et l'adresse du portail. Ils sont utilisés par le bloc **Exclusions** ; les groupes ne modifient ni les incidents ni les journaux SIEM. Le compteur **Correspondances** indique combien de fois une entrée a joué, et chaque groupe liste les automatisations qui l'utilisent. Modifiés par un administrateur.
 - **Nouvelle automatisation** – un éditeur vide.

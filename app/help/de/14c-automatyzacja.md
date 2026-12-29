@@ -9,7 +9,7 @@ Der Editor ist Teil des Portals (kein eigener Dienst, keine eigene Anmeldung). Z
 ## Seiten
 
 - **Automatisierungen** – die Liste: ein- / ausschalten, **Starten** (wie manuell), **Kopieren**, **Verlauf**, **Löschen**. Administratoren sehen alle, andere Personen nur ihre eigenen.
-- **Ausführungsverlauf** – Ergebnis, Auslöser, Zeit und Anzahl der Schritte; **Details** zeigen die Auslöserdaten und das Ergebnis jedes Schritts, **Im Editor zeigen** den Weg im Diagramm.
+- **Ausführungsverlauf** – Ergebnis, Auslöser, Zeit und Anzahl der Schritte; **Details** zeigen die Auslöserdaten und das Ergebnis jedes Schritts, **Im Editor zeigen** den Weg im Diagramm. Markierte Ausführungen lassen sich mit **Markierte erneut ausführen** noch einmal starten (z. B. nach einem KI-Ausfall); **Mit Fehler beendete markieren** wählt alle fehlgeschlagenen. Die neue Ausführung erhält dieselben Auslöserdaten und den aktuellen Ablauf, ihre Schritte werden wirklich ausgeführt.
 - **Zur Freigabe** – Schritte, die auf Freigabe warten, und letzte Entscheidungen. Wartet etwas, zeigt die obere Leiste ein Symbol mit einer Zahl.
 - **Ausschlüsse** – benannte Gruppen von IP-Adressen, Netzen (CIDR) und Domains, z. B. „Keine IP-Regeln anlegen“ mit eigenen Netzen, VPN und der Portaladresse. Sie werden vom Block **Ausschlüsse** verwendet; Vorfälle und SIEM-Logs ändern die Gruppen nicht. Der Zähler **Treffer** zeigt, wie oft ein Eintrag gegriffen hat, und bei jeder Gruppe steht, welche Automatisierungen sie nutzen. Änderungen nur durch Administratoren.
 - **Neue Automatisierung** – ein leerer Editor.

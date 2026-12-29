@@ -156,6 +156,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
                 $runId = flow_run_manual($flow);
                 return [t('Uruchomiono.'), 'index.php?page=automation&view=run&id=' . $runId];
+            case 'run_again':
+                // Hurtem z historii: zaznaczone uruchomienia, od najstarszego, żeby zachować kolejność zdarzeń.
+                $ids = array_slice(array_unique(array_filter(array_map('intval', explode(',', (string) ($_POST['runs'] ?? ''))))), 0, 100);
+                sort($ids);
+                $back = 'index.php?page=automation&view=runs' . (!empty($_POST['flow']) ? '&flow=' . (int) $_POST['flow'] : '');
+                if (!$ids) {
+                    throw new RuntimeException(t('Zaznacz uruchomienia.'));
+                }
+                $started = 0;
+                $skipped = [];
+                foreach ($ids as $runId) {
+                    try {
+                        flow_run_again($runId) ? $started++ : $skipped[$runId] = t('kolejka pełna');
+                    } catch (RuntimeException $e) {
+                        $skipped[$runId] = $e->getMessage();
+                    }
+                }
+                log_event('system', 'automation_again', 'Automatyzacja: ponowne uruchomienie ' . $started . ' z ' . count($ids) . ' (' . implode(', ', $ids) . ')');
+                if (!$started) {
+                    throw new RuntimeException(t('Nic nie uruchomiono.') . ' #' . array_key_first($skipped) . ': ' . reset($skipped));
+                }
+                return [t('Uruchomiono ponownie: {n}.', ['n' => $started]) . ($skipped ? ' ' . t('Pominięto: {n}.', ['n' => count($skipped)]) . ' #' . array_key_first($skipped) . ': ' . reset($skipped) : ''), $back];
             case 'cancel':
                 flow_run_cancel($id);
                 return [t('Przerwano uruchomienie.'), 'index.php?page=automation&view=run&id=' . $id];
@@ -416,15 +438,22 @@ $activeTab = $view === 'run' ? 'runs' : $view;
         <?php if (!$runs): ?>
         <p class="text-muted mb-0"><?= te('Nie ma jeszcze uruchomień. Pojawią się tu po pierwszym starcie automatyzacji (ręcznym, z harmonogramu albo ze zdarzenia).') ?></p>
         <?php else: ?>
+        <form method="post" action="index.php?page=automation&amp;view=runs" id="runs-again" class="mb-2 d-flex align-items-center flex-wrap" style="gap:.5rem">
+            <input type="hidden" name="csrf" value="<?= e(sysmon_csrf()) ?>"><input type="hidden" name="action" value="run_again">
+            <input type="hidden" name="flow" value="<?= $flowFilter ?>"><input type="hidden" name="runs" value="">
+            <button type="submit" class="btn btn-sm btn-primary" disabled><i class="fas fa-redo mr-1"></i><?= te('Uruchom ponownie zaznaczone') ?> (<span class="js-count">0</span>)</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary js-pick-errors"><?= te('Zaznacz zakończone błędem') ?></button>
+            <small class="text-muted"><?= te('Zaznacz wiersze w tabeli. Nowe uruchomienie dostaje te same dane wyzwalacza (np. ten sam incydent) i obecny schemat automatyzacji. Kroki wykonają się naprawdę. Najwyżej 100 naraz.') ?></small>
+        </form>
         <div class="table-responsive">
-            <table class="table table-sm table-striped sysmon-data-table" data-page-size="50" data-view="automation:runs2">
+            <table class="table table-sm table-striped sysmon-data-table" id="runs-table" data-page-size="50" data-view="automation:runs3">
                 <thead><tr><th>#</th><th><?= te('Automatyzacja') ?></th><th><?= te('Wynik') ?></th><th><?= te('Wyzwalacz') ?></th><th><?= te('Start') ?></th><th><?= te('Czas') ?></th><th><?= te('Kroki') ?></th><th></th></tr></thead>
                 <tbody>
                 <?php foreach ($runs as $r):
                     $start = $r['started_at'] ? strtotime((string) $r['started_at']) : null;
                     $stop = $r['finished_at'] ? strtotime((string) $r['finished_at']) : null;
                 ?>
-                    <tr>
+                    <tr<?= !$r['test'] && isset($visible[(int) $r['flow_id']]) ? ' data-id="' . (int) $r['id'] . '" data-status="' . e((string) $r['status']) . '"' : '' ?>>
                         <td><?= (int) $r['id'] ?></td>
                         <td><?= e((string) $r['flow_name']) ?><?php if ($r['test']): ?> <span class="badge badge-light"><?= te('test') ?></span><?php endif; ?></td>
                         <td><?= $statusBadge($r['status']) ?><?php if ($r['error']): ?><div class="small text-danger"><?= e(mb_strimwidth(td((string) $r['error']), 0, 140, '…')) ?></div><?php endif; ?></td>
@@ -438,6 +467,32 @@ $activeTab = $view === 'run' ? 'runs' : $view;
                 </tbody>
             </table>
         </div>
+        <script>
+        (function () {
+            var form = document.getElementById('runs-again'), table = document.getElementById('runs-table');
+            // Wiersze łapiemy od razu: tabela stronicuje je potem (znikają z dokumentu), a pola wyboru dodaje sama (tables.js).
+            var rows = Array.prototype.slice.call(table.querySelectorAll('tbody tr[data-id]'));
+            function box(row) { return row.querySelector('.js-select-row'); }
+            function sync() {
+                var ids = rows.filter(function (r) { return box(r) && box(r).checked; }).map(function (r) { return r.getAttribute('data-id'); });
+                form.querySelector('[name=runs]').value = ids.join(',');
+                form.querySelector('.js-count').textContent = ids.length;
+                form.querySelector('[type=submit]').disabled = !ids.length;
+            }
+            ['click', 'change'].forEach(function (type) {
+                document.addEventListener(type, function () { window.setTimeout(sync, 0); });
+            });
+            form.querySelector('.js-pick-errors').addEventListener('click', function () {
+                rows.forEach(function (r) {
+                    if (r.getAttribute('data-status') === 'error' && box(r)) { box(r).checked = true; r.classList.add('sysmon-row-selected'); }
+                });
+                sync();
+            });
+            form.addEventListener('submit', function (e) {
+                if (!window.confirm(<?= json_encode(t('Uruchomić ponownie zaznaczone automatyzacje? Ich kroki (skrypty, wiadomości, AI) wykonają się naprawdę.'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>)) { e.preventDefault(); }
+            });
+        })();
+        </script>
         <?php endif; ?>
     </div>
 </div>

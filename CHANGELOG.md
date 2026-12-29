@@ -1,5 +1,9 @@
 # Zmiany
 
+## 4.5.1 — ponowne uruchamianie automatyzacji hurtem
+
+- Historia uruchomień: zaznaczone uruchomienia można puścić jeszcze raz przyciskiem **Uruchom ponownie zaznaczone**, np. po awarii AI. **Zaznacz zakończone błędem** wybiera wszystkie nieudane. Nowe uruchomienie dostaje te same dane wyzwalacza (np. ten sam incydent) i obecny schemat automatyzacji.
+
 ## 4.5.0 — AI także z ChatGPT i DeepSeek
 
 - W `Ustawienia → Asystent AI` wybierasz dostawcę AI: Claude (Anthropic), ChatGPT (OpenAI) albo DeepSeek. Każdy ma własny klucz, zapisany zaszyfrowany; portal używa jednego dostawcy naraz.
