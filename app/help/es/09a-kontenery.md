@@ -59,7 +59,7 @@ Sin agente lo asignas manualmente: en la ficha del host descubierto, en la secci
 
 Marca **Registros al SIEM** en los contenedores elegidos y guarda. Los registros los recoge:
 
-- el modo de seguridad del agente (`sysmon-agent.sh --security-install`), cada 5 minutos,
+- el modo de seguridad del agente (`sysmon-agent.sh --security-install`), cada minuto,
 - o un escaneo SSH con root.
 
 El primer envío empieza desde el momento actual; los siguientes toman solo líneas nuevas (como máximo 3000 líneas por pasada). En el SIEM tienen la herramienta `docker` y el campo `container` con el nombre del contenedor. Sin un SIEM configurado (`Configuración → SIEM`) no tienen adónde ir.

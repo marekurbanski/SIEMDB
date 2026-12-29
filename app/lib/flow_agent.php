@@ -108,9 +108,19 @@ function flow_agent_resources(string $prompt = ''): string
             $stmt = $pdo->prepare("SELECT *, {$col} AS ip FROM {$table} WHERE {$col} IN ({$in}) LIMIT 30");
             $stmt->execute($ips);
             foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $r) {
-                $lines[] = '  ' . $table . ' | ' . $r['id'] . ' | ' . $r['name'] . ' | ' . $r['ip'] . ' | ' . rce_kind($table, $r);
+                $lines[] = '  ' . $table . ' | ' . $r['id'] . ' | ' . ($r['name'] ?? $r['hostname'] ?? '') . ' | ' . $r['ip'] . ' | ' . rce_kind($table, $r);
             }
         }
+    }
+    $flows = array_filter(flow_list(), fn ($f) => flow_visible($f));
+    if ($flows) {
+        $lines[] = 'Existing automations (id | on/off | trigger | name):';
+        foreach (array_slice($flows, 0, 40) as $f) {
+            $lines[] = '  ' . $f['id'] . ' | ' . ((int) $f['enabled'] ? 'on' : 'off') . ' | ' . $f['trigger_type'] . ' | ' . $mask((string) $f['name']);
+        }
+    }
+    if (trim(ai_extra_context()) !== '') {
+        $lines[] = "Knowledge about the environment written by the administrators:\n" . ai_clip(ai_extra_context(), 4000);
     }
     $users = [];
     foreach ($pdo->query('SELECT id, name FROM users WHERE active = 1 LIMIT 500')->fetchAll(PDO::FETCH_ASSOC) as $r) {
@@ -174,6 +184,11 @@ Reply with ONE JSON object only, no other text:
 - Incident update (act.incident mode "update"): causes → root_cause, actions taken → mitigation, conclusions → lessons.
 - Large data for AI (SIEM logs, several steps, incident lists): put a data.digest step before the ai.* step (source e.g. {{ steps }} or the log step, exclude = private networks plus networks the user calls local) and give the AI {{ steps.N }} of that digest instead of raw logs. data.digest gives top_ip (most frequent external IP), ips, messages, hosts, text - the AI still decides the attacker IP, and {{ steps.N.top_ip }} can be used directly when no AI step is wanted.
 - Before any step that blocks, bans or reports an IP address (RCE firewall rule, address list, notification about an attacker), add a flow.exclusion step on that IP (value e.g. {{ steps.N.data.ip }}); connect output 1 ("dalej") to the blocking step and output 2 ("wykluczone") past it, so addresses from the user's exclusion group (own networks, VPN, the portal) are never blocked. If the user names an exclusion group, use its id from the group field options.
+- AI steps already know the system: every ai.* step automatically gets built-in rules about SIEMDB, the list of steps of this automation, what later steps do with its answer, the user's description of the goal, and facts about the addresses in its data (own, private, excluded, known device, earlier incidents). Do not explain SIEMDB in their prompts. Write a short concrete instruction, and for a decision that a later flow.if / flow.switch compares, list the allowed values in "fields" (e.g. "decision: block | ignore") and use exactly the same values in the condition.
+- Response to attacks: stopping the attack comes first. For "block the attacker" build the shortest way without AI: trigger.incident (created, min_level medium unless the user says otherwise) -> flow.if source_ip not empty -> flow.exclusion on {{ trigger.source_ip }} -> act.rce for each firewall -> act.incident note. An automation without ai.* steps has priority and does not wait behind long AI analyses. AI assessment, unblocking, reports and messages belong after the block or in a separate automation; when the user asks for both in one description, put the blocking first and say in "notes" that splitting it into two automations is faster under a large attack. When AI decides about removing a block, only a clear "ours or harmless" removes it; every other answer, also an error, keeps it.
+- An incident whose level rises (e.g. medium -> high) starts trigger.incident with "created" again when it reaches min_level for the first time.
+- One incident can be hit many times: before acting twice on the same incident check its description or status with flow.if.
+- Existing automations are listed in RESOURCES: do not repeat what they already do; if the request overlaps, say which one in "notes".
 - Approvals: every act.* block has "approval". When the user asks for a fully automatic flow (no questions, no confirmation), set approval false everywhere.
 - Keep the flow minimal: only the blocks the request needs, plus data steps they depend on.
 - Write the flow name, step labels, texts (subjects, bodies, prompts for AI) and notes in the language of the user's request.

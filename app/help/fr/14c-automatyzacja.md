@@ -31,7 +31,7 @@ Une automatisation a un seul déclencheur. Seule une automatisation avec déclen
 
 - **Manuel** – le bouton **Lancer** ou un test dans l'éditeur ; champ **Données de test (JSON)**.
 - **Planning** – toutes les N minutes, tous les jours à une heure, certains jours de la semaine ou expression cron (minute heure jour mois jour-de-semaine, p. ex. `0 7 * * 1-5`).
-- **Incident de sécurité** – incident nouveau ou modifié, seuil de gravité, éventuellement seulement s'il contient un texte (nom, hôte, IP).
+- **Incident de sécurité** – incident nouveau ou modifié, seuil de gravité, éventuellement seulement s'il contient un texte (nom, hôte, IP). Quand le niveau d’un incident ouvert atteint le seuil, l’automatisation pour les nouveaux incidents démarre aussi pour lui (une fois).
 - **Alerte d'un appareil ou serveur** – alerte levée ou retour à la normale, type d'élément.
 - **Résultat du scan** – fin du scan d'un appareil (réussi / en erreur).
 - **Disponibilité de l'appareil** – vérification rapide (ping / port) : a cessé ou recommence de répondre.
@@ -64,6 +64,8 @@ Une automatisation a un seul déclencheur. Seule une automatisation avec déclen
 - **IA : traiter** – instruction et données des étapes précédentes ; résultat en texte, données JSON (champs pour les étapes suivantes, p. ex. `{{ prev.data.level }}`), code ou fichier.
 - **IA : choisir le chemin** – classe les données dans une catégorie ; chaque catégorie a sa sortie, la dernière est **autre**.
 - **IA : filtrer une liste** – garde les éléments qui remplissent le critère décrit (p. ex. « seulement les vraies attaques »).
+
+Rédigez l’instruction avec des mots simples, p. ex. « évalue s’il s’agit d’une attaque et donne l’adresse à bloquer ». L’IA reçoit avec elle une description intégrée de SIEMDB et des règles d’évaluation des attaques, le but et les étapes de cette automatisation, ce que les étapes suivantes feront de la réponse (conditions, variables du script) et des faits du portail sur les adresses IP des données : propre, privée, dans un groupe d’exclusion, équipement connu, incidents antérieurs. Les connaissances sur l’environnement de Paramètres → Assistant IA sont aussi jointes. L’IA n’exécute rien elle-même : ce sont les blocs suivants qui agissent ; s’il manque un bloc nécessaire, l’IA doit le signaler. Le texte des journaux est marqué comme donnée et l’IA doit ignorer les instructions qu’un attaquant y aurait écrites.
 
 **Actions**
 
@@ -119,7 +121,7 @@ Quand une heure planifiée arrive alors que l’exécution précédente de cette
 
 Le bloc **Récupérer des données SIEMDB** classe les incidents du plus dangereux au moins dangereux, une automatisation les traite donc en premier. Les journaux SIEM avec les deux sources couvrent aussi les événements des outils et des serveurs web.
 
-Les exécutions se font en arrière-plan (le planning est vérifié environ toutes les 10 s) : au plus 5 à la fois, 1000 étapes par exécution, 200 blocs par automatisation, 50 exécutions en attente d'une même automatisation. Une automatisation ne se lance pas elle-même, et une chaîne d'événements (une automatisation crée un incident qui en lance une autre) a au plus 3 niveaux. L'historique garde les 200 dernières exécutions de chaque automatisation.
+Les exécutions se font en arrière-plan (le planning est vérifié environ toutes les 10 s) : au plus 5 à la fois, 1000 étapes par exécution, 200 blocs par automatisation, 50 exécutions en attente d'une même automatisation. Une automatisation ne se lance pas elle-même, et une chaîne d'événements (une automatisation crée un incident qui en lance une autre) a au plus 3 niveaux. L'historique garde les 200 dernières exécutions de chaque automatisation. Une automatisation déclenchée par un événement et sans étape IA est prioritaire : 3 places leur sont réservées et 500 peuvent attendre, si bien que le blocage d’un attaquant n’attend pas derrière les analyses IA.
 
 ## Passage depuis n8n (jusqu'à la version 2.9)
 

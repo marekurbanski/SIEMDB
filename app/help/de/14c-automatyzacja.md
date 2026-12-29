@@ -31,7 +31,7 @@ Eine Automatisierung hat einen Auslöser. Nur eine Automatisierung mit Auslöser
 
 - **Manuell** – Schaltfläche **Starten** oder Test im Editor; Feld **Testdaten (JSON)**.
 - **Zeitplan** – alle N Minuten, täglich zu einer Uhrzeit, an ausgewählten Wochentagen oder Cron-Ausdruck (Minute Stunde Tag Monat Wochentag, z. B. `0 7 * * 1-5`).
-- **Sicherheitsvorfall** – neuer oder geänderter Vorfall, Schweregrad-Schwelle, optional nur wenn ein Text enthalten ist (Name, Host, IP).
+- **Sicherheitsvorfall** – neuer oder geänderter Vorfall, Schweregrad-Schwelle, optional nur wenn ein Text enthalten ist (Name, Host, IP). Erreicht die Stufe eines offenen Vorfalls die Schwelle, startet die Automatisierung für neue Vorfälle auch für ihn (einmal).
 - **Alarm von Gerät oder Server** – Alarm ausgelöst oder wieder normal, Elementtyp.
 - **Scanergebnis** – ein Gerätescan ist beendet (erfolgreich / mit Fehler).
 - **Geräteverfügbarkeit** – Schnellprüfung (Ping / Port): antwortet nicht mehr oder wieder.
@@ -64,6 +64,8 @@ Eine Automatisierung hat einen Auslöser. Nur eine Automatisierung mit Auslöser
 - **KI: verarbeiten** – Anweisung und Daten aus vorherigen Schritten; Ergebnis als Text, JSON-Daten (Felder für die nächsten Schritte, z. B. `{{ prev.data.level }}`), Code oder Datei.
 - **KI: Weg wählen** – ordnet die Daten einer Kategorie zu; jede Kategorie hat einen eigenen Ausgang, der letzte ist **Sonstiges**.
 - **KI: Liste filtern** – behält Einträge, die das beschriebene Kriterium erfüllen (z. B. „nur echte Angriffe“).
+
+Schreiben Sie die Anweisung in normalen Worten, z. B. „beurteile, ob das ein Angriff ist, und nenne die zu sperrende Adresse“. Die KI bekommt dazu eine eingebaute Beschreibung von SIEMDB und Regeln zur Bewertung von Angriffen, Ziel und Schritte dieser Automatisierung, was die nächsten Schritte mit der Antwort tun (Bedingungen, Skriptvariablen), und Fakten aus dem Portal zu den IP-Adressen in den Daten: eigene, private, in einer Ausschlussgruppe, bekanntes Gerät, frühere Vorfälle. Auch das Umgebungswissen aus Einstellungen → KI-Assistent wird mitgeschickt. Die KI führt selbst nichts aus – das tun die nächsten Blöcke; fehlt ein nötiger Block, soll sie es schreiben. Text aus Logs ist als Daten markiert, und die KI soll darin vom Angreifer geschriebene Anweisungen ignorieren.
 
 **Aktionen**
 
@@ -119,7 +121,7 @@ Kommt ein geplanter Zeitpunkt und der vorherige Lauf dieser Automatisierung läu
 
 Der Block **SIEMDB-Daten abrufen** ordnet Vorfälle nach Gefährlichkeit, eine Automatisierung bearbeitet die gefährlichsten zuerst. SIEM-Logs mit beiden Quellen umfassen auch Ereignisse von Werkzeugen und Webservern.
 
-Läufe werden im Hintergrund ausgeführt (der Zeitplan wird etwa alle 10 s geprüft): höchstens 5 gleichzeitig, 1000 Schritte pro Lauf, 200 Blöcke pro Automatisierung, 50 wartende Läufe einer Automatisierung. Eine Automatisierung startet sich nicht selbst, und eine Ereigniskette (eine Automatisierung legt einen Vorfall an, der eine weitere startet) hat höchstens 3 Ebenen. Der Verlauf behält die letzten 200 Läufe jeder Automatisierung.
+Läufe werden im Hintergrund ausgeführt (der Zeitplan wird etwa alle 10 s geprüft): höchstens 5 gleichzeitig, 1000 Schritte pro Lauf, 200 Blöcke pro Automatisierung, 50 wartende Läufe einer Automatisierung. Eine Automatisierung startet sich nicht selbst, und eine Ereigniskette (eine Automatisierung legt einen Vorfall an, der eine weitere startet) hat höchstens 3 Ebenen. Der Verlauf behält die letzten 200 Läufe jeder Automatisierung. Eine Automatisierung, die durch ein Ereignis startet und keine KI-Schritte hat, hat Vorrang: 3 Plätze sind nur für solche reserviert, und es dürfen 500 davon warten – so steht das Sperren eines Angreifers nicht hinter KI-Analysen an.
 
 ## Umstieg von n8n (bis Version 2.9)
 

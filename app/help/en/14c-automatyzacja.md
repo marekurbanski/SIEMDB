@@ -31,7 +31,7 @@ An automation has one trigger. Only an automation with a trigger can be turned o
 
 - **Manual** – the **Run** button or a test in the editor; field **Test data (JSON)**.
 - **Schedule** – every N minutes, daily at a time, on selected weekdays or a cron expression (minute hour day month weekday, e.g. `0 7 * * 1-5`).
-- **Security incident** – new or changed incident, severity threshold, optionally only if it contains a text (name, host, IP).
+- **Security incident** – new or changed incident, severity threshold, optionally only if it contains a text (name, host, IP). When the level of an open incident rises to the threshold, an automation for new incidents starts for it too (once).
 - **Alert from a device or server** – alert raised or back to normal, element type.
 - **Scan result** – a device scan finished (successful / with an error).
 - **Device availability** – quick check (ping / port): stopped or started responding again.
@@ -64,6 +64,8 @@ An automation has one trigger. Only an automation with a trigger can be turned o
 - **AI: process** – an instruction and data from previous steps; result as text, JSON data (fields for the next steps, e.g. `{{ prev.data.level }}`), code or a file.
 - **AI: choose a path** – assigns the data to one of the categories; each category has its own output, the last one is **other**.
 - **AI: filter a list** – keeps the items that meet the described criterion (e.g. “real attacks only”).
+
+Write the instruction in plain words, e.g. “judge whether this is an attack and give the address to block”. Along with it the AI gets a built-in description of SIEMDB and rules for judging attacks, the goal and steps of this automation, what the next steps will do with the answer (conditions, script variables), and portal facts about the IP addresses in the data: own, private, in an exclusion group, known device, earlier incidents. The knowledge about your environment from Settings → AI assistant is included too. The AI does not carry out anything itself – the next blocks do; when a needed block is missing, the AI is told to say so. Text from logs is marked as data, and the AI is told to ignore instructions an attacker wrote into it.
 
 **Actions**
 
@@ -119,7 +121,7 @@ When a scheduled time comes and the previous run of this automation is still goi
 
 The **Fetch SIEMDB data** block lists incidents from the most dangerous, so an automation handles those first. SIEM logs with both sources selected also cover tool and web server events.
 
-Runs execute in the background (the schedule is checked about every 10 s): at most 5 at a time, 1000 steps per run, 200 blocks per automation, 50 waiting runs of one automation. An automation does not start itself, and an event chain (an automation creates an incident that starts another one) has at most 3 levels. History keeps the last 200 runs of each automation.
+Runs execute in the background (the schedule is checked about every 10 s): at most 5 at a time, 1000 steps per run, 200 blocks per automation, 50 waiting runs of one automation. An automation does not start itself, and an event chain (an automation creates an incident that starts another one) has at most 3 levels. History keeps the last 200 runs of each automation. An automation started by an event and without AI steps has priority: 3 slots are reserved for such runs and 500 of them may wait, so blocking an attacker does not queue behind AI analyses.
 
 ## Moving from n8n (up to version 2.9)
 

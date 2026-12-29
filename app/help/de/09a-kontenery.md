@@ -59,7 +59,7 @@ Ohne Agent ordnest du ihn manuell zu: auf der Seite des entdeckten Hosts im Absc
 
 Markiere **Logs an SIEM** bei den gewünschten Containern und speichere. Die Logs sammelt:
 
-- der Sicherheitsmodus des Agenten (`sysmon-agent.sh --security-install`) – alle 5 Minuten,
+- der Sicherheitsmodus des Agenten (`sysmon-agent.sh --security-install`) – jede Minute,
 - oder ein SSH-Scan mit root.
 
 Die erste Übertragung beginnt ab dem aktuellen Zeitpunkt, die folgenden nehmen nur neue Zeilen (höchstens 3000 Zeilen pro Durchlauf). Im SIEM haben sie das Werkzeug `docker` und das Feld `container` mit dem Containernamen. Ohne konfiguriertes SIEM (`Einstellungen → SIEM`) haben sie kein Ziel.

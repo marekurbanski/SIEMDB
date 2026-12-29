@@ -59,7 +59,7 @@ Without an agent you assign it manually: on the discovered host page, in the **C
 
 Tick **Logs to SIEM** for the chosen containers and save. The logs are collected by:
 
-- the agent's security mode (`sysmon-agent.sh --security-install`) – every 5 minutes,
+- the agent's security mode (`sysmon-agent.sh --security-install`) – every minute,
 - or an SSH scan with root.
 
 The first upload starts from the current moment, later ones take only new lines (at most 3000 lines per run). In SIEM they have the tool `docker` and the field `container` with the container name. Without a configured SIEM (`Settings → SIEM`) they have nowhere to go.

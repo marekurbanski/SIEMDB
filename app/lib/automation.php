@@ -401,6 +401,13 @@ function automation_perform(string $operation, array $p): array
             if (isset($p['status']) && $p['status'] !== '' && isset(incident_status_labels()[$p['status']])) {
                 $sets[] = 'status = ?';
                 $args[] = (string) $p['status'];
+                // Daty zamknięcia tak samo jak przy zmianie w karcie incydentu (incident_set_status).
+                if (in_array($p['status'], incident_done_statuses(), true)) {
+                    $sets[] = 'closed_at = COALESCE(closed_at, NOW()), resolved_at = COALESCE(resolved_at, NOW()), closed_by = COALESCE(closed_by, ?)';
+                    $args[] = mb_substr(automation_actor(), 0, 190);
+                } else {
+                    $sets[] = 'closed_at = NULL, closed_by = NULL';
+                }
             }
             if (isset(AUTOMATION_LEVELS[$p['level'] ?? ''])) {
                 $sets[] = 'level = ?';
@@ -913,10 +920,7 @@ function automation_ai(string $operation, array $p): array
     if (mb_strlen($json) > 200000) {
         throw new ApiError(413, 'too_large', 'Za dużo danych dla AI (limit ok. 200 tys. znaków) - zawęź listę wcześniejszym blokiem.');
     }
-    $map = [];
-    if (ai_mask_ips() && $json !== '') {
-        [$json, $map] = ai_mask_text($json);
-    }
+    $nonce = bin2hex(random_bytes(4));
     if ($operation === 'ai.filter') {
         $items = array_values(is_array($p['items'] ?? null) ? $p['items'] : []);
         $criteria = automation_param_str($p, 'criteria', 4000);
@@ -926,31 +930,19 @@ function automation_ai(string $operation, array $p): array
         if (!$items) {
             return ['items' => [], 'kept' => 0, 'total' => 0];
         }
-        $request = "Below is a JSON array of " . count($items) . " items (index from 0). Keep only the items that match this criterion:\n" . $criteria
-            . "\nReply with one JSON object only: {\"keep\":[indexes],\"reasons\":{\"index\":\"short reason\"}}\n\n" . $json;
-        $system = 'You are a filter step inside an automation of SIEMDB (CMDB, monitoring and SIEM portal). Decide strictly by the criterion. Reply with the requested JSON only.';
+        $request = "The data is a JSON array of " . count($items) . " items (index from 0). Keep only the items that match this criterion:\n" . $criteria
+            . "\nReply with one JSON object only: {\"keep\":[indexes],\"reasons\":{\"index\":\"short reason\"}}";
+        $system = flow_ai_system('In this step you filter a list: decide for every item by the criterion. When the criterion is about threats and an item is unclear, keep it. Reply with the requested JSON only.');
     } else {
-        $prompt = automation_param_str($p, 'prompt', 20000);
-        if ($prompt === '') {
+        $request = automation_param_str($p, 'prompt', 20000);
+        if ($request === '') {
             throw new ApiError(422, 'validation_failed', 'Podaj polecenie dla AI.');
         }
-        $request = $prompt . ($json !== '' ? "\n\nData (JSON):\n" . $json : '');
-        $system = 'You are an assistant step inside an automation of SIEMDB (CMDB, monitoring and SIEM portal of a small IT team). Answer concisely and concretely in the language of the instruction. Do not invent facts.';
+        $system = flow_ai_system('In this step you answer the instruction on the basis of the data.');
     }
-    $model = ai_model();
-    $message = ai_stream([
-        'model' => $model,
-        'maxTokens' => 16000,
-        'system' => [['type' => 'text', 'text' => $system]],
-        'messages' => [['role' => 'user', 'content' => $request]],
-        'thinking' => ['type' => 'adaptive'],
-        'outputConfig' => ['effort' => ai_effort()],
-        'fallbacks' => 'default',
-        'betas' => ['server-side-fallback-2026-07-01'],
-    ]);
-    $text = ai_unmask(ai_message_text($message), $map);
-    [$in, $out, , , $cost] = ai_usage($message, $model);
-    log_event('system', 'automation_ai', 'Automatyzacja: ' . $operation . ' (' . $in . '/' . $out . ' tokenów, ' . number_format($cost, 4) . ' USD) - ' . automation_actor());
+    // Położenie w automatyzacji, fakty o adresach, maskowanie i koszt - wspólne dla wszystkich kroków AI (flow_nodes.php, flow_ai.php).
+    $r = flow_ai_call($system, $request, $json, $nonce);
+    [$text, $model, $cost] = [$r['text'], $r['model'], $r['cost_usd']];
     if ($operation === 'ai.prompt') {
         return ['answer' => $text, 'model' => $model, 'cost_usd' => round($cost, 4)];
     }

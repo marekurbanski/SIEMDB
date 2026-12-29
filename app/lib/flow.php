@@ -18,12 +18,14 @@
 const FLOW_MAX_STEPS = 1000;        // kroków w jednym uruchomieniu
 const FLOW_MAX_LOOP = 1000;         // powtórzeń jednej pętli
 const FLOW_MAX_PARALLEL = 5;        // uruchomień wykonywanych naraz
+const FLOW_FAST_PARALLEL = 3;       // dodatkowe miejsca tylko dla szybkich reakcji (zdarzenie, bez kroków AI)
 const FLOW_MAX_DEPTH = 3;           // przepływ uruchomiony zdarzeniem z innego przepływu (łańcuch)
 const FLOW_MAX_QUEUED = 50;         // czekających uruchomień jednego przepływu (zalew zdarzeń)
+const FLOW_MAX_QUEUED_FAST = 500;   // to samo dla szybkich reakcji: przy ataku z wielu adresów każdy ma zostać obsłużony
 const FLOW_KEEP_RUNS = 200;         // historia na przepływ
 const FLOW_MAX_NODES = 200;
 const FLOW_TRIGGER_EVENTS = [
-    'incident.created' => 'trigger.incident', 'incident.updated' => 'trigger.incident',
+    'incident.created' => 'trigger.incident', 'incident.updated' => 'trigger.incident', 'incident.escalated' => 'trigger.incident',
     'alert.raised' => 'trigger.alert', 'alert.resolved' => 'trigger.alert',
     'rce.finished' => 'trigger.rce', 'scan.finished' => 'trigger.scan', 'health.changed' => 'trigger.health',
 ];
@@ -87,6 +89,9 @@ function migrate_flows(PDO $pdo): void
     ) {$charset}");
     // Ostatni opis dla agenta AI - widoczny w edytorze, żeby można było go poprawić i zbudować schemat od nowa.
     // Sprawdzenie bez pamięci podręcznej table_has_column: migracja może przejść dwa razy w jednym procesie.
+    if (!$pdo->query("SHOW COLUMNS FROM flow_runs LIKE 'fast'")->fetch()) {
+        $pdo->exec('ALTER TABLE flow_runs ADD COLUMN fast TINYINT(1) NOT NULL DEFAULT 0');
+    }
     if (!$pdo->query("SHOW COLUMNS FROM flows LIKE 'ai_prompt'")->fetch()) {
         $pdo->exec('ALTER TABLE flows ADD COLUMN ai_prompt MEDIUMTEXT NULL, ADD COLUMN ai_prompt_at DATETIME NULL');
     }
@@ -741,17 +746,35 @@ function flow_run_get(int $id): ?array
 function flow_run_create(array $flow, string $triggerType, array $data, string $label, bool $test = false, int $depth = 0, string $by = ''): int
 {
     $pdo = db();
+    $fast = !$test && flow_is_fast($triggerType, (string) $flow['graph']);
     $stmt = $pdo->prepare("SELECT COUNT(*) FROM flow_runs WHERE flow_id = ? AND status = 'queued'");
     $stmt->execute([(int) $flow['id']]);
-    if ((int) $stmt->fetchColumn() >= FLOW_MAX_QUEUED) {
+    if ((int) $stmt->fetchColumn() >= ($fast ? FLOW_MAX_QUEUED_FAST : FLOW_MAX_QUEUED)) {
         log_event('system', 'automation_flood', 'Automatyzacja „' . $flow['name'] . '”: za dużo czekających uruchomień, pominięto ' . $label, 'warning');
         return 0;
     }
     $context = ['trigger' => $data, 'steps' => [], 'vars' => [], 'loops' => [], 'loop' => null, 'stack' => [], 'current' => null, 'state' => [], 'path' => []];
-    $pdo->prepare('INSERT INTO flow_runs (flow_id, flow_name, trigger_type, trigger_label, test, depth, graph, context, requested_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())')
-        ->execute([(int) $flow['id'], (string) $flow['name'], $triggerType, mb_substr($label, 0, 255), $test ? 1 : 0, $depth, (string) $flow['graph'],
+    $pdo->prepare('INSERT INTO flow_runs (flow_id, flow_name, trigger_type, trigger_label, test, depth, fast, graph, context, requested_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())')
+        ->execute([(int) $flow['id'], (string) $flow['name'], $triggerType, mb_substr($label, 0, 255), $test ? 1 : 0, $depth, $fast ? 1 : 0, (string) $flow['graph'],
             json_encode($context, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR), mb_substr($by, 0, 190) ?: null]);
     return (int) $pdo->lastInsertId();
+}
+
+/**
+ * Szybka reakcja: automatyzacja uruchamiana zdarzeniem i bez kroków AI (np. blokada adresu). Ma pierwszeństwo i własne
+ * miejsca, więc nie czeka, aż skończą się długie analizy AI.
+ */
+function flow_is_fast(string $triggerType, string $graph): bool
+{
+    if (in_array($triggerType, ['trigger.schedule', 'trigger.manual', 'trigger.api'], true)) {
+        return false;
+    }
+    foreach (flow_graph_nodes((array) json_decode($graph, true)) as $node) {
+        if (str_starts_with((string) $node['name'], 'ai.')) {
+            return false;
+        }
+    }
+    return true;
 }
 
 function flow_running_count(): int
@@ -762,9 +785,18 @@ function flow_running_count(): int
 /** Start uruchomienia w osobnym procesie (od razu, jeśli nie działa już za dużo naraz; inaczej podejmie je flow_tick). */
 function flow_run_spawn(int $runId): void
 {
-    if ($runId <= 0 || flow_running_count() >= FLOW_MAX_PARALLEL) {
+    static $started = [];       // świeżo wystartowane procesy nie zdążyły się jeszcze zameldować jako „running”
+    if ($runId <= 0) {
         return;
     }
+    $fast = db()->prepare('SELECT fast FROM flow_runs WHERE id = ?');
+    $fast->execute([$runId]);
+    $limit = FLOW_MAX_PARALLEL + ((int) $fast->fetchColumn() === 1 ? FLOW_FAST_PARALLEL : 0);
+    $started = array_filter($started, fn ($at) => $at > microtime(true) - 3);
+    if (max(flow_running_count(), count($started)) >= $limit) {
+        return;
+    }
+    $started[] = microtime(true);
     exec('php ' . escapeshellarg(dirname(__DIR__) . '/cli/flow-run.php') . ' ' . $runId . ' > /dev/null 2>&1 &');
 }
 
@@ -813,7 +845,10 @@ function flow_run_process(int $runId): void
     $flow = flow_get((int) $run['flow_id']);
     $ctx = (array) json_decode((string) $run['context'], true);
     $nodes = flow_graph_nodes((array) json_decode((string) $run['graph'], true));
-    $GLOBALS['flow_current'] = ['run_id' => $runId, 'flow_id' => (int) $run['flow_id'], 'depth' => (int) $run['depth'], 'name' => (string) $run['flow_name']];
+    $GLOBALS['flow_current'] = ['run_id' => $runId, 'flow_id' => (int) $run['flow_id'], 'depth' => (int) $run['depth'], 'name' => (string) $run['flow_name'],
+        // Dla kroków AI (flow_ai.php): gdzie w automatyzacji jest krok i co robią następne.
+        'nodes' => $nodes, 'node_id' => 0, 'goal' => (string) ($flow['ai_prompt'] ?? ''), 'trigger_type' => (string) $run['trigger_type'], 'trigger_label' => (string) $run['trigger_label'], 'test' => (bool) $run['test'],
+        'source_ip' => is_scalar($ctx['trigger']['source_ip'] ?? null) ? (string) $ctx['trigger']['source_ip'] : ''];
     $save = function (string $status, ?string $error = null, ?string $waitUntil = null) use ($pdo, $runId, &$ctx, &$run): void {
         $final = in_array($status, ['ok', 'error', 'cancelled'], true);
         $pdo->prepare("UPDATE flow_runs SET status = IF(status = 'cancelled', 'cancelled', ?), context = ?, steps = ?, error = COALESCE(?, error), updated_at = NOW(), wait_until = ?, finished_at = IF(?, NOW(), finished_at) WHERE id = ?")
@@ -891,6 +926,7 @@ function flow_run_process(int $runId): void
             'run' => ['id' => $runId, 'test' => (bool) $run['test']],
         ];
         $cfg = (array) ($node['data'] ?? []);
+        $GLOBALS['flow_current']['node_id'] = $nodeId;
         try {
             $res = flow_exec($node, $cfg, $ectx, $state, $ctx, $run);
         } catch (Throwable $e) {
@@ -986,12 +1022,18 @@ function flow_tick(string $storage): int
         $pdo->exec("UPDATE flow_runs SET status = 'error', error = 'Przerwane (proces zatrzymał się w trakcie kroku).', finished_at = NOW() WHERE status = 'running' AND updated_at < DATE_SUB(NOW(), INTERVAL 20 MINUTE)");
         $pdo->exec("UPDATE automation_approvals SET status = 'expired' WHERE status = 'pending' AND expires_at < NOW()");
     }
-    $free = FLOW_MAX_PARALLEL - flow_running_count();
-    if ($free > 0) {
-        $ids = $pdo->query("SELECT id FROM flow_runs WHERE status = 'queued' OR (status = 'waiting' AND wait_until <= NOW()) ORDER BY id LIMIT " . $free)->fetchAll(PDO::FETCH_COLUMN);
+    // Szybkie reakcje przed resztą i z własnym zapasem miejsc; reszta tylko do zwykłego limitu.
+    $running = flow_running_count();
+    foreach ([1 => FLOW_MAX_PARALLEL + FLOW_FAST_PARALLEL, 0 => FLOW_MAX_PARALLEL] as $fast => $limit) {
+        $free = $limit - $running;
+        if ($free <= 0) {
+            continue;
+        }
+        $ids = $pdo->query("SELECT id FROM flow_runs WHERE fast = {$fast} AND (status = 'queued' OR (status = 'waiting' AND wait_until <= NOW())) ORDER BY id LIMIT " . $free)->fetchAll(PDO::FETCH_COLUMN);
         foreach ($ids as $id) {
             exec('php ' . escapeshellarg(dirname(__DIR__) . '/cli/flow-run.php') . ' ' . (int) $id . ' > /dev/null 2>&1 &');
             $started++;
+            $running++;
         }
     }
     return $started;
@@ -1010,10 +1052,15 @@ function flow_trigger_match(string $type, array $cfg, string $event, array $data
     switch ($type) {
         case 'trigger.incident':
             $events = (array) ($cfg['events'] ?? ['created']);
-            if (!in_array($suffix, $events, true)) {
+            $min = (string) ($cfg['min_level'] ?? '');
+            // Incydent, który dopiero teraz osiągnął wymaganą ważność, jest dla tego wyzwalacza nowy (przedtem był pominięty).
+            if ($suffix === 'escalated') {
+                if (!in_array('created', $events, true) || $min === '' || (AUTOMATION_LEVELS[(string) ($data['previous_level'] ?? '')] ?? 0) >= (AUTOMATION_LEVELS[$min] ?? 0)) {
+                    return false;
+                }
+            } elseif (!in_array($suffix, $events, true)) {
                 return false;
             }
-            $min = (string) ($cfg['min_level'] ?? '');
             if ($min !== '' && (AUTOMATION_LEVELS[$level ?? ''] ?? 0) < (AUTOMATION_LEVELS[$min] ?? 0)) {
                 return false;
             }

@@ -92,7 +92,11 @@ function health_ping_start(array $ips): ?array
     // --privileged: www-data ma cap_net_raw na nmap (obraz portalu); bez niego nmap pyta tylko TCP connect.
     // -PE: tylko ICMP echo (w sieci lokalnej ARP). Bez tego nmap dokłada sondy TCP 80/443, a te przez NAT Dockera
     // (np. Docker Desktop) "odpowiadają" za nieistniejące adresy. Port zarządzania i tak sprawdzamy osobno.
-    $cmd = escapeshellarg($nmap) . ' -sn -PE -n --privileged -T4 --max-retries 1 --host-timeout 5s --min-rate 500 -oX ' . escapeshellarg($out) . ' -iL ' . escapeshellarg($list);
+    $argv = [$nmap, '-sn', '-PE', '-n', '--privileged', '-T4', '--max-retries', '1', '--host-timeout', '5s', '--min-rate', '500', '-oX', $out, '-iL', $list];
+    $cmd = implode(' ', array_map('escapeshellarg', $argv));
+    if (function_exists('siem_own_exec_note')) {
+        siem_own_exec_note($argv);      // własny nmap nie ma być incydentem na hoście portalu z auditd
+    }
     $proc = proc_open($cmd, [0 => ['file', '/dev/null', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes);
     if (!is_resource($proc)) {
         @unlink($list);

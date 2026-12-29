@@ -665,6 +665,7 @@ function i18n_stored_templates(): array
         tm('udane logowanie SSH po wielu nieudanych'),
         tm('Suricata - groźny ruch w sieci'),
         tm('Suricata - podejrzany ruch w sieci'),
+        tm('Wiele nieudanych logowań do usługi (poczta, FTP, centrala)'),
         tm('Falco - groźne zachowanie w kontenerze'),
         tm('Falco - podejrzane zachowanie w kontenerze'),
         tm('alert Wazuh'),

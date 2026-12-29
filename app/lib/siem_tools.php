@@ -3,7 +3,7 @@
 /**
  * Narzędzia bezpieczeństwa na hostach Linux (auditd, AIDE, Lynis...) i zdarzenia z nich.
  *
- * Agent (sysmon-agent.sh --security, co 5 minut) przysyła stan narzędzi i surowe linie logów. Portal odpowiada listą narzędzi,
+ * Agent (sysmon-agent.sh --security, co minutę z crona albo przy każdym skanie SSH) przysyła stan narzędzi i surowe linie logów. Portal odpowiada listą narzędzi,
  * które administrator zaznaczył przy urządzeniu; agent zna tylko nazwy z własnej listy i nie wykonuje żadnych poleceń z portalu.
  * Linie są tu zamieniane na dokumenty JSON i idą do rsysloga (program "siemdb-agent"), a stamtąd przez Logstash do OpenSearch.
  */
@@ -42,6 +42,26 @@ function migrate_siem_tools(PDO $pdo): void
     if (!$pdo->query("SHOW COLUMNS FROM agent_hosts LIKE 'syslog_at'")->fetch()) {
         $pdo->exec('ALTER TABLE agent_hosts ADD COLUMN syslog_at DATETIME NULL');
     }
+    // Nieudane logowania SSH z ostatnich minut: próg jest liczony ponad paczkami agenta (jedna paczka to tylko minuta).
+    $pdo->exec("CREATE TABLE IF NOT EXISTS siem_auth_fails (
+        id BIGINT AUTO_INCREMENT PRIMARY KEY,
+        agent_host_id INT NOT NULL,
+        source_ip VARCHAR(80) NOT NULL,
+        fails INT NOT NULL,
+        users VARCHAR(500) NULL,
+        alerted TINYINT(1) NOT NULL DEFAULT 0,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        KEY idx_siem_auth_fails (source_ip, created_at),
+        KEY idx_siem_auth_fails_time (created_at)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    // Programy skanujące uruchomione przez sam portal (siem_scanners.php): po nich rozpoznajemy własny skan w logach auditd.
+    $pdo->exec("CREATE TABLE IF NOT EXISTS siem_own_exec (
+        id BIGINT AUTO_INCREMENT PRIMARY KEY,
+        cmd_hash CHAR(40) NOT NULL,
+        started_at INT UNSIGNED NOT NULL,
+        KEY idx_siem_own_exec (cmd_hash, started_at),
+        KEY idx_siem_own_exec_time (started_at)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 }
 
 /**
@@ -128,8 +148,12 @@ function siem_web_log_sync(): void
     $events = array_keys(array_filter(SIEM_WEB_EVENTS, fn ($e) => $e[2] || SIEM_LEVELS[$e[1]] >= $min));
     if ($events && siem_call('HEAD', 'siem-tools')[0] === 200) {
         $seen = $pdo->prepare('INSERT IGNORE INTO siem_findings (finding_id) VALUES (?)');
-        $after = null;
+        // Przy zalewie zdarzeń (skaner) jedno przejście nie obejmuje wszystkiego: następne zaczyna tam, gdzie to skończyło,
+        // żeby atak wysłany w cieniu skanowania też dostał incydent.
+        $after = json_decode((string) setting_get('siem_weblog_cursor', ''), true) ?: null;
+        $more = false;
         for ($page = 0; $page < 20; $page++) {
+            $more = false;
             $hits = siem_request('POST', 'siem-tools/_search', ['size' => 500, 'sort' => [['@timestamp' => 'asc'], ['_id' => 'asc']],
                 'query' => ['bool' => ['filter' => [['range' => ['@timestamp' => ['gte' => gmdate('Y-m-d\TH:i:s\Z', $since - 300)]]], ['terms' => ['event_name' => $events]]]]]]
                 + ($after ? ['search_after' => $after] : []))['hits']['hits'] ?? [];
@@ -143,6 +167,11 @@ function siem_web_log_sync(): void
             if (count($hits) < 500) {
                 break;
             }
+            $more = true;
+        }
+        setting_set('siem_weblog_cursor', $more && $after ? json_encode($after) : null);
+        if ($more) {
+            return;     // okno czasu przesunie się dopiero po dogonieniu zaległości
         }
     }
     setting_set('siem_weblog_at', date('Y-m-d H:i:s', $started));
@@ -293,6 +322,7 @@ function siem_tools_ingest(string $raw): array
     if (strlen($raw) > SIEM_TOOL_LOG_LIMIT) {
         throw new RuntimeException('too_large');
     }
+    siem_auth_window_pending(null);     // resztki po raporcie, którego nie udało się przekazać dalej
     $meta = ['uid' => '', 'host' => '', 'ip' => ''];
     $tools = $results = $logs = $ctLogs = [];
     foreach (explode("\n", $raw) as $line) {
@@ -341,13 +371,14 @@ function siem_tools_ingest(string $raw): array
         $docs = [];
         foreach ($logs as $tool => $lines) {
             if (($wanted[$tool]['wanted'] ?? null) !== 0) {
-                array_push($docs, ...siem_tool_docs($tool, $lines));
+                array_push($docs, ...siem_tool_docs($tool, $lines, $hostId));
             }
         }
         // Logi kontenerów: tylko tych, które ktoś zaznaczył przy hoście.
         array_push($docs, ...containers_log_docs(array_intersect_key($ctLogs, array_flip($ctNames))));
         siem_forward($cfg, $docs, ['name' => $meta['host'] ?: (string) $host['hostname'], 'uid' => $uid, 'ip' => filter_var($meta['ip'], FILTER_VALIDATE_IP) ? $meta['ip'] : null]);
     }
+    siem_auth_window_commit();      // dopiero po udanej wysyłce: agent ponowi te same linie i liczyłyby się drugi raz
     $list = [];
     foreach ($wanted as $tool => $row) {
         if ($row['wanted'] !== null) {
@@ -404,10 +435,10 @@ function siem_mask(string $text): string
 
 /* ====================== Surowe linie → dokumenty ====================== */
 
-function siem_tool_docs(string $tool, array $lines): array
+function siem_tool_docs(string $tool, array $lines, int $hostId = 0): array
 {
     $docs = match ($tool) {
-        'auth' => siem_docs_auth($lines),
+        'auth' => siem_docs_auth($lines, $hostId),
         'auditd' => siem_docs_audit($lines),
         'aide' => siem_docs_aide($lines),
         default => array_values(array_filter(array_map(fn ($line) => siem_doc_line($tool, $line), $lines))),
@@ -510,34 +541,173 @@ function siem_ip(string $field, mixed $ip): array
     return filter_var($ip, FILTER_VALIDATE_IP) ? [$field => ['ip' => $ip]] : [];
 }
 
-/** Logi SSH i sudo. Osiem nieudanych prób z jednego adresu w jednej paczce (5 minut) = próba odgadnięcia hasła. */
-function siem_docs_auth(array $lines): array
+// Osiem nieudanych logowań z jednego adresu w 5 minut to próba odgadnięcia hasła; udane logowanie z tego adresu
+// w ciągu 15 minut od takiej serii to prawdopodobne włamanie.
+const SIEM_AUTH_FAILS = 8;
+const SIEM_AUTH_WINDOW = 300;
+const SIEM_AUTH_SUCCESS_WINDOW = 900;
+
+/**
+ * Jedna linia sshd: ['kind' => 'fail' | 'soft' | 'ok', 'method', 'user', 'ip', 'port', 'n'] albo null.
+ * fail = odrzucone hasło (liczy się każde), soft = próba bez hasła: nieznany użytkownik, zły klucz, rozłączenie przed
+ * zalogowaniem (liczy się raz na połączenie) - tak wygląda zgadywanie na serwerze, który wpuszcza tylko z kluczem.
+ *
+ * Nazwę użytkownika wpisuje atakujący i może ona zawierać spacje, np. „x from 198.51.100.9 port 1”. Dlatego treść zaczyna się
+ * zaraz po „sshd[…]:”, a adres to ostatni w linii - inaczej automatyzacja zablokowałaby adres podany przez atakującego.
+ */
+function siem_ssh_line(string $line): ?array
 {
-    $docs = $fails = $success = [];
-    foreach ($lines as $line) {
+    if (!preg_match('/\bsshd(?:-session)?(?:\[\d+\])?:\s+(.*)$/s', rtrim($line), $m)) {
+        return null;
+    }
+    $text = $m[1];
+    $n = 1;
+    if (preg_match('/^message repeated (\d{1,4}) times: \[ ?(.*)\]$/s', $text, $m)) {
+        $n = max(1, (int) $m[1]);
+        $text = $m[2];
+    }
+    $ip = '([0-9a-fA-F:.]+)';
+    [$kind, $method, $user, $from, $port] = match (1) {
+        preg_match("/^Failed (\\S+) for (?:invalid user )?(.*) from {$ip} port (\\d+)(?: ssh2.*)?$/s", $text, $m) => [in_array($m[1], ['publickey', 'none'], true) ? 'soft' : 'fail', $m[1], $m[2], $m[3], $m[4]],
+        preg_match("/^Accepted (\\S+) for (.*) from {$ip} port (\\d+)(?: ssh2.*)?$/s", $text, $m) => ['ok', $m[1], $m[2], $m[3], $m[4]],
+        preg_match("/^Invalid user (.*) from {$ip}(?: port (\\d+))?$/s", $text, $m) => ['soft', '', $m[1], $m[2], $m[3] ?? ''],
+        preg_match("/^(?:error: )?maximum authentication attempts exceeded for (?:invalid user )?(.*) from {$ip} port (\\d+)(?: ssh2)?(?: \\[preauth\\])?$/s", $text, $m) => ['soft', '', $m[1], $m[2], $m[3]],
+        preg_match("/^(?:Connection (?:closed|reset) by|Disconnected from|Disconnecting) (?:invalid|authenticating) user (.*) {$ip} port (\\d+)(?:: .*)?(?: \\[preauth\\])?$/s", $text, $m) => ['soft', '', $m[1], $m[2], $m[3]],
+        default => [null, '', '', '', ''],
+    };
+    $from = preg_replace('/^::ffff:(?=\d+\.)/i', '', $from);
+    return $kind !== null && filter_var($from, FILTER_VALIDATE_IP) ? ['kind' => $kind, 'method' => $method, 'user' => $user, 'ip' => $from, 'port' => $port, 'n' => $n] : null;
+}
+
+/**
+ * Logi SSH i sudo. Próg nieudanych logowań liczy się w czasie, ponad paczkami agenta: paczka z crona obejmuje minutę,
+ * więc liczona osobno przepuszczałaby wolniejsze zgadywanie, a udane logowanie w następnej paczce nie łączyłoby się z serią.
+ * Próby z adresu publicznego sumują się też ponad hostami (kilka haseł na każdym serwerze to ten sam atak).
+ * Bez $hostId (wywołanie spoza raportu agenta) liczy się sama paczka.
+ */
+function siem_docs_auth(array $lines, int $hostId = 0): array
+{
+    $docs = $hard = $soft = $names = $success = $earlier = [];
+    $before = function (string $ip) use (&$earlier, $hostId): array {
+        return $earlier[$ip] ??= siem_auth_window_read($hostId, $ip);
+    };
+    // Nieudane próby z tej paczki: każde odrzucone hasło i każde połączenie bez hasła, którego jeszcze nie policzono.
+    $count = function (string $ip) use (&$hard, &$soft): int {
+        return array_sum($hard[$ip] ?? []) + count(array_diff_key($soft[$ip] ?? [], $hard[$ip] ?? []));
+    };
+    foreach ($lines as $i => $line) {
         $line = mb_scrub($line);
         $base = ['index_kind' => 'linux', 'message' => $line];
-        if (preg_match('/Failed (\S+) for (?:invalid user )?(.*?) from ([0-9a-fA-F:.]+) port/', $line, $m)) {
-            $fails[$m[3]][] = $m[2];
-            $docs[] = $base + ['event_name' => 'ssh_failed', 'user' => ['name' => $m[2]]] + siem_ip('source', $m[3]);
-        } elseif (preg_match('/Accepted (\S+) for (\S+) from ([0-9a-fA-F:.]+) port/', $line, $m)) {
-            if (count($fails[$m[3]] ?? []) >= 8) {
-                $success[$m[3]] = $m[2];
+        if (preg_match('/\bsshd(?:-session)?(?:\[\d+\])?:\s/', $line)) {
+            if (!$ssh = siem_ssh_line($line)) {
+                continue;
             }
-            $docs[] = $base + ['event_name' => 'ssh_login', 'auth_method' => $m[1], 'user' => ['name' => $m[2]]] + siem_ip('source', $m[3]);
+            ['kind' => $kind, 'ip' => $ip, 'user' => $user] = $ssh;
+            if ($kind === 'ok') {
+                $was = $before($ip);
+                if ($count($ip) + max($was['long'], $was['long_all']) >= SIEM_AUTH_FAILS) {
+                    $success[$ip] = $user;
+                }
+                $docs[] = $base + ['event_name' => 'ssh_login', 'auth_method' => $ssh['method'], 'user' => ['name' => $user]] + siem_ip('source', $ip);
+                continue;
+            }
+            $port = $ssh['port'] !== '' ? 'p' . $ssh['port'] : 'l' . $i;
+            if ($kind === 'fail') {
+                $hard[$ip][$port] = ($hard[$ip][$port] ?? 0) + $ssh['n'];
+            } else {
+                $soft[$ip][$port] = true;
+            }
+            if ($user !== '') {
+                $names[$ip][$user] = true;
+            }
+            $docs[] = $base + ['event_name' => $kind === 'fail' ? 'ssh_failed' : 'ssh_rejected', 'user' => ['name' => $user]] + siem_ip('source', $ip);
         } elseif (preg_match('/sudo(?:\[\d+\])?:\s+(\S+) : .*COMMAND=(.*)$/', $line, $m)) {
             $docs[] = $base + ['event_name' => 'sudo', 'user' => ['name' => $m[1]], 'sudo_command' => siem_mask($m[2])];
         } elseif (preg_match('/\b(useradd|userdel|usermod|groupadd|passwd|chpasswd)(?:\[\d+\])?:/', $line, $m)) {
             $docs[] = $base + ['event_name' => 'account_change', 'program' => $m[1]];
         }
     }
-    foreach ($fails as $ip => $users) {
-        if (count($users) >= 8) {
-            $docs[] = ['event_name' => isset($success[$ip]) ? 'ssh_bruteforce_success' : 'ssh_bruteforce', 'tool_severity' => isset($success[$ip]) ? 'critical' : 'high', 'attempts' => count($users),
-                'message' => count($users) . ' failed SSH logins from ' . $ip . ' (users: ' . implode(', ', array_slice(array_unique($users), 0, 10)) . ')' . (isset($success[$ip]) ? ', then login as ' . $success[$ip] : '')] + siem_ip('source', $ip);
+    foreach (array_unique(array_merge(array_map('strval', array_keys($hard + $soft)), array_map('strval', array_keys($success)))) as $ip) {
+        $now = $count($ip);
+        $was = $before($ip);
+        $broken = isset($success[$ip]);
+        // Trwająca seria jest zgłaszana raz na okno, nie w każdej minutowej paczce.
+        $own = $now + $was['recent'] >= SIEM_AUTH_FAILS && !$was['alerted'];
+        $spread = $now + $was['recent_all'] >= SIEM_AUTH_FAILS && !$was['alerted_all'];
+        $series = $now > 0 && ($own || $spread);
+        if ($broken || $series) {
+            $total = $now + ($broken ? max($was['long'], $was['long_all']) : max($was['recent'], $was['recent_all']));
+            $users = array_map(fn ($u) => mb_substr((string) $u, 0, 60), array_slice(array_values(array_unique(array_merge($was['users'], array_map('strval', array_keys($names[$ip] ?? []))))), 0, 10));
+            $docs[] = ['event_name' => $broken ? 'ssh_bruteforce_success' : 'ssh_bruteforce', 'tool_severity' => $broken ? 'critical' : 'high', 'attempts' => $total,
+                'message' => $total . ' failed SSH logins from ' . $ip . ' (users: ' . implode(', ', $users) . ')' . ($broken ? ', then login as ' . $success[$ip] : '')]
+                + siem_ip('source', $ip);
+        }
+        if ($now > 0) {
+            siem_auth_window_pending([$hostId, $ip, $now, mb_substr(implode("\n", array_slice(array_map('strval', array_keys($names[$ip] ?? [])), 0, 20)), 0, 500), $broken || $series ? 1 : 0]);
         }
     }
     return $docs;
+}
+
+/**
+ * Wcześniejsze nieudane logowania z adresu: na ten host (recent = 5 min, long = 15 min) i na wszystkie hosty (…_all).
+ * Suma ze wszystkich hostów tylko dla adresów publicznych - ten sam adres prywatny w innym segmencie to inne urządzenie.
+ */
+function siem_auth_window_read(int $hostId, string $ip): array
+{
+    $out = ['recent' => 0, 'long' => 0, 'alerted' => false, 'users' => [], 'recent_all' => 0, 'long_all' => 0, 'alerted_all' => false];
+    if ($hostId <= 0) {
+        return $out;
+    }
+    $public = (bool) filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE);
+    $stmt = db()->prepare('SELECT agent_host_id, fails, users, alerted, created_at >= DATE_SUB(NOW(), INTERVAL ' . SIEM_AUTH_WINDOW . ' SECOND) AS fresh FROM siem_auth_fails
+        WHERE source_ip = ? AND created_at >= DATE_SUB(NOW(), INTERVAL ' . SIEM_AUTH_SUCCESS_WINDOW . ' SECOND)');
+    $stmt->execute([mb_substr($ip, 0, 80)]);
+    foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        $own = (int) $row['agent_host_id'] === $hostId;
+        if (!$own && !$public) {
+            continue;
+        }
+        foreach ($own ? ['', '_all'] : ['_all'] as $scope) {
+            $out['long' . $scope] += (int) $row['fails'];
+            if ((int) $row['fresh'] === 1) {
+                $out['recent' . $scope] += (int) $row['fails'];
+                $out['alerted' . $scope] = $out['alerted' . $scope] || (int) $row['alerted'] === 1;
+            }
+        }
+        $out['users'] = array_merge($out['users'], array_filter(explode("\n", (string) $row['users']), fn ($u) => $u !== ''));
+    }
+    $out['users'] = array_values(array_unique($out['users']));
+    return $out;
+}
+
+/** Kolejka wpisów licznika z bieżącego raportu: tablica dopisuje wpis, null czyści, bez argumentu oddaje i czyści. */
+function siem_auth_window_pending(array|null|false $row = false): array
+{
+    static $rows = [];
+    if (is_array($row)) {
+        $rows[] = $row;
+        return [];
+    }
+    $out = $rows;
+    $rows = [];
+    return $row === null ? [] : $out;
+}
+
+function siem_auth_window_commit(): void
+{
+    $rows = array_filter(siem_auth_window_pending(), fn ($r) => (int) $r[0] > 0);
+    if (!$rows) {
+        return;
+    }
+    $pdo = db();
+    $save = $pdo->prepare('INSERT INTO siem_auth_fails (agent_host_id, source_ip, fails, users, alerted, created_at) VALUES (?, ?, ?, ?, ?, NOW())');
+    foreach ($rows as $row) {
+        $save->execute([(int) $row[0], mb_substr((string) $row[1], 0, 80), (int) $row[2], (string) $row[3], (int) $row[4]]);
+    }
+    if (random_int(1, 20) === 1) {
+        $pdo->exec('DELETE FROM siem_auth_fails WHERE created_at < DATE_SUB(NOW(), INTERVAL 1 DAY)');
+    }
 }
 
 /** AIDE: wszystkie zmiany z jednego sprawdzenia to jedno zdarzenie z listą plików. */
@@ -558,7 +728,7 @@ function siem_docs_audit(array $lines): array
     $groups = [];
     foreach ($lines as $line) {
         if (preg_match('/^(?:node=\S+ )?type=(\S+) msg=audit\((\d+)\.\d+:(\d+)\):\s*(.*)$/s', $line, $m)) {
-            $groups[$m[2] . ':' . $m[3]][] = [$m[1], (int) $m[2], explode("\x1d", $m[4])[0]];
+            $groups[$m[2] . ':' . $m[3]][] = [$m[1], (int) $m[2], explode("\x1d", $m[4])[0] . (str_ends_with($line, ' siemdb_own=1') && str_contains($m[4], "\x1d") ? ' siemdb_own=1' : '')];
         }
     }
     $docs = [];
@@ -582,6 +752,10 @@ function siem_docs_audit(array $lines): array
                 $process['pid'] = (int) ($kv['pid'] ?? 0);
                 $process['real_user'] = ['id' => (string) ($kv['uid'] ?? '')];
                 $audit += ['exe' => $process['exe'], 'comm' => siem_audit_value($kv['comm'] ?? ''), 'uid' => (string) ($kv['uid'] ?? ''), 'auid' => (string) ($kv['auid'] ?? '')];
+                // Znacznik dopisany przez agenta: polecenie z sesji skanu SIEMDB (siem_own_noise w siem_scanners.php).
+                if (str_ends_with($body, ' siemdb_own=1')) {
+                    $doc['siemdb_own'] = 'yes';
+                }
                 $doc += ['key' => $key, 'syscall' => (string) ($kv['syscall'] ?? ''), 'success' => (string) ($kv['success'] ?? '')];
             } elseif ($type === 'EXECVE') {
                 for ($i = 0; $i < 60 && isset($kv['a' . $i]); $i++) {
@@ -596,7 +770,8 @@ function siem_docs_audit(array $lines): array
                 $keep = true;
                 $text = $type . ' ' . $body;
             } elseif (in_array($type, ['AVC', 'USER_AVC'], true)) {
-                $docs[] = ['event_tool' => 'mac', 'index_kind' => 'tools', 'event_name' => 'mac_denied', 'tool_severity' => 'low', 'message' => mb_scrub($body), '@timestamp' => $doc['@timestamp']];
+                $docs[] = ['event_tool' => 'mac', 'index_kind' => 'tools', 'event_name' => 'mac_denied', 'tool_severity' => 'low', 'message' => mb_scrub($body), '@timestamp' => $doc['@timestamp']]
+                    + (str_ends_with($body, ' siemdb_own=1') ? ['siemdb_own' => 'yes'] : []);
             }
         }
         if (!$keep) {

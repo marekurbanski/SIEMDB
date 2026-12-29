@@ -445,6 +445,10 @@ function deepscan_vmware(string $ip, int $port = 443, int $timeout = 5): ?array
 /** Uruchamia program z limitem czasu. Zwraca [kod wyjścia albo null po przekroczeniu czasu, stdout, stderr]. */
 function deepscan_exec(array $argv, int $timeout): array
 {
+    // Własny nmap nie ma być incydentem na hoście portalu z auditd (siem_scanners.php); na agencie relay tej funkcji nie ma.
+    if (function_exists('siem_own_exec_note') && basename((string) ($argv[0] ?? '')) === 'nmap') {
+        siem_own_exec_note($argv);
+    }
     $proc = @proc_open($argv, [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
     if (!is_resource($proc)) {
         return [127, '', 'nie udało się uruchomić programu'];

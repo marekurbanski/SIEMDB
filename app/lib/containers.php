@@ -663,7 +663,7 @@ function containers_render_tab(string $hostType, int $hostId): string
         <input type="hidden" name="action" value="save">
         <input type="hidden" name="host_type" value="<?= e($hostType) ?>"><input type="hidden" name="host_id" value="<?= $hostId ?>">
         <div class="table-responsive"><table class="table table-sm mb-2">
-            <thead><tr><th><?= te('Kontener') ?></th><th><?= te('Obraz') ?></th><th><?= te('Stan') ?></th><th><?= te('Restarty') ?></th><th><?= te('Porty hosta') ?></th><th><?= te('Sieci') ?></th><th><?= te('CPU / RAM') ?></th><th><?= te('Aplikacja') ?></th><?php if ($agentLogs): ?><th title="<?= te('Nowe linie logów kontenera trafiają do SIEM co 5 minut (tryb bezpieczeństwa agenta albo skan SSH).') ?>"><?= te('Logi do SIEM') ?></th><?php endif; ?></tr></thead>
+            <thead><tr><th><?= te('Kontener') ?></th><th><?= te('Obraz') ?></th><th><?= te('Stan') ?></th><th><?= te('Restarty') ?></th><th><?= te('Porty hosta') ?></th><th><?= te('Sieci') ?></th><th><?= te('CPU / RAM') ?></th><th><?= te('Aplikacja') ?></th><?php if ($agentLogs): ?><th title="<?= te('Nowe linie logów kontenera trafiają do SIEM co minutę (tryb bezpieczeństwa agenta) albo przy każdym skanie SSH.') ?>"><?= te('Logi do SIEM') ?></th><?php endif; ?></tr></thead>
             <?php foreach ($groups as $project => $list): ?>
             <tbody>
                 <tr class="table-light"><td colspan="<?= $agentLogs ? 9 : 8 ?>" class="small font-weight-bold"><i class="fas fa-layer-group mr-1 text-muted"></i><?= $project !== '' ? te('Projekt compose') . ': ' . e($project) : te('Bez projektu compose') ?> <span class="text-muted font-weight-normal">(<?= count($list) ?>)</span></td></tr>

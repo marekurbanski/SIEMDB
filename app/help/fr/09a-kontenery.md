@@ -59,7 +59,7 @@ Sans agent, vous l'attribuez manuellement : sur la fiche de l'hôte découvert, 
 
 Cochez **Journaux vers le SIEM** pour les conteneurs choisis et enregistrez. Les journaux sont collectés par :
 
-- le mode sécurité de l'agent (`sysmon-agent.sh --security-install`) – toutes les 5 minutes,
+- le mode sécurité de l'agent (`sysmon-agent.sh --security-install`) – chaque minute,
 - ou une analyse SSH en root.
 
 Le premier envoi commence à l'instant présent, les suivants ne prennent que les nouvelles lignes (au plus 3000 lignes par passage). Dans le SIEM, ils ont l'outil `docker` et le champ `container` avec le nom du conteneur. Sans SIEM configuré (`Paramètres → SIEM`), ils n'ont nulle part où aller.

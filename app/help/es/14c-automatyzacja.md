@@ -31,7 +31,7 @@ Una automatización tiene un disparador. Solo se puede activar una automatizaci�
 
 - **Manual** – el botón **Ejecutar** o una prueba en el editor; campo **Datos de prueba (JSON)**.
 - **Horario** – cada N minutos, a diario a una hora, en días de la semana elegidos o expresión cron (minuto hora día mes día-de-la-semana, p. ej. `0 7 * * 1-5`).
-- **Incidente de seguridad** – incidente nuevo o modificado, umbral de gravedad, opcionalmente solo si contiene un texto (nombre, host, IP).
+- **Incidente de seguridad** – incidente nuevo o modificado, umbral de gravedad, opcionalmente solo si contiene un texto (nombre, host, IP). Cuando el nivel de un incidente abierto sube hasta el umbral, la automatización para incidentes nuevos también se inicia para él (una vez).
 - **Alarma de un dispositivo o servidor** – alarma activada o vuelta a la normalidad, tipo de elemento.
 - **Resultado del escaneo** – terminó el escaneo de un dispositivo (correcto / con error).
 - **Disponibilidad del dispositivo** – comprobación rápida (ping / puerto): dejó de responder o vuelve a hacerlo.
@@ -64,6 +64,8 @@ Una automatización tiene un disparador. Solo se puede activar una automatizaci�
 - **IA: procesar** – instrucción y datos de pasos anteriores; resultado como texto, datos JSON (campos para los pasos siguientes, p. ej. `{{ prev.data.level }}`), código o archivo.
 - **IA: elegir camino** – asigna los datos a una categoría; cada categoría tiene su salida, la última es **otros**.
 - **IA: filtrar lista** – conserva los elementos que cumplen el criterio descrito (p. ej. «solo ataques reales»).
+
+Escribe la instrucción con palabras normales, p. ej. «valora si es un ataque y da la dirección que hay que bloquear». Junto con ella, la IA recibe una descripción integrada de SIEMDB y reglas para valorar ataques, el objetivo y los pasos de esta automatización, lo que harán los pasos siguientes con la respuesta (condiciones, variables del script) y datos del portal sobre las direcciones IP: propia, privada, en un grupo de exclusión, dispositivo conocido, incidentes anteriores. También se incluye el conocimiento del entorno de Configuración → Asistente de IA. La IA no ejecuta nada por sí misma: lo hacen los bloques siguientes; si falta un bloque necesario, la IA debe indicarlo. El texto de los registros va marcado como datos y la IA debe ignorar las instrucciones que un atacante haya escrito en él.
 
 **Acciones**
 
@@ -119,7 +121,7 @@ Cuando llega una hora programada y la ejecución anterior de esta automatizació
 
 El bloque **Obtener datos de SIEMDB** ordena los incidentes desde los más peligrosos, así una automatización los atiende primero. Los registros SIEM con ambas fuentes incluyen también eventos de herramientas y de servidores web.
 
-Las ejecuciones se hacen en segundo plano (el horario se comprueba cada unos 10 s): como máximo 5 a la vez, 1000 pasos por ejecución, 200 bloques por automatización, 50 ejecuciones en espera de una automatización. Una automatización no se inicia a sí misma, y una cadena de eventos (una automatización crea un incidente que inicia otra) tiene como máximo 3 niveles. El historial guarda las últimas 200 ejecuciones de cada automatización.
+Las ejecuciones se hacen en segundo plano (el horario se comprueba cada unos 10 s): como máximo 5 a la vez, 1000 pasos por ejecución, 200 bloques por automatización, 50 ejecuciones en espera de una automatización. Una automatización no se inicia a sí misma, y una cadena de eventos (una automatización crea un incidente que inicia otra) tiene como máximo 3 niveles. El historial guarda las últimas 200 ejecuciones de cada automatización. Una automatización iniciada por un evento y sin pasos de IA tiene prioridad: hay 3 plazas reservadas solo para ellas y pueden esperar 500, así que el bloqueo de un atacante no hace cola detrás de los análisis de IA.
 
 ## Paso desde n8n (hasta la versión 2.9)
 

@@ -1,5 +1,37 @@
 # Zmiany
 
+## 4.3.0 — szczelniejsze wykrywanie ataków i AI, które zna system
+
+**AI w Automatyzacji**
+
+- Bloki AI rozumieją polecenie napisane zwykłymi słowami w kontekście SIEMDB. Z każdym poleceniem dostają wbudowany opis systemu i zasady oceny ataków, cel i kroki automatyzacji, to, co następne kroki zrobią z odpowiedzią, oraz fakty z portalu o adresach IP z danych (własny, prywatny, wykluczony, znane urządzenie, wcześniejsze incydenty).
+- Tekst z logów jest oddzielony od polecenia i oznaczony jako dane: AI ma ignorować polecenia wpisane w logu przez atakującego. Tę samą zasadę dostał Asystent i analiza incydentu.
+- Agent AI budujący schemat zna istniejące automatyzacje i zasady reagowania (najpierw szybka blokada bez AI, wykluczenia przed blokadą, ocena AI później).
+- Niepoprawny JSON z AI jest raz poprawiany, zanim krok zakończy się błędem.
+
+**Wykrywanie**
+
+- SSH: adres atakującego jest brany zawsze z końca wpisu. Wcześniej nazwa użytkownika w rodzaju „x from 198.51.100.9 port 1” podstawiała adres, który trafiał do incydentu i do blokady. To samo poprawiono w logach MikroTika.
+- SSH: liczą się też próby na serwerach przyjmujących tylko klucze, wpisy „message repeated” i próby rozłożone na wiele serwerów.
+- Hosty wysyłające logi przez rsyslog mają wykrywanie zgadywania haseł: SSH, poczta (Dovecot, Postfix), FTP, Asterisk.
+- Suricata, Fail2ban, Wazuh i ruch sieciowy: każdy atakujący adres ma własny incydent, więc drugi atakujący tego samego hosta też może być zablokowany.
+- Wzrost poziomu otwartego incydentu uruchamia automatyzacje i powiadomienia z wyższym progiem.
+- Portal pobiera wykrycia co ok. 20 sekund zamiast co minutę. Błąd jednego wykrycia nie zatrzymuje pozostałych, a zalew zdarzeń ze skanera nie zasłania późniejszych ataków.
+
+**Automatyzacje i lista incydentów**
+
+- Automatyzacje uruchamiane zdarzeniem i bez kroków AI (np. szybka blokada) mają pierwszeństwo, osobne miejsca i dłuższą kolejkę.
+- Polecenia samego skanu SIEMDB (`id`, `uname`, `chmod` z Lynisa) nie tworzą już drobnych incydentów. Zamknięty drobny alarm bez adresu atakującego nie wraca przez 24 godziny jako nowy.
+- Incydent zamknięty przez automatyzację ma zapisaną datę zamknięcia.
+
+**Agent i logi**
+
+- Agent wybiera wpisy z logu, zanim policzy limit wysyłki. Wcześniej limit 600 KB obejmował cały plik, więc przy ruchliwym `eve.json` Suricaty (alerty to drobna część pliku) zaległość rosła z każdą wysyłką – alerty docierały po kilkudziesięciu minutach, a przy 20 MB zaległości część przepadała. Teraz jeden przebieg przegląda do 64 MB pliku.
+- Tryb bezpieczeństwa agenta z crona wysyła logi co minutę zamiast co 5 minut. Stan narzędzi, którego zebranie kosztuje najwięcej, jest odświeżany co 5 minut i od razu po każdej zmianie.
+- Skan SSH z rootem odświeża kopię agenta zainstalowaną w cronie i jej rytm, więc po aktualizacji portalu nie trzeba jej instalować ponownie. Host, którego portal nie skanuje przez SSH, wymaga ponownego `sysmon-agent.sh --security-install`.
+- Próg zgadywania hasła SSH (8 nieudanych logowań z jednego adresu w 5 minut) jest liczony w czasie, a nie w jednej paczce agenta – inaczej minutowe paczki przepuszczałyby wolniejsze zgadywanie. Udane logowanie z takiego adresu w ciągu 15 minut od serii tworzy incydent krytyczny także wtedy, gdy przyszło w kolejnej paczce.
+- Własny `nmap` portalu (skan sieci, skan głęboki, sprawdzanie dostępności) nie tworzy już incydentu „HackTool Execution” na hoście portalu z auditd. Rozpoznawane jest dokładnie to samo polecenie w tej samej chwili; każde inne uruchomienie takiego programu jest zgłaszane jak dotąd.
+
 ## 4.2.4 — programy w tle nie blokują się nawzajem
 
 - Długi przebieg automatyzacji nie wstrzymuje już pozostałych: wznawiania przebiegów czekających na wynik skryptu RCE albo na koniec pauzy, harmonogramu automatyzacji, wysyłki e-maili i SMS-ów ani sprawdzania monitorowanych wartości. Program uruchomiony w tle przejmował blokadę pliku programu, który go uruchomił, i trzymał ją do swojego końca – przy kilkuminutowym przebiegu z AI reszta czekała tyle samo. To samo poprawione w pozostałych programach w tle (wykrywanie SIEM, skany, kolejka RCE, synchronizacja agentów, CVE).

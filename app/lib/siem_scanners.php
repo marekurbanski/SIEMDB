@@ -88,12 +88,13 @@ function siem_scanner_users(string $deviceIp, ?string $entityType = null, ?int $
 /** Udane logowanie z dokumentu SIEM: [user, ip] albo null. */
 function siem_scanner_login_of(array $doc): ?array
 {
-    $message = (string) ($doc['message'] ?? '');
-    if (preg_match('/Accepted \S+ for (\S+) from ([0-9a-fA-F:.]+) port/', $message, $m)) {
-        return [$m[1], $m[2]];
+    if (($doc['event_name'] ?? '') === 'ssh_login') {
+        return !empty($doc['user']['name']) && !empty($doc['source']['ip']) ? [(string) $doc['user']['name'], (string) $doc['source']['ip']] : null;
     }
-    if (($doc['event_name'] ?? '') === 'ssh_login' && !empty($doc['user']['name']) && !empty($doc['source']['ip'])) {
-        return [(string) $doc['user']['name'], (string) $doc['source']['ip']];
+    // Treść linii tylko z pełnym sprawdzeniem budowy: „Accepted … from …” wpisane przez atakującego jako nazwa użytkownika to nie logowanie.
+    $ssh = siem_ssh_line((string) ($doc['message'] ?? ''));
+    if ($ssh && $ssh['kind'] === 'ok') {
+        return [$ssh['user'], $ssh['ip']];
     }
     return null;
 }
@@ -146,4 +147,63 @@ function siem_scanners_ai_text(): string
         $lines[] = '- scan user names: ' . implode(', ', array_slice(array_map('strval', $users), 0, 30));
     }
     return implode("\n", $lines);
+}
+
+/* ====================== Własne programy skanujące ====================== */
+
+// Wpis auditd i zapamiętane uruchomienie pochodzą z tego samego zegara (ten sam host), zapas jest na dłuższe uruchamianie.
+const SIEM_OWN_EXEC_WINDOW = 120;
+
+/**
+ * Zapamiętuje program skanujący uruchomiony przez sam portal (nmap przy skanie sieci, skanie głębokim i sprawdzaniu
+ * dostępności). Gdy host portalu ma auditd, każde takie uruchomienie wraca w logach i gotowa reguła zgłasza je jako
+ * „HackTool Execution” - po tym wpisie rozpoznajemy, że to własny skan. Liczy się dokładnie ten sam wiersz poleceń
+ * w tej samej chwili; każde inne uruchomienie takiego programu zgłaszane jest dalej.
+ */
+function siem_own_exec_note(array $argv): void
+{
+    if (!function_exists('db') || !function_exists('siem_mask')) {
+        return;     // skrypty uruchamiane poza portalem (agent relay) nie mają bazy
+    }
+    try {
+        $pdo = db();
+        $pdo->prepare('INSERT INTO siem_own_exec (cmd_hash, started_at) VALUES (?, ?)')->execute([siem_own_exec_hash(implode(' ', array_map('strval', $argv))), time()]);
+        if (random_int(1, 50) === 1) {
+            $pdo->prepare('DELETE FROM siem_own_exec WHERE started_at < ?')->execute([time() - 3 * 86400]);
+        }
+    } catch (Throwable $e) {
+        // Brak tabeli tuż przed migracją albo baza chwilowo niedostępna: skan ważniejszy niż ten wpis.
+    }
+}
+
+function siem_own_exec_hash(string $commandLine): string
+{
+    return sha1(siem_mask(mb_substr(trim($commandLine), 0, 8000)));
+}
+
+/** Czy zdarzenie auditd to program, który portal sam uruchomił w tej chwili. */
+function siem_own_exec(array $doc): bool
+{
+    $line = (string) ($doc['process']['command_line'] ?? '');
+    $at = isset($doc['@timestamp']) ? (int) strtotime((string) $doc['@timestamp']) : 0;
+    if ($line === '' || $at <= 0 || ($doc['event_tool'] ?? '') !== 'auditd') {
+        return false;
+    }
+    try {
+        $stmt = db()->prepare('SELECT 1 FROM siem_own_exec WHERE cmd_hash = ? AND started_at BETWEEN ? AND ? LIMIT 1');
+        $stmt->execute([siem_own_exec_hash($line), $at - SIEM_OWN_EXEC_WINDOW, $at + SIEM_OWN_EXEC_WINDOW]);
+        return (bool) $stmt->fetchColumn();
+    } catch (Throwable $e) {
+        return false;
+    }
+}
+
+/**
+ * Drobny alarm z polecenia, które wykonał sam skan SIEMDB (id, uname, chmod z Lynisa...). Znacznik dopisuje agent według numeru
+ * sesji logowania, której atakujący z innego połączenia nie ma. Alarmy średnie i wyższe zostają także ze skanu: gdyby ktoś
+ * podrzucił kod do plików startowych konta skanu, musi to być widać.
+ */
+function siem_own_noise(array $doc, string $level): bool
+{
+    return ($doc['siemdb_own'] ?? '') === 'yes' && $level === 'low';
 }

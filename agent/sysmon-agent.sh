@@ -128,14 +128,15 @@ ram_mb="${ram_mb:-0}"
 
 
 # ==================== Tryb bezpieczeństwa (--security) ====================
-# Co 5 minut z crona, tylko Linux i tylko root: wysyła do portalu stan narzędzi bezpieczeństwa i nowe linie ich logów,
+# Co minutę z crona, tylko Linux i tylko root: wysyła do portalu stan narzędzi bezpieczeństwa i nowe linie ich logów,
 # a w odpowiedzi dostaje listę narzędzi zaznaczonych przy tym hoście w portalu. Z portalu nie są wykonywane żadne polecenia:
 # brane są pod uwagę tylko nazwy z SEC_TOOLS, a co się dla nich dzieje, zapisane jest niżej.
 SEC_DIR="/var/lib/siemdb-agent"
 SEC_CONF="/etc/siemdb-agent.conf"
 SEC_SCRIPT="/usr/local/lib/siemdb/sysmon-agent.sh"
 SEC_TOOLS="auth auditd aide lynis openscap mac suricata clamav usbguard falco osquery wazuh waf fail2ban"
-SEC_CHUNK=600000
+SEC_CHUNK=600000        # najwyżej tyle bajtów linii z jednego pliku w jednej wysyłce
+SEC_SCAN=64000000       # tyle bajtów pliku przegląda naraz filtr (alerty Suricaty to drobna część eve.json)
 
 sec_service() {   # sec_service start|stop nazwa
   if have systemctl && [ -d /run/systemd/system ]; then
@@ -545,18 +546,59 @@ sec_tail() {   # sec_tail narzędzie plik [filtr grep -E]
   read -r sec_old_inode sec_off < "$sec_pos"
   if [ "$sec_old_inode" != "$sec_inode" ]; then
     for sec_rot in "$2.1" "$2-$(date +%Y%m%d)"; do       # plik po rotacji: dokończ stary
-      [ -f "$sec_rot" ] && [ "$(stat -c %i "$sec_rot")" = "$sec_old_inode" ] && tail -c +$((sec_off + 1)) "$sec_rot" | tail -c "$SEC_CHUNK" | grep -aE "${3:-.}" | awk -v t="$1" '{print "log\t" t "\t" $0}'
+      [ -f "$sec_rot" ] && [ "$(stat -c %i "$sec_rot")" = "$sec_old_inode" ] && tail -c +$((sec_off + 1)) "$sec_rot" | tail -c "$SEC_SCAN" | grep -aE "${3:-.}" | sec_own_mark "$1" | sec_newest | awk -v t="$1" '{print "log\t" t "\t" $0}'
     done
     sec_off=0
   fi
   [ "$sec_size" -ge "$sec_off" ] || sec_off=0
-  if [ $((sec_size - sec_off)) -gt 20000000 ]; then sec_off=$((sec_size - SEC_CHUNK)); fi     # bardzo duża zaległość: tylko najnowsze
-  tail -c +$((sec_off + 1)) "$2" | head -c "$SEC_CHUNK" > "$SEC_DIR/chunk"
-  if [ -n "$(tail -c 1 "$SEC_DIR/chunk")" ]; then                 # niedokończona ostatnia linia poczeka
-    head -n "$(wc -l < "$SEC_DIR/chunk")" "$SEC_DIR/chunk" > "$SEC_DIR/chunk2"; mv "$SEC_DIR/chunk2" "$SEC_DIR/chunk"
+  # Limit wysyłki liczy się po filtrze. Liczony przed nim (jak dawniej) przy ruchliwym pliku dawał rosnącą zaległość:
+  # eve.json Suricaty przyrasta szybciej niż jedna porcja, a alertów jest w nim niewiele.
+  sec_take=$((sec_size - sec_off)); sec_cut=0
+  if [ -n "${3:-}" ]; then
+    if [ "$sec_take" -gt "$SEC_SCAN" ]; then sec_off=$((sec_size - SEC_SCAN)); sec_take="$SEC_SCAN"; sec_cut=1; fi     # ogromna zaległość: tylko najnowsze
+  else
+    if [ "$sec_take" -gt 20000000 ]; then sec_off=$((sec_size - SEC_CHUNK)); sec_take="$SEC_CHUNK"; sec_cut=1; fi
+    [ "$sec_take" -le "$SEC_CHUNK" ] || sec_take="$SEC_CHUNK"
   fi
-  printf '%s %s\n' "$sec_inode" "$((sec_off + $(stat -c %s "$SEC_DIR/chunk")))" > "$sec_pos.new"
-  grep -aE "${3:-.}" "$SEC_DIR/chunk" | awk -v t="$1" '{print "log\t" t "\t" $0}'
+  # Niedokończona ostatnia linia poczeka do następnego razu.
+  if [ "$sec_take" -gt 0 ] && [ -n "$(tail -c +$((sec_off + sec_take)) "$2" | head -c 1)" ]; then
+    sec_from=$((sec_off + sec_take - 262144)); [ "$sec_from" -ge "$sec_off" ] || sec_from="$sec_off"
+    sec_part="$(tail -c +$((sec_from + 1)) "$2" | head -c $((sec_off + sec_take - sec_from)) | tail -n 1 | wc -c | tr -d ' ')"
+    sec_take=$((sec_take - sec_part))
+  fi
+  printf '%s %s\n' "$sec_inode" "$((sec_off + sec_take))" > "$sec_pos.new"
+  [ "$sec_take" -gt 0 ] || return 0
+  tail -c +$((sec_off + 1)) "$2" | head -c "$sec_take" | { if [ "$sec_cut" = 1 ]; then sed 1d; else cat; fi; } | grep -aE "${3:-.}" | sec_own_mark "$1" | sec_newest | awk -v t="$1" '{print "log\t" t "\t" $0}'
+}
+
+# Skan SIEMDB uruchamia polecenia (id, uname, chmod, lynis...), a auditd je zapisuje. Sesja, w której działa agent, trafia
+# na listę, a wpisy z niej dostają na końcu siemdb_own=1. Nic nie znika: portal pomija tylko drobne alarmy z takich wpisów.
+sec_own_session() {
+  sec_ses="$(cat /proc/self/sessionid 2>/dev/null || true)"
+  case "$sec_ses" in ''|4294967295|*[!0-9]*) return 0 ;; esac
+  sec_boot="$(cat /proc/sys/kernel/random/boot_id 2>/dev/null || true)"
+  # Numery sesji zaczynają się od nowa po restarcie systemu, więc lista z poprzedniego uruchomienia jest nieważna.
+  if [ "$(head -n 1 "$SEC_DIR/sessions" 2>/dev/null || true)" != "boot $sec_boot" ]; then printf 'boot %s\n' "$sec_boot" > "$SEC_DIR/sessions"; fi
+  { printf 'boot %s\n' "$sec_boot"; { sed 1d "$SEC_DIR/sessions" | { grep -vx "$sec_ses" || true; }; echo "$sec_ses"; } | tail -n 300; } > "$SEC_DIR/sessions.new" && mv -f "$SEC_DIR/sessions.new" "$SEC_DIR/sessions"
+}
+
+sec_own_mark() {   # sec_own_mark narzędzie - tylko dziennik auditd
+  if [ "$1" != auditd ] || [ ! -r "$SEC_DIR/sessions" ]; then cat; return 0; fi
+  awk -v list="$SEC_DIR/sessions" '
+    BEGIN { while ((getline line < list) > 0) own[line] = 1 }
+    {
+      pid = match($0, / pid=[0-9]+/) ? substr($0, RSTART + 5, RLENGTH - 5) : ""
+      if (index($0, "type=SYSCALL ")) {
+        if (match($0, / ses=[0-9]+/) && (substr($0, RSTART + 5, RLENGTH - 5) in own)) { if (pid != "") pids[pid] = 1; print $0 " siemdb_own=1"; next }
+        delete pids[pid]
+      } else if (index($0, "type=AVC ") && pid != "" && (pid in pids)) { print $0 " siemdb_own=1"; next }
+      print
+    }'
+}
+
+sec_newest() {   # najnowsze linie z wejścia, razem najwyżej SEC_CHUNK bajtów; urwana pierwsza linia odpada
+  tail -c $((SEC_CHUNK + 1)) > "$SEC_DIR/chunk"
+  if [ "$(stat -c %s "$SEC_DIR/chunk")" -gt "$SEC_CHUNK" ]; then sed 1d "$SEC_DIR/chunk"; else cat "$SEC_DIR/chunk"; fi
 }
 
 sec_journal() {   # sec_journal narzędzie filtr argumenty journalctl...
@@ -574,6 +616,7 @@ sec_journal() {   # sec_journal narzędzie filtr argumenty journalctl...
 sec_active() { case "$(cat "$SEC_DIR/$1.want" 2>/dev/null)" in off:*) return 1 ;; esac; return 0; }
 
 sec_logs() {
+  sec_own_session
   sec_auth='sshd|sudo|useradd|userdel|usermod|groupadd|passwd'
   if sec_active auth; then
     if [ -r /var/log/auth.log ]; then sec_tail auth /var/log/auth.log "$sec_auth"
@@ -662,12 +705,23 @@ sec_send() {
   fi
 }
 
+# Stan narzędzi zmienia się rzadko, a jego zebranie kosztuje (apache2ctl -M, nginx -T, wersje programów): przy wysyłce
+# co minutę jest odświeżany co 5 minut oraz od razu po każdej zmianie stanu albo zlecenia.
+sec_status_cached() {
+  sec_cache="$SEC_DIR/status"
+  if [ -s "$sec_cache" ] && [ -n "$(find "$sec_cache" -mmin -5 2>/dev/null)" ] \
+     && [ -z "$(find "$SEC_DIR" -maxdepth 1 \( -name '*.state' -o -name '*.detail' -o -name '*.want' \) -newer "$sec_cache" 2>/dev/null | head -n 1)" ]; then
+    cat "$sec_cache"; return 0
+  fi
+  sec_status > "$sec_cache.new"; mv "$sec_cache.new" "$sec_cache"; cat "$sec_cache"
+}
+
 sec_body() {   # raport dla portalu: stan narzędzi, nowe linie logów i wyniki sprawdzeń
   for sec_pos in /var/lib/siemdb-agent/pos/*.new; do [ -f "$sec_pos" ] && : > "$sec_pos"; done     # resztki po nieudanej wysyłce
   : > "$SEC_DIR/sent"
   {
     printf 'uid\t%s\nhost\t%s\nip\t%s\n' "$agent_uid" "$hostname_value" "$primary_ip"
-    sec_status
+    sec_status_cached
     if [ "$(cat "$SEC_DIR/collect" 2>/dev/null)" = "1" ]; then sec_logs; sec_containers; fi
     for sec_name in $SEC_TOOLS; do
       if [ -s "$SEC_DIR/out/$sec_name" ]; then cat "$SEC_DIR/out/$sec_name"; echo "$sec_name" >> "$SEC_DIR/sent"; fi
@@ -712,12 +766,28 @@ sec_main() {
   printf 'SIEMDB: wysłano.\n'
 }
 
+# Skan przez SSH przynosi aktualny skrypt z portalu. Gdy na hoście jest też tryb z crona (--security-install), jego kopia
+# i rytm nadążają za portalem; bez tego zostawałyby takie, jak w dniu instalacji.
+sec_refresh() {
+  [ -f /etc/cron.d/siemdb-security ] && [ -f "$SEC_SCRIPT" ] || return 0
+  sec_self="$(agent_path)"
+  [ -f "$sec_self" ] && [ "$sec_self" != "$SEC_SCRIPT" ] && have cmp || return 0
+  if ! cmp -s "$sec_self" "$SEC_SCRIPT"; then
+    cp "$sec_self" "$SEC_SCRIPT.new" && chmod 755 "$SEC_SCRIPT.new" && mv "$SEC_SCRIPT.new" "$SEC_SCRIPT"
+  fi
+  if grep -q '^\*/5 \* \* \* \* root /bin/sh ' /etc/cron.d/siemdb-security; then
+    sed -i 's|^\*/5 \* \* \* \* root /bin/sh |* * * * * root /bin/sh |; s|co 5 minut|co minutę|' /etc/cron.d/siemdb-security
+  fi
+  return 0
+}
+
 # Skan przez SSH (portal albo agent relay): zlecenia przychodzą w SYS_MON_SEC_WANT, raport idzie na wyjście między
 # znacznikami i zabiera go skaner. Instalacja zostaje w tle po zamknięciu połączenia; jej wynik pojedzie przy następnym skanie.
 sec_ssh() {
   umask 077
   mkdir -p /var/lib/siemdb-agent/pos /var/lib/siemdb-agent/out
   sec_lock main || { echo "SIEMDB: inny proces agenta bezpieczeństwa właśnie działa." >&2; exit 4; }
+  sec_refresh
   sec_wants "${SYS_MON_SEC_WANT:-}"
   case "${SYS_MON_SEC_COLLECT:-}" in 0|1) printf '%s' "$SYS_MON_SEC_COLLECT" > "$SEC_DIR/collect" ;; esac
   printf '%s' "${SYS_MON_SEC_CONTAINERS:-}" | tr -cd 'A-Za-z0-9_. -' > "$SEC_DIR/containers"
@@ -742,9 +812,9 @@ sec_install_cron() {
   mkdir -p /usr/local/lib/siemdb /etc/cron.d
   [ "$(agent_path)" = "$SEC_SCRIPT" ] || cp "$(agent_path)" "$SEC_SCRIPT"
   chmod 755 "$SEC_SCRIPT"
-  printf '# SIEMDB: dane o bezpieczeństwie hosta co 5 minut\nPATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin\n*/5 * * * * root /bin/sh %s --security >/dev/null 2>&1\n' "$SEC_SCRIPT" > /etc/cron.d/siemdb-security
+  printf '# SIEMDB: dane o bezpieczeństwie hosta co minutę\nPATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin\n* * * * * root /bin/sh %s --security >/dev/null 2>&1\n' "$SEC_SCRIPT" > /etc/cron.d/siemdb-security
   chmod 644 /etc/cron.d/siemdb-security
-  echo "Dodano /etc/cron.d/siemdb-security (co 5 minut)."
+  echo "Dodano /etc/cron.d/siemdb-security (co minutę)."
   if ! pgrep -x cron >/dev/null 2>&1 && ! pgrep -x crond >/dev/null 2>&1; then echo "Uwaga: na tym hoście nie działa cron." >&2; fi
 }
 

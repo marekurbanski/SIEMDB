@@ -31,7 +31,7 @@ Automatyzacja ma jeden wyzwalacz. Włączyć można tylko automatyzację z wyzwa
 
 - **Ręcznie** – przycisk **Uruchom** albo test w edytorze; pole **Dane testowe (JSON)**.
 - **Harmonogram** – co N minut, codziennie o godzinie, w wybrane dni tygodnia albo wyrażenie cron (minuta godzina dzień miesiąc dzień-tygodnia, np. `0 7 * * 1-5`).
-- **Incydent bezpieczeństwa** – nowy lub zmieniony incydent, próg ważności, opcjonalnie tylko gdy zawiera tekst (nazwa, host, IP).
+- **Incydent bezpieczeństwa** – nowy lub zmieniony incydent, próg ważności, opcjonalnie tylko gdy zawiera tekst (nazwa, host, IP). Gdy poziom otwartego incydentu wzrośnie do progu, automatyzacja dla nowych incydentów rusza także dla niego (raz).
 - **Alarm z urządzenia lub serwera** – początek alarmu albo powrót do normy, rodzaj elementu.
 - **Wynik skanowania** – koniec skanu urządzenia (udany / z błędem).
 - **Dostępność urządzenia** – szybkie sprawdzenie (ping / port): przestało albo znów odpowiada.
@@ -64,6 +64,8 @@ Automatyzacja ma jeden wyzwalacz. Włączyć można tylko automatyzację z wyzwa
 - **AI: przetwórz** – polecenie i dane z poprzednich kroków; wynik jako tekst, dane JSON (pola dla następnych kroków, np. `{{ prev.data.level }}`), kod albo plik.
 - **AI: wybierz drogę** – przypisuje dane do jednej z kategorii; każda kategoria ma swoje wyjście, ostatnie to **inne**.
 - **AI: filtruj listę** – zostawia pozycje spełniające opisane kryterium (np. „tylko prawdziwe ataki”).
+
+Polecenie pisz zwykłymi słowami, np. „oceń, czy to atak, i podaj adres do blokady”. AI dostaje razem z nim wbudowany opis SIEMDB i zasady oceny ataków, cel i kroki tej automatyzacji, to, co następne kroki zrobią z odpowiedzią (warunki, zmienne skryptu), oraz fakty z portalu o adresach IP z danych: własny, prywatny, w grupie wykluczeń, znane urządzenie, wcześniejsze incydenty. Dołączana jest też wiedza o środowisku z Ustawienia → Asystent AI. AI samo niczego nie wykonuje – działają następne bloki; gdy brakuje bloku potrzebnego do polecenia, AI ma o tym napisać. Tekst z logów jest oznaczony jako dane, a AI ma ignorować polecenia wpisane w nim przez atakującego.
 
 **Działania**
 
@@ -119,7 +121,7 @@ Gdy przychodzi pora z harmonogramu, a poprzedni przebieg tej automatyzacji jeszc
 
 Blok **Pobierz dane SIEMDB** układa incydenty od najgroźniejszych, więc automatyzacja zajmuje się nimi najpierw. Logi SIEM przy wyborze obu źródeł obejmują też zdarzenia narzędzi i serwerów WWW.
 
-Uruchomienia wykonują się w tle (harmonogram sprawdzany co ok. 10 s): najwyżej 5 naraz, 1000 kroków na uruchomienie, 200 bloków w automatyzacji, 50 czekających uruchomień jednej automatyzacji. Automatyzacja nie uruchamia sama siebie, a łańcuch zdarzeń (automatyzacja zakłada incydent, który startuje kolejną) ma najwyżej 3 poziomy. Historia trzyma 200 ostatnich uruchomień każdej automatyzacji.
+Uruchomienia wykonują się w tle (harmonogram sprawdzany co ok. 10 s): najwyżej 5 naraz, 1000 kroków na uruchomienie, 200 bloków w automatyzacji, 50 czekających uruchomień jednej automatyzacji. Automatyzacja nie uruchamia sama siebie, a łańcuch zdarzeń (automatyzacja zakłada incydent, który startuje kolejną) ma najwyżej 3 poziomy. Historia trzyma 200 ostatnich uruchomień każdej automatyzacji. Automatyzacja uruchamiana zdarzeniem i bez kroków AI ma pierwszeństwo: 3 miejsca są zarezerwowane tylko dla takich i może ich czekać 500, więc blokada atakującego nie stoi w kolejce za analizami AI.
 
 ## Przejście z n8n (do wersji 2.9)
 

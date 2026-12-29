@@ -35,8 +35,9 @@ def classify(text)
   when /\b(\d{1,3}(?:\.\d{1,3}){3}) (?:parsing packet failed, possible cause: wrong password|failed to pre-process ph1 packet|invalid pre-?shared key)/i
     return ["net_login_failed", "ipsec", $1]
   when /(?:\A|[,:] ?|\s)user <?([^\s<>]+)>? authentication failed/i
-    return ["net_login_failed", $1, pick(text, /\b(?:from|<)\s*(\d{1,3}(?:\.\d{1,3}){3})/) ]
-  when /\blogin failure for user (.*?) from (\S+)/
+    return ["net_login_failed", $1, pick(text, /(?:\bfrom |\A<|[\s,:]<)(?<!user <)(\d{1,3}(?:\.\d{1,3}){3})/) ]
+  # Nazwę użytkownika wpisuje atakujący (może w niej być "x from 198.51.100.9"), więc liczy się ostatni adres w linii.
+  when /\blogin failure for user (.*) from (\S+)(?: via \S+)?\s*\z/
     return ["net_login_failed", $1, $2]
   when /\Auser (\S+) logged in(?: from (\S+))?/
     return ["net_login", $1, $2]

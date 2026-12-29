@@ -59,7 +59,7 @@ Bez agenta przypiszesz go ręcznie: na karcie wykrytego hosta, w sekcji **Konten
 
 Zaznacz **Logi do SIEM** przy wybranych kontenerach i zapisz. Logi zbiera:
 
-- tryb bezpieczeństwa agenta (`sysmon-agent.sh --security-install`) – co 5 minut,
+- tryb bezpieczeństwa agenta (`sysmon-agent.sh --security-install`) – co minutę,
 - albo skan SSH z rootem.
 
 Pierwsza wysyłka zaczyna od bieżącej chwili, kolejne biorą tylko nowe linie (najwyżej 3000 linii na przebieg). W SIEM mają narzędzie `docker` i pole `container` z nazwą kontenera. Bez skonfigurowanego SIEM (`Ustawienia → SIEM`) nie mają dokąd iść.

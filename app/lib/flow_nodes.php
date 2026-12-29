@@ -233,7 +233,7 @@ function flow_catalog(): array
     /* ---------- AI ---------- */
     $c['ai.run'] = ['cat' => 'ai', 'icon' => 'fa-robot', 'label' => t('AI: przetwórz'), 'help' => t('AI dostaje polecenie i dane z poprzednich kroków. Wynik: tekst, dane JSON dla następnych kroków, kod albo plik. Adresy IP są maskowane jak w Asystencie AI.'),
         'inputs' => 1, 'outputs' => $one, 'out' => ['text', 'data', 'code', 'file', 'cost_usd'], 'sum' => ['format', 'prompt'], 'fields' => array_merge([
-            ['name' => 'prompt', 'type' => 'textarea', 'tpl' => true, 'label' => t('Polecenie'), 'default' => t('Przeanalizuj dane i napisz krótko, co wygląda podejrzanie i co zrobić.')],
+            ['name' => 'prompt', 'type' => 'textarea', 'tpl' => true, 'label' => t('Polecenie'), 'default' => t('Przeanalizuj dane i napisz krótko, co wygląda podejrzanie i co zrobić.'), 'help' => t('Pisz zwykłymi słowami. AI zna SIEMDB, kroki tej automatyzacji i to, co następne kroki zrobią z odpowiedzią; o adresach IP z danych dostaje fakty z portalu (własny, wykluczony, wcześniejsze incydenty).')],
             ['name' => 'data', 'type' => 'text', 'tpl' => true, 'label' => t('Dane dla AI'), 'default' => '{{ prev }}', 'help' => t('Puste = bez danych. Limit ok. 200 tys. znaków.')],
             ['name' => 'format', 'type' => 'select', 'label' => t('Wynik'), 'default' => 'text', 'options' => [['text', t('tekst')], ['json', t('dane JSON (pola dla następnych kroków)')], ['code', t('kod')], ['file', t('plik')]]],
             ['name' => 'fields', 'type' => 'textarea', 'label' => t('Pola JSON (nazwa: opis, jedno w linii)'), 'default' => "verdict: attack | scan | noise\nsummary: krótki opis\nblock_ip: adres IP do zablokowania albo pusto", 'show' => ['format' => ['json']]],
@@ -243,14 +243,14 @@ function flow_catalog(): array
         ], flow_common_fields())];
     $c['ai.classify'] = ['cat' => 'ai', 'icon' => 'fa-sitemap', 'label' => t('AI: wybierz drogę'), 'help' => t('AI przypisuje dane do jednej z kategorii - każda kategoria ma własne wyjście, ostatnie to „inne”.'),
         'inputs' => 1, 'outputs' => [], 'dynamic' => 'categories', 'dynamic_extra' => t('inne'), 'out' => ['category', 'index', 'reason'], 'sum' => ['categories'], 'fields' => array_merge([
-            ['name' => 'question', 'type' => 'textarea', 'tpl' => true, 'label' => t('Pytanie'), 'default' => t('Czy to prawdziwy atak?')],
+            ['name' => 'question', 'type' => 'textarea', 'tpl' => true, 'label' => t('Pytanie'), 'default' => t('Czy to prawdziwy atak?'), 'help' => t('Pisz zwykłymi słowami. AI zna SIEMDB, kroki tej automatyzacji i to, co następne kroki zrobią z odpowiedzią; o adresach IP z danych dostaje fakty z portalu (własny, wykluczony, wcześniejsze incydenty).')],
             ['name' => 'data', 'type' => 'text', 'tpl' => true, 'label' => t('Dane dla AI'), 'default' => '{{ prev }}'],
             ['name' => 'categories', 'type' => 'textarea', 'label' => t('Kategorie (jedna w linii, max 10)'), 'default' => t("atak - trzeba reagować\nskanowanie z internetu\nfałszywy alarm")],
         ], flow_common_fields())];
     $c['ai.filter'] = ['cat' => 'ai', 'icon' => 'fa-magic', 'label' => t('AI: filtruj listę'), 'help' => t('AI zostawia z listy tylko pozycje spełniające opisane kryterium (z krótkim powodem).'),
         'inputs' => 1, 'outputs' => $one, 'out' => ['items', 'kept', 'total'], 'sum' => ['criteria'], 'fields' => array_merge([
             ['name' => 'items', 'type' => 'text', 'tpl' => true, 'label' => t('Lista'), 'default' => '{{ prev.items }}'],
-            ['name' => 'criteria', 'type' => 'textarea', 'tpl' => true, 'label' => t('Kryterium'), 'default' => t('Tylko pozycje, które wyglądają na zagrożenie dla firmy.')],
+            ['name' => 'criteria', 'type' => 'textarea', 'tpl' => true, 'label' => t('Kryterium'), 'default' => t('Tylko pozycje, które wyglądają na zagrożenie dla firmy.'), 'help' => t('Pisz zwykłymi słowami. AI zna SIEMDB, kroki tej automatyzacji i to, co następne kroki zrobią z odpowiedzią; o adresach IP z danych dostaje fakty z portalu (własny, wykluczony, wcześniejsze incydenty).')],
         ], flow_common_fields())];
 
     /* ---------- Akcje ---------- */
@@ -804,9 +804,11 @@ function flow_exec(array $node, array $cfg, array $e, ?array $state, array &$ctx
             foreach ($cats as $i => $cat) {
                 $list .= ($i + 1) . '. ' . $cat . "\n";
             }
-            $r = flow_ai_call('You are a decision step inside an automation of SIEMDB (CMDB, monitoring and SIEM portal). Decide strictly and reply with the requested JSON only.',
-                $txt('question') . "\n\nCategories:\n" . $list . "\nReply with one JSON object only: {\"category\": number of the best category (0 if none fits), \"reason\": \"one short sentence\"}",
-                $tpl('data'));
+            $nonce = bin2hex(random_bytes(4));
+            $r = flow_ai_call(flow_ai_system('In this step you decide which category the data belongs to; every category leads to a different way in the automation. Reply with the requested JSON only.'),
+                flow_ai_prompt((string) ($cfg['question'] ?? ''), $e, $nonce) . "\n\nCategories (each one leads to its own output of this step):\n" . $list
+                    . "\nReply with one JSON object only: {\"category\": number of the best category (0 only if none fits at all), \"reason\": \"one short sentence with the evidence\"}",
+                $tpl('data'), $nonce);
             $parsed = flow_json_from_text($r['text']);
             $n = (int) ($parsed['category'] ?? 0);
             $port = $n >= 1 && $n <= count($cats) ? $n : count($cats) + 1;
@@ -1228,8 +1230,11 @@ function flow_ai_fit(mixed $data, int $limit = 200000): array
     return [['digest' => $digest], true];
 }
 
-/** Wywołanie AI z danymi (maskowanie adresów IP jak w Asystencie). Zwraca ['text', 'model', 'cost_usd']. */
-function flow_ai_call(string $system, string $request, mixed $data): array
+/**
+ * Wywołanie AI z danymi (maskowanie adresów IP jak w Asystencie). Zwraca ['text', 'model', 'cost_usd'].
+ * Z $nonce zapytanie dostaje położenie kroku w automatyzacji, fakty o adresach, a dane - znaczniki (flow_ai.php).
+ */
+function flow_ai_call(string $system, string $request, mixed $data, string $nonce = ''): array
 {
     automation_require(automation_is_system() || user_is_admin_role() || menu_allowed('ai'));
     if (!ai_configured()) {
@@ -1244,8 +1249,16 @@ function flow_ai_call(string $system, string $request, mixed $data): array
     if ($shortened) {
         $request .= "\n\n" . 'Note: the input data was too large and was shortened automatically; "digest" counts every IP address and repeated message in the full data.';
     }
-    // Maskowanie obejmuje polecenie i dane (polecenie bywa złożone z danych wyzwalacza).
+    // Maskowanie obejmuje polecenie, dane i fakty o adresach (polecenie bywa złożone z danych wyzwalacza).
     $content = $request . ($json !== '' ? "\n\nData:\n" . $json : '');
+    if ($nonce !== '') {
+        $parts = array_filter([flow_ai_situation(), flow_ai_facts($request . "\n" . $json)], fn ($p) => $p !== '');
+        $parts[] = "# Instruction\n" . $request;
+        if ($json !== '') {
+            $parts[] = "# Data for this step\n" . flow_ai_wrap($json, $nonce);
+        }
+        $content = implode("\n\n", $parts);
+    }
     $map = [];
     if (ai_mask_ips()) {
         [$content, $map] = ai_mask_text($content);
@@ -1253,7 +1266,7 @@ function flow_ai_call(string $system, string $request, mixed $data): array
     $model = ai_model();
     $message = ai_stream([
         'model' => $model,
-        'maxTokens' => 16000,
+        'maxTokens' => 32000,       // myślenie modelu też się w tym mieści; przy 16 tys. dłuższe odpowiedzi bywały ucięte
         'system' => [['type' => 'text', 'text' => $system]],
         'messages' => [['role' => 'user', 'content' => $content]],
         'thinking' => ['type' => 'adaptive'],
@@ -1270,19 +1283,20 @@ function flow_ai_call(string $system, string $request, mixed $data): array
 /** Blok "AI: przetwórz". */
 function flow_ai_run(array $cfg, array $e): array
 {
-    $prompt = flow_text($cfg['prompt'] ?? '', $e);
+    $nonce = bin2hex(random_bytes(4));
+    $prompt = flow_ai_prompt((string) ($cfg['prompt'] ?? ''), $e, $nonce);
     if (trim($prompt) === '') {
         throw new RuntimeException(t('Podaj polecenie dla AI.'));
     }
     $data = flow_tpl($cfg['data'] ?? '', $e);
     $data = is_array($data) ? flow_strip_files($data) : $data;
     $format = (string) ($cfg['format'] ?? 'text');
-    $system = 'You are a processing step inside an automation of SIEMDB (CMDB, monitoring and SIEM portal of a small IT team). Do exactly what the instruction says, concisely and concretely, in the language of the instruction. Do not invent facts that are not in the data.';
+    $system = flow_ai_system('In this step you process the data as the instruction says and return the result for the next steps.');
     $request = $prompt;
     switch ($format) {
         case 'json':
             $fields = trim((string) ($cfg['fields'] ?? ''));
-            $request .= "\n\nReply with one JSON object only, no other text." . ($fields !== '' ? " Use exactly these fields:\n" . $fields : '');
+            $request .= "\n\nReply with one JSON object only, no other text." . ($fields !== '' ? " Use exactly these fields (name: meaning or allowed values):\n" . $fields : '');
             break;
         case 'code':
             $request .= "\n\nReply with the code only (" . mb_substr((string) ($cfg['language'] ?? ''), 0, 60) . "), in one fenced code block, no explanation outside it.";
@@ -1291,10 +1305,17 @@ function flow_ai_run(array $cfg, array $e): array
             $request .= "\n\nReply with the content of the file only (format: " . ($cfg['file_format'] ?? 'txt') . "), without any comments before or after it." . (($cfg['file_format'] ?? '') === 'pdf' ? ' Use plain text with headings marked by #.' : '');
             break;
     }
-    $r = flow_ai_call($system, $request, $data);
+    $r = flow_ai_call($system, $request, $data, $nonce);
     $out = ['text' => $r['text'], 'model' => $r['model'], 'cost_usd' => $r['cost_usd']];
     if ($format === 'json') {
         $parsed = flow_json_from_text($r['text']);
+        if ($parsed === null) {
+            // Jedna poprawka: urwany albo opisany słowami JSON nie powinien zatrzymać reakcji na atak.
+            $again = flow_ai_call($system, $request . "\n\nYour previous reply was not valid JSON. Reply with the JSON object only: no text around it, no comments, quotes inside texts escaped.", $data, $nonce);
+            $parsed = flow_json_from_text($again['text']);
+            $out['text'] = $again['text'];
+            $out['cost_usd'] = round($out['cost_usd'] + $again['cost_usd'], 4);
+        }
         if ($parsed === null) {
             throw new RuntimeException(t('Odpowiedź AI nie jest poprawnym JSON-em.'));
         }

@@ -13,8 +13,10 @@ const SIEM_LEVELS = ['low' => 1, 'medium' => 2, 'high' => 3, 'critical' => 4];
 /** Indeksy z detekcją: nazwa aliasu => [rodzaj logu w Security Analytics, nazwa detektora]. */
 const SIEM_DETECTORS = ['siem-linux' => ['linux', 'SIEMDB linux'], 'siem-tools' => ['others_application', 'SIEMDB tools'], 'siem-network' => ['network', 'SIEMDB network']];
 
+/** Tyle godzin po zamknięciu drobny alarm bez adresu źródłowego nie zakłada nowego incydentu. */
+const SIEM_LOW_QUIET_HOURS = 24;
 /** Podnieść po zmianie reguł lub detektorów: portal sam uruchomi detekcję ponownie. */
-const SIEM_DETECTION_VERSION = 5;
+const SIEM_DETECTION_VERSION = 6;
 
 /** Własne reguły dla wyników narzędzi: klucz => [tytuł, poziom, warunki (pole => wartość)]. Zdarzenia opisuje siem_tools.php. */
 const SIEM_TOOL_RULES = [
@@ -23,6 +25,7 @@ const SIEM_TOOL_RULES = [
     'aide_update' => ['SIEMDB: AIDE: zmiany plików po aktualizacji pakietów', 'low', ['event_name' => 'file_changed_update']],
     'bruteforce' => ['SIEMDB: wiele nieudanych logowań SSH', 'high', ['event_name' => 'ssh_bruteforce']],
     'bruteforce_ok' => ['SIEMDB: udane logowanie SSH po wielu nieudanych', 'critical', ['event_name' => 'ssh_bruteforce_success']],
+    'service_bruteforce' => ['SIEMDB: wiele nieudanych logowań do usługi (poczta, FTP, centrala)', 'medium', ['event_name' => 'service_bruteforce']],
     'suricata_high' => ['SIEMDB: Suricata - groźny ruch w sieci', 'high', ['event_name' => 'ids_alert', 'tool_severity' => 'high']],
     'suricata_medium' => ['SIEMDB: Suricata - podejrzany ruch w sieci', 'medium', ['event_name' => 'ids_alert', 'tool_severity' => 'medium']],
     'falco_high' => ['SIEMDB: Falco - groźne zachowanie w kontenerze', 'high', ['event_name' => 'falco_alert', 'tool_severity' => 'high']],
@@ -109,6 +112,11 @@ function migrate_siem(PDO $pdo): void
         seen_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
         KEY idx_siem_findings_time (seen_at)
     ) {$charset}");
+    if (!$pdo->query("SHOW COLUMNS FROM siem_incidents LIKE 'level_peak'")->fetch()) {
+        $pdo->exec('ALTER TABLE siem_incidents ADD COLUMN level_peak VARCHAR(10) NULL');
+        // Automatyzacja zamykała incydenty bez daty, a potrzebuje jej SIEM_LOW_QUIET_HOURS.
+        $pdo->exec("UPDATE siem_incidents SET closed_at = COALESCE(resolved_at, last_seen) WHERE closed_at IS NULL AND status IN ('closed', 'mitigated', 'accepted')");
+    }
     migrate_siem_tools($pdo);
 }
 
@@ -371,42 +379,70 @@ function siem_sync(): int
     } else {
         siem_detect_alias_sync();
     }
+    // Każdy etap osobno: błąd jednego detektora albo jednego wykrycia nie może zatrzymać pozostałych (np. ataków z logów WWW).
+    $new = 0;
+    $errors = [];
+    $stage = function (string $name, callable $do) use (&$errors): void {
+        try {
+            $do();
+        } catch (Throwable $e) {
+            if (db()->inTransaction()) {
+                db()->rollBack();
+            }
+            $errors[$name] = $e->getMessage();
+        }
+    };
+    $stage('web', fn () => siem_web_log_sync());
+    foreach (SIEM_DETECTORS as [$type]) {
+        $stage($type, function () use ($type, &$new, $stage): void {
+            $new += siem_findings_sync($type, $stage);
+        });
+    }
+    $stage('netsec', fn () => netsec_log_sync());
+    $stage('hosts', fn () => siem_host_log_sync());
+    setting_set('siem_sync_at', date('Y-m-d H:i:s'));
+    if ($errors) {
+        throw new RuntimeException(implode(' | ', array_map(fn ($k, $v) => $k . ': ' . $v, array_keys($errors), $errors)));
+    }
+    setting_set('siem_sync_error', null);
+    return $new;
+}
+
+/** Nowe wykrycia jednego detektora → incydenty. */
+function siem_findings_sync(string $type, callable $stage): int
+{
     $pdo = db();
     $seen = $pdo->prepare('INSERT IGNORE INTO siem_findings (finding_id) VALUES (?)');
-    $new = 0;
-    foreach (SIEM_DETECTORS as [$type]) {
-        $items = [];
-        // Od najnowszych wstecz, aż do strony, na której wszystko już znamy.
-        for ($start = 0; $start < 2000; $start += 100) {
-            $page = siem_request('GET', '_plugins/_security_analytics/findings/_search?' . http_build_query(['detectorType' => $type, 'size' => 100, 'startIndex' => $start, 'sortString' => 'timestamp', 'sortOrder' => 'desc']))['findings'] ?? [];
-            $fresh = 0;
-            $known = $pdo->prepare('SELECT 1 FROM siem_findings WHERE finding_id = ?');
-            foreach ($page as $finding) {
-                $known->execute([(string) $finding['id']]);
-                if (!$known->fetchColumn()) {
-                    $items[] = $finding;
-                    $fresh++;
-                }
-            }
-            if (count($page) < 100 || $fresh === 0) {
-                break;
+    $known = $pdo->prepare('SELECT 1 FROM siem_findings WHERE finding_id = ?');
+    $items = [];
+    // Od najnowszych wstecz, aż do strony, na której wszystko już znamy.
+    for ($start = 0; $start < 2000; $start += 100) {
+        $page = siem_request('GET', '_plugins/_security_analytics/findings/_search?' . http_build_query(['detectorType' => $type, 'size' => 100, 'startIndex' => $start, 'sortString' => 'timestamp', 'sortOrder' => 'desc']))['findings'] ?? [];
+        $fresh = 0;
+        foreach ($page as $finding) {
+            $known->execute([(string) $finding['id']]);
+            if (!$known->fetchColumn()) {
+                $items[] = $finding;
+                $fresh++;
             }
         }
-        foreach (array_reverse($items) as $finding) {
-            $pdo->beginTransaction();
-            $seen->execute([mb_substr((string) $finding['id'], 0, 80)]);
-            if ($seen->rowCount() > 0) {
-                siem_store_finding($type, $finding);
-                $new++;
-            }
-            $pdo->commit();
+        if (count($page) < 100 || $fresh === 0) {
+            break;
         }
     }
-    netsec_log_sync();
-    siem_host_log_sync();
-    siem_web_log_sync();
-    setting_set('siem_sync_at', date('Y-m-d H:i:s'));
-    setting_set('siem_sync_error', null);
+    $new = 0;
+    foreach (array_reverse($items) as $finding) {
+        $stage($type . ' ' . $finding['id'], function () use ($pdo, $seen, $type, $finding, &$new): void {
+            $pdo->beginTransaction();
+            $seen->execute([mb_substr((string) $finding['id'], 0, 80)]);
+            $fresh = $seen->rowCount() > 0;
+            if ($fresh) {
+                siem_store_finding($type, $finding);
+            }
+            $pdo->commit();
+            $new += $fresh ? 1 : 0;
+        });
+    }
     return $new;
 }
 
@@ -437,6 +473,10 @@ function siem_store_finding(string $type, array $finding): void
     if (siem_scanner_login($doc, $ip, $entityType, $entityId ? (int) $entityId : null)) {
         return;
     }
+    // Tak samo własny skan sieci widziany przez auditd na hoście portalu (nmap) - siem_scanners.php.
+    if (siem_own_exec($doc) || siem_own_noise($doc, siem_query_level($rule))) {
+        return;
+    }
     $at = date('Y-m-d H:i:s', isset($doc['@timestamp']) ? (strtotime((string) $doc['@timestamp']) ?: time()) : (int) (($finding['timestamp'] ?? time() * 1000) / 1000));
     $source = mb_substr((string) ($doc['source']['ip'] ?? ''), 0, 80);
     siem_incident_raise(['rule_id' => (string) $rule['id'], 'rule_name' => (string) $rule['name'], 'level' => siem_query_level($rule), 'log_type' => $type,
@@ -445,7 +485,8 @@ function siem_store_finding(string $type, array $finding): void
 }
 
 /** Zdarzenia z adresem atakującego: każdy adres ma własny incydent, żeby żaden nie został pominięty przy blokowaniu. */
-const SIEM_PER_SOURCE_EVENTS = ['web_attack', 'web_exploit', 'web_download', 'web_probe', 'web_login', 'web_notfound', 'web_crawl', 'net_bruteforce', 'net_bruteforce_success', 'ssh_bruteforce', 'ssh_bruteforce_success'];
+const SIEM_PER_SOURCE_EVENTS = ['web_attack', 'web_exploit', 'web_download', 'web_probe', 'web_login', 'web_notfound', 'web_crawl', 'net_bruteforce', 'net_bruteforce_success', 'ssh_bruteforce', 'ssh_bruteforce_success',
+    'service_bruteforce', 'ids_alert', 'fail2ban_ban', 'wazuh_alert', 'net_threat'];
 
 /** Nowy incydent albo kolejne trafienie w otwartym (ta sama reguła i to samo urządzenie, a dla ataków także ten sam adres źródłowy). */
 function siem_incident_raise(array $new): void
@@ -459,15 +500,27 @@ function siem_incident_raise(array $new): void
     $sample = mb_substr((string) $sample, 0, 60000);
 
     $pdo = db();
-    $stmt = $pdo->prepare("SELECT id FROM siem_incidents WHERE dedup_key = ? AND status NOT IN ('closed', 'mitigated', 'accepted') ORDER BY id DESC LIMIT 1");
+    $stmt = $pdo->prepare("SELECT id, level, level_peak FROM siem_incidents WHERE dedup_key = ? AND status NOT IN ('closed', 'mitigated', 'accepted') ORDER BY id DESC LIMIT 1");
     $stmt->execute([$key]);
-    if ($id = (int) $stmt->fetchColumn()) {
+    if ($open = $stmt->fetch(PDO::FETCH_ASSOC)) {
+        $id = (int) $open['id'];
         $pdo->prepare('UPDATE siem_incidents SET hits = hits + 1, last_seen = GREATEST(last_seen, ?), sample = ?, source_ip = COALESCE(?, source_ip), level = IF(FIELD(?, "low", "medium", "high", "critical") > FIELD(level, "low", "medium", "high", "critical"), ?, level) WHERE id = ?')->execute([$at, $sample, $source ?: null, $new['level'], $new['level'], $id]);
+        siem_escalated($id, (string) $open['level'], (string) ($open['level_peak'] ?? $open['level']), (string) $new['level']);
         return;
     }
-    $pdo->prepare('INSERT INTO siem_incidents (dedup_key, rule_id, rule_name, level, log_type, tags, host_name, host_ip, entity_type, entity_id, source_ip, sample, first_seen, last_seen, hits) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    // Drobny alarm bez adresu atakującego, zamknięty w ciągu ostatniej doby, nie wraca jako nowy incydent: dolicza się do tamtego.
+    // Inaczej lista i AI co kilka minut dostają to samo. Wyższy poziom i alarmy z adresem źródłowym zawsze zakładają nowy.
+    if ($new['level'] === 'low' && $source === '') {
+        $stmt = $pdo->prepare("SELECT id FROM siem_incidents WHERE dedup_key = ? AND status IN ('closed', 'mitigated', 'accepted') AND closed_at > NOW() - INTERVAL ? HOUR ORDER BY id DESC LIMIT 1");
+        $stmt->execute([$key, SIEM_LOW_QUIET_HOURS]);
+        if ($quiet = (int) $stmt->fetchColumn()) {
+            $pdo->prepare('UPDATE siem_incidents SET hits = hits + 1, last_seen = GREATEST(last_seen, ?), sample = ? WHERE id = ?')->execute([$at, $sample, $quiet]);
+            return;
+        }
+    }
+    $pdo->prepare('INSERT INTO siem_incidents (dedup_key, rule_id, rule_name, level, log_type, tags, host_name, host_ip, entity_type, entity_id, source_ip, sample, first_seen, last_seen, hits, level_peak) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
         ->execute([$key, mb_substr($new['rule_id'], 0, 80), mb_substr($new['rule_name'], 0, 255), $new['level'], $new['log_type'], mb_substr($new['tags'] ?? '', 0, 500) ?: null,
-            $host ?: null, $ip ?: null, $entityType, $entityId, $source ?: null, $sample, $at, $at, max(1, (int) ($new['hits'] ?? 1))]);
+            $host ?: null, $ip ?: null, $entityType, $entityId, $source ?: null, $sample, $at, $at, max(1, (int) ($new['hits'] ?? 1)), $new['level']]);
     siem_react((int) $pdo->lastInsertId());
 }
 
@@ -522,6 +575,27 @@ function siem_react(int $id): void
     if ($taskFrom > 0 && $level >= $taskFrom && $projectId > 0) {
         siem_create_task($incident, $projectId);
     }
+}
+
+/**
+ * Otwarty incydent stał się groźniejszy (np. skanowanie przeszło w próbę włamania). Automatyzacje i powiadomienia z progiem
+ * ważności pominęły go, gdy powstawał, więc teraz dostają go tak jak nowy. Każdy poziom raz ($peak = najwyższy dotąd):
+ * incydent obniżony ręcznie albo przez automatyzację nie uruchamia jej od nowa przy następnym trafieniu.
+ */
+function siem_escalated(int $id, string $from, string $peak, string $to): void
+{
+    $old = max(SIEM_LEVELS[$from] ?? 2, SIEM_LEVELS[$peak] ?? 2);
+    $now = SIEM_LEVELS[$to] ?? 2;
+    if ($now <= $old) {
+        return;
+    }
+    db()->prepare('UPDATE siem_incidents SET level_peak = ? WHERE id = ?')->execute([$to, $id]);
+    $notify = SIEM_LEVELS[(string) setting_get('siem_notify_level', 'high')] ?? 3;
+    if ($old < $notify && $now >= $notify) {
+        db()->prepare('UPDATE siem_incidents SET notified_at = NULL WHERE id = ?')->execute([$id]);
+    }
+    $incident = siem_incident($id);
+    automation_emit('incident.escalated', automation_incident_out($incident) + ['previous_level' => array_search($old, SIEM_LEVELS, true)], $to);
 }
 
 /** Zadanie z incydentu: z przypisanym urządzeniem, bez przypisanej osoby. Zwraca id zadania. */
