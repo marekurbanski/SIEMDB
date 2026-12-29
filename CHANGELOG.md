@@ -1,5 +1,10 @@
 # Zmiany
 
+## 4.6.1 — eksport wybranych danych
+
+- Ustawienia → Eksport i czyszczenie: pola wyboru, co ma trafić do pliku (konta i ustawienia z kluczami API, automatyzacje i RCE, urządzenia, katalog CVE, pozostała ewidencja). Wszystko zaznaczone to pełna kopia jak dotąd.
+- `./run.sh import` rozpoznaje kopię części danych: podmienia tylko jej tabele, zostawia resztę bazy i klucz szyfrujący, a hasła z kopii przeszyfrowuje na klucz portalu. Wymaga tej samej wersji portalu.
+
 ## 4.6.0 — ocena zagrożenia bez AI
 
 - Automatyzacja: nowy blok **Ocena zagrożenia (bez AI)**. Liczy punkty z poziomu incydentu, oznaczeń ataku, liczby trafień i historii adresu w SIEM, a czułość (od „ufny” do „paniczny”) ustawia progi. Wyjścia **blokuj**, **nie blokuj** i **niepewne** – do AI trafiają tylko przypadki wątpliwe, więc analiza kosztuje mniej. Adres własny, prywatny albo z wykluczeń nigdy nie dostaje „blokuj”.

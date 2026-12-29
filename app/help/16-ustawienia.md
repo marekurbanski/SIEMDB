@@ -69,6 +69,7 @@ W `Ustawienia` można sprawdzić (na próbę) i usunąć wpisy osierocone – ws
 
 - `Ustawienia → Eksport i czyszczenie` tworzy plik z całą bazą, kluczem szyfrującym i załącznikami. Pobranie wymaga hasła.
 - Plik wczytuje polecenie `./run.sh import plik.tar.gz`. **Import zastępuje obecną bazę.**
+- Pola wyboru **Co ma trafić do pliku** pozwalają zrobić kopię części danych: konta i ustawienia (z kluczami API), automatyzacje i RCE, urządzenia, katalog CVE, pozostała ewidencja. Wszystko zaznaczone to pełna kopia. Import kopii części danych podmienia tylko tabele z pliku, resztę bazy i klucz szyfrujący zostawia, a hasła z pliku przeszyfrowuje na klucz docelowego portalu. Oba portale muszą mieć tę samą wersję. Powiązania z danymi, których w pliku nie ma, trafią w pustkę albo w inny wpis – do przenoszenia całości używaj pełnej kopii.
 - `./run.sh export` robi pełniejszą kopię: także plik `.env` i klucze tunelu agentów relay.
 - Z kopii da się odczytać wszystkie zapisane hasła. Trzymaj ją w bezpiecznym miejscu.
 - **Klucz szyfrujący hasła** to plik `app/storage/scan_secret.key`. Bez niego zapisanych haseł nie da się odczytać.

@@ -20,8 +20,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     page_action('index.php?page=backup', function (string $action) use ($me, $checkPassword): array {
         if ($action === 'export') {
             $checkPassword();
-            $name = backup_create('export', !empty($_POST['history']));
-            log_event('settings', 'export', 'Wyeksportowano bazę do pliku', 'warning', ['plik' => $name]);
+            $groups = backup_groups_pick(array_keys((array) ($_POST['groups'] ?? [])));
+            $name = backup_create('export', !empty($_POST['history']), $groups ?? array_keys(backup_groups()));
+            log_event('settings', 'export', 'Wyeksportowano bazę do pliku', 'warning', ['plik' => $name, 'grupy' => $groups === null ? 'wszystkie' : implode(', ', $groups)]);
             return [t('Kopia gotowa: {name}. Pobierz ją z listy poniżej.', ['name' => $name])];
         }
         if ($action === 'download') {
@@ -90,6 +91,11 @@ ob_start();
                     <p><?= te('Plik zawiera całą bazę, klucz szyfrujący i załączniki. Da się go wczytać poleceniem') ?> <code>./run.sh import plik.tar.gz</code>.</p>
                     <p class="text-danger"><i class="fas fa-exclamation-triangle mr-1"></i><?= te('Z takiego pliku można odczytać wszystkie zapisane hasła. Trzymaj go w bezpiecznym miejscu.') ?></p>
                     <p class="text-muted small"><?= th('Bez pliku <code>.env</code> i kluczy tunelu agentów – te ma tylko kopia z polecenia <code>./run.sh export</code>.') ?></p>
+                    <p class="mb-1"><strong><?= te('Co ma trafić do pliku') ?></strong></p>
+                    <?php foreach (backup_groups() as $code => [$label, $hint]): ?>
+                        <div class="custom-control custom-checkbox mb-1"><input type="checkbox" class="custom-control-input" id="b-g-<?= e($code) ?>" name="groups[<?= e($code) ?>]" value="1" checked><label class="custom-control-label" for="b-g-<?= e($code) ?>"><?= e($label) ?><br><span class="text-muted small font-weight-normal"><?= e($hint) ?></span></label></div>
+                    <?php endforeach; ?>
+                    <p class="text-muted small mt-2"><?= th('Wszystko zaznaczone = pełna kopia. Kopia części danych przy imporcie podmienia tylko swoje tabele, resztę bazy i klucz szyfrujący zostawia, a zapisane w niej hasła przeszyfrowuje na klucz docelowego portalu. Wczytuj ją na portal w tej samej wersji; powiązania z danymi, których w pliku nie ma (np. automatyzacja wskazująca urządzenie), trafią w pustkę albo w inny wpis.') ?></p>
                     <div class="custom-control custom-checkbox mb-3"><input type="checkbox" class="custom-control-input" id="b-history" name="history" value="1" checked><label class="custom-control-label" for="b-history"><?= te('z historią (wykresy, dostępność, logi)') ?></label></div>
                     <div class="form-group mb-0" style="max-width: 20rem"><label for="b-pass"><?= te('Twoje hasło') ?></label><input class="form-control" type="password" id="b-pass" name="password" autocomplete="current-password" required></div>
                 </div>

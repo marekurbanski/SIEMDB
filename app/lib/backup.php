@@ -3,7 +3,8 @@
 /**
  * Eksport bazy do pliku i czyszczenie całej bazy (Ustawienia → Eksport i czyszczenie, tylko administrator).
  *
- * Plik ma układ rozumiany przez "./run.sh import": sysmon.sql, scan_secret.key i uploads/.
+ * Plik ma układ rozumiany przez "./run.sh import": sysmon.sql, scan_secret.key, uploads/, manifest.json i tables.txt.
+ * Kopia części danych (wybrane grupy) zawiera tylko tabele tych grup; import podmienia wtedy same te tabele.
  * Czyszczenie zawsze najpierw zapisuje taki plik w app/storage/backups. Tabele, które zostają, są wymienione niżej;
  * nowa tabela z danymi jest czyszczona bez dopisywania czegokolwiek.
  */
@@ -39,9 +40,61 @@ function backup_history_tables(): array
     return ['metric_samples', 'availability_spans', 'app_log', 'api_log', 'action_log', 'agent_scan_results', 'scan_runs', 'discovered_host_observations', 'outbox', 'alert_events'];
 }
 
-/** Zrzut całej bazy do pliku SQL, w jednej spójnej transakcji i bez wczytywania tabel do pamięci. */
-function backup_dump_sql(string $file, bool $withHistory = true): void
+/** Tabele stanu struktury: trafiają tylko do pełnej kopii, bo opisują całą bazę, a nie jej część. */
+const BACKUP_STATE_TABLES = ['sysmon_schema_state', 'sysmon_seed_state', 'sysmon_versions'];
+
+/**
+ * Grupy danych do wyboru przy eksporcie: [kod => [nazwa, opis, tabele]]. Ostatnia grupa („other”) nie ma listy -
+ * należy do niej każda tabela spoza pozostałych grup, więc nowa tabela nigdy nie wypadnie z kopii.
+ */
+function backup_groups(): array
 {
+    return [
+        'settings' => [t('Konta i ustawienia'), t('Użytkownicy, profile uprawnień, ustawienia portalu z kluczami API (AI, NVD), konfiguracja e-mail i SMS, powiadomienia, harmonogramy, tokeny API, agenty relay, tłumaczenia, zapisane raporty.'),
+            [...WIPE_KEEP_CONFIG, 'user_grants', 'retention_rules', 'relay_credentials', 'relay_net_rules']],
+        'automation' => [t('Automatyzacje i RCE'), t('Automatyzacje z historią uruchomień, grupy wykluczeń, skrypty RCE, zmienne i hasła RCE.'),
+            ['flows', 'flow_runs', 'flow_run_steps', 'automation_approvals', 'siem_exclusion_groups', 'siem_exclusions', 'rce_scripts', 'rce_variable_sets', 'rce_variable_rows', 'rce_credentials', 'rce_runs']],
+        'devices' => [t('Urządzenia'), t('Serwery, wirtualizacja, urządzenia sieciowe, wykryte hosty, aplikacje, wyniki skanów, monitory oraz dostępy skanujące i dane dostępowe.'),
+            [...WIPE_DEVICE_TABLES, 'scan_targets', 'access_credentials', 'host_container_events', 'device_routes', 'entity_aliases', 'external_refs']],
+        'cve' => [t('Katalog podatności CVE'), t('Duży i publiczny - portal pobiera go sam, ale trwa to wiele godzin.'),
+            ['cve_feeds', 'cve_records', 'cve_criteria', 'cve_distro_fixes', 'cve_distro_text', 'cve_kev', 'cve_checks', 'cve_hits']],
+        'other' => [t('Pozostała ewidencja'), t('Projekty, zadania, dokumenty i załączniki, firmy, osoby, licencje, sieci i VLAN-y, incydenty, zgodność, słowniki, rozmowy z AI.'), null],
+    ];
+}
+
+/** Do której grupy należy tabela (null = tabela stanu struktury). */
+function backup_table_group(string $table): ?string
+{
+    static $map = null;
+    if ($map === null) {
+        $map = [];
+        foreach (backup_groups() as $code => [, , $tables]) {
+            foreach ((array) $tables as $name) {
+                $map[$name] ??= $code;
+            }
+        }
+    }
+    return in_array($table, BACKUP_STATE_TABLES, true) ? null : ($map[$table] ?? 'other');
+}
+
+/** Poprawia wybór grup z formularza; null albo wszystkie grupy = pełna kopia. */
+function backup_groups_pick(?array $groups): ?array
+{
+    $all = array_keys(backup_groups());
+    if ($groups === null) {
+        return null;
+    }
+    $picked = array_values(array_intersect($all, array_map('strval', $groups)));
+    if (!$picked) {
+        throw new RuntimeException(t('Zaznacz przynajmniej jedną grupę danych.'));
+    }
+    return count($picked) === count($all) ? null : $picked;
+}
+
+/** Zrzut całej bazy do pliku SQL, w jednej spójnej transakcji i bez wczytywania tabel do pamięci. */
+function backup_dump_sql(string $file, bool $withHistory = true, ?array $groups = null): array
+{
+    $done = [];
     $out = fopen($file, 'w');
     if (!$out) {
         throw new RuntimeException(t('Nie można zapisać kopii.'));
@@ -63,6 +116,11 @@ function backup_dump_sql(string $file, bool $withHistory = true): void
         . "CREATE DATABASE IF NOT EXISTS `{$name}` DEFAULT CHARACTER SET utf8mb4;\nUSE `{$name}`;\n\n");
     $columns = $pdo->prepare("SELECT column_name, data_type FROM information_schema.columns WHERE table_schema = ? AND table_name = ? AND extra NOT LIKE '%STORED GENERATED%' AND extra NOT LIKE '%VIRTUAL GENERATED%' ORDER BY ordinal_position");
     foreach ($pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' ORDER BY table_name")->fetchAll(PDO::FETCH_COLUMN) as $table) {
+        // Kopia części danych: pominięta tabela nie trafia do pliku wcale, więc import zostawia ją na miejscu bez zmian.
+        if ($groups !== null && !in_array(backup_table_group($table), $groups, true)) {
+            continue;
+        }
+        $done[] = $table;
         $create = (string) $pdo->query("SHOW CREATE TABLE `{$table}`")->fetch()[1];
         $write("DROP TABLE IF EXISTS `{$table}`;\n{$create};\n");
         if (!$withHistory && in_array($table, backup_history_tables(), true)) {
@@ -92,7 +150,9 @@ function backup_dump_sql(string $file, bool $withHistory = true): void
         $write(($buffer !== '' ? $buffer . ";\n" : '') . "\n");
     }
     // Widoki (układ urządzeń: dawne nazwy tabel to widoki na devices + szczegóły) - po tabelach, bo się do nich odwołują.
-    foreach ($pdo->query("SELECT table_name FROM information_schema.views WHERE table_schema = DATABASE() ORDER BY table_name")->fetchAll(PDO::FETCH_COLUMN) as $view) {
+    $views = $groups === null || in_array('devices', $groups, true)
+        ? $pdo->query("SELECT table_name FROM information_schema.views WHERE table_schema = DATABASE() ORDER BY table_name")->fetchAll(PDO::FETCH_COLUMN) : [];
+    foreach ($views as $view) {
         $create = (string) $pdo->query("SHOW CREATE VIEW `{$view}`")->fetch(PDO::FETCH_NUM)[1];
         $create = preg_replace('/^CREATE .*? VIEW /', 'CREATE VIEW ', $create);     // bez DEFINER: konto na innym serwerze może się nazywać inaczej
         $write("DROP TABLE IF EXISTS `{$view}`;\nDROP VIEW IF EXISTS `{$view}`;\n{$create};\n");
@@ -100,25 +160,31 @@ function backup_dump_sql(string $file, bool $withHistory = true): void
     $pdo->exec('COMMIT');
     $write("SET FOREIGN_KEY_CHECKS = 1;\nSET UNIQUE_CHECKS = 1;\n");
     fclose($out);
+    return $done;
 }
 
 /** Tworzy kopię w app/storage/backups i zwraca jej nazwę. */
-function backup_create(string $label = 'export', bool $withHistory = true): string
+function backup_create(string $label = 'export', bool $withHistory = true, ?array $groups = null): string
 {
+    $groups = backup_groups_pick($groups);
     @set_time_limit(0);
     $dir = backup_dir();
     $work = $dir . '/.tmp-' . bin2hex(random_bytes(6));
     mkdir($work, 0700);
-    $name = 'sysmon-' . $label . '-' . date('Ymd-His') . '-' . bin2hex(random_bytes(3)) . '.tar.gz';
+    $name = 'sysmon-' . $label . ($groups !== null ? '-czesc' : '') . '-' . date('Ymd-His') . '-' . bin2hex(random_bytes(3)) . '.tar.gz';
     try {
-        backup_dump_sql($work . '/sysmon.sql', $withHistory);
-        $args = ['-C', $work, './sysmon.sql'];
+        $tables = backup_dump_sql($work . '/sysmon.sql', $withHistory, $groups);
+        // Opis zawartości: "./run.sh import" po nim poznaje kopię części danych (wtedy nie rusza reszty bazy ani klucza).
+        file_put_contents($work . '/manifest.json', json_encode(['app' => 'SIEMDB', 'version' => app_version(), 'partial' => $groups !== null,
+            'groups' => $groups ?? array_keys(backup_groups()), 'history' => $withHistory], JSON_UNESCAPED_SLASHES) . "\n");
+        file_put_contents($work . '/tables.txt', implode("\n", $tables) . "\n");
+        $args = ['-C', $work, './sysmon.sql', './manifest.json', './tables.txt'];
         if (is_file(storage_path('scan_secret.key'))) {
             copy(storage_path('scan_secret.key'), $work . '/scan_secret.key');
             chmod($work . '/scan_secret.key', 0600);
             $args[] = './scan_secret.key';
         }
-        if (is_dir(storage_path('uploads'))) {
+        if (is_dir(storage_path('uploads')) && ($groups === null || in_array('other', $groups, true))) {
             array_push($args, '-C', storage_path(), './uploads');
         }
         exec('umask 077; tar -czf ' . escapeshellarg($dir . '/' . $name) . ' ' . implode(' ', array_map('escapeshellarg', $args)) . ' 2>&1', $output, $code);

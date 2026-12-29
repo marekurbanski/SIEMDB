@@ -69,6 +69,7 @@ In den `Einstellungen` können Sie verwaiste Einträge, die auf nicht mehr vorha
 
 - `Einstellungen → Export und Leeren` erstellt eine Datei mit der gesamten Datenbank, dem Verschlüsselungsschlüssel und den Anhängen. Das Herunterladen erfordert Ihr Passwort.
 - Eingelesen wird die Datei mit `./run.sh import datei.tar.gz`. **Der Import ersetzt die aktuelle Datenbank.**
+- Mit den Kästchen **Was in die Datei kommt** lässt sich eine Kopie eines Teils der Daten erstellen: Konten und Einstellungen (mit API-Schlüsseln), Automatisierungen und RCE, Geräte, CVE-Katalog, übriges Inventar. Alles angekreuzt ergibt eine vollständige Kopie. Der Import einer Teilkopie ersetzt nur die Tabellen aus der Datei, lässt den Rest der Datenbank und den Schlüssel unverändert und verschlüsselt die Passwörter aus der Datei auf den Schlüssel des Zielportals um. Beide Portale müssen dieselbe Version haben. Verknüpfungen mit Daten, die nicht in der Datei sind, führen ins Leere oder zu einem anderen Eintrag – zum Umzug des Ganzen die vollständige Kopie verwenden.
 - `./run.sh export` erstellt eine umfassendere Sicherung: auch mit der Datei `.env` und den Tunnelschlüsseln der Relay-Agenten.
 - Aus einer Sicherung lassen sich alle gespeicherten Passwörter lesen. Bewahren Sie sie sicher auf.
 - **Der Schlüssel zur Passwortverschlüsselung** ist die Datei `app/storage/scan_secret.key`. Ohne sie lassen sich die gespeicherten Passwörter nicht lesen.

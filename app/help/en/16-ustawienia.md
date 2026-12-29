@@ -69,6 +69,7 @@ In `Settings` you can check (as a trial) and delete orphaned entries – ones po
 
 - `Settings → Export and wipe` creates a file with the whole database, the encryption key and the attachments. Downloading it requires your password.
 - The file is loaded with `./run.sh import file.tar.gz`. **The import replaces the current database.**
+- The **What goes into the file** checkboxes let you make a copy of part of the data: accounts and settings (with API keys), automations and RCE, devices, the CVE catalogue, other records. Everything ticked is a full copy. Importing a copy of part of the data replaces only the tables from the file, leaves the rest of the database and the encryption key alone, and re-encrypts the passwords from the file with the key of the target portal. Both portals must have the same version. Links to data that is not in the file will lead nowhere or to a different entry – use a full copy to move everything.
 - `./run.sh export` makes a fuller copy: it also includes the `.env` file and the relay agents' tunnel keys.
 - All saved passwords can be read from a copy. Keep it in a safe place.
 - **The password encryption key** is the file `app/storage/scan_secret.key`. Without it the saved passwords cannot be read.

@@ -69,6 +69,7 @@ Dans les `Paramètres`, vous pouvez vérifier (à blanc) et supprimer les entré
 
 - `Paramètres → Export et vidage` crée un fichier avec toute la base, la clé de chiffrement et les pièces jointes. Le téléchargement demande votre mot de passe.
 - Le fichier se charge avec `./run.sh import fichier.tar.gz`. **L'import remplace la base actuelle.**
+- Les cases **Ce qui va dans le fichier** permettent de faire une copie d'une partie des données : comptes et paramètres (avec les clés API), automatisations et RCE, appareils, catalogue CVE, autres données d'inventaire. Tout coché donne une copie complète. L'import d'une copie partielle ne remplace que les tables du fichier, laisse le reste de la base et la clé de chiffrement intacts, et rechiffre les mots de passe du fichier avec la clé du portail cible. Les deux portails doivent avoir la même version. Les liens vers des données absentes du fichier ne mèneront nulle part ou vers une autre entrée – pour tout déplacer, utilisez la copie complète.
 - `./run.sh export` fait une copie plus complète : elle contient aussi le fichier `.env` et les clés de tunnel des agents relais.
 - Une copie permet de lire tous les mots de passe enregistrés. Conservez-la en lieu sûr.
 - **La clé de chiffrement des mots de passe** est le fichier `app/storage/scan_secret.key`. Sans lui, les mots de passe enregistrés sont illisibles.

@@ -69,6 +69,7 @@ En `Configuración` se pueden comprobar (como prueba) y eliminar las entradas hu
 
 - `Configuración → Exportar y vaciar` crea un archivo con toda la base de datos, la clave de cifrado y los adjuntos. Para descargarlo hace falta su contraseña.
 - El archivo se carga con `./run.sh import archivo.tar.gz`. **La importación sustituye la base de datos actual.**
+- Las casillas **Qué se incluye en el archivo** permiten hacer una copia de parte de los datos: cuentas y ajustes (con claves API), automatizaciones y RCE, dispositivos, catálogo CVE, resto del inventario. Todo marcado es una copia completa. La importación de una copia parcial sustituye solo las tablas del archivo, deja intactos el resto de la base y la clave de cifrado, y vuelve a cifrar las contraseñas del archivo con la clave del portal de destino. Ambos portales deben tener la misma versión. Los vínculos con datos que no están en el archivo no llevarán a nada o llevarán a otra entrada: para trasladarlo todo use la copia completa.
 - `./run.sh export` hace una copia más completa: incluye también el archivo `.env` y las claves del túnel de los agentes relay.
 - De una copia se pueden leer todas las contraseñas guardadas. Guárdela en un lugar seguro.
 - **La clave de cifrado de las contraseñas** es el archivo `app/storage/scan_secret.key`. Sin ella no se pueden leer las contraseñas guardadas.

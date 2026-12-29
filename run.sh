@@ -9,7 +9,8 @@
 #   ./run.sh logs       logi na żywo
 #   ./run.sh status     stan kontenerów
 #   ./run.sh export     kopia zapasowa: baza + klucz szyfrujący + załączniki + .env -> backups/sysmon-backup-*.tar.gz
-#   ./run.sh import <plik.tar.gz>   przywrócenie kopii (nadpisuje bazę i klucz - pyta o potwierdzenie)
+#   ./run.sh import <plik.tar.gz>   przywrócenie kopii (nadpisuje bazę i klucz - pyta o potwierdzenie);
+#                                   kopia części danych z portalu podmienia tylko swoje tabele, klucz zostaje
 #
 # Wymaga: Docker z pluginem "docker compose" (Linux, macOS, Windows przez WSL/Git Bash).
 set -eu
@@ -91,6 +92,20 @@ import_backup() {
         echo "W archiwum brakuje sysmon.sql." >&2
         exit 1
     fi
+    # Kopia części danych (eksport z wybranymi grupami): podmienia tylko swoje tabele, reszta bazy i klucz zostają.
+    partial=0
+    rekey=0
+    if [ -f "$work/manifest.json" ] && grep -q '"partial":true' "$work/manifest.json"; then
+        partial=1
+        theirs=$(sed -n 's/.*"version":"\([^"]*\)".*/\1/p' "$work/manifest.json")
+        ours=$(cat VERSION 2>/dev/null || true)
+        if [ "$theirs" != "$ours" ]; then
+            echo "Kopia części danych pochodzi z wersji ${theirs:-?}, a ten portal ma wersję ${ours:-?}. Zaktualizuj oba portale do tej samej wersji albo użyj pełnej kopii." >&2
+            exit 1
+        fi
+        [ -s "$work/tables.txt" ] || { echo "W kopii części danych brakuje listy tabel (tables.txt)." >&2; exit 1; }
+        echo "To kopia części danych - zostaną podmienione tylko tabele: $(tr '\n' ' ' < "$work/tables.txt")"
+    fi
     echo "Zatrzymuję app i scheduler..."
     compose_app stop app scheduler >/dev/null 2>&1 || true
     db_remote || compose_db up -d
@@ -98,7 +113,14 @@ import_backup() {
     wait_for_db || exit 1
     echo "Wczytuję bazę..."
     db_client mysql < "$work/sysmon.sql"
-    if [ -f "$work/scan_secret.key" ]; then
+    if [ "$partial" = 1 ] && [ -f "$work/scan_secret.key" ] \
+        && docker run --rm -v "$(pwd)/app/storage:/storage:ro" "${P}-app" sh -c '[ -s /storage/scan_secret.key ] && cat /storage/scan_secret.key' > "$work/local.key" 2>/dev/null \
+        && [ -s "$work/local.key" ]; then
+        # Portal ma już własny klucz, którym zaszyfrowano resztę bazy: zostaje, a hasła z kopii zostaną na niego przeszyfrowane.
+        cmp -s "$work/local.key" "$work/scan_secret.key" || rekey=1
+        rm -f "$work/local.key"
+        echo "Klucz szyfrujący portalu zostaje bez zmian."
+    elif [ -f "$work/scan_secret.key" ]; then
         docker run --rm -i -v "$(pwd)/app/storage:/storage" "${P}-app" sh -c \
             'cd /storage && { [ ! -f scan_secret.key ] || cp -p scan_secret.key scan_secret.key.bak; } && umask 077 && cat > scan_secret.key && chown 33:33 scan_secret.key && chmod 600 scan_secret.key' \
             < "$work/scan_secret.key" || { echo "Nie udało się przywrócić klucza szyfrującego." >&2; exit 1; }
@@ -119,6 +141,13 @@ import_backup() {
         echo "Przywrócono klucze agentów do .env (poprzedni: .env.bak)."
     fi
     ./install.sh
+    if [ "$rekey" = 1 ]; then
+        # Stary klucz idzie wejściem, nie argumentem; nazwy tabel pochodzą z kopii, więc przechodzą tylko proste nazwy.
+        tables=$(grep -E '^[A-Za-z0-9_]+$' "$work/tables.txt" | tr '\n' ' ')
+        # shellcheck disable=SC2086
+        docker exec -i -u www-data "${P}_app" php /var/www/app/cli/rekey.php $tables < "$work/scan_secret.key" \
+            || echo "UWAGA: nie udało się przeszyfrować haseł z kopii - wpisz je w portalu ponownie." >&2
+    fi
     if [ -f "$work/tunnel-keys.tar" ]; then
         docker exec -i "${P}_tunnel" tar -xf - -C /keys < "$work/tunnel-keys.tar"
         docker restart "${P}_tunnel" >/dev/null
