@@ -1,5 +1,9 @@
 # Zmiany
 
+## 4.6.0 — ocena zagrożenia bez AI
+
+- Automatyzacja: nowy blok **Ocena zagrożenia (bez AI)**. Liczy punkty z poziomu incydentu, oznaczeń ataku, liczby trafień i historii adresu w SIEM, a czułość (od „ufny” do „paniczny”) ustawia progi. Wyjścia **blokuj**, **nie blokuj** i **niepewne** – do AI trafiają tylko przypadki wątpliwe, więc analiza kosztuje mniej. Adres własny, prywatny albo z wykluczeń nigdy nie dostaje „blokuj”.
+
 ## 4.5.2 — powiadomienie, gdy AI przestanie działać
 
 - Ustawienia → Asystent AI: pola z adresami e-mail i numerami SMS. Gdy na koncie API zabraknie środków, API odrzuci klucz albo przekroczony zostanie limit zapytań, te osoby dostają wiadomość (jedna na powód na 6 godzin).

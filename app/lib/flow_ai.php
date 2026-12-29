@@ -120,7 +120,7 @@ function flow_ai_uses(array $nodes, int $me): array
         foreach (array_keys((array) ($nodes[$id]['outputs'] ?? [])) as $i => $out) {
             foreach (flow_targets($nodes[$id], $i + 1) as $target) {
                 $isPrev[$target] = true;
-                if (in_array($nodes[$target]['name'] ?? '', ['flow.if', 'flow.switch', 'flow.exclusion', 'flow.wait'], true)) {
+                if (in_array($nodes[$target]['name'] ?? '', ['flow.if', 'flow.switch', 'flow.exclusion', 'flow.threat', 'flow.wait'], true)) {
                     $queue[] = $target;
                 }
             }

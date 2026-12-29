@@ -128,6 +128,13 @@ function flow_catalog(): array
             ['name' => 'value', 'type' => 'text', 'tpl' => true, 'label' => t('Wartość z adresem IP albo domeną'), 'default' => '{{ prev }}'],
             ['name' => 'mode', 'type' => 'select', 'label' => t('Wykluczone, gdy'), 'default' => 'any', 'options' => [['any', t('którykolwiek adres jest w grupie')], ['all', t('wszystkie adresy są w grupie')]]],
         ]];
+    $c['flow.threat'] = ['cat' => 'flow', 'icon' => 'fa-balance-scale', 'label' => t('Ocena zagrożenia (bez AI)'), 'help' => t('Decyduje bez AI, czy adres blokować: liczy punkty z poziomu incydentu, oznaczeń ataku, liczby trafień i historii adresu w SIEM (30 dni), a potem porównuje je z progami wybranej czułości. Wyjście „blokuj” albo „nie blokuj”, gdy wynik jest wyraźny; „niepewne”, gdy leży między progami - tam podłącz krok AI. Adres własny, prywatny, z wykluczeń albo skanera SIEMDB zawsze daje „nie blokuj”. Dane idą dalej bez zmian, z dopisanymi polami verdict (block, allow, unsure), score, reasons i ip.'),
+        'inputs' => 1, 'outputs' => [['label' => t('blokuj'), 'color' => 'no'], ['label' => t('nie blokuj'), 'color' => 'yes'], ['label' => t('niepewne')]], 'out' => ['verdict', 'score', 'reasons', 'reason_text', 'ip', 'sensitivity', 'data'], 'sum' => ['sensitivity', 'ip'], 'fields' => [
+            ['name' => 'sensitivity', 'type' => 'select', 'label' => t('Czułość'), 'default' => 'balanced', 'options' => [
+                ['trusting', t('ufny - blokuje tylko oczywiste ataki')], ['calm', t('spokojny')], ['balanced', t('zrównoważony')], ['alert', t('czujny')], ['panic', t('paniczny - blokuje każdy obcy adres z incydentu')]]],
+            ['name' => 'ip', 'type' => 'text', 'tpl' => true, 'label' => t('Adres IP do oceny'), 'default' => '{{ trigger.source_ip }}'],
+            ['name' => 'incident', 'type' => 'text', 'tpl' => true, 'label' => t('Incydent (poziom, oznaczenia, trafienia)'), 'default' => '{{ trigger }}'],
+        ]];
     $c['flow.loop'] = ['cat' => 'flow', 'icon' => 'fa-redo', 'label' => t('Pętla'), 'help' => t('Wyjście „powtórz” prowadzi do kroków pętli - ostatni z nich połącz z powrotem z wejściem pętli. Po ostatnim powtórzeniu idzie wyjście „gotowe”.'),
         'inputs' => 1, 'outputs' => [['label' => t('powtórz'), 'color' => 'loop'], ['label' => t('gotowe')]], 'out' => ['index', 'item', 'count'], 'sum' => ['mode', 'count'], 'fields' => [
             ['name' => 'mode', 'type' => 'select', 'label' => t('Rodzaj'), 'default' => 'count', 'options' => [['count', t('powtórz N razy (n < N)')], ['each', t('dla każdej pozycji listy')], ['while', t('dopóki warunek jest spełniony')]]],
@@ -650,6 +657,13 @@ function flow_exec(array $node, array $cfg, array $e, ?array $state, array &$ctx
             $out = is_array($prev) && !array_is_list($prev) ? array_merge($prev, $check) : $check + ['data' => $prev];
             return ['out' => $out, 'port' => $check['excluded'] ? 2 : 1];
 
+        case 'flow.threat':
+            $inc = $tpl('incident', '{{ trigger }}');
+            $verdict = flow_threat($txt('ip', '{{ trigger.source_ip }}'), is_array($inc) ? $inc : [], (string) ($cfg['sensitivity'] ?? 'balanced'));
+            $prev = $e['prev'];
+            $out = is_array($prev) && !array_is_list($prev) ? array_merge($prev, $verdict) : $verdict + ['data' => $prev];
+            return ['out' => $out, 'port' => ['block' => 1, 'allow' => 2, 'unsure' => 3][$verdict['verdict']]];
+
         case 'flow.switch':
             $value = $txt('value');
             $cases = array_slice(array_values(array_filter(array_map('trim', preg_split('/\r?\n/', (string) ($cfg['cases'] ?? ''))), fn ($s) => $s !== '')), 0, 10);
@@ -1091,6 +1105,96 @@ function flow_ip_in_cidr(string $ip, string $cidr): bool
     }
     $mask = (0xFF << (8 - $rest)) & 0xFF;
     return (ord($a[$bytes]) & $mask) === (ord($b[$bytes]) & $mask);
+}
+
+/** Progi czułości bloku „Ocena zagrożenia”: [od ilu punktów blokować, do ilu punktów nie blokować]. Między progami - „niepewne”. */
+const FLOW_THREAT_LEVELS = ['trusting' => [85, 45], 'calm' => [70, 35], 'balanced' => [55, 25], 'alert' => [40, 15], 'panic' => [0, -1]];
+
+/**
+ * Ocena zagrożenia bez AI: punkty z incydentu i z historii adresu w SIEM, porównane z progami czułości.
+ * Pewne fakty (brak adresu, adres prywatny, własne urządzenie, wykluczenia, skaner SIEMDB) dają „allow” niezależnie od punktów.
+ * Zwraca verdict (block | allow | unsure), score, reasons (lista), reason_text, ip, sensitivity.
+ */
+function flow_threat(string $ip, array $inc, string $sensitivity): array
+{
+    $sensitivity = isset(FLOW_THREAT_LEVELS[$sensitivity]) ? $sensitivity : 'balanced';
+    [$blockFrom, $allowTo] = FLOW_THREAT_LEVELS[$sensitivity];
+    $ip = trim($ip);
+    $done = fn (string $verdict, int $score, array $reasons): array => ['verdict' => $verdict, 'score' => $score, 'reasons' => $reasons,
+        'reason_text' => implode('; ', $reasons), 'ip' => $ip, 'sensitivity' => $sensitivity];
+
+    // 1. Pewne fakty - takiego adresu nie blokuje się nigdy.
+    if (!filter_var($ip, FILTER_VALIDATE_IP)) {
+        return $done('allow', 0, [t('brak adresu IP do oceny')]);
+    }
+    if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) || flow_ip_in_cidr($ip, '100.64.0.0/10')) {
+        return $done('allow', 0, [t('adres prywatny albo zarezerwowany')]);
+    }
+    foreach (siem_exclusion_groups() as $gid => $group) {
+        if (siem_exclusion_check((int) $gid, $ip, 'any', false)['excluded']) {
+            return $done('allow', 0, [t('adres w grupie wykluczeń „{name}”', ['name' => (string) $group['name']])]);
+        }
+    }
+    if (siem_scanner_ip_trusted($ip)) {
+        return $done('allow', 0, [t('adres, z którego łączy się SIEMDB (skany, agenty relay)')]);
+    }
+    $own = flow_ai_devices_by_ip([$ip])[$ip] ?? [];
+    if ($own) {
+        return $done('allow', 0, [t('własne urządzenie z ewidencji: {name}', ['name' => (string) $own[0]['name']])]);
+    }
+
+    // 2. Punkty z samego incydentu.
+    $score = 0;
+    $reasons = [];
+    $add = function (int $points, string $reason) use (&$score, &$reasons) {
+        $score += $points;
+        $reasons[] = ($points >= 0 ? '+' : '') . $points . ' ' . $reason;
+    };
+    $level = strtolower(trim((string) ($inc['level'] ?? '')));
+    if (isset(SIEM_LEVELS[$level])) {
+        $add(['low' => 5, 'medium' => 20, 'high' => 40, 'critical' => 55][$level], t('poziom incydentu: {level}', ['level' => $level]));
+    }
+    if (stripos((string) ($inc['tags'] ?? ''), 'attack.') !== false) {
+        $add(10, t('reguła oznaczona jako technika ataku'));
+    }
+    $hits = (int) ($inc['hits'] ?? 0);
+    if ($hits >= 5) {
+        $add($hits >= 100 ? 15 : ($hits >= 20 ? 10 : 5), t('trafień w tym incydencie: {n}', ['n' => $hits]));
+    }
+
+    // 3. Historia adresu w SIEM z 30 dni, bez ocenianego incydentu.
+    $stmt = db()->prepare("SELECT COUNT(*) AS n, COUNT(DISTINCT COALESCE(host_name, host_ip)) AS hosts, COALESCE(MAX(FIELD(level, 'low', 'medium', 'high', 'critical')), 0) AS top,
+            COALESCE(SUM(status = 'accepted'), 0) AS accepted
+        FROM siem_incidents WHERE source_ip = ? AND last_seen > NOW() - INTERVAL 30 DAY AND id <> ?");
+    $stmt->execute([$ip, (int) ($inc['id'] ?? 0)]);
+    $h = $stmt->fetch(PDO::FETCH_ASSOC) ?: ['n' => 0, 'hosts' => 0, 'top' => 0, 'accepted' => 0];
+    $n = (int) $h['n'];
+    if ($n > 0) {
+        $add($n >= 5 ? 30 : ($n >= 2 ? 20 : 10), t('inne incydenty z tego adresu w 30 dni: {n}', ['n' => $n]));
+        if ((int) $h['top'] >= 3) {
+            $add(10, t('wcześniej incydent o poziomie wysokim albo krytycznym'));
+        }
+    }
+    $hostNow = (string) ($inc['host_name'] ?? $inc['host_ip'] ?? '');
+    if ((int) $h['hosts'] >= 2 || ((int) $h['hosts'] === 1 && $n > 0 && $hostNow !== '' && !flow_threat_same_host($ip, $hostNow, (int) ($inc['id'] ?? 0)))) {
+        $add(15, t('ten sam adres atakował różne urządzenia'));
+    }
+    if ((int) $h['accepted'] > 0) {
+        $add(-30, t('incydenty z tego adresu przyjęte przez ludzi jako znane ryzyko: {n}', ['n' => (int) $h['accepted']]));
+    }
+
+    $score = max(0, min(100, $score));
+    $names = ['trusting' => t('ufny'), 'calm' => t('spokojny'), 'balanced' => t('zrównoważony'), 'alert' => t('czujny'), 'panic' => t('paniczny')];
+    $reasons[] = t('wynik {score}, czułość „{name}”: blokada od {from}, bez blokady do {to}', ['score' => $score, 'name' => $names[$sensitivity], 'from' => $blockFrom, 'to' => max(0, $allowTo)]);
+    return $done($score >= $blockFrom ? 'block' : ($score <= $allowTo ? 'allow' : 'unsure'), $score, $reasons);
+}
+
+/** Czy wcześniejsze incydenty z adresu dotyczyły tego samego urządzenia co oceniany incydent. */
+function flow_threat_same_host(string $ip, string $host, int $skipId): bool
+{
+    $stmt = db()->prepare("SELECT COUNT(*) FROM siem_incidents WHERE source_ip = ? AND last_seen > NOW() - INTERVAL 30 DAY AND id <> ? AND COALESCE(host_name, host_ip) <> ?");
+    $stmt->execute([$ip, $skipId, $host]);
+    return (int) $stmt->fetchColumn() === 0;
 }
 
 /**
