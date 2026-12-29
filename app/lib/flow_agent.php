@@ -176,7 +176,7 @@ Reply with ONE JSON object only, no other text:
 - Conditions (flow.if): output 1 = yes, output 2 = no.
 - Incidents: the incident trigger gives {{ trigger.id }}, title, level, entity_type, entity_id, source_ip, host_ip, link. Devices of an incident: data.siemdb operation incident.devices (each item has ref "type:id", name, ip, kind, rce; "main" = the main device). To act on the incident's own device use act.rce with element_type "_ref" and element_ref "{{ trigger.entity_type }}:{{ trigger.entity_id }}" or "{{ steps.N.main.ref }}"; on all related devices loop over incident.devices items with element_ref "{{ loop.item.ref }}".
 - RCE: prefer script_mode "kind" with scripts_allowed = the ids of all scripts doing the requested thing for the different device kinds (e.g. all "Ping…" scripts), so the right one is picked per device. Use "fixed" + script_id for one known device. Set on_error "continue" when a failed script should not stop the rest.
-- Reports: vulnerability report PDF = data.report; any other report = data.file with format "pdf" and content from earlier steps (text or Markdown); attach with act.notify attachments "{{ steps.N.file }}". Daily summaries of incidents: data.siemdb incident.digest (ready text in "text"); task progress: incident.progress.
+- Reports: data.portal_report makes a ready report from the menu "Raporty" (attacks and incidents with mitigations, solutions and hints; vulnerabilities; system; tasks; AI usage) for any period such as 24h, 3d or week: use it whenever the user asks for a report on these topics, send "{{ steps.N.text }}" or attach "{{ steps.N.file }}". data.report is only the older vulnerability list PDF. Any other report = data.file with format "pdf" and content from earlier steps (text or Markdown); attach with act.notify attachments "{{ steps.N.file }}". Daily summaries of incidents: data.siemdb incident.digest (ready text in "text"); task progress: incident.progress.
 - Messages (e-mail / SMS) only through act.notify with a notification from RESOURCES.
 - Loops over a list (e.g. incidents from data.siemdb incident.list in a scheduled flow): inside the loop body the current item is {{ loop.item }} - use {{ loop.item.id }}, {{ loop.item.title }}, {{ loop.item.source_ip }}, never {{ trigger.x }} (a schedule trigger has no incident).
 - Devices the user names by IP are listed in RESOURCES with their ids: use element_type of that row, element_id = its id, script_mode "fixed". If no RCE script does what is asked, leave script_id empty and put the exact command in "notes" so the user can add the script (RCE → Scripts) with variables [FLOW:name]; pass values through "variables" with a rule (ip for addresses, number for ids).
@@ -215,7 +215,7 @@ function flow_agent_build(string $prompt): array
     }
     $options = flow_options();
     $request = "RESOURCES\n" . flow_agent_resources($prompt) . "\n\nUSER REQUEST\n" . $prompt;
-    $r = flow_ai_call(flow_agent_system($options), $request, null);
+    $r = flow_ai_call(flow_agent_system($options), $request, null, '', ['module' => 'automation_agent', 'label' => ai_clip($prompt, 150)]);
     $parsed = flow_json_from_text($r['text']);
     if (!is_array($parsed) || !is_array($parsed['nodes'] ?? null)) {
         throw new RuntimeException(t('AI nie zwróciło schematu - spróbuj opisać to inaczej.'));

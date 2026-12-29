@@ -77,6 +77,7 @@ $routes = [
     'compliance_review' => __DIR__ . '/../app/pages/compliance_review.php',
     'ai' => __DIR__ . '/../app/pages/ai.php',
     'automation' => __DIR__ . '/../app/pages/automation.php',
+    'reports' => __DIR__ . '/../app/pages/reports.php',
     'netsec' => __DIR__ . '/../app/pages/netsec.php',
     'containers' => __DIR__ . '/../app/pages/containers.php',
     'netconfig' => __DIR__ . '/../app/pages/netconfig.php',

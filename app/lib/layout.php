@@ -19,6 +19,14 @@ function menu_items_all(): array
             ['vulns_handled', 'Obsłużone', 'fas fa-check-double', 'index.php?page=vulns&view=handled'],
         ]],
         ['ai', 'Asystent AI', 'fas fa-robot', 'index.php?page=ai'],
+        [null, 'Raporty', 'fas fa-chart-bar', [
+            ['reports_incidents', 'Raport incydentów', 'fas fa-shield-alt', 'index.php?page=reports&type=incidents'],
+            ['reports_vulns', 'Raport podatności', 'fas fa-bug', 'index.php?page=reports&type=vulns'],
+            ['reports_system', 'Raport systemu', 'fas fa-server', 'index.php?page=reports&type=system'],
+            ['reports_tasks', 'Raport zadań', 'fas fa-tasks', 'index.php?page=reports&type=tasks'],
+            ['reports_ai', 'Raport zużycia AI', 'fas fa-robot', 'index.php?page=reports&type=ai'],
+            ['reports', 'Zapisane raporty', 'fas fa-bookmark', 'index.php?page=reports'],
+        ]],
         [null, 'Automatyzacja', 'fas fa-project-diagram', [
             ['automation', 'Automatyzacje', 'fas fa-list', 'index.php?page=automation'],
             ['automation_runs', 'Historia uruchomień', 'fas fa-history', 'index.php?page=automation&view=runs'],
@@ -213,7 +221,7 @@ function render_layout(string $title, string $content, ?string $active = null): 
         <title><?= e(app_name()) ?> | <?= e($title) ?></title>
         <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/admin-lte@3.2/dist/css/adminlte.min.css">
         <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@5.15.4/css/all.min.css">
-        <link rel="stylesheet" href="assets/app.css?v=20261224-aioff">
+        <link rel="stylesheet" href="assets/app.css?v=20261229-reports">
         <link rel="stylesheet" href="assets/faceplate.css?v=20261203-fp26">
         <link rel="stylesheet" href="assets/cve.css?v=20261202-2">
         <link rel="stylesheet" href="assets/lang.css?v=2">

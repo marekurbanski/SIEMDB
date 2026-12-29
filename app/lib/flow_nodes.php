@@ -215,6 +215,14 @@ function flow_catalog(): array
         'inputs' => 1, 'outputs' => $one, 'out' => ['text'], 'fields' => [
             ['name' => 'template', 'type' => 'textarea', 'tpl' => true, 'label' => t('Szablon'), 'default' => "{{ trigger.title }}\n{{ prev.text }}"],
         ]];
+    $c['data.portal_report'] = ['cat' => 'data', 'icon' => 'fa-chart-bar', 'label' => t('Raport z menu Raporty'), 'help' => t('Gotowy albo zapisany raport: incydenty i ataki, podatności, system, zadania, zużycie AI. Wynik: tekst do wiadomości, liczby, dane sekcji i plik do załącznika.'),
+        'inputs' => 1, 'outputs' => $one, 'out' => ['file', 'text', 'summary', 'title', 'period', 'from', 'to', 'numbers', 'sections', 'link', 'cost_usd', 'ai_error'], 'sum' => ['report', 'period'], 'fields' => array_merge([
+            ['name' => 'report', 'type' => 'select', 'label' => t('Raport'), 'default' => 'attacks', 'opts' => 'reports', 'help' => t('Sekcje i filtry ustawisz w menu Raporty: „Dostosuj”, potem „Zapisz raport”.')],
+            ['name' => 'period', 'type' => 'text', 'tpl' => true, 'label' => t('Okres (puste = z raportu)'), 'default' => '', 'help' => t('Np. 24h, 3d, today, yesterday, week, month, prev_month.')],
+            ['name' => 'title', 'type' => 'text', 'tpl' => true, 'label' => t('Tytuł (pusty = z raportu)'), 'default' => ''],
+            ['name' => 'ai', 'type' => 'select', 'label' => t('Podpowiedzi AI'), 'default' => '', 'options' => [['', t('jak w raporcie')], ['yes', t('tak (płatne)')], ['no', t('nie')]]],
+            ['name' => 'format', 'type' => 'select', 'label' => t('Plik'), 'default' => 'pdf', 'options' => [['pdf', 'PDF'], ['csv', 'CSV'], ['md', 'Markdown'], ['none', t('bez pliku')]]],
+        ], flow_common_fields())];
     $c['data.report'] = ['cat' => 'data', 'icon' => 'fa-file-pdf', 'label' => t('Raport podatności (PDF)'), 'help' => t('Liczby, krótki tekst do wiadomości i plik PDF z pełną listą podatności.'),
         'inputs' => 1, 'outputs' => $one, 'out' => ['file', 'text', 'summary', 'total', 'alert', 'warning', 'actively_exploited', 'devices'], 'sum' => ['status'], 'fields' => array_merge([
             ['name' => 'title', 'type' => 'text', 'tpl' => true, 'label' => t('Tytuł'), 'default' => t('Raport podatności')],
@@ -470,6 +478,7 @@ function flow_options(): array
         'api_types' => $apiTypes,
         'exclusion_groups' => array_merge([['', '-']], array_map(fn ($g) => [(string) $g['id'], $g['name']], array_values(siem_exclusion_groups()))),
         'incident_status' => $status,
+        'reports' => array_values(array_map(fn ($d) => [(string) $d['id'], $d['name'] . ($d['builtin'] ? '' : ' (' . report_types()[$d['type']]['label'] . ')')], report_defs())),
         'users' => array_map(fn ($r) => [(string) $r['id'], $r['name']], $pdo->query('SELECT id, name FROM users WHERE active = 1 ORDER BY name')->fetchAll(PDO::FETCH_ASSOC)),
     ] + flow_test_options();
 }
@@ -781,6 +790,10 @@ function flow_exec(array $node, array $cfg, array $e, ?array $state, array &$ctx
                 default => [],
             };
             return ['out' => automation_perform($op, $params), 'port' => 1];
+
+        case 'data.portal_report':
+            return ['out' => automation_perform('report.run', ['report' => (string) ($cfg['report'] ?? ''), 'period' => $txt('period'), 'title' => $txt('title'), 'ai' => (string) ($cfg['ai'] ?? ''),
+                'format' => (string) ($cfg['format'] ?? 'pdf')]), 'port' => 1];
 
         case 'data.report':
             $r = automation_perform('vulnerability.report', ['title' => $txt('title') ?: t('Raport podatności'), 'status' => $cfg['status'] ?? '',
@@ -1234,7 +1247,7 @@ function flow_ai_fit(mixed $data, int $limit = 200000): array
  * Wywołanie AI z danymi (maskowanie adresów IP jak w Asystencie). Zwraca ['text', 'model', 'cost_usd'].
  * Z $nonce zapytanie dostaje położenie kroku w automatyzacji, fakty o adresach, a dane - znaczniki (flow_ai.php).
  */
-function flow_ai_call(string $system, string $request, mixed $data, string $nonce = ''): array
+function flow_ai_call(string $system, string $request, mixed $data, string $nonce = '', array $usage = []): array
 {
     automation_require(automation_is_system() || user_is_admin_role() || menu_allowed('ai'));
     if (!ai_configured()) {
@@ -1273,7 +1286,7 @@ function flow_ai_call(string $system, string $request, mixed $data, string $nonc
         'outputConfig' => ['effort' => ai_effort()],
         'fallbacks' => 'default',
         'betas' => ['server-side-fallback-2026-07-01'],
-    ]);
+    ], $usage + ['module' => 'automation']);
     $text = ai_unmask(ai_message_text($message), $map);
     [$in, $out, , , $cost] = ai_usage($message, $model);
     log_event('system', 'automation_ai', 'Automatyzacja: AI (' . $in . '/' . $out . ' tokenów, ' . number_format($cost, 4) . ' USD) - ' . automation_actor());

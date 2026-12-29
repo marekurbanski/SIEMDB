@@ -22,7 +22,8 @@ const PROFILE_FLAGS = ['manage_inventory' => 'can_manage_inventory', 'manage_use
 const PROFILE_ADMIN_MENUS = ['settings', 'messaging', 'profiles', 'backup', 'api', 'siem', 'https', 'compliance_settings', 'remediation_templates', 'compliance_review'];
 
 /** Pozycje ukryte, dopóki profil ich wyraźnie nie włączy (dane innych osób, adresaci powiadomień). */
-const PROFILE_OPT_IN_MENUS = ['logs', 'notifications', 'schedules', 'incidents', 'ai', 'automation'];
+const PROFILE_OPT_IN_MENUS = ['logs', 'notifications', 'schedules', 'incidents', 'ai', 'automation',
+    'reports_incidents', 'reports_vulns', 'reports_system', 'reports_tasks', 'reports_ai'];
 
 /** Pozycje, które poza zaznaczeniem w menu wymagają uprawnienia globalnego. */
 const PROFILE_FLAG_MENUS = ['agent_add' => 'manage_inventory', 'rce' => 'manage_inventory', 'rce_runs' => 'manage_inventory', 'rce_add' => 'manage_inventory',
@@ -179,8 +180,12 @@ function menu_allowed(string $key): bool
     if (in_array($key, ['automation_runs', 'automation_approvals', 'automation_new', 'automation_exclusions'], true)) {
         return menu_allowed('automation');
     }
+    if ($key === 'reports') {
+        return (bool) array_filter(array_keys(REPORT_MENUS), fn ($type) => menu_allowed('reports_' . $type));
+    }
     if (in_array($key, PROFILE_OPT_IN_MENUS, true)) {
-        return in_array($key, $profile['extra'], true);
+        // Raport pokazuje dane z innego menu, więc wymaga też prawa do niego.
+        return in_array($key, $profile['extra'], true) && (!str_starts_with($key, 'reports_') || report_source_allowed(substr($key, 8)));
     }
     if (in_array($key, $profile['hidden'], true)) {
         return false;
@@ -204,6 +209,9 @@ function menu_key_for_page(string $page, array $get): ?string
         return match ((string) ($get['view'] ?? '')) {
             'runs' => 'automation_runs', 'approvals' => 'automation_approvals', 'exclusions' => 'automation_exclusions', default => 'automation',
         };
+    }
+    if ($page === 'reports') {
+        return isset(REPORT_MENUS[$get['type'] ?? '']) ? 'reports_' . $get['type'] : 'reports';
     }
     if ($page === 'vulns') {
         return ($get['view'] ?? '') === 'handled' ? 'vulns_handled' : 'vulns';

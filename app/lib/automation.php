@@ -120,7 +120,7 @@ function automation_operation_labels(): array
         'incident.list' => t('Incydenty: lista'), 'incident.get' => t('Incydenty: szczegóły'), 'incident.create' => t('Incydenty: dodaj'),
         'incident.update' => t('Incydenty: zmień'), 'incident.analyze' => t('Incydenty: analiza AI'), 'incident.report' => t('Incydenty: raport NIS2 / DORA'),
         'element.list' => t('Elementy: lista'), 'element.get' => t('Elementy: szczegóły'), 'device.list' => t('Urządzenia: wyszukaj'),
-        'vulnerability.list' => t('Podatności: lista'), 'vulnerability.report' => t('Podatności: raport PDF'), 'rce.run' => t('RCE: uruchom skrypt'), 'rce.result' => t('RCE: wynik'),
+        'vulnerability.list' => t('Podatności: lista'), 'vulnerability.report' => t('Podatności: raport PDF'), 'report.run' => t('Raport z menu Raporty'), 'rce.run' => t('RCE: uruchom skrypt'), 'rce.result' => t('RCE: wynik'),
         'notify.send' => t('Powiadomienie: wyślij'), 'task.create' => t('Zadania: dodaj'), 'ai.prompt' => t('AI: zapytaj'), 'ai.filter' => t('AI: filtruj'),
         'alert.list' => t('Alarmy: aktywne'), 'flow.approval' => t('Zgoda w automatyzacji'),
     ];
@@ -603,6 +603,9 @@ function automation_perform(string $operation, array $p): array
             }
             return ['items' => $items, 'count' => count($items), 'total' => (int) ($res['hits']['total']['value'] ?? count($items))];
 
+        case 'report.run':
+            return report_run($p);
+
         case 'vulnerability.report':
             automation_require(automation_is_system() || user_is_admin_role() || !user_is_restricted());
             $filters = ['limit' => '5000'];
@@ -985,7 +988,7 @@ function automation_api_route(string $method, array $segments, array $query, arr
             throw new ApiError(405, 'method_not_allowed', 'Ta ścieżka obsługuje: ' . implode(', ', $allowed) . '.');
         }
     };
-    return automation_as_user($userId, function () use ($what, $segments, $method, $only, $token, &$ctx): array {
+    return automation_as_user($userId, function () use ($what, $segments, $method, $query, $only, $token, &$ctx): array {
         if ($what === 'flows' && !isset($segments[2])) {
             $only('GET');
             return [200, ['items' => array_map('automation_flow_out', flow_list())]];
@@ -1023,6 +1026,27 @@ function automation_api_route(string $method, array $segments, array $query, arr
             return [200, ['id' => (int) $run['id'], 'flow_id' => (int) $run['flow_id'], 'status' => $run['status'], 'error' => $run['error'], 'created_at' => $run['created_at'],
                 'finished_at' => $run['finished_at'], 'steps' => $stmt->fetchAll(PDO::FETCH_ASSOC)]];
         }
-        throw new ApiError(404, 'not_found', 'Dostępne: GET /v1/automation/flows, POST /v1/automation/flows/{id}/run, GET /v1/automation/runs/{id}.');
+        if ($what === 'reports' && !isset($segments[2])) {
+            $only('GET');
+            return [200, ['items' => array_values(array_map(fn ($d) => ['id' => (string) $d['id'], 'type' => $d['type'], 'name' => $d['name'], 'description' => (string) $d['description'], 'builtin' => $d['builtin'],
+                'options' => report_options((string) $d['type'], $d['options'])], report_defs()))]];
+        }
+        if ($what === 'reports') {
+            $only('GET', 'POST');
+            $ref = (string) $segments[2];
+            $p = ($method === 'POST' ? api_json_body() : []) + $query;
+            if (!isset(report_defs()[$ref])) {
+                throw new ApiError(404, 'not_found', 'Nie ma takiego raportu.');
+            }
+            $ctx['summary'] = 'report ' . $ref;
+            try {
+                $out = report_run(['report' => $ref, 'format' => $p['format'] ?? 'none'] + $p);
+            } catch (RuntimeException $e) {
+                throw new ApiError(422, 'invalid', $e->getMessage());
+            }
+            unset($out['file']['_file']);
+            return [200, $out];
+        }
+        throw new ApiError(404, 'not_found', 'Dostępne: GET /v1/automation/flows, POST /v1/automation/flows/{id}/run, GET /v1/automation/runs/{id}, GET /v1/automation/reports, GET /v1/automation/reports/{id}.');
     });
 }

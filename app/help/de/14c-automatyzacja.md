@@ -56,6 +56,7 @@ Eine Automatisierung hat einen Auslöser. Nur eine Automatisierung mit Auslöser
 - **Liste filtern und sortieren** – behält Einträge, die die Bedingungen erfüllen (Feld des Eintrags: `{{ item.name }}`), sortiert und kürzt.
 - **Variablen setzen** – speichert Werte als `{{ vars.name }}`; das Feld **Variable um 1 erhöhen** ergibt einen Zähler.
 - **Text aus Vorlage** – setzt Text aus Daten zusammen (`{{ prev.text }}` für die nächsten Schritte).
+- **Bericht aus dem Menü Berichte** – fertiger oder gespeicherter Bericht (Vorfälle und Angriffe, Schwachstellen, System, Aufgaben, KI-Nutzung) für einen gewählten Zeitraum: Text, Zahlen und Datei. Details im Abschnitt „Berichte“.
 - **Schwachstellenbericht (PDF)** – Zahlen, ein kurzer Text für die Nachricht und eine PDF-Datei mit der vollständigen Liste.
 - **Datei erstellen** – PDF, TXT, CSV, JSON oder Markdown aus Text, z. B. als Anhang.
 
@@ -96,7 +97,7 @@ Eine Automatisierung läuft mit den Rechten der Person, der sie gehört: Eine no
 
 ## Aufruf von außen (API)
 
-Eine Automatisierung mit dem Auslöser **API-Aufruf** startet über `POST /api.php/v1/automation/flows/{id}/run` mit einem API-Token mit dem Bereich **automation** (API und Tokens). Der JSON-Inhalt landet in `{{ trigger }}`. `GET /api.php/v1/automation/flows` liefert die Liste, `GET /api.php/v1/automation/runs/{id}` den Zustand eines Laufs.
+Eine Automatisierung mit dem Auslöser **API-Aufruf** startet über `POST /api.php/v1/automation/flows/{id}/run` mit einem API-Token mit dem Bereich **automation** (API und Tokens). Der JSON-Inhalt landet in `{{ trigger }}`. `GET /api.php/v1/automation/flows` liefert die Liste, `GET /api.php/v1/automation/runs/{id}` den Zustand eines Laufs. `GET /api.php/v1/automation/reports` und `/reports/{Schlüssel oder ID}` liefern Berichte aus dem Menü Berichte.
 
 ## Beispiel-Automatisierungen
 

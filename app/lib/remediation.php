@@ -556,7 +556,7 @@ function remediation_ai_run(int $id): void
             'outputConfig' => ['effort' => ai_effort()],
             'fallbacks' => 'default',
             'betas' => ['server-side-fallback-2026-07-01'],
-        ]);
+        ], ['module' => 'remediation', 'label' => $job['kind'] . ' ' . $job['ref_key'], 'by' => (string) $job['requested_by']]);
         $text = ai_unmask(ai_message_text($message), $map);
         $start = strpos($text, '{');
         $end = strrpos($text, '}');

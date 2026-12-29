@@ -25,7 +25,7 @@ You are the AI step of an automation in SIEMDB, a portal of a small IT team that
 - Incident fields: id, title (rule), level (low, medium, high, critical), status (open, ack = in progress, mitigated, accepted = risk accepted, closed), host_name / host_ip = our attacked device, source_ip = the other side (usually the attacker), entity_type and entity_id = the device in the inventory, first_seen, last_seen, description, root_cause, mitigation, lessons.
 - An automation is a chain of blocks. The blocks act, you do not:
   - "act.rce" runs a script prepared by the team on a device (for example adds an address to a firewall block list, removes it, restarts a service, runs ping). Values reach the script through variables and must match a pattern, so an address must be a bare address.
-  - "act.notify" sends an e-mail or SMS, "act.incident" creates or changes an incident, "act.task" adds tasks to a project, "data.file" and "data.report" make files, "flow.approval" asks a person, "flow.exclusion" skips addresses that must never be blocked, "flow.if" and "flow.switch" choose the way by comparing values from your answer.
+  - "act.notify" sends an e-mail or SMS, "act.incident" creates or changes an incident, "act.task" adds tasks to a project, "data.file", "data.portal_report" and "data.report" make files, "flow.approval" asks a person, "flow.exclusion" skips addresses that must never be blocked, "flow.if" and "flow.switch" choose the way by comparing values from your answer.
 
 ## Your part
 - The instruction was written by a portal user in plain words and may be short. Read it in this context: "block" means that a later step puts the address on the firewall, "the device" is the incident's device, "report" is text for a later file or message. Use the section "This automation" to see what later steps do with your answer, and give exactly the values they need.
@@ -190,6 +190,38 @@ function flow_ai_script_names(array $ids): string
     return $names ? ' (scripts: ' . implode('; ', $names) . ')' : '';
 }
 
+/** Urządzenia z ewidencji o podanych adresach: [ip => [['type', 'name'], …]]. */
+function flow_ai_devices_by_ip(array $ips): array
+{
+    $ips = array_values(array_unique(array_filter($ips, fn ($ip) => (string) $ip !== '')));
+    if (!$ips) {
+        return [];
+    }
+    $pdo = db();
+    $in = implode(',', array_fill(0, count($ips), '?'));
+    $devices = [];
+    // Także adresy na interfejsach (z maską albo bez): publiczny adres routera zwykle nie jest jego adresem zarządzania.
+    $sources = [
+        'network_devices' => ['SELECT name, management_ip AS ip FROM network_devices WHERE management_ip IN (%s)',
+            "SELECT d.name, SUBSTRING_INDEX(i.ip_address, '/', 1) AS ip FROM network_device_interfaces i JOIN network_devices d ON d.id = i.network_device_id WHERE SUBSTRING_INDEX(i.ip_address, '/', 1) IN (%s)"],
+        'physical_servers' => ['SELECT hostname AS name, management_ip AS ip FROM physical_servers WHERE management_ip IN (%s)',
+            "SELECT d.hostname AS name, SUBSTRING_INDEX(i.ip_address, '/', 1) AS ip FROM physical_server_networks i JOIN physical_servers d ON d.id = i.physical_server_id WHERE SUBSTRING_INDEX(i.ip_address, '/', 1) IN (%s)"],
+        'hypervisors' => ['SELECT name, management_ip AS ip FROM hypervisors WHERE management_ip IN (%s)'],
+        'virtual_machines' => ['SELECT name, ip_address AS ip FROM virtual_machines WHERE ip_address IN (%s)',
+            "SELECT d.name, SUBSTRING_INDEX(i.ip_address, '/', 1) AS ip FROM virtual_machine_networks i JOIN virtual_machines d ON d.id = i.virtual_machine_id WHERE SUBSTRING_INDEX(i.ip_address, '/', 1) IN (%s)"],
+    ];
+    foreach ($sources as $type => $queries) {
+        foreach ($queries as $sql) {
+            $stmt = $pdo->prepare(sprintf($sql, $in) . ' LIMIT 1000');
+            $stmt->execute($ips);
+            foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $r) {
+                $devices[$r['ip']][$type . ':' . $r['name']] = ['type' => $type, 'name' => (string) $r['name']];
+            }
+        }
+    }
+    return array_map('array_values', $devices);
+}
+
 /** Fakty z portalu o adresach IP z danych - z bazy, nie z logu, więc AI może na nich polegać. */
 function flow_ai_facts(string $text): string
 {
@@ -208,24 +240,8 @@ function flow_ai_facts(string $text): string
         $in = implode(',', array_fill(0, count($ips), '?'));
         $pdo = db();
         $devices = $history = [];
-        // Także adresy na interfejsach (z maską albo bez): publiczny adres routera zwykle nie jest jego adresem zarządzania.
-        $sources = [
-            'network_devices' => ['SELECT name, management_ip AS ip FROM network_devices WHERE management_ip IN (%s)',
-                "SELECT d.name, SUBSTRING_INDEX(i.ip_address, '/', 1) AS ip FROM network_device_interfaces i JOIN network_devices d ON d.id = i.network_device_id WHERE SUBSTRING_INDEX(i.ip_address, '/', 1) IN (%s)"],
-            'physical_servers' => ['SELECT hostname AS name, management_ip AS ip FROM physical_servers WHERE management_ip IN (%s)',
-                "SELECT d.hostname AS name, SUBSTRING_INDEX(i.ip_address, '/', 1) AS ip FROM physical_server_networks i JOIN physical_servers d ON d.id = i.physical_server_id WHERE SUBSTRING_INDEX(i.ip_address, '/', 1) IN (%s)"],
-            'hypervisors' => ['SELECT name, management_ip AS ip FROM hypervisors WHERE management_ip IN (%s)'],
-            'virtual_machines' => ['SELECT name, ip_address AS ip FROM virtual_machines WHERE ip_address IN (%s)',
-                "SELECT d.name, SUBSTRING_INDEX(i.ip_address, '/', 1) AS ip FROM virtual_machine_networks i JOIN virtual_machines d ON d.id = i.virtual_machine_id WHERE SUBSTRING_INDEX(i.ip_address, '/', 1) IN (%s)"],
-        ];
-        foreach ($sources as $type => $queries) {
-            foreach ($queries as $sql) {
-                $stmt = $pdo->prepare(sprintf($sql, $in) . ' LIMIT 200');
-                $stmt->execute($ips);
-                foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $r) {
-                    $devices[$r['ip']][$type . ' "' . $r['name'] . '"'] = $type . ' "' . $r['name'] . '"';
-                }
-            }
+        foreach (flow_ai_devices_by_ip($ips) as $ip => $found) {
+            $devices[$ip] = array_map(fn ($d) => $d['type'] . ' "' . $d['name'] . '"', $found);
         }
         $stmt = $pdo->prepare("SELECT source_ip, COUNT(*) AS n, COUNT(DISTINCT COALESCE(host_name, host_ip)) AS hosts, SUM(hits) AS hits, MIN(first_seen) AS since, MAX(last_seen) AS last,
                 MAX(FIELD(level, 'low', 'medium', 'high', 'critical')) AS top, SUM(status = 'accepted') AS accepted, GROUP_CONCAT(DISTINCT rule_name SEPARATOR '; ') AS rules

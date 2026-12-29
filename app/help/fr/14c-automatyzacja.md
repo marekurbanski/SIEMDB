@@ -56,6 +56,7 @@ Une automatisation a un seul déclencheur. Seule une automatisation avec déclen
 - **Filtrer et trier une liste** – garde les éléments qui remplissent les conditions (champ de l'élément : `{{ item.nom }}`), trie et tronque.
 - **Définir des variables** – enregistre des valeurs comme `{{ vars.nom }}` ; le champ **Augmenter une variable de 1** crée un compteur.
 - **Texte depuis un modèle** – compose un texte à partir des données (`{{ prev.text }}` pour les étapes suivantes).
+- **Rapport du menu Rapports** – rapport prédéfini ou enregistré (incidents et attaques, vulnérabilités, système, tâches, utilisation de l'IA) pour la période choisie : texte, chiffres et fichier. Détails dans la rubrique « Rapports ».
 - **Rapport de vulnérabilités (PDF)** – chiffres, un court texte pour le message et un fichier PDF avec la liste complète.
 - **Créer un fichier** – PDF, TXT, CSV, JSON ou Markdown à partir de texte, p. ex. en pièce jointe.
 
@@ -96,7 +97,7 @@ Une automatisation s'exécute avec les droits de la personne à qui elle apparti
 
 ## Appel depuis l'extérieur (API)
 
-Une automatisation avec le déclencheur **Appel API** démarre via `POST /api.php/v1/automation/flows/{id}/run` avec un jeton API de portée **automation** (API et jetons). Le corps JSON va dans `{{ trigger }}`. `GET /api.php/v1/automation/flows` renvoie la liste, `GET /api.php/v1/automation/runs/{id}` l'état d'une exécution.
+Une automatisation avec le déclencheur **Appel API** démarre via `POST /api.php/v1/automation/flows/{id}/run` avec un jeton API de portée **automation** (API et jetons). Le corps JSON va dans `{{ trigger }}`. `GET /api.php/v1/automation/flows` renvoie la liste, `GET /api.php/v1/automation/runs/{id}` l'état d'une exécution. `GET /api.php/v1/automation/reports` et `/reports/{clé ou id}` renvoient les rapports du menu Rapports.
 
 ## Automatisations d'exemple
 

@@ -262,6 +262,9 @@ function permission_check_scoped(string $action, string $type, int $id, ?string 
 /** Czy bieżący użytkownik może wykonać akcję na elemencie. */
 function user_can(string $action, string $type, int $id): bool
 {
+    if (automation_is_system()) {
+        return true;     // automatyzacja administratorów: konto bez wpisu w tabeli users
+    }
     $user = current_user_record();
     if (!$user) {
         return false;
@@ -304,6 +307,9 @@ function user_can(string $action, string $type, int $id): bool
 /** To samo co user_can(), ale na podstawie już wczytanego wiersza (szybkie filtrowanie list). */
 function user_can_row(string $action, string $type, array $row): bool
 {
+    if (automation_is_system()) {
+        return true;     // automatyzacja administratorów: konto bez wpisu w tabeli users
+    }
     $user = current_user_record();
     if (!$user) {
         return false;

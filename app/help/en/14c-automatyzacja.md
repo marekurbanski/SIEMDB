@@ -56,6 +56,7 @@ An automation has one trigger. Only an automation with a trigger can be turned o
 - **Filter and sort a list** – keeps the items that meet the conditions (item field: `{{ item.name }}`), sorts and trims.
 - **Set variables** – stores values as `{{ vars.name }}`; the **Increase a variable by 1** field makes a counter.
 - **Text from template** – builds text from the data (`{{ prev.text }}` for the next steps).
+- **Report from the Reports menu** – a ready-made or saved report (incidents and attacks, vulnerabilities, system, tasks, AI usage) for a chosen period: text, numbers and a file. Details in the “Reports” section.
 - **Vulnerability report (PDF)** – numbers, a short text for the message and a PDF file with the full list.
 - **Create a file** – PDF, TXT, CSV, JSON or Markdown from text, e.g. for an attachment.
 
@@ -96,7 +97,7 @@ An automation runs with the rights of the person who owns it: a regular person c
 
 ## Calling from outside (API)
 
-An automation with the **API call** trigger starts with `POST /api.php/v1/automation/flows/{id}/run` and an API token with the **automation** scope (API and tokens). The JSON body goes to `{{ trigger }}`. `GET /api.php/v1/automation/flows` returns the list, `GET /api.php/v1/automation/runs/{id}` – the run state.
+An automation with the **API call** trigger starts with `POST /api.php/v1/automation/flows/{id}/run` and an API token with the **automation** scope (API and tokens). The JSON body goes to `{{ trigger }}`. `GET /api.php/v1/automation/flows` returns the list, `GET /api.php/v1/automation/runs/{id}` – the run state. `GET /api.php/v1/automation/reports` and `/reports/{key or id}` return reports from the Reports menu.
 
 ## Example automations
 

@@ -701,3 +701,56 @@ body.dark-mode .risk-cell a { color: #f8f9fa; }
 /* Przycisk AI bez klucza API: wyszarzony, dymek na otoczce (ai_button). */
 .ai-off { cursor: not-allowed; }
 .fe-agent .ai-off { display: block !important; }
+
+/* Raporty (reports_render.php): pasek opcji, liczby, sekcje, karty i wykres słupkowy bez biblioteki (te same dane są w PDF). */
+.rep-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: .75rem; }
+.rep-def { width: auto; max-width: 260px; }
+.rep-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: .15rem .75rem; }
+.rep-head { margin: .5rem 0 .75rem; }
+.rep-head h2 { font-size: 1.35rem; margin: 0; }
+.rep-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: .6rem; margin-bottom: .75rem; }
+.rep-kpi { background: #fff; border: 1px solid rgba(0, 0, 0, .1); border-left: 4px solid #adb5bd; border-radius: .25rem; padding: .5rem .7rem; }
+.rep-kpi-value { font-size: 1.4rem; font-weight: 700; line-height: 1.2; }
+.rep-kpi-label { font-size: .8rem; color: #6c757d; }
+.rep-lead { font-size: 1.02rem; max-width: 75em; }
+.rep-tone-danger { border-left-color: #c62828 !important; }
+.rep-tone-warning { border-left-color: #eda100 !important; }
+.rep-tone-success { border-left-color: #28a745 !important; }
+.rep-tone-info { border-left-color: #2a78d6 !important; }
+.rep-text-danger { color: #b02a37; font-weight: 600; }
+.rep-text-warning { color: #8a5a00; font-weight: 600; }
+.rep-text-success { color: #1e7e34; }
+.rep-text-info { color: #1f5fa8; }
+.rep-table td { overflow-wrap: anywhere; min-width: 60px; }
+.rep-item { border-left: 4px solid #adb5bd; padding: .1rem 0 .1rem .8rem; margin-bottom: 1rem; }
+.rep-item-title { font-weight: 600; }
+.rep-item-meta { font-size: .82rem; color: #6c757d; }
+.rep-item-row { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: .6rem; margin-top: .25rem; overflow-wrap: anywhere; }
+.rep-item-label { color: #6c757d; font-size: .85rem; }
+.rep-bullets { list-style: none; padding: 0; margin: 0; }
+.rep-bullets li { display: flex; gap: .6rem; padding: .25rem 0; }
+.rep-bullets i { margin-top: .3rem; width: 1.1rem; flex: none; text-align: center; }
+.rep-bars { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content; gap: .4rem .8rem; align-items: center; max-width: 760px; }
+.rep-bar-track span { display: block; height: 14px; border-radius: 0 4px 4px 0; }
+.rep-bar-value { font-weight: 600; text-align: right; }
+.rep-cols { display: flex; height: 190px; border-top: 1px solid rgba(128, 128, 128, .25); }
+.rep-col { position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; padding: 0 1px; }
+.rep-col:hover { background: rgba(128, 128, 128, .12); }
+.rep-stack { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 2px; border-bottom: 1px solid rgba(128, 128, 128, .5); }
+.rep-stack span { width: 78%; max-width: 28px; min-height: 2px; flex: 0 1 auto; }
+.rep-stack span:first-child { border-radius: 4px 4px 0 0; }
+.rep-col-label { height: 1.4rem; font-size: .72rem; color: #6c757d; white-space: nowrap; }
+.rep-col:last-child .rep-col-label { direction: rtl; }
+.rep-tip { display: none; position: absolute; z-index: 20; top: 8px; left: 70%; background: #fff; color: #212529; border: 1px solid rgba(0, 0, 0, .2); border-radius: .25rem; box-shadow: 0 2px 8px rgba(0, 0, 0, .18); padding: .35rem .55rem; font-size: .8rem; white-space: nowrap; pointer-events: none; }
+.rep-col-right .rep-tip { left: auto; right: 70%; }
+.rep-col:hover .rep-tip { display: block; }
+.rep-legend { display: flex; flex-wrap: wrap; gap: .25rem 1rem; font-size: .85rem; margin-top: .4rem; }
+.rep-legend i, .rep-tip i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: .35rem; }
+body.dark-mode .rep-kpi { background: #343a40; border-color: rgba(255, 255, 255, .15); }
+body.dark-mode .rep-kpi-label, body.dark-mode .rep-item-label, body.dark-mode .rep-item-meta, body.dark-mode .rep-col-label { color: #adb5bd; }
+body.dark-mode .rep-text-danger { color: #ff8a92; }
+body.dark-mode .rep-text-warning { color: #ffc861; }
+body.dark-mode .rep-text-success { color: #7bd88f; }
+body.dark-mode .rep-text-info { color: #8abcf2; }
+body.dark-mode .rep-tip { background: #343a40; color: #f8f9fa; border-color: rgba(255, 255, 255, .25); }
+@media (max-width: 575px) { .rep-item-row { grid-template-columns: 1fr; gap: 0; } }

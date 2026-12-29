@@ -56,6 +56,7 @@ Una automatización tiene un disparador. Solo se puede activar una automatizaci�
 - **Filtrar y ordenar lista** – conserva los elementos que cumplen las condiciones (campo del elemento: `{{ item.nombre }}`), ordena y recorta.
 - **Definir variables** – guarda valores como `{{ vars.nombre }}`; el campo **Aumentar una variable en 1** crea un contador.
 - **Texto desde plantilla** – compone texto con datos (`{{ prev.text }}` para los pasos siguientes).
+- **Informe del menú Informes** – informe predefinido o guardado (incidentes y ataques, vulnerabilidades, sistema, tareas, uso de IA) para el periodo elegido: texto, cifras y archivo. Detalles en el apartado «Informes».
 - **Informe de vulnerabilidades (PDF)** – cifras, un texto breve para el mensaje y un PDF con la lista completa.
 - **Crear archivo** – PDF, TXT, CSV, JSON o Markdown a partir de texto, p. ej. para adjuntar.
 
@@ -96,7 +97,7 @@ Una automatización se ejecuta con los permisos de la persona propietaria: una p
 
 ## Llamada desde fuera (API)
 
-Una automatización con el disparador **Llamada API** se inicia con `POST /api.php/v1/automation/flows/{id}/run` y un token de API con el ámbito **automation** (API y tokens). El cuerpo JSON va a `{{ trigger }}`. `GET /api.php/v1/automation/flows` devuelve la lista y `GET /api.php/v1/automation/runs/{id}`, el estado de una ejecución.
+Una automatización con el disparador **Llamada API** se inicia con `POST /api.php/v1/automation/flows/{id}/run` y un token de API con el ámbito **automation** (API y tokens). El cuerpo JSON va a `{{ trigger }}`. `GET /api.php/v1/automation/flows` devuelve la lista y `GET /api.php/v1/automation/runs/{id}`, el estado de una ejecución. `GET /api.php/v1/automation/reports` y `/reports/{clave o id}` devuelven informes del menú Informes.
 
 ## Automatizaciones de ejemplo
 

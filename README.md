@@ -143,6 +143,10 @@ Powstają dwa niezależne zestawy:
 
 Instalacja sprzed tego podziału: `./run.sh` sam robi kopię bazy i przenosi ją do osobnego zestawu; dane zostają w tym samym wolumenie.
 
+### Raporty
+
+Menu **Raporty** składa dane z portalu w dokument za wybrany okres: incydenty i ataki (istotne, mitygacje, rozwiązania, podpowiedzi), podatności, system, zadania, zużycie AI według modułów i zadań. Sekcje, filtry i szczegółowość można zmienić i zapisać jako własny raport; wynik na stronie, w PDF i CSV. Ten sam raport robi blok „Raport z menu Raporty” w Automatyzacji oraz API. Szczegóły: Pomoc → Raporty.
+
 ### Automatyzacja
 
 Menu **Automatyzacja** to wbudowany edytor przepływów (Drawflow, bez osobnego kontenera i logowania). Przepływ zaczyna się od wyzwalacza (ręcznie, harmonogram, incydent, alarm, wynik skanu, zmiana dostępności, koniec skryptu RCE, API), a dalej strzałki prowadzą przez kroki: warunek, rozgałęzienie, pętla, czekanie, zgoda człowieka, dane z SIEMDB, parsowanie, filtr, zmienne, szablon, raport PDF, plik, AI (tekst, JSON, kod, plik, klasyfikacja) i działania (skrypt RCE ze zmiennymi `[FLOW:nazwa]`, powiadomienie e-mail / SMS, incydent, zadanie, analiza AI). Każdy krok z działaniem może czekać na zgodę w portalu. Uruchomienia wykonuje `app/cli/flow-run.php` (start z harmonogramu co ~10 s), historia z wynikiem każdego kroku jest w menu. Szczegóły: Pomoc → Automatyzacja.

@@ -71,7 +71,7 @@ function pdf_wrap(string $text, float $width, float $size, bool $bold = false): 
 function pdf_encode(string $text): string
 {
     $out = '';
-    foreach (mb_str_split(str_replace(['€', '–', '—', '…'], ['EUR', '-', '-', '...'], $text)) as $ch) {
+    foreach (mb_str_split(str_replace(['€', '–', '—', '…', '„', '”', '→'], ['EUR', '-', '-', '...', '"', '"', '->'], $text)) as $ch) {
         if (isset(PDF_POLISH[$ch])) {
             $out .= chr(PDF_POLISH[$ch]);
             continue;

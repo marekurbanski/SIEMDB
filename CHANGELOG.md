@@ -1,5 +1,28 @@
 # Zmiany
 
+## 4.4.0 — menu Raporty
+
+**Raporty**
+
+- Nowe menu **Raporty**: raport incydentów, podatności, systemu, zadań i zużycia AI. Każdy ma wybór okresu (24 godziny, 2, 3, 7, 30 dni albo własny zakres dat), sekcji, szczegółowości i filtrów, wykres oraz pobieranie PDF i CSV.
+- Gotowy raport **Ataki z ostatnich dni**: istotne ataki, mitygacje (co zatrzymało atak i po ilu sekundach), rozwiązania (przyczyny, wnioski, zadania), podpowiedzi, otwarte incydenty, atakujące adresy i atakowane urządzenia. Powtórki tego samego ataku są jedną pozycją z liczbą.
+- Podpowiedzi są liczone z danych, bez AI: adresy wracające mimo blokady, ataki bez reakcji automatyzacji, atakowane urządzenia z groźnymi podatnościami, zadania bez osoby i terminu, pełne dyski. Przycisk **Podpowiedzi AI** (płatny) dopisuje ocenę AI.
+- Własne ustawienia zapisuje się pod nazwą, prywatnie albo dla innych osób z prawem do tego rodzaju raportu.
+
+**Automatyzacja i API**
+
+- Blok **Raport z menu Raporty**: gotowy albo zapisany raport jako tekst, liczby do warunków i plik do załącznika, np. codzienny raport ataków e-mailem.
+- API (zakres automation): `GET /v1/automation/reports` i `/v1/automation/reports/{klucz albo id}` z parametrami `period`, `format`, `detail`, `ai`.
+
+**Zużycie AI**
+
+- Portal zapisuje każde zapytanie do AI: moduł, zadanie, model, osobę, tokeny, koszt i błąd. Wcześniejsze zapytania są odtworzone z historii Asystenta i Automatyzacji, bez nazw zadań tam, gdzie historia ich nie miała.
+
+**Uprawnienia**
+
+- Każdy raport jest osobną pozycją w profilu uprawnień (domyślnie wyłączoną) i wymaga też prawa do danych, z których powstaje.
+- Automatyzacje administratorów widzą teraz także zadania i podatności; wcześniej kroki czytające te dane dostawały pustą listę.
+
 ## 4.3.0 — szczelniejsze wykrywanie ataków i AI, które zna system
 
 **AI w Automatyzacji**

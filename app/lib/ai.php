@@ -707,19 +707,28 @@ function ai_system_blocks(array $run, string $extra = ''): array
     return $blocks;
 }
 
-/** Strumieniuje zapytanie (długie odpowiedzi nie trafiają na limit czasu) i zwraca kompletną wiadomość. */
-function ai_stream(array $params): \Anthropic\Beta\Messages\BetaMessage
+/** Strumieniuje zapytanie (długie odpowiedzi nie trafiają na limit czasu) i zwraca kompletną wiadomość. $usage = kto i do czego pyta (ai_usage.php). */
+function ai_stream(array $params, array $usage = []): \Anthropic\Beta\Messages\BetaMessage
 {
-    $client = ai_client(true);
-    $stream = $client->beta->messages->createStream(...$params);
-    $accumulator = \Anthropic\Lib\Streaming\MessageAccumulator::forBetaMessages();
-    foreach ($stream as $event) {
-        $accumulator->accumulate($event);
+    $started = microtime(true);
+    $ms = fn (): int => (int) ((microtime(true) - $started) * 1000);
+    try {
+        $client = ai_client(true);
+        $stream = $client->beta->messages->createStream(...$params);
+        $accumulator = \Anthropic\Lib\Streaming\MessageAccumulator::forBetaMessages();
+        foreach ($stream as $event) {
+            $accumulator->accumulate($event);
+        }
+        if (!$accumulator->isComplete()) {
+            throw new RuntimeException('Połączenie z API przerwało się przed końcem odpowiedzi.');
+        }
+        $message = $accumulator->message();
+    } catch (Throwable $e) {
+        ai_usage_record($usage, (string) ($params['model'] ?? ''), null, $ms(), 'error');
+        throw $e;
     }
-    if (!$accumulator->isComplete()) {
-        throw new RuntimeException('Połączenie z API przerwało się przed końcem odpowiedzi.');
-    }
-    return $accumulator->message();
+    ai_usage_record($usage, (string) ($params['model'] ?? ''), $message, $ms());
+    return $message;
 }
 
 /** Tekst odpowiedzi (bloki "text"); odmowa i ucięcie dają czytelny błąd. */
@@ -809,7 +818,7 @@ function ai_run_analysis(int $id): void
             'outputConfig' => ['effort' => (string) $run['effort']],
             'fallbacks' => 'default',
             'betas' => ['server-side-fallback-2026-07-01'],
-        ]);
+        ], ['module' => 'assistant', 'ref_id' => $id, 'by' => (string) $run['requested_by']]);
         $result = ai_parse_analysis(ai_message_text($message));
         [$in, $out, $read, $write, $cost] = ai_usage($message, (string) $run['model']);
         $pdo->prepare("UPDATE ai_runs SET status = 'done', result_json = ?, input_tokens = ?, output_tokens = ?, cache_read_tokens = ?, cache_write_tokens = ?, cost_usd = ?, finished_at = NOW(), error = NULL WHERE id = ?")
@@ -949,7 +958,7 @@ function ai_answer(int $messageId): void
             'outputConfig' => ['effort' => 'medium'],
             'fallbacks' => 'default',
             'betas' => ['server-side-fallback-2026-07-01'],
-        ]);
+        ], ['module' => 'assistant_chat', 'ref_id' => (int) $run['id'], 'by' => (string) row_label((int) $pending['user_id'], 'users')]);
         $text = ai_message_text($message);
         $blocks = json_decode((string) json_encode($message->content), true);
         $blocks = is_array($blocks) ? array_map('ai_strip_nulls', $blocks) : null;
@@ -1362,7 +1371,7 @@ function incident_ai_run(int $id): void
             'outputConfig' => ['effort' => ai_effort(), 'format' => ['type' => 'json_schema', 'schema' => incident_ai_schema($planWanted)]],
             'fallbacks' => 'default',
             'betas' => ['server-side-fallback-2026-07-01'],
-        ]);
+        ], ['module' => 'incident', 'ref_id' => $incidentId, 'label' => (string) $incident['rule_name'], 'by' => (string) $job['requested_by']]);
         if ((string) ($message->stopReason ?? '') === 'max_tokens') {
             throw new RuntimeException(t('Odpowiedź przekroczyła limit długości.') . ' ' . t('Spróbuj ponownie albo ustaw niższą dokładność analizy (Ustawienia → Asystent AI).'));
         }

@@ -56,6 +56,7 @@ Automatyzacja ma jeden wyzwalacz. Włączyć można tylko automatyzację z wyzwa
 - **Filtr i sortowanie listy** – zostawia pozycje spełniające warunki (pole pozycji: `{{ item.nazwa }}`), sortuje i przycina.
 - **Ustaw zmienne** – zapisuje wartości jako `{{ vars.nazwa }}`; pole **Zwiększ o 1 zmienną** robi licznik.
 - **Tekst z szablonu** – składa tekst z danych (`{{ prev.text }}` dla następnych kroków).
+- **Raport z menu Raporty** – gotowy albo zapisany raport (incydenty i ataki, podatności, system, zadania, zużycie AI) za wybrany okres: tekst, liczby i plik. Szczegóły w dziale „Raporty”.
 - **Raport podatności (PDF)** – liczby, krótki tekst do wiadomości i plik PDF z pełną listą.
 - **Utwórz plik** – PDF, TXT, CSV, JSON albo Markdown z tekstu, np. do załącznika.
 
@@ -96,7 +97,7 @@ Automatyzacja działa z uprawnieniami osoby, do której należy: zwykła osoba n
 
 ## Wywołanie z zewnątrz (API)
 
-Automatyzacja z wyzwalaczem **Wywołanie API** startuje przez `POST /api.php/v1/automation/flows/{id}/run` z tokenem API o zakresie **automation** (API i tokeny). Treść JSON trafia do `{{ trigger }}`. `GET /api.php/v1/automation/flows` zwraca listę, `GET /api.php/v1/automation/runs/{id}` – stan uruchomienia.
+Automatyzacja z wyzwalaczem **Wywołanie API** startuje przez `POST /api.php/v1/automation/flows/{id}/run` z tokenem API o zakresie **automation** (API i tokeny). Treść JSON trafia do `{{ trigger }}`. `GET /api.php/v1/automation/flows` zwraca listę, `GET /api.php/v1/automation/runs/{id}` – stan uruchomienia. `GET /api.php/v1/automation/reports` i `/reports/{klucz albo id}` zwracają raporty z menu Raporty.
 
 ## Przykładowe automatyzacje
 
