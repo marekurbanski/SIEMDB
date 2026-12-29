@@ -49,6 +49,7 @@ Analiza rusza tylko przyciskiem – sama, w tle, się nie uruchamia. Przyciski A
 | Pole | Znaczenie |
 |---|---|
 | Dostawca AI | Claude (Anthropic), ChatGPT (OpenAI) albo DeepSeek; portal używa jednego naraz, klucze pozostałych zostają zapisane |
+| Powiadom e-mailem / SMS-em | adresy i numery osób, które dostaną wiadomość, gdy AI przestanie działać: brak środków na koncie API, odrzucony klucz albo limit zapytań; jedna wiadomość na powód na 6 godzin |
 | Klucz API | klucz z konsoli Anthropic (platform.claude.com → API keys), zaczyna się od `sk-ant-`; zapisany zaszyfrowany w bazie, puste pole = bez zmian |
 | Model | Claude Opus 5.5 (zalecany), Sonnet 5.5, Haiku 5.5 albo Fable 5.2; obok cena za milion tokenów |
 | Dokładność analizy | od niskiej (szybko, tanio) do maksymalnej (wolno, drogo); zalecana wysoka |

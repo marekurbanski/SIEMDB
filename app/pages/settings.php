@@ -174,6 +174,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             setting_set('ai_model', isset(AI_MODELS[$model]) ? $model : AI_DEFAULT_MODEL);
             setting_set('ai_effort', in_array($effort, AI_EFFORTS, true) ? $effort : 'high');
             setting_set('ai_mask_ips', !empty($_POST['ai_mask_ips']) ? '1' : '0');
+            $alertMails = array_values(array_unique(array_filter(array_map('trim', preg_split('/[\s,;]+/', (string) ($_POST['ai_alert_emails'] ?? '')) ?: []))));
+            foreach ($alertMails as $mail) {
+                if (!filter_var($mail, FILTER_VALIDATE_EMAIL)) {
+                    throw new RuntimeException(t('Niepoprawny adres e-mail: {x}', ['x' => $mail]));
+                }
+            }
+            $alertPhones = [];
+            foreach (array_filter(array_map('trim', preg_split('/[,;\n]+/', (string) ($_POST['ai_alert_sms'] ?? '')) ?: [])) as $phone) {
+                $alertPhones[] = phone_normalize($phone) ?? throw new RuntimeException(t('Niepoprawny numer telefonu: {x}', ['x' => $phone]));
+            }
+            if (count($alertMails) > 10 || count($alertPhones) > 10) {
+                throw new RuntimeException(t('Najwyżej 10 adresów i 10 numerów.'));
+            }
+            setting_set('ai_alert_emails', implode(', ', $alertMails));
+            setting_set('ai_alert_sms', implode(', ', array_unique($alertPhones)));
             setting_set('ai_extra_context', mb_substr(trim((string) ($_POST['ai_extra_context'] ?? '')), 0, 20000));
             log_event('settings', 'update', 'Asystent AI: model ' . ai_model() . ', dokładność ' . ai_effort() . $keyNote);
             if ($action === 'test_ai') {
@@ -533,6 +548,19 @@ $deepDue = deepscan_due_count(db(), $deepConfig);
                 <input type="checkbox" class="custom-control-input" id="ai-mask" name="ai_mask_ips" value="1" <?= ai_mask_ips() ? 'checked' : '' ?>>
                 <label class="custom-control-label" for="ai-mask"><?= te('Ukrywaj adresy IP') ?></label>
                 <small class="form-text text-muted"><?= te('Adresy idą do API jako znaczniki IP-1, IP-2…; portal zamienia je z powrotem przy wyświetlaniu. Nazwy urządzeń zostają.') ?></small>
+            </div>
+            <div class="form-row">
+                <div class="form-group col-md-6">
+                    <label for="ai-alert-emails"><?= te('Powiadom e-mailem, gdy AI przestanie działać') ?></label>
+                    <input type="text" class="form-control" id="ai-alert-emails" name="ai_alert_emails" maxlength="600" value="<?= e((string) setting_get('ai_alert_emails', '')) ?>" placeholder="admin@example.com, noc@example.com">
+                    <?php if (!mail_configured()): ?><small class="form-text text-warning"><?= te('Poczta nie jest skonfigurowana (Ustawienia → E-mail i SMS) – e-mail nie wyjdzie.') ?></small><?php endif; ?>
+                </div>
+                <div class="form-group col-md-6">
+                    <label for="ai-alert-sms"><?= te('Powiadom SMS-em') ?></label>
+                    <input type="text" class="form-control" id="ai-alert-sms" name="ai_alert_sms" maxlength="300" value="<?= e((string) setting_get('ai_alert_sms', '')) ?>" placeholder="600100200, 48600100300">
+                    <?php if (!sms_configured()): ?><small class="form-text text-warning"><?= te('SMS nie jest skonfigurowany (Ustawienia → E-mail i SMS) – SMS nie wyjdzie.') ?></small><?php endif; ?>
+                </div>
+                <div class="col-12"><small class="form-text text-muted mt-0 mb-3"><?= te('Wiadomość wychodzi, gdy na koncie API zabraknie środków, API odrzuci klucz albo przekroczony zostanie limit zapytań. Jedna na powód na {n} godzin. Kilka adresów lub numerów oddziel przecinkami.', ['n' => AI_ALERT_PAUSE_H]) ?></small></div>
             </div>
             <div class="form-group mb-0">
                 <label for="ai-extra"><?= te('Dodatkowa wiedza dla AI') ?></label>

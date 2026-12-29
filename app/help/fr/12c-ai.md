@@ -49,6 +49,7 @@ L'analyse ne démarre que par un bouton – elle ne se lance jamais seule en arr
 | Champ | Signification |
 |---|---|
 | Fournisseur d'IA | Claude (Anthropic), ChatGPT (OpenAI) ou DeepSeek ; le portail en utilise un seul à la fois, les clés des autres restent enregistrées |
+| Prévenir par e-mail / SMS | adresses et numéros des personnes prévenues quand l'IA cesse de fonctionner : compte API sans crédit, clé refusée ou limite de requêtes ; un message par motif toutes les 6 heures |
 | Clé API | une clé de la console Anthropic (platform.claude.com → API keys), commence par `sk-ant-` ; stockée chiffrée dans la base, champ vide = inchangée |
 | Modèle | Claude Opus 5.5 (recommandé), Sonnet 5.5, Haiku 5.5 ou Fable 5.2 ; à côté, le prix par million de tokens |
 | Profondeur de l'analyse | de faible (rapide, peu coûteuse) à maximale (lente, coûteuse) ; élevée est recommandée |

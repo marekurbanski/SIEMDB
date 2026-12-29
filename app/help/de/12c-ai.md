@@ -49,6 +49,7 @@ Die Analyse startet nur per Schaltfläche – sie läuft nie selbstständig im H
 | Feld | Bedeutung |
 |---|---|
 | KI-Anbieter | Claude (Anthropic), ChatGPT (OpenAI) oder DeepSeek; das Portal nutzt jeweils einen, die Schlüssel der anderen bleiben gespeichert |
+| Per E-Mail / SMS benachrichtigen | Adressen und Nummern der Personen, die eine Nachricht erhalten, wenn die KI ausfällt: kein Guthaben auf dem API-Konto, abgelehnter Schlüssel oder Anfragelimit; eine Nachricht pro Grund alle 6 Stunden |
 | API-Schlüssel | ein Schlüssel aus der Anthropic-Konsole (platform.claude.com → API keys), beginnt mit `sk-ant-`; verschlüsselt in der Datenbank gespeichert, leeres Feld = unverändert |
 | Modell | Claude Opus 5.5 (empfohlen), Sonnet 5.5, Haiku 5.5 oder Fable 5.2; daneben der Preis pro Million Tokens |
 | Analysetiefe | von niedrig (schnell, günstig) bis maximal (langsam, teuer); empfohlen ist hoch |

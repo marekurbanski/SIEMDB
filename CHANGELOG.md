@@ -1,5 +1,9 @@
 # Zmiany
 
+## 4.5.2 — powiadomienie, gdy AI przestanie działać
+
+- Ustawienia → Asystent AI: pola z adresami e-mail i numerami SMS. Gdy na koncie API zabraknie środków, API odrzuci klucz albo przekroczony zostanie limit zapytań, te osoby dostają wiadomość (jedna na powód na 6 godzin).
+
 ## 4.5.1 — ponowne uruchamianie automatyzacji hurtem
 
 - Historia uruchomień: zaznaczone uruchomienia można puścić jeszcze raz przyciskiem **Uruchom ponownie zaznaczone**, np. po awarii AI. **Zaznacz zakończone błędem** wybiera wszystkie nieudane. Nowe uruchomienie dostaje te same dane wyzwalacza (np. ten sam incydent) i obecny schemat automatyzacji.

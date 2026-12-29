@@ -49,6 +49,7 @@ The analysis starts only with a button – it never runs by itself in the backgr
 | Field | Meaning |
 |---|---|
 | AI provider | Claude (Anthropic), ChatGPT (OpenAI) or DeepSeek; the portal uses one at a time, the keys of the others stay saved |
+| Notify by e-mail / SMS | addresses and numbers of people who get a message when AI stops working: no credit on the API account, rejected key or request limit; one message per reason every 6 hours |
 | API key | a key from the Anthropic console (platform.claude.com → API keys), starts with `sk-ant-`; stored encrypted in the database, empty field = unchanged |
 | Model | Claude Opus 5.5 (recommended), Sonnet 5.5, Haiku 5.5 or Fable 5.2; the price per million tokens is shown next to it |
 | Analysis depth | from low (fast, cheap) to maximum (slow, expensive); high is recommended |

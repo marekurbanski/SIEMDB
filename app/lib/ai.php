@@ -725,6 +725,70 @@ function ai_system_blocks(array $run, string $extra = ''): array
     return $blocks;
 }
 
+const AI_ALERT_PAUSE_H = 6;   // tyle godzin ciszy po powiadomieniu o tym samym powodzie
+
+/** Odbiorcy powiadomień o niedostępnym AI: ['email' => [...], 'sms' => [...]] z Ustawień → Asystent AI. */
+function ai_alert_recipients(): array
+{
+    $list = fn (string $name): array => array_values(array_filter(array_map('trim', preg_split('/[\s,;]+/', (string) setting_get($name, '')) ?: [])));
+    return ['email' => $list('ai_alert_emails'), 'sms' => $list('ai_alert_sms')];
+}
+
+/** Powód, dla którego AI nie zadziała bez ręki człowieka: 'credit' (brak środków), 'key' (odrzucony klucz), 'limit' (limit zapytań); null = zwykły błąd. */
+function ai_alert_kind(Throwable $e): ?string
+{
+    $low = strtolower($e->getMessage() . ' ' . ($e instanceof AiProviderError ? $e->errorCode : ''));
+    $status = $e instanceof AiProviderError ? $e->status : ($e instanceof \Anthropic\Core\Exceptions\APIStatusException ? (int) ($e->status ?? 0) : 0);
+    if ($status === 402 || str_contains($low, 'credit balance') || str_contains($low, 'insufficient') || str_contains($low, 'billing') || str_contains($low, 'exceeded your current quota')) {
+        return 'credit';
+    }
+    if ($status === 401 || $status === 403 || $e instanceof \Anthropic\Core\Exceptions\AuthenticationException || $e instanceof \Anthropic\Core\Exceptions\PermissionDeniedException) {
+        return 'key';
+    }
+    if ($status === 429 || $e instanceof \Anthropic\Core\Exceptions\RateLimitException) {
+        return 'limit';
+    }
+    return null;
+}
+
+/**
+ * Brak środków, odrzucony klucz albo limit zapytań: e-mail i SMS do osób z Ustawień → Asystent AI (przez kolejkę Powiadomień).
+ * Jedno powiadomienie na powód na AI_ALERT_PAUSE_H godzin - automatyzacje pytają AI co chwilę. Nigdy nie przerywa wywołania.
+ */
+function ai_alert_notify(Throwable $e, string $model): void
+{
+    try {
+        $kind = ai_alert_kind($e);
+        $to = ai_alert_recipients();
+        if ($kind === null || (!$to['email'] && !$to['sms'])) {
+            return;
+        }
+        $provider = ai_model_provider($model);
+        // Znacznik stawiamy jednym zapytaniem: dwa równoległe uruchomienia nie wyślą dwóch wiadomości.
+        $mark = db()->prepare("INSERT INTO app_settings (name, value) VALUES (?, ?) ON DUPLICATE KEY UPDATE value = IF(CAST(value AS UNSIGNED) < ?, VALUES(value), value)");
+        $mark->execute(['ai_alert_at_' . $provider . '_' . $kind, (string) time(), time() - AI_ALERT_PAUSE_H * 3600]);
+        if ($mark->rowCount() === 0) {
+            return;
+        }
+        $name = AI_PROVIDERS[$provider][0];
+        $reason = ['credit' => t('na koncie API brak środków'), 'key' => t('API odrzuciło klucz'), 'limit' => t('przekroczony limit zapytań API')][$kind];
+        $subject = t('{app}: AI nie działa ({x})', ['app' => app_name(), 'x' => $name]);
+        $body = t('AI w portalu {app} przestało odpowiadać: {reason} ({x}).', ['app' => app_name(), 'reason' => $reason, 'x' => $name]) . "\n\n"
+            . t('Analizy incydentów, kroki AI w Automatyzacji i Asystent nie działają, dopóki tego nie naprawisz: doładuj konto u dostawcy albo zmień dostawcę lub klucz w Ustawieniach → Asystent AI.') . "\n\n"
+            . t('Odpowiedź API: {x}', ['x' => ai_error_text($e)]) . "\n\n"
+            . t('Następne takie powiadomienie najwcześniej za {n} h.', ['n' => AI_ALERT_PAUSE_H]);
+        foreach ($to['email'] as $mail) {
+            outbox_add('email', $mail, $subject, $body, ['kind' => 'ai_alert']);
+        }
+        foreach ($to['sms'] as $phone) {
+            outbox_add('sms', $phone, '', t('{app}: AI nie działa - {reason} ({x}).', ['app' => app_name(), 'reason' => $reason, 'x' => $name]), ['kind' => 'ai_alert']);
+        }
+        log_event('ai', 'alert', 'AI: powiadomienie o niedostępnym AI (' . $kind . ', ' . $provider . '), odbiorców: ' . (count($to['email']) + count($to['sms'])), 'warning');
+    } catch (Throwable $x) {
+        log_event('ai', 'alert', 'AI: nie wysłano powiadomienia o niedostępnym AI: ' . $x->getMessage(), 'warning');
+    }
+}
+
 /** Strumieniuje zapytanie (długie odpowiedzi nie trafiają na limit czasu) i zwraca kompletną wiadomość. $usage = kto i do czego pyta (ai_usage.php). */
 function ai_stream(array $params, array $usage = []): object
 {
@@ -735,6 +799,7 @@ function ai_stream(array $params, array $usage = []): object
             $message = ai_provider_request($params);
         } catch (Throwable $e) {
             ai_usage_record($usage, (string) $params['model'], null, $ms(), 'error');
+            ai_alert_notify($e, (string) $params['model']);
             throw $e;
         }
         ai_usage_record($usage, (string) $params['model'], $message, $ms());
@@ -753,6 +818,7 @@ function ai_stream(array $params, array $usage = []): object
         $message = $accumulator->message();
     } catch (Throwable $e) {
         ai_usage_record($usage, (string) ($params['model'] ?? ''), null, $ms(), 'error');
+        ai_alert_notify($e, (string) ($params['model'] ?? ''));
         throw $e;
     }
     ai_usage_record($usage, (string) ($params['model'] ?? ''), $message, $ms());
