@@ -131,23 +131,51 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 . ' procesy, co ' . $limits['sweep_interval_minutes'] . ' min; agenty na hostach: co ' . $limits['agent_report_interval_minutes'] . ' min');
             $_SESSION['settings_notice'] = t('Zapisano. Portal stosuje nowe wartości od najbliższego przebiegu, agenty relay przy najbliższym kontakcie z portalem.');
         } elseif ($action === 'save_ai' || $action === 'test_ai') {
-            $key = trim((string) ($_POST['ai_api_key'] ?? ''));
-            if ($key !== '') {
-                if (!preg_match('/^sk-ant-[A-Za-z0-9_\-]{20,}$/', $key)) {
-                    throw new RuntimeException(t('To nie wygląda na klucz API Claude (zaczyna się od sk-ant-).'));
+            $provider = (string) ($_POST['ai_provider'] ?? 'anthropic');
+            $provider = isset(AI_PROVIDERS[$provider]) ? $provider : 'anthropic';
+            $keyNote = '';
+            foreach (array_keys(AI_PROVIDERS) as $p) {
+                $field = $p === 'anthropic' ? 'ai_api_key' : 'ai_key_' . $p;
+                $setting = $p === 'anthropic' ? 'ai_api_key_enc' : 'ai_key_' . $p . '_enc';
+                $key = trim((string) ($_POST[$field] ?? ''));
+                if ($key !== '') {
+                    if ($p === 'anthropic' && !preg_match('/^sk-ant-[A-Za-z0-9_\-]{20,}$/', $key)) {
+                        throw new RuntimeException(t('To nie wygląda na klucz API Claude (zaczyna się od sk-ant-).'));
+                    }
+                    if ($p !== 'anthropic' && (str_starts_with($key, 'sk-ant-') || !preg_match('/^[A-Za-z0-9_\-.]{20,300}$/', $key))) {
+                        throw new RuntimeException(t('To nie wygląda na klucz API {x}.', ['x' => AI_PROVIDERS[$p][0]]));
+                    }
+                    setting_set($setting, scan_encrypt($key));
+                    if ($p === 'anthropic') {
+                        setting_set('ai_key_mode', '');
+                    }
+                    $keyNote .= ', nowy klucz ' . $p;
+                } elseif (!empty($_POST[$field . '_delete'])) {
+                    setting_set($setting, '');
+                    $keyNote .= ', klucz ' . $p . ' usunięty';
                 }
-                setting_set('ai_api_key_enc', scan_encrypt($key));
-                setting_set('ai_key_mode', '');
-            } elseif (!empty($_POST['ai_key_delete'])) {
-                setting_set('ai_api_key_enc', '');
+                if ($p !== 'anthropic') {
+                    $name = trim((string) ($_POST['ai_model_' . $p] ?? ''));
+                    if ($name !== '' && !preg_match('/^[A-Za-z0-9._:\/-]{1,50}$/', $name)) {
+                        throw new RuntimeException(t('Nazwa modelu może mieć litery, cyfry, kropki i myślniki.'));
+                    }
+                    setting_set('ai_model_' . $p, $name);
+                    foreach (['in', 'out'] as $side) {
+                        setting_set('ai_price_' . $side . '_' . $p, (string) max(0, min(100000, round((float) str_replace(',', '.', (string) ($_POST['ai_price_' . $side . '_' . $p] ?? '0')), 4))));
+                    }
+                }
             }
+            if ($provider !== 'anthropic' && ai_provider_model($provider) === '' && $action !== 'test_ai') {
+                throw new RuntimeException(t('Podaj nazwę modelu. Listę pobierze przycisk „Zapisz i sprawdź połączenie”.'));
+            }
+            setting_set('ai_provider', $provider);
             $model = (string) ($_POST['ai_model'] ?? AI_DEFAULT_MODEL);
             $effort = (string) ($_POST['ai_effort'] ?? 'high');
             setting_set('ai_model', isset(AI_MODELS[$model]) ? $model : AI_DEFAULT_MODEL);
             setting_set('ai_effort', in_array($effort, AI_EFFORTS, true) ? $effort : 'high');
             setting_set('ai_mask_ips', !empty($_POST['ai_mask_ips']) ? '1' : '0');
             setting_set('ai_extra_context', mb_substr(trim((string) ($_POST['ai_extra_context'] ?? '')), 0, 20000));
-            log_event('settings', 'update', 'Asystent AI: model ' . ai_model() . ', dokładność ' . ai_effort() . ($key !== '' ? ', nowy klucz' : '') . (!empty($_POST['ai_key_delete']) && $key === '' ? ', klucz usunięty' : ''));
+            log_event('settings', 'update', 'Asystent AI: model ' . ai_model() . ', dokładność ' . ai_effort() . $keyNote);
             if ($action === 'test_ai') {
                 [$ok, $text] = ai_test_connection();
                 if (!$ok) {
@@ -430,31 +458,68 @@ $deepDue = deepscan_due_count(db(), $deepConfig);
     </form>
 </div>
 <div class="card" id="ai-settings">
-    <div class="card-header"><h3 class="card-title"><i class="fas fa-robot mr-2"></i><?= te('Asystent AI (zewnętrzne API Claude)') ?></h3></div>
+    <div class="card-header"><h3 class="card-title"><i class="fas fa-robot mr-2"></i><?= te('Asystent AI (zewnętrzne API)') ?></h3></div>
     <form method="post" action="index.php?page=settings#ai-settings" autocomplete="off">
         <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
         <div class="card-body">
-            <p class="small mb-2"><?= te('Asystent w menu „Asystent AI” wysyła migawkę danych portalu (incydenty, alarmy, stan i nazwy urządzeń, adresy IP, podatności, zmiany, zadania, powiązania) do API Claude firmy Anthropic i pokazuje wnioski oraz plan naprawczy. Nie wysyła haseł, kluczy ani danych kontaktowych osób. Tylko doradza – niczego nie zmienia. Klucz utworzysz w konsoli Anthropic (platform.claude.com → API keys); jest zapisany zaszyfrowany w bazie.') ?></p>
+            <p class="small mb-2"><?= te('AI w portalu (Asystent AI, analiza incydentów, kroki AI w Automatyzacji, podpowiedzi w raportach) wysyła dane portalu – incydenty, alarmy, stan i nazwy urządzeń, adresy IP, podatności, zmiany, zadania, powiązania – do API wybranego dostawcy. Nie wysyła haseł, kluczy ani danych kontaktowych osób. Klucze są zapisane zaszyfrowane w bazie.') ?></p>
             <?php if (!ai_library_ready()): ?>
                 <div class="alert alert-warning small py-2"><?= te('W obrazie portalu brakuje biblioteki API Claude – zaktualizuj portal (aktualizacja przebuduje kontenery).') ?></div>
             <?php endif; ?>
             <div class="form-row">
+                <div class="form-group col-md-7">
+                    <label for="ai-provider"><?= te('Dostawca AI') ?></label>
+                    <select class="form-control" id="ai-provider" name="ai_provider">
+                        <?php foreach (AI_PROVIDERS as $p => [$pLabel, , $pCountry]): ?>
+                            <option value="<?= e($p) ?>" <?= ai_provider() === $p ? 'selected' : '' ?>><?= e($pLabel . ' – ' . t('dane przetwarzane: {x}', ['x' => ['USA' => t('USA'), 'Chiny' => t('Chiny')][$pCountry]]) . (ai_api_key($p) !== '' ? ' · ' . t('klucz zapisany') : '')) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                    <small class="form-text text-muted"><?= te('Portal używa jednego dostawcy naraz. Klucze pozostałych zostają zapisane.') ?></small>
+                </div>
+            </div>
+            <?php foreach (AI_PROVIDERS as $p => [$pLabel]):
+                $field = $p === 'anthropic' ? 'ai_api_key' : 'ai_key_' . $p;
+                $has = ai_api_key($p) !== '';
+                [$priceIn, $priceOut] = $p === 'anthropic' ? [0, 0] : ai_provider_prices($p);
+            ?>
+            <div class="form-row ai-provider-row" data-provider="<?= e($p) ?>"<?= ai_provider() === $p ? '' : ' hidden' ?>>
                 <div class="form-group col-md-5">
-                    <label for="ai-key"><?= te('Klucz API') ?></label>
-                    <input type="password" class="form-control" id="ai-key" name="ai_api_key" autocomplete="new-password" placeholder="<?= ai_configured() ? te('zapisany – zostaw puste = bez zmian') : 'sk-ant-…' ?>">
-                    <?php if (ai_configured()): ?>
-                        <div class="custom-control custom-checkbox mt-1"><input type="checkbox" class="custom-control-input" id="ai-key-delete" name="ai_key_delete" value="1"><label class="custom-control-label small" for="ai-key-delete"><?= te('Usuń zapisany klucz') ?></label></div>
+                    <label for="ai-key-<?= e($p) ?>"><?= e(t('Klucz API') . ': ' . $pLabel) ?></label>
+                    <input type="password" class="form-control" id="ai-key-<?= e($p) ?>" name="<?= e($field) ?>" autocomplete="new-password" placeholder="<?= $has ? te('zapisany – zostaw puste = bez zmian') : ($p === 'anthropic' ? 'sk-ant-…' : 'sk-…') ?>">
+                    <?php if ($has): ?>
+                        <div class="custom-control custom-checkbox mt-1"><input type="checkbox" class="custom-control-input" id="ai-key-delete-<?= e($p) ?>" name="<?= e($field) ?>_delete" value="1"><label class="custom-control-label small" for="ai-key-delete-<?= e($p) ?>"><?= te('Usuń zapisany klucz') ?></label></div>
                     <?php endif; ?>
                 </div>
+                <?php if ($p === 'anthropic'): ?>
                 <div class="form-group col-md-4">
                     <label for="ai-model"><?= te('Model') ?></label>
                     <select class="form-control" id="ai-model" name="ai_model">
-                        <?php foreach (AI_MODELS as $id => [$label, $in, $out]): ?>
-                            <option value="<?= e($id) ?>" <?= ai_model() === $id ? 'selected' : '' ?>><?= e($label) ?> (<?= e('$' . rtrim(rtrim(number_format($in, 2, '.', ''), '0'), '.') . ' / $' . rtrim(rtrim(number_format($out, 2, '.', ''), '0'), '.')) ?>)</option>
+                        <?php $claude = (string) setting_get('ai_model', AI_DEFAULT_MODEL); foreach (AI_MODELS as $id => [$label, $in, $out]): ?>
+                            <option value="<?= e($id) ?>" <?= $claude === $id ? 'selected' : '' ?>><?= e($label) ?> (<?= e('$' . rtrim(rtrim(number_format($in, 2, '.', ''), '0'), '.') . ' / $' . rtrim(rtrim(number_format($out, 2, '.', ''), '0'), '.')) ?>)</option>
                         <?php endforeach; ?>
                     </select>
                     <small class="form-text text-muted"><?= te('Cena za milion tokenów: wejście / wyjście. Jedna analiza to zwykle kilkadziesiąt tysięcy tokenów wejścia.') ?></small>
                 </div>
+                <?php else: $known = ai_provider_models($p); ?>
+                <div class="form-group col-md-3">
+                    <label for="ai-model-<?= e($p) ?>"><?= te('Model') ?></label>
+                    <input class="form-control" id="ai-model-<?= e($p) ?>" name="ai_model_<?= e($p) ?>" maxlength="50" list="ai-models-<?= e($p) ?>" value="<?= e(ai_provider_model($p)) ?>" autocomplete="off">
+                    <datalist id="ai-models-<?= e($p) ?>"><?php foreach ($known as $m): ?><option value="<?= e($m) ?>"><?php endforeach; ?></datalist>
+                    <small class="form-text text-muted"><?= $known ? e(t('Modele z API dostawcy: {n}. Zacznij pisać, żeby wybrać.', ['n' => count($known)])) : te('Wpisz klucz i kliknij „Zapisz i sprawdź połączenie” – portal pobierze listę modeli.') ?></small>
+                </div>
+                <div class="form-group col-md-2">
+                    <label for="ai-price-in-<?= e($p) ?>"><?= te('Cena wejścia (USD)') ?></label>
+                    <input type="number" step="0.0001" min="0" class="form-control" id="ai-price-in-<?= e($p) ?>" name="ai_price_in_<?= e($p) ?>" value="<?= e((string) $priceIn) ?>">
+                </div>
+                <div class="form-group col-md-2">
+                    <label for="ai-price-out-<?= e($p) ?>"><?= te('Cena wyjścia (USD)') ?></label>
+                    <input type="number" step="0.0001" min="0" class="form-control" id="ai-price-out-<?= e($p) ?>" name="ai_price_out_<?= e($p) ?>" value="<?= e((string) $priceOut) ?>">
+                </div>
+                <div class="col-12"><small class="form-text text-muted mt-0 mb-3"><?= te('Ceny za milion tokenów przepisz z cennika dostawcy – z nich portal liczy koszt w raportach. Zero oznacza koszt 0.') ?></small></div>
+                <?php endif; ?>
+            </div>
+            <?php endforeach; ?>
+            <div class="form-row">
                 <div class="form-group col-md-3">
                     <label for="ai-effort"><?= te('Dokładność analizy') ?></label>
                     <select class="form-control" id="ai-effort" name="ai_effort">
@@ -479,6 +544,12 @@ $deepDue = deepscan_due_count(db(), $deepConfig);
             <button type="submit" name="action" value="test_ai" class="btn btn-default ml-1"><i class="fas fa-plug mr-1"></i><?= te('Zapisz i sprawdź połączenie') ?></button>
         </div>
     </form>
+    <script>
+    document.getElementById('ai-provider').addEventListener('change', function () {
+        var chosen = this.value;
+        document.querySelectorAll('.ai-provider-row').forEach(function (row) { row.hidden = row.dataset.provider !== chosen; });
+    });
+    </script>
 </div>
 <div class="card" id="deep-scan-settings">
     <div class="card-header"><h3 class="card-title"><i class="fas fa-search-location mr-2"></i><?= te('Skanowanie otoczenia i skan głęboki') ?></h3></div>

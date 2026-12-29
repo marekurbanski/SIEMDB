@@ -48,12 +48,15 @@ El análisis solo empieza con un botón: nunca se ejecuta solo en segundo plano.
 
 | Campo | Significado |
 |---|---|
+| Proveedor de IA | Claude (Anthropic), ChatGPT (OpenAI) o DeepSeek; el portal usa uno a la vez, las claves de los demás quedan guardadas |
 | Clave de API | una clave de la consola de Anthropic (platform.claude.com → API keys), empieza por `sk-ant-`; se guarda cifrada en la base de datos, campo vacío = sin cambios |
 | Modelo | Claude Opus 5.5 (recomendado), Sonnet 5.5, Haiku 5.5 o Fable 5.2; al lado, el precio por millón de tokens |
 | Profundidad del análisis | de baja (rápida, barata) a máxima (lenta, cara); se recomienda alta |
 | Ocultar direcciones IP | véase arriba |
 | Conocimiento adicional para la IA | información permanente: sistemas críticos, ventanas de mantenimiento, historial de averías, qué no debe reiniciarse en horario laboral |
 
-El botón **Guardar y probar la conexión** comprueba la clave en la API. Un análisis suele ocupar varias decenas de miles de tokens de entrada; el coste de cada análisis y respuesta se muestra junto al resultado. Anthropic lo cobra a la cuenta a la que pertenece la clave.
+El botón **Guardar y probar la conexión** comprueba la clave en la API. Un análisis suele ocupar varias decenas de miles de tokens de entrada; el coste de cada análisis y respuesta se muestra junto al resultado. El proveedor lo cobra a la cuenta a la que pertenece la clave.
+
+**ChatGPT y DeepSeek.** Escriba la clave del proveedor y pulse **Guardar y probar la conexión**: el portal descarga la lista de modelos, de la que elige uno. Copie los precios de entrada y salida por millón de tokens de la lista de precios del proveedor, porque con ellos el portal calcula el coste en el informe de uso de IA. El proveedor elegido lo atiende todo: el Asistente, el análisis de incidentes, los pasos de IA en Automatización y las sugerencias en informes. Los datos van a la empresa cuya clave utiliza: Anthropic y OpenAI los procesan en EE. UU., DeepSeek en China. Los resultados de distintos modelos difieren en calidad, así que tras cambiar de proveedor compruebe las automatizaciones con pasos de IA.
 
 El menú **Asistente de IA** debe activarse manualmente en los perfiles de permisos (por defecto solo lo ve el administrador).

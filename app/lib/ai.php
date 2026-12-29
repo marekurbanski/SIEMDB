@@ -93,15 +93,18 @@ function migrate_ai(PDO $pdo): void
 
 /* ====================== Ustawienia ====================== */
 
-function ai_api_key(): string
+/** Klucz dostawcy (domyślnie wybranego w Ustawieniach). Klucz Claude leży pod starą nazwą ustawienia. */
+function ai_api_key(?string $provider = null): string
 {
-    $enc = (string) setting_get('ai_api_key_enc', '');
+    $provider ??= ai_provider();
+    $enc = (string) setting_get($provider === 'anthropic' ? 'ai_api_key_enc' : 'ai_key_' . $provider . '_enc', '');
     return $enc !== '' ? scan_decrypt($enc) : '';
 }
 
+/** Wybrany dostawca ma klucz i model. */
 function ai_configured(): bool
 {
-    return ai_api_key() !== '';
+    return ai_api_key() !== '' && (ai_provider() === 'anthropic' || ai_provider_model(ai_provider()) !== '');
 }
 
 /**
@@ -118,6 +121,10 @@ function ai_button(string $buttonHtml): string
 
 function ai_model(): string
 {
+    $provider = ai_provider();
+    if ($provider !== 'anthropic') {
+        return $provider . ':' . ai_provider_model($provider);
+    }
     $model = (string) setting_get('ai_model', AI_DEFAULT_MODEL);
     return isset(AI_MODELS[$model]) ? $model : AI_DEFAULT_MODEL;
 }
@@ -155,7 +162,7 @@ function ai_client(bool $stream = false, ?string $mode = null): \Anthropic\Clien
     if (!ai_library_ready()) {
         throw new RuntimeException('Brak biblioteki API Claude w obrazie portalu – zaktualizuj portal (aktualizacja przebuduje kontenery).');
     }
-    $key = ai_api_key();
+    $key = ai_api_key('anthropic');
     if ($key === '') {
         throw new RuntimeException('Nie podano klucza API asystenta AI (Ustawienia → Asystent AI).');
     }
@@ -177,6 +184,9 @@ function ai_client(bool $stream = false, ?string $mode = null): \Anthropic\Clien
 function ai_error_text(Throwable $e): string
 {
     $message = $e->getMessage();
+    if ($e instanceof AiProviderError) {
+        return $e->status === 0 ? t('Brak połączenia z API ({x}) – sprawdź dostęp portalu do internetu.', ['x' => (string) parse_url(AI_PROVIDERS[$e->provider][1], PHP_URL_HOST)]) : ai_provider_error_text($e);
+    }
     if ($e instanceof \Anthropic\Core\Exceptions\AuthenticationException || $e instanceof \Anthropic\Core\Exceptions\PermissionDeniedException) {
         return t('API odrzuciło klucz (brak dostępu). Sprawdź klucz w Ustawieniach → Asystent AI.');
     }
@@ -193,9 +203,11 @@ function ai_error_text(Throwable $e): string
         }
         return t('API zwróciło błąd: {x}', ['x' => trim($type . ' ' . mb_substr($message, 0, 300))]);
     }
-    $key = ai_api_key();
-    if ($key !== '') {
-        $message = str_replace($key, '***', $message);
+    foreach (array_keys(AI_PROVIDERS) as $p) {
+        $key = ai_api_key($p);
+        if ($key !== '') {
+            $message = str_replace($key, '***', $message);
+        }
     }
     return mb_substr($message, 0, 500);
 }
@@ -206,6 +218,9 @@ function ai_error_text(Throwable $e): string
  */
 function ai_test_connection(): array
 {
+    if (ai_provider() !== 'anthropic') {
+        return ai_provider_test(ai_provider());
+    }
     $errors = [];
     foreach (['key', 'token'] as $mode) {
         try {
@@ -226,6 +241,9 @@ function ai_test_connection(): array
 function ai_cost(string $model, int $input, int $output, int $cacheRead, int $cacheWrite): float
 {
     [, $in, $out] = AI_MODELS[$model] ?? AI_MODELS[AI_DEFAULT_MODEL];
+    if (ai_model_provider($model) !== 'anthropic') {
+        [$in, $out] = ai_provider_prices(ai_model_provider($model));
+    }
     return ($input * $in + $cacheWrite * $in * 1.25 + $cacheRead * $in * 0.1 + $output * $out) / 1000000;
 }
 
@@ -708,10 +726,20 @@ function ai_system_blocks(array $run, string $extra = ''): array
 }
 
 /** Strumieniuje zapytanie (długie odpowiedzi nie trafiają na limit czasu) i zwraca kompletną wiadomość. $usage = kto i do czego pyta (ai_usage.php). */
-function ai_stream(array $params, array $usage = []): \Anthropic\Beta\Messages\BetaMessage
+function ai_stream(array $params, array $usage = []): object
 {
     $started = microtime(true);
     $ms = fn (): int => (int) ((microtime(true) - $started) * 1000);
+    if (ai_model_provider((string) ($params['model'] ?? '')) !== 'anthropic') {
+        try {
+            $message = ai_provider_request($params);
+        } catch (Throwable $e) {
+            ai_usage_record($usage, (string) $params['model'], null, $ms(), 'error');
+            throw $e;
+        }
+        ai_usage_record($usage, (string) $params['model'], $message, $ms());
+        return $message;
+    }
     try {
         $client = ai_client(true);
         $stream = $client->beta->messages->createStream(...$params);
@@ -732,7 +760,7 @@ function ai_stream(array $params, array $usage = []): \Anthropic\Beta\Messages\B
 }
 
 /** Tekst odpowiedzi (bloki "text"); odmowa i ucięcie dają czytelny błąd. */
-function ai_message_text(\Anthropic\Beta\Messages\BetaMessage $message): string
+function ai_message_text(object $message): string
 {
     $reason = (string) ($message->stopReason ?? '');
     if ($reason === 'refusal') {
@@ -751,7 +779,7 @@ function ai_message_text(\Anthropic\Beta\Messages\BetaMessage $message): string
     return $text;
 }
 
-function ai_usage(\Anthropic\Beta\Messages\BetaMessage $message, string $model): array
+function ai_usage(object $message, string $model): array
 {
     $u = $message->usage;
     $in = (int) ($u->inputTokens ?? 0);

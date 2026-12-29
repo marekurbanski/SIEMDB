@@ -888,5 +888,5 @@ function report_data_ai(array $c): array
         ['avg_usd', t('Średnio za zapytanie (USD)'), (string) ($rows ? round($cost / count($rows), 4) : 0), ''], ['month_usd', t('Prognoza na 30 dni (USD)'), (string) ($rows ? round($month, 2) : 0), ''], ['errors', t('Nieudane'), count($failed), $failed ? 'warning' : 'success']],
         'lead' => $rows ? t('Zapytania do AI w tym okresie: {n}, koszt: {cost}. Najwięcej: {name} ({share}). W tym tempie miesiąc kosztuje około {month}.',
             ['n' => count($rows), 'cost' => report_usd($cost), 'name' => reset($byModule)['name'], 'share' => $share(reset($byModule)['cost']), 'month' => report_usd($month)])
-            . ' ' . t('Koszt liczony z cennika API, rachunek Anthropic może się nieznacznie różnić.') : t('W tym okresie nikt nie używał AI.'), 'sections' => $s];
+            . ' ' . t('Koszt liczony z cennika API, rachunek dostawcy może się nieznacznie różnić.') : t('W tym okresie nikt nie używał AI.'), 'sections' => $s];
 }

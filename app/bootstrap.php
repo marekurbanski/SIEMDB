@@ -122,6 +122,7 @@ require_once __DIR__ . '/lib/scan_hop.php';
 require_once __DIR__ . '/lib/scan_access.php';
 require_once __DIR__ . '/lib/discovery_purge.php';
 require_once __DIR__ . '/lib/ai.php';
+require_once __DIR__ . '/lib/ai_providers.php';
 require_once __DIR__ . '/lib/ai_usage.php';
 require_once __DIR__ . '/lib/reports.php';
 require_once __DIR__ . '/lib/reports_data.php';

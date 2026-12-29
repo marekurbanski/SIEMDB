@@ -46,7 +46,7 @@ function ai_usage_modules(): array
  * Zapis jednego zapytania. $usage: module, ref_id, label, step, by; bez modułu w trakcie automatyzacji - bieżący krok.
  * Błąd zapisu nie może zabrać odpowiedzi, za którą już zapłacono.
  */
-function ai_usage_record(array $usage, string $model, ?\Anthropic\Beta\Messages\BetaMessage $message, int $ms, string $status = 'ok'): void
+function ai_usage_record(array $usage, string $model, ?object $message, int $ms, string $status = 'ok'): void
 {
     try {
         $flow = $GLOBALS['flow_current'] ?? null;

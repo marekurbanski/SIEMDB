@@ -48,12 +48,15 @@ Analiza rusza tylko przyciskiem – sama, w tle, się nie uruchamia. Przyciski A
 
 | Pole | Znaczenie |
 |---|---|
+| Dostawca AI | Claude (Anthropic), ChatGPT (OpenAI) albo DeepSeek; portal używa jednego naraz, klucze pozostałych zostają zapisane |
 | Klucz API | klucz z konsoli Anthropic (platform.claude.com → API keys), zaczyna się od `sk-ant-`; zapisany zaszyfrowany w bazie, puste pole = bez zmian |
 | Model | Claude Opus 5.5 (zalecany), Sonnet 5.5, Haiku 5.5 albo Fable 5.2; obok cena za milion tokenów |
 | Dokładność analizy | od niskiej (szybko, tanio) do maksymalnej (wolno, drogo); zalecana wysoka |
 | Ukrywaj adresy IP | patrz wyżej |
 | Dodatkowa wiedza dla AI | stałe informacje: krytyczne systemy, okna serwisowe, historia awarii, czego nie restartować w godzinach pracy |
 
-Przycisk **Zapisz i sprawdź połączenie** sprawdza klucz w API. Jedna analiza to zwykle kilkadziesiąt tysięcy tokenów wejścia; koszt każdej analizy i odpowiedzi jest pokazany przy wyniku. Opłaty nalicza Anthropic na koncie, do którego należy klucz.
+Przycisk **Zapisz i sprawdź połączenie** sprawdza klucz w API. Jedna analiza to zwykle kilkadziesiąt tysięcy tokenów wejścia; koszt każdej analizy i odpowiedzi jest pokazany przy wyniku. Opłaty nalicza dostawca na koncie, do którego należy klucz.
+
+**ChatGPT i DeepSeek.** Wpisz klucz dostawcy i kliknij **Zapisz i sprawdź połączenie**: portal pobierze listę modeli, z której wybierasz model. Ceny wejścia i wyjścia za milion tokenów przepisz z cennika dostawcy, bo z nich portal liczy koszt w raporcie zużycia AI. Wybrany dostawca obsługuje wszystko: Asystenta, analizę incydentów, kroki AI w Automatyzacji i podpowiedzi w raportach. Dane trafiają do firmy, której klucza używasz: Anthropic i OpenAI przetwarzają je w USA, DeepSeek w Chinach. Wyniki różnych modeli różnią się jakością, więc po zmianie dostawcy sprawdź działanie automatyzacji z krokami AI.
 
 Menu **Asystent AI** w profilach uprawnień trzeba włączyć ręcznie (domyślnie widzi je tylko administrator).

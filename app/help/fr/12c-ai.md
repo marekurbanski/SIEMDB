@@ -48,12 +48,15 @@ L'analyse ne démarre que par un bouton – elle ne se lance jamais seule en arr
 
 | Champ | Signification |
 |---|---|
+| Fournisseur d'IA | Claude (Anthropic), ChatGPT (OpenAI) ou DeepSeek ; le portail en utilise un seul à la fois, les clés des autres restent enregistrées |
 | Clé API | une clé de la console Anthropic (platform.claude.com → API keys), commence par `sk-ant-` ; stockée chiffrée dans la base, champ vide = inchangée |
 | Modèle | Claude Opus 5.5 (recommandé), Sonnet 5.5, Haiku 5.5 ou Fable 5.2 ; à côté, le prix par million de tokens |
 | Profondeur de l'analyse | de faible (rapide, peu coûteuse) à maximale (lente, coûteuse) ; élevée est recommandée |
 | Masquer les adresses IP | voir ci-dessus |
 | Connaissances supplémentaires pour l'IA | informations permanentes : systèmes critiques, fenêtres de maintenance, historique des pannes, ce qui ne doit pas être redémarré pendant les heures de travail |
 
-Le bouton **Enregistrer et tester la connexion** vérifie la clé auprès de l'API. Une analyse représente en général quelques dizaines de milliers de tokens d'entrée ; le coût de chaque analyse et réponse est affiché avec le résultat. Anthropic le facture au compte auquel appartient la clé.
+Le bouton **Enregistrer et tester la connexion** vérifie la clé auprès de l'API. Une analyse représente en général quelques dizaines de milliers de tokens d'entrée ; le coût de chaque analyse et réponse est affiché avec le résultat. Le fournisseur le facture au compte auquel appartient la clé.
+
+**ChatGPT et DeepSeek.** Saisissez la clé du fournisseur et cliquez sur **Enregistrer et tester la connexion** : le portail récupère la liste des modèles, dans laquelle vous en choisissez un. Recopiez les prix d'entrée et de sortie par million de jetons depuis les tarifs du fournisseur, car le portail s'en sert pour calculer le coût dans le rapport d'utilisation de l'IA. Le fournisseur choisi traite tout : l'Assistant, l'analyse d'incidents, les étapes IA de l'Automatisation et les conseils dans les rapports. Les données vont à l'entreprise dont vous utilisez la clé : Anthropic et OpenAI les traitent aux États-Unis, DeepSeek en Chine. La qualité des résultats varie selon les modèles ; après un changement de fournisseur, vérifiez donc les automatisations comportant des étapes IA.
 
 Le menu **Assistant IA** doit être activé manuellement dans les profils de droits (par défaut, seul l'administrateur le voit).

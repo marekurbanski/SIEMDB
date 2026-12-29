@@ -102,7 +102,7 @@ ob_start();
 
 <?php if (!ai_configured()): ?>
     <div class="callout callout-info">
-        <p class="mb-1"><?= te('Asystent AI potrzebuje klucza API Claude (Anthropic).') ?></p>
+        <p class="mb-1"><?= te('Asystent AI potrzebuje klucza API: Claude, ChatGPT albo DeepSeek.') ?></p>
         <?php if (user_is_admin_role()): ?>
             <a href="index.php?page=settings#ai-settings" class="btn btn-sm btn-primary"><i class="fas fa-key mr-1"></i><?= te('Ustaw klucz') ?></a>
         <?php else: ?>

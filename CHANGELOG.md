@@ -1,5 +1,12 @@
 # Zmiany
 
+## 4.5.0 — AI także z ChatGPT i DeepSeek
+
+- W `Ustawienia → Asystent AI` wybierasz dostawcę AI: Claude (Anthropic), ChatGPT (OpenAI) albo DeepSeek. Każdy ma własny klucz, zapisany zaszyfrowany; portal używa jednego dostawcy naraz.
+- Dla ChatGPT i DeepSeek przycisk **Zapisz i sprawdź połączenie** pobiera listę modeli z API dostawcy. Ceny za milion tokenów wpisuje się z cennika dostawcy i z nich portal liczy koszt w raporcie zużycia AI.
+- Wybrany dostawca obsługuje Asystenta AI, analizę incydentów, plany naprawcze, kroki AI w Automatyzacji i podpowiedzi w raportach. Zadania zlecone przed zmianą kończy dostawca, u którego je zaczęto.
+- Błędy dostawcy mają czytelny opis: odrzucony klucz, brak środków, nieznany model, limit zapytań.
+
 ## 4.4.0 — menu Raporty
 
 **Raporty**

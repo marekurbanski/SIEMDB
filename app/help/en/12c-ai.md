@@ -48,12 +48,15 @@ The analysis starts only with a button – it never runs by itself in the backgr
 
 | Field | Meaning |
 |---|---|
+| AI provider | Claude (Anthropic), ChatGPT (OpenAI) or DeepSeek; the portal uses one at a time, the keys of the others stay saved |
 | API key | a key from the Anthropic console (platform.claude.com → API keys), starts with `sk-ant-`; stored encrypted in the database, empty field = unchanged |
 | Model | Claude Opus 5.5 (recommended), Sonnet 5.5, Haiku 5.5 or Fable 5.2; the price per million tokens is shown next to it |
 | Analysis depth | from low (fast, cheap) to maximum (slow, expensive); high is recommended |
 | Hide IP addresses | see above |
 | Additional knowledge for the AI | permanent information: critical systems, maintenance windows, outage history, what must not be restarted during working hours |
 
-The **Save and test the connection** button checks the key against the API. One analysis is usually several tens of thousands of input tokens; the cost of each analysis and answer is shown with the result. Anthropic charges the account the key belongs to.
+The **Save and test the connection** button checks the key against the API. One analysis is usually several tens of thousands of input tokens; the cost of each analysis and answer is shown with the result. The provider charges the account the key belongs to.
+
+**ChatGPT and DeepSeek.** Enter the provider's key and click **Save and test the connection**: the portal fetches the list of models, from which you choose one. Copy the input and output prices per million tokens from the provider's price list, because the portal uses them to calculate cost in the AI usage report. The chosen provider handles everything: the Assistant, incident analysis, AI steps in Automation and hints in reports. The data goes to the company whose key you use: Anthropic and OpenAI process it in the USA, DeepSeek in China. Results of different models differ in quality, so after changing the provider check how automations with AI steps behave.
 
 The **AI assistant** menu has to be enabled manually in permission profiles (by default only the administrator sees it).

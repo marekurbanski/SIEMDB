@@ -48,12 +48,15 @@ Die Analyse startet nur per Schaltfläche – sie läuft nie selbstständig im H
 
 | Feld | Bedeutung |
 |---|---|
+| KI-Anbieter | Claude (Anthropic), ChatGPT (OpenAI) oder DeepSeek; das Portal nutzt jeweils einen, die Schlüssel der anderen bleiben gespeichert |
 | API-Schlüssel | ein Schlüssel aus der Anthropic-Konsole (platform.claude.com → API keys), beginnt mit `sk-ant-`; verschlüsselt in der Datenbank gespeichert, leeres Feld = unverändert |
 | Modell | Claude Opus 5.5 (empfohlen), Sonnet 5.5, Haiku 5.5 oder Fable 5.2; daneben der Preis pro Million Tokens |
 | Analysetiefe | von niedrig (schnell, günstig) bis maximal (langsam, teuer); empfohlen ist hoch |
 | IP-Adressen verbergen | siehe oben |
 | Zusätzliches Wissen für die KI | dauerhafte Informationen: kritische Systeme, Wartungsfenster, Ausfallhistorie, was während der Arbeitszeit nicht neu gestartet werden darf |
 
-Die Schaltfläche **Speichern und Verbindung prüfen** prüft den Schlüssel bei der API. Eine Analyse umfasst meist einige Zehntausend Eingabe-Tokens; die Kosten jeder Analyse und Antwort stehen beim Ergebnis. Anthropic berechnet sie dem Konto, zu dem der Schlüssel gehört.
+Die Schaltfläche **Speichern und Verbindung prüfen** prüft den Schlüssel bei der API. Eine Analyse umfasst meist einige Zehntausend Eingabe-Tokens; die Kosten jeder Analyse und Antwort stehen beim Ergebnis. Der Anbieter berechnet sie dem Konto, zu dem der Schlüssel gehört.
+
+**ChatGPT und DeepSeek.** Geben Sie den Schlüssel des Anbieters ein und klicken Sie auf **Speichern und Verbindung prüfen**: Das Portal lädt die Modellliste, aus der Sie ein Modell wählen. Übernehmen Sie die Eingabe- und Ausgabepreise pro Million Token aus der Preisliste des Anbieters, denn daraus berechnet das Portal die Kosten im Bericht zur KI-Nutzung. Der gewählte Anbieter bedient alles: den Assistenten, die Vorfallanalyse, KI-Schritte in der Automatisierung und Hinweise in Berichten. Die Daten gehen an das Unternehmen, dessen Schlüssel Sie verwenden: Anthropic und OpenAI verarbeiten sie in den USA, DeepSeek in China. Die Ergebnisse verschiedener Modelle unterscheiden sich in der Qualität; prüfen Sie daher nach einem Anbieterwechsel die Automatisierungen mit KI-Schritten.
 
 Das Menü **KI-Assistent** muss in den Berechtigungsprofilen manuell aktiviert werden (standardmäßig sieht es nur der Administrator).
