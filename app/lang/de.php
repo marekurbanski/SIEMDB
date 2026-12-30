@@ -7007,5 +7007,6 @@ Fehlalarm',
         'skanowanie portów odrzucone przez zaporę urządzenia sieciowego' => 'Portscan, von der Firewall des Netzwerkgeräts abgewiesen',
         'sondowanie VPN na urządzeniu sieciowym' => 'VPN-Sondierung auf einem Netzwerkgerät',
         'Skan portów: włącz logowanie w regule, która odrzuca ruch z internetu (numer pokaże /ip firewall filter print):' => 'Portscan: Protokollierung in der Regel einschalten, die Verkehr aus dem Internet verwirft (die Nummer zeigt /ip firewall filter print):',
+        'Usuwanie wymaga potwierdzenia przyciskiem kosza na liście – nic nie usunięto.' => 'Löschen muss mit der Papierkorb-Schaltfläche in der Liste bestätigt werden – nichts wurde gelöscht.',
     ],
 ];

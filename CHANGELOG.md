@@ -1,5 +1,9 @@
 # Zmiany
 
+## 4.9.1 — usuwanie tylko przyciskiem z potwierdzeniem
+
+- Kosz na listach elementów jest teraz przyciskiem, który wysyła formularz z tokenem. Samo otwarcie adresu usuwania (robot, wtyczka przeglądarki, skrypt przeglądający odnośniki) niczego już nie kasuje – portal wraca na listę z komunikatem.
+
 ## 4.9.0 — próby włamania przez VPN i skan portów na MikroTiku
 
 - **Skanowanie portów**: gdy zapora routera odrzuci w 5 minut połączenia jednego adresu na co najmniej 15 różnych portów lub adresów, powstaje incydent poziomu średniego z adresem atakującego. Wymaga oznaczenia reguły odrzucającej (`log=yes log-prefix=siemdb-drop`); pojedyncze linie zapory nie są zapisywane.

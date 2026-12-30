@@ -134,8 +134,10 @@ if ($action === 'delete' && $id) {
             $_SESSION['entity_notice'] = delete_cascade($type, $id, $def, $plan);
             redirect("index.php?page=entity&type={$type}&deleted=1");
         }
-    } elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
-        redirect("index.php?page=entity&type={$type}");     // usuwanie zwykłych elementów idzie linkiem, nie formularzem
+    } elseif ($_SERVER['REQUEST_METHOD'] !== 'POST' || !sysmon_csrf_ok($_POST['csrf'] ?? null)) {
+        // Sam adres nie usuwa: potrzebny jest formularz z tokenem (przycisk kosza na liście).
+        $_SESSION['entity_error'] = t('Usuwanie wymaga potwierdzenia przyciskiem kosza na liście – nic nie usunięto.');
+        redirect("index.php?page=entity&type={$type}");
     }
     $deleteReport = trim(delete_entity_with_dependencies($type, $id, $def));
     if ($deleteReport !== '') {
@@ -368,6 +370,7 @@ ob_start();
             <?php endif; ?>
         </div>
     </div>
+    <form id="entity-delete-form" method="post" class="d-none"><input type="hidden" name="csrf" value="<?= e(sysmon_csrf()) ?>"></form>
     <div class="card-body table-responsive p-0">
         <table class="table table-hover text-nowrap sysmon-data-table" data-view="entity:<?= e($type) ?>" data-title="<?= e($def['title']) ?>"<?= $bulkModal !== '' ? ' data-bulk="#bulk-modal"' : '' ?> <?= in_array($type, ['network_devices', 'physical_servers', 'hypervisors', 'virtual_machines'], true) && user_has('manage_inventory') ? ' data-rce="' . e($type) . '"' : '' ?>>
             <thead>
@@ -442,9 +445,10 @@ ob_start();
                         <a class="btn btn-xs btn-default" href="index.php?page=entity&type=<?= e($type) ?>&action=edit&id=<?= (int) $row['id'] ?>">
                             <i class="fas fa-edit"></i>
                         </a>
-                        <a class="btn btn-xs btn-danger" href="index.php?page=entity&type=<?= e($type) ?>&action=delete&id=<?= (int) $row['id'] ?>" onclick="return confirm(<?= tj('Usunąć wpis?') ?>)">
+                        <?php // Usuwanie tylko metodą POST z tokenem: samo otwarcie adresu (robot, wtyczka, skrypt) niczego nie kasuje. ?>
+                        <button type="submit" form="entity-delete-form" formaction="index.php?page=entity&type=<?= e($type) ?>&action=delete&id=<?= (int) $row['id'] ?>" class="btn btn-xs btn-danger" title="<?= te('Usuń') ?>" aria-label="<?= te('Usuń') ?>" onclick="return confirm(<?= tj('Usunąć wpis?') ?>)">
                             <i class="fas fa-trash"></i>
-                        </a>
+                        </button>
                     </td>
                 </tr>
             <?php endforeach; ?>

@@ -7007,5 +7007,6 @@ fausse alerte',
         'skanowanie portów odrzucone przez zaporę urządzenia sieciowego' => 'scan de ports rejeté par le pare-feu de l\'équipement réseau',
         'sondowanie VPN na urządzeniu sieciowym' => 'sondage VPN sur un équipement réseau',
         'Skan portów: włącz logowanie w regule, która odrzuca ruch z internetu (numer pokaże /ip firewall filter print):' => 'Scan de ports : activez la journalisation dans la règle qui rejette le trafic venant d\'internet (le numéro est affiché par /ip firewall filter print) :',
+        'Usuwanie wymaga potwierdzenia przyciskiem kosza na liście – nic nie usunięto.' => 'La suppression doit être confirmée avec le bouton corbeille de la liste – rien n\'a été supprimé.',
     ],
 ];

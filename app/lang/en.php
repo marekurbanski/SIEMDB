@@ -7003,5 +7003,6 @@ return [
         'skanowanie portów odrzucone przez zaporę urządzenia sieciowego' => 'port scan rejected by the network device firewall',
         'sondowanie VPN na urządzeniu sieciowym' => 'VPN probing on a network device',
         'Skan portów: włącz logowanie w regule, która odrzuca ruch z internetu (numer pokaże /ip firewall filter print):' => 'Port scan: turn on logging in the rule that drops traffic from the internet (/ip firewall filter print shows the number):',
+        'Usuwanie wymaga potwierdzenia przyciskiem kosza na liście – nic nie usunięto.' => 'Deleting needs to be confirmed with the bin button in the list – nothing was deleted.',
     ],
 ];
