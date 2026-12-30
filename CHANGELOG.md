@@ -1,5 +1,9 @@
 # Zmiany
 
+## 4.7.1 — mapa ataków widoczna bez odświeżania pamięci przeglądarki
+
+- Raport incydentów: po aktualizacji do 4.7.0 przeglądarka mogła używać starego arkusza stylów i mapa ataków miała zerową wysokość (widać było tylko tabelę krajów). Arkusz ma nowy numer wersji, więc przeglądarka pobiera go od razu.
+
 ## 4.7.0 — mapa ataków w raporcie incydentów
 
 - Raport incydentów: nowa sekcja **Mapa ataków** – mapa świata z pulsującym punktem na każdy kraj, z którego przyszły ataki (wielkość według liczby incydentów), i tabela krajów pod spodem; tabela trafia też do PDF, CSV i tekstu dla automatyzacji.
