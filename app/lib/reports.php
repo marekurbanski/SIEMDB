@@ -72,9 +72,9 @@ function report_types(): array
             ]],
         'incidents' => ['label' => t('Raport incydentów'), 'icon' => 'fas fa-shield-alt', 'source' => 'incidents', 'period' => '7d',
             'sections' => [
-                'summary' => [t('Podsumowanie'), true], 'trend' => [t('Przebieg w czasie'), true], 'important' => [t('Istotne incydenty'), true], 'mitigations' => [t('Mitygacje: co zatrzymało ataki'), true],
+                'summary' => [t('Podsumowanie'), true], 'geo' => [t('Mapa ataków'), true], 'trend' => [t('Przebieg w czasie'), true], 'important' => [t('Istotne incydenty'), true], 'mitigations' => [t('Mitygacje: co zatrzymało ataki'), true],
                 'solutions' => [t('Rozwiązania: przyczyny, wnioski i zadania'), true], 'hints' => [t('Podpowiedzi'), true], 'open' => [t('Nadal otwarte'), true],
-                'geo' => [t('Mapa ataków'), true], 'attackers' => [t('Atakujące adresy'), true], 'targets' => [t('Atakowane urządzenia'), true], 'kinds' => [t('Rodzaje wykryć'), true], 'list' => [t('Pełna lista incydentów'), false],
+                'attackers' => [t('Atakujące adresy'), true], 'targets' => [t('Atakowane urządzenia'), true], 'kinds' => [t('Rodzaje wykryć'), true], 'list' => [t('Pełna lista incydentów'), false],
             ],
             'filters' => [
                 'important' => ['select', t('Istotne są incydenty'), ['medium' => t('od średniego'), 'high' => t('od wysokiego'), 'critical' => t('tylko krytyczne')], 'high'],
@@ -224,7 +224,7 @@ function report_builtin(): array
     }
     $out['attacks'] = ['id' => 'attacks', 'type' => 'incidents', 'name' => t('Ataki z ostatnich dni'), 'description' => t('Istotne ataki, co je zatrzymało, rozwiązania i podpowiedzi.'), 'builtin' => true,
         'owner_user_id' => null, 'shared' => 1, 'options' => ['title' => t('Raport ataków'), 'period' => '3d', 'filters' => ['attacks' => '1', 'basis' => 'active', 'important' => 'medium'],
-            'sections' => ['summary', 'trend', 'important', 'mitigations', 'solutions', 'hints', 'open', 'attackers']]];
+            'sections' => ['summary', 'geo', 'trend', 'important', 'mitigations', 'solutions', 'hints', 'open', 'attackers']]];
     return $out;
 }
 

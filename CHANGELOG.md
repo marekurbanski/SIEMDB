@@ -1,5 +1,9 @@
 # Zmiany
 
+## 4.7.2 — mapa ataków na górze raportu
+
+- Raport incydentów: **Mapa ataków** jest teraz zaraz pod podsumowaniem, nad pozostałymi tabelami, i jest włączona także w gotowym raporcie „Ataki z ostatnich dni”.
+
 ## 4.7.1 — mapa ataków widoczna bez odświeżania pamięci przeglądarki
 
 - Raport incydentów: po aktualizacji do 4.7.0 przeglądarka mogła używać starego arkusza stylów i mapa ataków miała zerową wysokość (widać było tylko tabelę krajów). Arkusz ma nowy numer wersji, więc przeglądarka pobiera go od razu.
