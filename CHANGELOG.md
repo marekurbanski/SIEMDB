@@ -1,5 +1,9 @@
 # Zmiany
 
+## 4.7.3 — kolejność raportu incydentów
+
+- Raport incydentów: najpierw podsumowanie i wykres przebiegu w czasie, pod nim **Mapa ataków**, dalej tabele z danymi.
+
 ## 4.7.2 — mapa ataków na górze raportu
 
 - Raport incydentów: **Mapa ataków** jest teraz zaraz pod podsumowaniem, nad pozostałymi tabelami, i jest włączona także w gotowym raporcie „Ataki z ostatnich dni”.
