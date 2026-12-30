@@ -1,5 +1,9 @@
 # Zmiany
 
+## 4.7.4 — mapa ataków także w PDF
+
+- Raport incydentów w PDF: sekcja **Mapa ataków** ma teraz mapę świata (uproszczony zarys lądów rysowany przez portal, bez pobierania czegokolwiek z internetu) z czerwonym punktem na kraj; wielkość punktu i liczba w środku to liczba incydentów. Tabela krajów zostaje pod mapą.
+
 ## 4.7.3 — kolejność raportu incydentów
 
 - Raport incydentów: najpierw podsumowanie i wykres przebiegu w czasie, pod nim **Mapa ataków**, dalej tabele z danymi.

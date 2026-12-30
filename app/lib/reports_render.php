@@ -47,7 +47,7 @@ function report_html(array $report): string
         }
         $html .= !empty($s['chart']) ? report_chart_html($s['chart']) : '';
         if (!empty($s['map'])) {
-            // Mapa tylko w przeglądarce; w PDF, CSV i tekście tę samą treść niesie tabela krajów pod spodem.
+            // Żywa mapa tylko w przeglądarce; PDF rysuje własną, uproszczoną (report_pdf_map), CSV i tekst niosą tabelę krajów.
             $html .= '<div class="rep-map" data-points="' . e(json_encode($s['map'], JSON_UNESCAPED_UNICODE)) . '" data-l-incidents="' . te('incydenty') . '" data-l-ips="' . te('adresy') . '" data-l-hits="' . te('trafienia')
                 . '" role="img" aria-label="' . te('Mapa świata z liczbą ataków według kraju. Te same dane są w tabeli poniżej.') . '"></div>';
         }
@@ -342,6 +342,9 @@ function report_pdf(array $report): string
         if (!empty($s['chart'])) {
             report_pdf_chart($doc, $y, $left, $width, $s['chart'], $room);
         }
+        if (!empty($s['map'])) {
+            report_pdf_map($doc, $y, $left, $width, $s['map'], $room);
+        }
         foreach ($s['bullets'] ?? [] as [$tone, $text]) {
             $lines = pdf_wrap($text, $width - 14, 9);
             $room(count($lines) * 12.5 + 3);
@@ -454,6 +457,50 @@ function report_pdf_table(array &$doc, float &$y, float $left, float $width, arr
         $y += $h;
         pdf_line($doc, $left, $y, $left + $width, $y, [233, 236, 239], 0.4);
     }
+}
+
+/** Mapa ataków w PDF: uproszczony zarys lądów i czerwony punkt na kraj (wielkość według liczby incydentów). */
+function report_pdf_map(array &$doc, float &$y, float $left, float $width, array $points, callable $room): void
+{
+    [$w0, $e0, $n0, $s0] = [-170.0, 180.0, 80.0, -56.0];
+    $height = round($width * ($n0 - $s0) / ($e0 - $w0) * 1.15, 1);
+    $room($height + 8);
+    $px = fn (float $lng): string => pdf_num($left + ($lng - $w0) * $width / ($e0 - $w0));
+    $py = fn (float $lat): string => pdf_num($doc['h'] - $y - ($n0 - $lat) * $height / ($n0 - $s0));
+    pdf_rect($doc, $left, $y, $width, $height, [38, 50, 64]);
+    $out = pdf_color([92, 107, 122]) . " rg\n";
+    foreach (require __DIR__ . '/../config/world_outline.php' as $poly) {
+        foreach ($poly as $i => [$lng, $lat]) {
+            $out .= $px((float) $lng) . ' ' . $py(max($s0, min($n0, (float) $lat))) . ($i ? ' l ' : ' m ');
+        }
+        $out .= "h f\n";
+    }
+    $circle = function (float $cx, float $cy, float $r, array $rgb): string {
+        $k = $r * 0.5523;
+        $n = fn (float $v) => pdf_num($v);
+        return pdf_color($rgb) . ' rg ' . $n($cx + $r) . ' ' . $n($cy) . ' m '
+            . $n($cx + $r) . ' ' . $n($cy + $k) . ' ' . $n($cx + $k) . ' ' . $n($cy + $r) . ' ' . $n($cx) . ' ' . $n($cy + $r) . ' c '
+            . $n($cx - $k) . ' ' . $n($cy + $r) . ' ' . $n($cx - $r) . ' ' . $n($cy + $k) . ' ' . $n($cx - $r) . ' ' . $n($cy) . ' c '
+            . $n($cx - $r) . ' ' . $n($cy - $k) . ' ' . $n($cx - $k) . ' ' . $n($cy - $r) . ' ' . $n($cx) . ' ' . $n($cy - $r) . ' c '
+            . $n($cx + $k) . ' ' . $n($cy - $r) . ' ' . $n($cx + $r) . ' ' . $n($cy - $k) . ' ' . $n($cx + $r) . ' ' . $n($cy) . " c f\n";
+    };
+    $doc['pages'][$doc['cur']] .= $out;
+    $max = max(1, ...array_map(fn ($p) => (int) $p['n'], $points));
+    usort($points, fn ($a, $b) => $b['n'] <=> $a['n']);     // największe pod spodem
+    foreach ($points as $p) {
+        $lat = max($s0 + 2, min($n0 - 2, (float) $p['lat']));
+        $lng = max($w0 + 2, min($e0 - 2, (float) $p['lng']));
+        $r = round(2.5 + 8.5 * sqrt($p['n'] / $max), 1);
+        $cx = (float) $px($lng);
+        $cy = (float) $py($lat);
+        $doc['pages'][$doc['cur']] .= $circle($cx, $cy, $r + 0.9, [255, 255, 255]) . $circle($cx, $cy, $r, [220, 53, 47]);
+        if ($r >= 6.5) {
+            $label = (string) $p['n'];
+            $size = $r >= 9 ? 7.0 : 6.0;
+            pdf_text($doc, $cx - pdf_text_width($label, $size, true) / 2, $doc['h'] - $cy - $size / 2 - 0.8, $label, $size, true, [255, 255, 255]);
+        }
+    }
+    $y += $height + 8;
 }
 
 function report_pdf_chart(array &$doc, float &$y, float $left, float $width, array $chart, callable $room): void
