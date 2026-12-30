@@ -46,6 +46,11 @@ function report_html(array $report): string
             $html .= '<p class="' . ($s['key'] === 'ai' ? '' : 'text-muted small mb-2') . '">' . nl2br(e($s['intro'])) . '</p>';
         }
         $html .= !empty($s['chart']) ? report_chart_html($s['chart']) : '';
+        if (!empty($s['map'])) {
+            // Mapa tylko w przeglądarce; w PDF, CSV i tekście tę samą treść niesie tabela krajów pod spodem.
+            $html .= '<div class="rep-map" data-points="' . e(json_encode($s['map'], JSON_UNESCAPED_UNICODE)) . '" data-l-incidents="' . te('incydenty') . '" data-l-ips="' . te('adresy') . '" data-l-hits="' . te('trafienia')
+                . '" role="img" aria-label="' . te('Mapa świata z liczbą ataków według kraju. Te same dane są w tabeli poniżej.') . '"></div>';
+        }
         if (isset($s['bullets'])) {
             $icons = ['danger' => 'fa-exclamation-circle', 'warning' => 'fa-exclamation-triangle', 'info' => 'fa-info-circle', 'success' => 'fa-check-circle'];
             $html .= '<ul class="rep-bullets">' . implode('', array_map(fn ($b) => '<li><i class="fas ' . ($icons[$b[0]] ?? 'fa-info-circle') . ' text-' . e($b[0]) . '" aria-hidden="true"></i><span>' . e($b[1]) . '</span></li>', $s['bullets'])) . '</ul>';

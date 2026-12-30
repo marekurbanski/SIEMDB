@@ -20,6 +20,8 @@ Le menu **Rapports** réunit les données du portail dans un seul document pour 
 
 Le rapport ignore les incidents sans adresse d'attaquant. Les répétitions d'une même attaque forment une seule entrée avec leur nombre, par ex. « (×5) ».
 
+La section **Carte des attaques** affiche sur une carte du monde un point qui pulse pour chaque pays d'où sont venues les attaques ; plus il y a d'incidents, plus le point est grand, et en le survolant on voit le nombre d'adresses et d'occurrences. Sous la carte se trouve un tableau des pays (il va aussi dans le PDF et le CSV). Le pays provient du registre public des allocations d'adresses IP, que le portail télécharge lui-même une fois par semaine – les adresses des attaquants ne sont envoyées nulle part. C'est le pays d'enregistrement de l'allocation, un serveur cloud peut donc se trouver ailleurs. La carte elle-même (fond OpenStreetMap) nécessite un accès internet depuis le navigateur.
+
 ## Votre propre rapport
 
 **Personnaliser** ouvre les options : titre, période (y compris une plage de dates personnalisée), niveau de détail, sections et filtres. **Enregistrer le rapport** conserve ces options sous un nom, pas le contenu : le rapport « 3 derniers jours » montre toujours les trois derniers jours. Un rapport peut être privé ou visible pour les autres personnes ayant droit à ce type de rapport. Les rapports enregistrés et prédéfinis se trouvent dans `Rapports → Rapports enregistrés`.

@@ -6992,5 +6992,12 @@ return [
         'Użytkownicy, profile uprawnień, ustawienia portalu z kluczami API (AI, NVD), konfiguracja e-mail i SMS, powiadomienia, harmonogramy, tokeny API, agenty relay, tłumaczenia, zapisane raporty.' => 'Users, permission profiles, portal settings with API keys (AI, NVD), e-mail and SMS configuration, notifications, schedules, API tokens, relay agents, translations, saved reports.',
         'Wszystko zaznaczone = pełna kopia. Kopia części danych przy imporcie podmienia tylko swoje tabele, resztę bazy i klucz szyfrujący zostawia, a zapisane w niej hasła przeszyfrowuje na klucz docelowego portalu. Wczytuj ją na portal w tej samej wersji; powiązania z danymi, których w pliku nie ma (np. automatyzacja wskazująca urządzenie), trafią w pustkę albo w inny wpis.' => 'Everything ticked = full copy. On import a copy of part of the data replaces only its own tables, leaves the rest of the database and the encryption key alone, and re-encrypts the passwords it holds with the key of the target portal. Load it into a portal of the same version; links to data that is not in the file (e.g. an automation pointing at a device) will lead nowhere or to a different entry.',
         'Zaznacz przynajmniej jedną grupę danych.' => 'Tick at least one data group.',
+        'Adresy bez kraju w rejestrze: {n}.' => 'Addresses with no country in the registry: {n}.',
+        'Kraj to miejsce rejestracji przydziału adresu - serwer w chmurze może stać gdzie indziej.' => 'The country is where the address allocation is registered - a cloud server may physically be elsewhere.',
+        'Mapa ataków' => 'Attack map',
+        'Mapa świata z liczbą ataków według kraju. Te same dane są w tabeli poniżej.' => 'World map with the number of attacks per country. The same data is in the table below.',
+        'Rejestr krajów adresów IP jeszcze się nie pobrał. Portal pobiera go sam w ciągu godziny od aktualizacji, potem raz w tygodniu.' => 'The registry of IP address countries has not been downloaded yet. The portal downloads it by itself within an hour after an update, then once a week.',
+        'W tym okresie żaden incydent nie miał publicznego adresu atakującego.' => 'In this period no incident had a public attacker address.',
+        'incydenty' => 'incidents',
     ],
 ];

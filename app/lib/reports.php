@@ -74,7 +74,7 @@ function report_types(): array
             'sections' => [
                 'summary' => [t('Podsumowanie'), true], 'trend' => [t('Przebieg w czasie'), true], 'important' => [t('Istotne incydenty'), true], 'mitigations' => [t('Mitygacje: co zatrzymało ataki'), true],
                 'solutions' => [t('Rozwiązania: przyczyny, wnioski i zadania'), true], 'hints' => [t('Podpowiedzi'), true], 'open' => [t('Nadal otwarte'), true],
-                'attackers' => [t('Atakujące adresy'), true], 'targets' => [t('Atakowane urządzenia'), true], 'kinds' => [t('Rodzaje wykryć'), true], 'list' => [t('Pełna lista incydentów'), false],
+                'geo' => [t('Mapa ataków'), true], 'attackers' => [t('Atakujące adresy'), true], 'targets' => [t('Atakowane urządzenia'), true], 'kinds' => [t('Rodzaje wykryć'), true], 'list' => [t('Pełna lista incydentów'), false],
             ],
             'filters' => [
                 'important' => ['select', t('Istotne są incydenty'), ['medium' => t('od średniego'), 'high' => t('od wysokiego'), 'critical' => t('tylko krytyczne')], 'high'],

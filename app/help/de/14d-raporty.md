@@ -20,6 +20,8 @@ Das Menü **Berichte** fasst Daten des Portals für einen gewählten Zeitraum in
 
 Der Bericht lässt Vorfälle ohne Angreiferadresse weg. Wiederholungen desselben Angriffs sind ein Eintrag mit Anzahl, z. B. „(×5)“.
 
+Der Abschnitt **Angriffskarte** zeigt auf einer Weltkarte einen pulsierenden Punkt für jedes Land, aus dem Angriffe kamen; je mehr Vorfälle, desto größer der Punkt, beim Zeigen erscheinen die Zahl der Adressen und Treffer. Unter der Karte steht eine Ländertabelle (sie geht auch in PDF und CSV). Das Land stammt aus dem öffentlichen Register der IP-Adresszuteilungen, das das Portal einmal pro Woche selbst herunterlädt – Angreiferadressen werden dabei nirgendwohin gesendet. Es ist das Land der Registrierung, ein Cloud-Server kann also woanders stehen. Die Karte selbst (OpenStreetMap-Hintergrund) braucht Internetzugang des Browsers.
+
 ## Eigener Bericht
 
 **Anpassen** öffnet die Optionen: Titel, Zeitraum (auch eigener Datumsbereich), Detailgrad, Abschnitte und Filter. **Bericht speichern** merkt sich diese Optionen unter einem Namen, nicht den Inhalt: Der Bericht „letzte 3 Tage“ zeigt immer die letzten drei Tage. Ein Bericht kann privat sein oder sichtbar für andere Personen mit Recht auf diesen Berichtstyp. Gespeicherte und fertige Berichte stehen unter `Berichte → Gespeicherte Berichte`.

@@ -20,6 +20,8 @@ El menú **Informes** reúne los datos del portal en un documento para el period
 
 El informe omite los incidentes sin dirección del atacante. Las repeticiones del mismo ataque son una sola entrada con su número, p. ej. «(×5)».
 
+La sección **Mapa de ataques** muestra en un mapa del mundo un punto que late por cada país del que llegaron ataques; cuantos más incidentes, mayor el punto, y al señalarlo se ven el número de direcciones y de coincidencias. Bajo el mapa hay una tabla de países (también va al PDF y al CSV). El país procede del registro público de asignaciones de direcciones IP, que el portal descarga solo una vez por semana: las direcciones de los atacantes no se envían a ningún sitio. Es el país de registro de la asignación, así que un servidor en la nube puede estar en otro lugar. El mapa en sí (fondo de OpenStreetMap) necesita acceso a internet desde el navegador.
+
 ## Informe propio
 
 **Personalizar** abre las opciones: título, periodo (también un rango de fechas propio), nivel de detalle, secciones y filtros. **Guardar informe** guarda estas opciones con un nombre, no el contenido: el informe «últimos 3 días» siempre muestra los tres últimos días. Un informe puede ser privado o visible para otras personas con permiso para ese tipo de informe. Los informes guardados y predefinidos están en `Informes → Informes guardados`.

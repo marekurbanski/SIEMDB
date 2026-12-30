@@ -1,5 +1,10 @@
 # Zmiany
 
+## 4.7.0 — mapa ataków w raporcie incydentów
+
+- Raport incydentów: nowa sekcja **Mapa ataków** – mapa świata z pulsującym punktem na każdy kraj, z którego przyszły ataki (wielkość według liczby incydentów), i tabela krajów pod spodem; tabela trafia też do PDF, CSV i tekstu dla automatyzacji.
+- Kraj adresu pochodzi z publicznego rejestru przydziałów adresów IP (rejestry regionalne). Portal pobiera go sam raz w tygodniu i trzyma u siebie, więc adresy atakujących nie wychodzą na zewnątrz.
+
 ## 4.6.1 — eksport wybranych danych
 
 - Ustawienia → Eksport i czyszczenie: pola wyboru, co ma trafić do pliku (konta i ustawienia z kluczami API, automatyzacje i RCE, urządzenia, katalog CVE, pozostała ewidencja). Wszystko zaznaczone to pełna kopia jak dotąd.

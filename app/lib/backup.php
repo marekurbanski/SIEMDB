@@ -11,7 +11,7 @@
 
 /** Zostają zawsze: stan struktury, słowniki i katalog podatności (dane publiczne, pobierają się wiele godzin). */
 const WIPE_KEEP_ALWAYS = ['sysmon_schema_state', 'sysmon_seed_state', 'sysmon_versions', 'job_functions', 'document_types', 'network_zones',
-    'cve_feeds', 'cve_records', 'cve_criteria', 'cve_distro_fixes', 'cve_distro_text', 'cve_kev', 'cve_checks', 'cve_hits'];
+    'cve_feeds', 'cve_records', 'cve_criteria', 'cve_distro_fixes', 'cve_distro_text', 'cve_kev', 'cve_checks', 'cve_hits', 'ip_country'];
 
 /** Zostają przy czyszczeniu samych danych: konta, ustawienia i połączenia agentów. */
 const WIPE_KEEP_CONFIG = ['users', 'permission_profiles', 'user_view_prefs', 'app_settings', 'notifications', 'notify_schedules', 'translations', 'api_tokens',
@@ -57,7 +57,7 @@ function backup_groups(): array
         'devices' => [t('Urządzenia'), t('Serwery, wirtualizacja, urządzenia sieciowe, wykryte hosty, aplikacje, wyniki skanów, monitory oraz dostępy skanujące i dane dostępowe.'),
             [...WIPE_DEVICE_TABLES, 'scan_targets', 'access_credentials', 'host_container_events', 'device_routes', 'entity_aliases', 'external_refs']],
         'cve' => [t('Katalog podatności CVE'), t('Duży i publiczny - portal pobiera go sam, ale trwa to wiele godzin.'),
-            ['cve_feeds', 'cve_records', 'cve_criteria', 'cve_distro_fixes', 'cve_distro_text', 'cve_kev', 'cve_checks', 'cve_hits']],
+            ['cve_feeds', 'cve_records', 'cve_criteria', 'cve_distro_fixes', 'cve_distro_text', 'cve_kev', 'cve_checks', 'cve_hits', 'ip_country']],
         'other' => [t('Pozostała ewidencja'), t('Projekty, zadania, dokumenty i załączniki, firmy, osoby, licencje, sieci i VLAN-y, incydenty, zgodność, słowniki, rozmowy z AI.'), null],
     ];
 }

@@ -75,6 +75,8 @@ while (true) {
         // W tle: pobieranie trwa (limit NVD wymusza kilkusekundowe przerwy) i nie może wstrzymywać kolejki skanów.
         // Sam program pilnuje, żeby nie działały dwa naraz, i pobiera tylko to, na co przyszła pora.
         exec('php ' . $cveSync . ' >> /proc/1/fd/1 2>&1 &');
+        // Rejestr krajów adresów IP (mapa ataków w raporcie): program sam sprawdza, czy minął tydzień.
+        exec('php ' . escapeshellarg(__DIR__ . '/geo-sync.php') . ' >> /proc/1/fd/1 2>&1 &');
         $lastCveStart = time();
         $nextCve = time() + 3600;
     }

@@ -126,6 +126,7 @@ require_once __DIR__ . '/lib/ai_providers.php';
 require_once __DIR__ . '/lib/ai_usage.php';
 require_once __DIR__ . '/lib/reports.php';
 require_once __DIR__ . '/lib/reports_data.php';
+require_once __DIR__ . '/lib/ipgeo.php';
 require_once __DIR__ . '/lib/reports_render.php';
 require_once __DIR__ . '/lib/winrm.php';
 require_once __DIR__ . '/lib/discovery_neighbors.php';

@@ -320,6 +320,7 @@ function run_migration_steps(PDO $pdo): void
     migrate_flows($pdo);
     migrate_ai_usage($pdo);     // po automatyzacjach: stare zużycie dopasowuje do kroków
     migrate_reports($pdo);
+    migrate_ipgeo($pdo);
     migrate_vendor_backfill($pdo);
     migrate_devices($pdo);     // na końcu: przebudowuje tabele urządzeń, więc wszystkie muszą już istnieć
 

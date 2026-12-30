@@ -451,6 +451,9 @@ function report_data_incidents(array $c): array
         array_map(fn ($a) => [['t' => $a['ip'], 'sub' => isset($own[$a['ip']]) ? t('nasze urządzenie') . ': ' . implode(', ', array_map(fn ($d) => $d['name'], $own[$a['ip']])) : ''], $a['n'], report_num($a['hits']),
             siem_level_label((string) ($levelName[$a['top']] ?? 'low')), $a['acts'], implode(', ', array_slice(array_keys($a['hosts']), 0, 4)), $clip(implode(', ', array_slice(array_keys($a['rules']), 0, 4)), 200)], $sources),
         $c['rows'], t('W tym okresie żaden incydent nie miał adresu atakującego.'));
+    if (isset($c['want']['geo'])) {
+        $s['geo'] = ipgeo_report_section($sources, $c['rows']);
+    }
     $s['targets'] = report_table([[t('Urządzenie'), 34], [t('Incydenty'), 13, 'r'], [t('w tym istotne'), 13, 'r'], [t('nadal otwarte'), 13, 'r'], [t('Trafienia'), 13, 'r'], [t('Różne adresy'), 14, 'r']],
         array_map(fn ($a) => [['t' => $a['host'], 'href' => $a['href']], $a['n'], $a['important'], ['t' => (string) $a['open'], 'tone' => $a['open'] ? 'warning' : ''], report_num($a['hits']), count($a['ips'])], $targets), $c['rows']);
     $s['kinds'] = report_table([[t('Rodzaj wykrycia'), 52], [t('Incydenty'), 14, 'r'], [t('Trafienia'), 14, 'r'], [t('Najwyższy poziom'), 20]],
