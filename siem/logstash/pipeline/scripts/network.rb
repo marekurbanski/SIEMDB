@@ -236,6 +236,8 @@ def filter(event)
       scan.set("@timestamp", LogStash::Timestamp.new(received)) if received
       return [scan]
     end
+    # Inne linie zapory (reguły NAT albo filtra z własnym logowaniem) to setki wpisów na minutę bez wartości dla wykrywania.
+    return [] if topics.to_s.split(",").include?("firewall")
     l2tp_seen(counted, $1) if text =~ /first L2TP UDP packet received from (\d{1,3}(?:\.\d{1,3}){3})/
     found = classify(text)
     if found && found[0] == "net_login_failed" && found[2].nil? && "#{topics} #{text}" =~ /l2tp/i

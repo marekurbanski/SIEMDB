@@ -1,5 +1,9 @@
 # Zmiany
 
+## 4.9.2 — linie zapory MikroTika nie zalewają SIEM
+
+- Po 4.9.0 router wysyła temat `firewall`, a reguły NAT i filtra z własnym logowaniem dawały setki wpisów na minutę. Takie linie są teraz odrzucane przed zapisem; liczą się tylko te z przedrostkiem `siemdb-drop` (wykrywanie skanu portów).
+
 ## 4.9.1 — usuwanie tylko przyciskiem z potwierdzeniem
 
 - Kosz na listach elementów jest teraz przyciskiem, który wysyła formularz z tokenem. Samo otwarcie adresu usuwania (robot, wtyczka przeglądarki, skrypt przeglądający odnośniki) niczego już nie kasuje – portal wraca na listę z komunikatem.
