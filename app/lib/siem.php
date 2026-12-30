@@ -16,7 +16,7 @@ const SIEM_DETECTORS = ['siem-linux' => ['linux', 'SIEMDB linux'], 'siem-tools' 
 /** Tyle godzin po zamknięciu drobny alarm bez adresu źródłowego nie zakłada nowego incydentu. */
 const SIEM_LOW_QUIET_HOURS = 24;
 /** Podnieść po zmianie reguł lub detektorów: portal sam uruchomi detekcję ponownie. */
-const SIEM_DETECTION_VERSION = 6;
+const SIEM_DETECTION_VERSION = 7;
 
 /** Własne reguły dla wyników narzędzi: klucz => [tytuł, poziom, warunki (pole => wartość)]. Zdarzenia opisuje siem_tools.php. */
 const SIEM_TOOL_RULES = [
@@ -43,6 +43,8 @@ const SIEM_NET_RULES = [
     'net_user' => ['SIEMDB: zmiana kont na urządzeniu sieciowym', 'high', ['event_name' => 'net_user_change']],
     'net_reboot' => ['SIEMDB: restart urządzenia sieciowego', 'medium', ['event_name' => 'net_reboot']],
     'net_threat' => ['SIEMDB: zapora wykryła atak albo wirusa', 'high', ['event_name' => 'net_threat']],
+    'net_portscan' => ['SIEMDB: skanowanie portów odrzucone przez zaporę urządzenia sieciowego', 'medium', ['event_name' => 'net_portscan']],
+    'net_vpn_scan' => ['SIEMDB: sondowanie VPN na urządzeniu sieciowym', 'medium', ['event_name' => 'net_vpn_scan']],
 ];
 
 /**
@@ -486,7 +488,7 @@ function siem_store_finding(string $type, array $finding): void
 
 /** Zdarzenia z adresem atakującego: każdy adres ma własny incydent, żeby żaden nie został pominięty przy blokowaniu. */
 const SIEM_PER_SOURCE_EVENTS = ['web_attack', 'web_exploit', 'web_download', 'web_probe', 'web_login', 'web_notfound', 'web_crawl', 'net_bruteforce', 'net_bruteforce_success', 'ssh_bruteforce', 'ssh_bruteforce_success',
-    'service_bruteforce', 'ids_alert', 'fail2ban_ban', 'wazuh_alert', 'net_threat'];
+    'service_bruteforce', 'ids_alert', 'fail2ban_ban', 'wazuh_alert', 'net_threat', 'net_portscan', 'net_vpn_scan'];
 
 /** Nowy incydent albo kolejne trafienie w otwartym (ta sama reguła i to samo urządzenie, a dla ataków także ten sam adres źródłowy). */
 function siem_incident_raise(array $new): void

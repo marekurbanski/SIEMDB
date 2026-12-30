@@ -7004,5 +7004,8 @@ fausse alerte',
         'W tym okresie żaden incydent nie miał publicznego adresu atakującego.' => 'Sur cette période, aucun incident n\'avait d\'adresse publique d\'attaquant.',
         'incydenty' => 'incidents',
         'Wygenerował' => 'Généré par',
+        'skanowanie portów odrzucone przez zaporę urządzenia sieciowego' => 'scan de ports rejeté par le pare-feu de l\'équipement réseau',
+        'sondowanie VPN na urządzeniu sieciowym' => 'sondage VPN sur un équipement réseau',
+        'Skan portów: włącz logowanie w regule, która odrzuca ruch z internetu (numer pokaże /ip firewall filter print):' => 'Scan de ports : activez la journalisation dans la règle qui rejette le trafic venant d\'internet (le numéro est affiché par /ip firewall filter print) :',
     ],
 ];

@@ -92,7 +92,16 @@ Lädt bereits eine andere rsyslog-Datei `imfile`, entfernen Sie die erste Zeile.
 
 Die Schwellen ändern Sie unter **Einstellungen → SIEM** im Abschnitt zu den Reaktionen. Das Feld `attack_class` des Ereignisses sagt, was erkannt wurde (z. B. `sqli`, `traversal`, `scanner_tool`).
 
-Alle Angriffe (auch aus mod_security und Passwortraten auf Geräten) bekommen je Quelladresse einen eigenen Vorfall, sodass eine Automatisierung jeden Angreifer sperren kann. Von MikroTik zählt das SIEM auch fehlgeschlagene L2TP- und IPsec-Verbindungen – der Router muss die Themen `l2tp`, `ipsec` und `ppp` senden.
+Alle Angriffe (auch aus mod_security und Passwortraten auf Geräten) bekommen je Quelladresse einen eigenen Vorfall, sodass eine Automatisierung jeden Angreifer sperren kann. Von MikroTik zählt das SIEM auch fehlgeschlagene L2TP- und IPsec-Verbindungen.
+
+**Versuche, in den Router und das VPN zu kommen (MikroTik).** Einen Alarm geben acht fehlgeschlagene Versuche von einer Adresse in 5 Minuten oder zwanzig in einer Stunde (langsames Raten). Gezählt werden: falsches Router-Passwort (Winbox, SSH, WebFig, API, Telnet, FTP), falsches Benutzerpasswort für L2TP, PPTP, SSTP und OpenVPN, falscher gemeinsamer IPsec-Schlüssel und fehlgeschlagene IKEv2-Authentifizierung. Eine erfolgreiche Anmeldung nach so einer Serie ist ein kritischer Vorfall – auch ein erfolgreicher VPN-Aufbau. Eigene Vorfälle der Stufe mittel:
+
+- **VPN-Sondierung**: acht abgelehnte IPsec-Verschlüsselungsvorschläge von einer Adresse in 5 Minuten (so sieht ein VPN-Scanner ohne Schlüssel aus);
+- **Portscan**: die Firewall des Routers hat in 5 Minuten Verbindungen einer Adresse zu mindestens 15 verschiedenen Ports oder Adressen verworfen. Dafür muss die verwerfende Regel markiert sein: `log=yes log-prefix=siemdb-drop` (der Befehl steht im Reiter **Sicherheit** des Geräts). Einzelne Firewall-Zeilen werden nicht gespeichert, ins SIEM kommt nur der erkannte Scan.
+
+Bei falschem L2TP-Passwort nennt der Router die Adresse nicht in derselben Zeile. Das SIEM nimmt sie aus der Zeile über den Verbindungsbeginn, aber nur, wenn sich in den letzten 30 Sekunden genau eine Adresse verbunden hat – sonst entsteht der Vorfall ohne Adresse und sperrt niemanden. Füge nach der Aktualisierung die Befehle aus dem Reiter **Sicherheit** noch einmal ein, weil die Themen `l2tp` und `firewall` dazugekommen sind.
+
+Was der Router nicht protokolliert: fehlgeschlagene WireGuard-Versuche. Die Absenderadresse eines einzelnen Pakets lässt sich fälschen, trage deshalb vor dem automatischen Sperren nach einem Portscan deine eigenen öffentlichen Adressen in eine Ausschlussgruppe ein.
 
 ## Router, Switches und Firewalls
 

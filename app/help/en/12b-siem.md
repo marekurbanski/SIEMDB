@@ -92,7 +92,16 @@ If another rsyslog file already loads `imfile`, remove the first line. Address p
 
 You change the thresholds in **Settings → SIEM**, in the reactions part. The `attack_class` field of an event says what was recognised (e.g. `sqli`, `traversal`, `scanner_tool`).
 
-All attacks (also from mod_security and password guessing on devices) get a separate incident for each source address, so an automation can block every attacker. From MikroTik the SIEM also counts failed L2TP and IPsec connections – the router has to send the topics `l2tp`, `ipsec` and `ppp`.
+All attacks (also from mod_security and password guessing on devices) get a separate incident for each source address, so an automation can block every attacker. From MikroTik the SIEM also counts failed L2TP and IPsec connections.
+
+**Attempts to get into the router and the VPN (MikroTik).** An alarm is raised by eight failed attempts from one address in 5 minutes or twenty in an hour (slow guessing). Counted are: a wrong router password (Winbox, SSH, WebFig, API, Telnet, FTP), a wrong user password for L2TP, PPTP, SSTP and OpenVPN, a wrong IPsec pre-shared key and failed IKEv2 authentication. A successful login after such a series is a critical incident – a successful VPN connection too. Separate medium-level incidents:
+
+- **VPN probing**: eight rejected IPsec encryption proposals from one address in 5 minutes (this is what a VPN scanner without the key looks like);
+- **port scan**: within 5 minutes the router firewall dropped connections from one address to at least 15 different ports or addresses. It needs the dropping rule to be marked: `log=yes log-prefix=siemdb-drop` (the command is in the device's **Security** tab). Single firewall lines are not stored, only the detected scan reaches the SIEM.
+
+With a wrong L2TP password the router does not give the address in the same line. The SIEM takes it from the line about the start of the connection, but only when exactly one address was connecting in the last 30 seconds – otherwise the incident has no address and blocks nobody. After the update paste the commands from the **Security** tab once more, because the topics `l2tp` and `firewall` were added.
+
+What the router does not log: failed WireGuard attempts. The sender address of a single packet can be forged, so before blocking automatically after a port scan add your own public addresses to an exclusion group.
 
 ## Routers, switches and firewalls
 

@@ -92,7 +92,16 @@ Si otro archivo de rsyslog ya carga `imfile`, quite la primera línea. Los pará
 
 Los umbrales se cambian en **Ajustes → SIEM**, en la parte de reacciones. El campo `attack_class` del evento indica qué se reconoció (p. ej. `sqli`, `traversal`, `scanner_tool`).
 
-Todos los ataques (también los de mod_security y los intentos de adivinar contraseñas en equipos) tienen un incidente distinto por cada dirección de origen, así que una automatización puede bloquear a cada atacante. De MikroTik el SIEM cuenta también las conexiones L2TP e IPsec fallidas: el router debe enviar los temas `l2tp`, `ipsec` y `ppp`.
+Todos los ataques (también los de mod_security y los intentos de adivinar contraseñas en equipos) tienen un incidente distinto por cada dirección de origen, así que una automatización puede bloquear a cada atacante. De MikroTik el SIEM cuenta también las conexiones L2TP e IPsec fallidas.
+
+**Intentos de entrar en el router y en la VPN (MikroTik).** Dan alarma ocho intentos fallidos desde una dirección en 5 minutos o veinte en una hora (adivinación lenta). Se cuentan: contraseña errónea del router (Winbox, SSH, WebFig, API, Telnet, FTP), contraseña errónea de usuario de L2TP, PPTP, SSTP y OpenVPN, clave compartida de IPsec errónea y autenticación IKEv2 fallida. Un inicio de sesión correcto tras una serie así es un incidente crítico, también una conexión VPN correcta. Incidentes aparte de nivel medio:
+
+- **sondeo de VPN**: ocho propuestas de cifrado IPsec rechazadas desde una dirección en 5 minutos (así se ve un escáner de VPN sin la clave);
+- **escaneo de puertos**: el cortafuegos del router descartó en 5 minutos conexiones de una dirección a al menos 15 puertos o direcciones distintos. Hace falta marcar la regla que descarta: `log=yes log-prefix=siemdb-drop` (el comando está en la pestaña **Seguridad** del dispositivo). Las líneas sueltas del cortafuegos no se guardan, al SIEM solo llega el escaneo detectado.
+
+Con una contraseña L2TP errónea el router no da la dirección en la misma línea. El SIEM la toma de la línea sobre el inicio de la conexión, pero solo si en los últimos 30 segundos se conectaba exactamente una dirección; si no, el incidente queda sin dirección y no bloquea a nadie. Tras la actualización pega otra vez los comandos de la pestaña **Seguridad**, porque se añadieron los temas `l2tp` y `firewall`.
+
+Lo que el router no registra: los intentos fallidos de WireGuard. La dirección del remitente de un solo paquete se puede falsificar, así que antes de bloquear automáticamente tras un escaneo de puertos añade tus direcciones públicas a un grupo de exclusiones.
 
 ## Routers, switches y cortafuegos
 

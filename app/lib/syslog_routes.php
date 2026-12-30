@@ -205,9 +205,12 @@ function syslog_device_commands(array $device, array $endpoint): string
         $out = ":if ([:len [/system logging action find name=siemdb]] = 0) do={ /system logging action add name=siemdb target=remote remote={$host} remote-port={$port} }"
             . " else={ /system logging action set [find name=siemdb] remote={$host} remote-port={$port} }\n"
             . "/system logging remove [find action=siemdb]\n";
-        foreach (['system', 'critical,!system', 'error,!system,!critical', 'warning,!system'] as $topics) {
+        foreach (['system', 'critical,!system', 'error,!system,!critical', 'warning,!system', 'l2tp,info,!system', 'firewall,info'] as $topics) {
             $out .= "/system logging add action=siemdb topics={$topics} prefix={$tag}\n";
         }
+        // Zapora loguje tylko reguły z log=yes; którą oznaczyć, wybiera administrator - dlatego to komentarz, a nie polecenie.
+        $out .= '# ' . t('Skan portów: włącz logowanie w regule, która odrzuca ruch z internetu (numer pokaże /ip firewall filter print):') . "\n"
+            . "# /ip firewall filter set NUMER log=yes log-prefix=siemdb-drop\n";
         return $out;
     }
     if (str_contains($vendor, 'cisco')) {

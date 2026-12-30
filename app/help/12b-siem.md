@@ -92,7 +92,16 @@ Jeśli inny plik rsyslog ładuje już `imfile`, usuń pierwszy wiersz. Parametry
 
 Progi zmieniasz w **Ustawienia → SIEM**, w części o reakcjach. Pole `attack_class` w zdarzeniu mówi, co rozpoznano (np. `sqli`, `traversal`, `scanner_tool`).
 
-Wszystkie ataki (także z mod_security i zgadywanie haseł na urządzeniach) mają osobny incydent na każdy adres źródłowy, więc automatyzacja może zablokować każdego atakującego. Z MikroTika SIEM liczy też nieudane zestawienia L2TP i IPsec – router musi wysyłać tematy `l2tp`, `ipsec` i `ppp`.
+Wszystkie ataki (także z mod_security i zgadywanie haseł na urządzeniach) mają osobny incydent na każdy adres źródłowy, więc automatyzacja może zablokować każdego atakującego. Z MikroTika SIEM liczy też nieudane zestawienia L2TP i IPsec.
+
+**Próby dostania się do routera i VPN (MikroTik).** Alarm daje osiem nieudanych prób z jednego adresu w 5 minut albo dwadzieścia w godzinę (powolne zgadywanie). Liczone są: złe hasło do routera (Winbox, SSH, WebFig, API, Telnet, FTP), złe hasło użytkownika L2TP, PPTP, SSTP i OpenVPN, zły klucz wspólny IPsec oraz nieudane uwierzytelnienie IKEv2. Udane logowanie po takiej serii to incydent krytyczny – także udane zestawienie VPN. Osobne incydenty poziomu średniego:
+
+- **sondowanie VPN**: osiem odrzuconych propozycji szyfrowania IPsec z jednego adresu w 5 minut (tak wygląda skaner VPN bez klucza);
+- **skanowanie portów**: zapora routera odrzuciła w 5 minut połączenia jednego adresu na co najmniej 15 różnych portów lub adresów. Wymaga oznaczenia reguły odrzucającej: `log=yes log-prefix=siemdb-drop` (polecenie jest w zakładce **Bezpieczeństwo** urządzenia). Pojedyncze linie zapory nie są zapisywane, do SIEM trafia tylko wykryty skan.
+
+Przy złym haśle L2TP router nie podaje adresu w tej samej linii. SIEM dopisuje go z linii o początku połączenia, ale tylko gdy w ostatnich 30 sekundach łączył się dokładnie jeden adres – inaczej incydent powstaje bez adresu i nikogo nie blokuje. Po aktualizacji wklej polecenia z zakładki **Bezpieczeństwo** jeszcze raz, bo doszły tematy `l2tp` i `firewall`.
+
+Czego router nie loguje: nieudanych prób WireGuard. Adres nadawcy pojedynczego pakietu da się podrobić, więc przed automatycznym blokowaniem po skanie portów dopisz własne adresy publiczne do grupy wykluczeń.
 
 ## Routery, przełączniki i zapory
 

@@ -7004,5 +7004,8 @@ falsa alarma',
         'W tym okresie żaden incydent nie miał publicznego adresu atakującego.' => 'En este periodo ningún incidente tuvo una dirección pública de atacante.',
         'incydenty' => 'incidentes',
         'Wygenerował' => 'Generado por',
+        'skanowanie portów odrzucone przez zaporę urządzenia sieciowego' => 'escaneo de puertos rechazado por el cortafuegos del dispositivo de red',
+        'sondowanie VPN na urządzeniu sieciowym' => 'sondeo de VPN en un dispositivo de red',
+        'Skan portów: włącz logowanie w regule, która odrzuca ruch z internetu (numer pokaże /ip firewall filter print):' => 'Escaneo de puertos: activa el registro en la regla que descarta el tráfico de internet (el número lo muestra /ip firewall filter print):',
     ],
 ];

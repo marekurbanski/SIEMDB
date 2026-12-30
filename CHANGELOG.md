@@ -1,5 +1,13 @@
 # Zmiany
 
+## 4.9.0 — próby włamania przez VPN i skan portów na MikroTiku
+
+- **Skanowanie portów**: gdy zapora routera odrzuci w 5 minut połączenia jednego adresu na co najmniej 15 różnych portów lub adresów, powstaje incydent poziomu średniego z adresem atakującego. Wymaga oznaczenia reguły odrzucającej (`log=yes log-prefix=siemdb-drop`); pojedyncze linie zapory nie są zapisywane.
+- **Sondowanie VPN**: osiem odrzuconych propozycji szyfrowania IPsec z jednego adresu w 5 minut daje incydent poziomu średniego.
+- **L2TP**: nieudane logowanie dostaje adres atakującego z linii o początku połączenia (gdy w tej chwili łączył się tylko jeden adres), więc automatyzacja może go zablokować.
+- **Powolne zgadywanie hasła**: alarm także przy dwudziestu nieudanych próbach z jednego adresu w godzinę. Udane zestawienie VPN po serii nieudanych prób to incydent krytyczny. Rozpoznawane są też błędy uwierzytelnienia IKEv2.
+- Polecenia dla MikroTika w zakładce **Bezpieczeństwo** wysyłają dodatkowo tematy `l2tp` i `firewall` – wklej je na routerze jeszcze raz.
+
 ## 4.8.0 — strona wstępu w PDF i nowa mapa ataków
 
 - PDF raportów zaczyna się **stroną wstępu**: tytuł, okres, data wygenerowania, kto wygenerował, adres portalu i podsumowanie z najważniejszymi liczbami. Wykresy, mapa i dane są od drugiej strony.

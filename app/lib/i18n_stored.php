@@ -655,6 +655,8 @@ function i18n_stored_templates(): array
         tm('zmiana kont na urządzeniu sieciowym'),
         tm('restart urządzenia sieciowego'),
         tm('zapora wykryła atak albo wirusa'),
+        tm('skanowanie portów odrzucone przez zaporę urządzenia sieciowego'),
+        tm('sondowanie VPN na urządzeniu sieciowym'),
         tm('zmiana konfiguracji urządzenia sieciowego'),
         tm('niebezpieczne ustawienia urządzenia sieciowego'),
         tm('logowanie na urządzenie sieciowe z nowego adresu'),

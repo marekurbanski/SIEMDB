@@ -92,7 +92,16 @@ Si un autre fichier rsyslog charge déjà `imfile`, supprimez la première ligne
 
 Les seuils se modifient dans **Paramètres → SIEM**, dans la partie des réactions. Le champ `attack_class` de l’événement indique ce qui a été reconnu (p. ex. `sqli`, `traversal`, `scanner_tool`).
 
-Toutes les attaques (aussi celles de mod_security et la recherche de mots de passe sur les équipements) ont un incident distinct par adresse source, une automatisation peut donc bloquer chaque attaquant. Depuis MikroTik, le SIEM compte aussi les connexions L2TP et IPsec échouées – le routeur doit envoyer les sujets `l2tp`, `ipsec` et `ppp`.
+Toutes les attaques (aussi celles de mod_security et la recherche de mots de passe sur les équipements) ont un incident distinct par adresse source, une automatisation peut donc bloquer chaque attaquant. Depuis MikroTik, le SIEM compte aussi les connexions L2TP et IPsec échouées.
+
+**Tentatives d'accès au routeur et au VPN (MikroTik).** Une alarme est donnée par huit tentatives échouées depuis une adresse en 5 minutes ou vingt en une heure (recherche lente). Sont comptés : mauvais mot de passe du routeur (Winbox, SSH, WebFig, API, Telnet, FTP), mauvais mot de passe d'utilisateur L2TP, PPTP, SSTP et OpenVPN, mauvaise clé partagée IPsec et authentification IKEv2 échouée. Une connexion réussie après une telle série est un incident critique – une connexion VPN réussie aussi. Incidents distincts de niveau moyen :
+
+- **sondage VPN** : huit propositions de chiffrement IPsec rejetées depuis une adresse en 5 minutes (c'est l'aspect d'un scanner VPN sans la clé) ;
+- **scan de ports** : en 5 minutes, le pare-feu du routeur a rejeté des connexions d'une adresse vers au moins 15 ports ou adresses différents. Il faut marquer la règle qui rejette : `log=yes log-prefix=siemdb-drop` (la commande est dans l'onglet **Sécurité** de l'équipement). Les lignes isolées du pare-feu ne sont pas enregistrées, seul le scan détecté arrive au SIEM.
+
+Avec un mauvais mot de passe L2TP, le routeur ne donne pas l'adresse dans la même ligne. Le SIEM la prend dans la ligne sur le début de la connexion, mais seulement si une seule adresse se connectait dans les 30 dernières secondes – sinon l'incident n'a pas d'adresse et ne bloque personne. Après la mise à jour, collez encore une fois les commandes de l'onglet **Sécurité**, car les sujets `l2tp` et `firewall` ont été ajoutés.
+
+Ce que le routeur ne journalise pas : les tentatives WireGuard échouées. L'adresse de l'expéditeur d'un seul paquet peut être falsifiée ; avant de bloquer automatiquement après un scan de ports, ajoutez donc vos adresses publiques à un groupe d'exclusions.
 
 ## Routeurs, commutateurs et pare-feu
 
