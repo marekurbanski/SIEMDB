@@ -1,5 +1,11 @@
 # Zmiany
 
+## 4.8.0 — strona wstępu w PDF i nowa mapa ataków
+
+- PDF raportów zaczyna się **stroną wstępu**: tytuł, okres, data wygenerowania, kto wygenerował, adres portalu i podsumowanie z najważniejszymi liczbami. Wykresy, mapa i dane są od drugiej strony.
+- **Mapa ataków** ma prawdziwe kontury państw (Natural Earth, domena publiczna, dołączone do portalu): ciemne tło, jaśniejsze granice, kraje z atakami podkolorowane tym mocniej, im więcej incydentów. Ta sama mapa jest w PDF (mieści się pod wykresem przebiegu) i w portalu.
+- Mapa w portalu nie pobiera już kafelków OpenStreetMap.
+
 ## 4.7.4 — mapa ataków także w PDF
 
 - Raport incydentów w PDF: sekcja **Mapa ataków** ma teraz mapę świata (uproszczony zarys lądów rysowany przez portal, bez pobierania czegokolwiek z internetu) z czerwonym punktem na kraj; wielkość punktu i liczba w środku to liczba incydentów. Tabela krajów zostaje pod mapą.

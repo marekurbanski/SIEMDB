@@ -20,7 +20,7 @@ Menu **Raporty** zbiera dane z portalu w jeden dokument za wybrany okres.
 
 Raport pomija incydenty bez adresu atakującego. Powtórki tego samego ataku są jedną pozycją z liczbą, np. „(×5)”.
 
-Sekcja **Mapa ataków** pokazuje na mapie świata pulsujący punkt dla każdego kraju, z którego przyszły ataki; im więcej incydentów, tym większy punkt, a po wskazaniu widać liczbę adresów i trafień. Pod mapą jest tabela krajów (trafia też do PDF i CSV). Kraj pochodzi z publicznego rejestru przydziałów adresów IP, który portal pobiera sam raz w tygodniu – adresy atakujących nie wychodzą przy tym na zewnątrz. To kraj rejestracji przydziału, więc serwer w chmurze może stać gdzie indziej. Sama mapa (podkład OpenStreetMap) wymaga dostępu przeglądarki do internetu.
+Sekcja **Mapa ataków** pokazuje na mapie świata pulsujący punkt dla każdego kraju, z którego przyszły ataki; im więcej incydentów, tym większy punkt, a po wskazaniu widać liczbę adresów i trafień. Pod mapą jest tabela krajów (trafia też do PDF i CSV). Kraj pochodzi z publicznego rejestru przydziałów adresów IP, który portal pobiera sam raz w tygodniu – adresy atakujących nie wychodzą przy tym na zewnątrz. To kraj rejestracji przydziału, więc serwer w chmurze może stać gdzie indziej. Kraje z atakami są podkolorowane, a granice państw jaśniejsze; kontury państw portal ma u siebie. W PDF raport zaczyna się stroną wstępu (tytuł, okres, kto i kiedy wygenerował, podsumowanie), a mapa jest pod wykresem przebiegu.
 
 ## Własny raport
 

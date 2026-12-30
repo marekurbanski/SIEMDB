@@ -7003,5 +7003,6 @@ fausse alerte',
         'Rejestr krajów adresów IP jeszcze się nie pobrał. Portal pobiera go sam w ciągu godziny od aktualizacji, potem raz w tygodniu.' => 'Le registre des pays des adresses IP n\'a pas encore été téléchargé. Le portail le télécharge lui-même dans l\'heure suivant la mise à jour, puis une fois par semaine.',
         'W tym okresie żaden incydent nie miał publicznego adresu atakującego.' => 'Sur cette période, aucun incident n\'avait d\'adresse publique d\'attaquant.',
         'incydenty' => 'incidents',
+        'Wygenerował' => 'Généré par',
     ],
 ];

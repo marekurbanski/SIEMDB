@@ -309,7 +309,7 @@ function report_build(string $type, array $input, ?array $ai = null): array
             $sections[] = report_ai_section($ai);
         }
     }
-    return ['type' => $type, 'title' => $options['title'] ?: $def['label'], 'from' => $from, 'to' => $to, 'period' => $label, 'generated' => date('Y-m-d H:i'), 'options' => $options,
+    return ['type' => $type, 'title' => $options['title'] ?: $def['label'], 'from' => $from, 'to' => $to, 'period' => $label, 'generated' => date('Y-m-d H:i'), 'author' => (string) (current_user()['name'] ?? current_user()['username'] ?? current_user()['email'] ?? ''), 'options' => $options,
         'kpis' => $data['kpis'], 'lead' => isset($ctx['want']['summary']) ? $data['lead'] : '', 'sections' => $sections, 'show_kpis' => isset($ctx['want']['summary'])];
 }
 

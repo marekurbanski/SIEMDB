@@ -20,7 +20,7 @@ El menú **Informes** reúne los datos del portal en un documento para el period
 
 El informe omite los incidentes sin dirección del atacante. Las repeticiones del mismo ataque son una sola entrada con su número, p. ej. «(×5)».
 
-La sección **Mapa de ataques** muestra en un mapa del mundo un punto que late por cada país del que llegaron ataques; cuantos más incidentes, mayor el punto, y al señalarlo se ven el número de direcciones y de coincidencias. Bajo el mapa hay una tabla de países (también va al PDF y al CSV). El país procede del registro público de asignaciones de direcciones IP, que el portal descarga solo una vez por semana: las direcciones de los atacantes no se envían a ningún sitio. Es el país de registro de la asignación, así que un servidor en la nube puede estar en otro lugar. El mapa en sí (fondo de OpenStreetMap) necesita acceso a internet desde el navegador.
+La sección **Mapa de ataques** muestra en un mapa del mundo un punto que late por cada país del que llegaron ataques; cuantos más incidentes, mayor el punto, y al señalarlo se ven el número de direcciones y de coincidencias. Bajo el mapa hay una tabla de países (también va al PDF y al CSV). El país procede del registro público de asignaciones de direcciones IP, que el portal descarga solo una vez por semana: las direcciones de los atacantes no se envían a ningún sitio. Es el país de registro de la asignación, así que un servidor en la nube puede estar en otro lugar. Los países con ataques están coloreados y las fronteras son más claras; el portal guarda los contornos de los países localmente. En el PDF el informe empieza con una portada (título, periodo, quién lo generó y cuándo, resumen) y el mapa va debajo del gráfico de evolución.
 
 ## Informe propio
 

@@ -48,7 +48,8 @@ function report_html(array $report): string
         $html .= !empty($s['chart']) ? report_chart_html($s['chart']) : '';
         if (!empty($s['map'])) {
             // Żywa mapa tylko w przeglądarce; PDF rysuje własną, uproszczoną (report_pdf_map), CSV i tekst niosą tabelę krajów.
-            $html .= '<div class="rep-map" data-points="' . e(json_encode($s['map'], JSON_UNESCAPED_UNICODE)) . '" data-l-incidents="' . te('incydenty') . '" data-l-ips="' . te('adresy') . '" data-l-hits="' . te('trafienia')
+            $html .= '<script type="application/json" id="rep-world">' . file_get_contents(__DIR__ . '/../config/world.json') . '</script>'
+                . '<div class="rep-map" data-colors="' . e(json_encode(REPORT_MAP_COLORS)) . '" data-points="' . e(json_encode($s['map'], JSON_UNESCAPED_UNICODE)) . '" data-l-incidents="' . te('incydenty') . '" data-l-ips="' . te('adresy') . '" data-l-hits="' . te('trafienia')
                 . '" role="img" aria-label="' . te('Mapa świata z liczbą ataków według kraju. Te same dane są w tabeli poniżej.') . '"></div>';
         }
         if (isset($s['bullets'])) {
@@ -308,24 +309,52 @@ function report_pdf(array $report): string
         }
     };
 
-    pdf_text($doc, $left, $y, pdf_fit('SIEMDB - ' . $report['title'], $width, 17, true), 17, true);
-    $y += 23;
-    $para(t('Okres') . ': ' . $report['period'] . ' · ' . t('Wygenerowano: {t}', ['t' => $report['generated']]) . (portal_url() !== '' ? ' · ' . portal_url() : ''), 8.5, $grey);
-    $y += 8;
+    // Strona wstępu: tytuł, kto i kiedy, najważniejsze liczby. Wykresy, mapa i dane zaczynają się od drugiej strony.
+    $navy = [22, 32, 43];
+    pdf_rect($doc, 0, 0, $doc['w'], 190, $navy);
+    pdf_rect($doc, 0, 190, $doc['w'], 4, [220, 53, 47]);
+    pdf_text($doc, $left, 52, 'SIEMDB', 13, true, [140, 160, 180]);
+    $ty = 84.0;
+    foreach (array_slice(pdf_wrap((string) $report['title'], $width, 30, true), 0, 2) as $line) {
+        pdf_text($doc, $left, $ty, $line, 30, true, [255, 255, 255]);
+        $ty += 36;
+    }
+    pdf_text($doc, $left, $ty + 4, pdf_fit((string) $report['period'], $width, 13), 13, false, [200, 212, 224]);
+    $y = 222.0;
+    $meta = array_filter([
+        [t('Okres'), (string) $report['period']],
+        [t('Wygenerowano'), (string) $report['generated']],
+        [t('Wygenerował'), (string) ($report['author'] ?? '')],
+        [t('Portal'), portal_url()],
+    ], fn ($m) => $m[1] !== '');
+    $mw = $width / max(1, count($meta));
+    foreach (array_values($meta) as $i => [$label, $value]) {
+        pdf_text($doc, $left + $i * $mw, $y, mb_strtoupper($label), 7.5, true, $grey);
+        pdf_text($doc, $left + $i * $mw, $y + 13, pdf_fit($value, $mw - 12, 11), 11, false, $ink);
+    }
+    $y += 44;
+    pdf_line($doc, $left, $y, $left + $width, $y);
+    $y += 18;
     if ($report['show_kpis'] && $report['kpis']) {
+        pdf_text($doc, $left, $y, t('Podsumowanie'), 12.5, true);
+        $y += 22;
         $n = count($report['kpis']);
         $w = ($width - ($n - 1) * 8) / $n;
         foreach ($report['kpis'] as $i => [, $label, $value, $tone]) {
             $x = $left + $i * ($w + 8);
-            pdf_rect($doc, $x, $y, $w, 46, [248, 249, 250]);
-            pdf_rect($doc, $x, $y, 3, 46, REPORT_TONES[$tone] ?? REPORT_TONES['secondary']);
-            pdf_text($doc, $x + 10, $y + 6, pdf_fit(report_kpi_value($value), $w - 14, 15, true), 15, true);
-            foreach (array_slice(pdf_wrap($label, $w - 14, 7), 0, 2) as $k => $line) {
-                pdf_text($doc, $x + 10, $y + 25 + $k * 8.5, $line, 7, false, $grey);
+            pdf_rect($doc, $x, $y, $w, 58, [244, 246, 248]);
+            pdf_rect($doc, $x, $y, 3, 58, REPORT_TONES[$tone] ?? REPORT_TONES['secondary']);
+            pdf_text($doc, $x + 10, $y + 9, pdf_fit(report_kpi_value($value), $w - 14, 19, true), 19, true);
+            foreach (array_slice(pdf_wrap($label, $w - 14, 7.5), 0, 2) as $k => $line) {
+                pdf_text($doc, $x + 10, $y + 34 + $k * 9, $line, 7.5, false, $grey);
             }
         }
-        $y += 56;
-        $para($report['lead'], 9.5);
+        $y += 74;
+        $para($report['lead'], 10.5);
+    }
+    if ($report['sections']) {
+        pdf_page($doc);
+        $y = 24.0;
     }
 
     foreach ($report['sections'] as $s) {
@@ -343,7 +372,7 @@ function report_pdf(array $report): string
             report_pdf_chart($doc, $y, $left, $width, $s['chart'], $room);
         }
         if (!empty($s['map'])) {
-            report_pdf_map($doc, $y, $left, $width, $s['map'], $room);
+            report_pdf_map($doc, $y, $left, $width, $s['map'], $room, $bottom);
         }
         foreach ($s['bullets'] ?? [] as [$tone, $text]) {
             $lines = pdf_wrap($text, $width - 14, 9);
@@ -459,22 +488,50 @@ function report_pdf_table(array &$doc, float &$y, float $left, float $width, arr
     }
 }
 
-/** Mapa ataków w PDF: uproszczony zarys lądów i czerwony punkt na kraj (wielkość według liczby incydentów). */
-function report_pdf_map(array &$doc, float &$y, float $left, float $width, array $points, callable $room): void
+/** Kontury państw (Natural Earth 1:110m, domena publiczna, uproszczone): kod kraju => lista pierścieni [[długość, szerokość], ...]. */
+function report_world(): array
 {
-    [$w0, $e0, $n0, $s0] = [-170.0, 180.0, 80.0, -56.0];
-    $height = round($width * ($n0 - $s0) / ($e0 - $w0) * 1.15, 1);
-    $room($height + 8);
-    $px = fn (float $lng): string => pdf_num($left + ($lng - $w0) * $width / ($e0 - $w0));
-    $py = fn (float $lat): string => pdf_num($doc['h'] - $y - ($n0 - $lat) * $height / ($n0 - $s0));
-    pdf_rect($doc, $left, $y, $width, $height, [38, 50, 64]);
-    $out = pdf_color([92, 107, 122]) . " rg\n";
-    foreach (require __DIR__ . '/../config/world_outline.php' as $poly) {
-        foreach ($poly as $i => [$lng, $lat]) {
-            $out .= $px((float) $lng) . ' ' . $py(max($s0, min($n0, (float) $lat))) . ($i ? ' l ' : ' m ');
-        }
-        $out .= "h f\n";
+    static $world = null;
+    return $world ??= (array) json_decode((string) file_get_contents(__DIR__ . '/../config/world.json'), true);
+}
+
+/** Kolory mapy ataków, wspólne dla PDF i strony: morze, ląd, granice, kraj z atakami (pełne natężenie), punkt. */
+const REPORT_MAP_COLORS = ['sea' => '#16202b', 'land' => '#2c3b4c', 'border' => '#6f8aa5', 'hot' => '#a8322c', 'dot' => '#ff4d42'];
+
+/** Mapa ataków w PDF: kontury państw z jaśniejszymi granicami, kraje z atakami podkolorowane, czerwony punkt z liczbą incydentów. */
+function report_pdf_map(array &$doc, float &$y, float $left, float $width, array $points, callable $room, float $bottom): void
+{
+    [$w0, $e0, $n0, $s0] = [-170.0, 180.0, 84.0, -57.0];
+    $ratio = ($n0 - $s0) / ($e0 - $w0) * 1.18;
+    $height = round($width * $ratio, 1);
+    // Mieści się pod wykresem na tej samej stronie, jeśli zostało dość miejsca; inaczej pełna szerokość na następnej.
+    $free = $bottom - $y - 8;
+    if ($free < $height && $free >= 215) {
+        $height = floor($free);
+    } else {
+        $room($height + 8);
+        $height = min($height, $bottom - $y - 8);
     }
+    $mw = round($height / $ratio, 1);
+    $x0 = $left + ($width - $mw) / 2;
+    $px = fn (float $lng): float => $x0 + (max($w0, min($e0, $lng)) - $w0) * $mw / ($e0 - $w0);
+    $py = fn (float $lat): float => $doc['h'] - $y - ($n0 - max($s0, min($n0, $lat))) * $height / ($n0 - $s0);
+    $c = array_map('report_hex', REPORT_MAP_COLORS);
+    pdf_rect($doc, $left, $y, $width, $height, $c['sea']);
+    $max = max(1, ...array_map(fn ($p) => (int) $p['n'], $points));
+    $heat = array_column($points, 'n', 'cc');
+    $out = "q 0.35 w 1 j " . pdf_color($c['border']) . " RG\n";
+    foreach (report_world() as $cc => $rings) {
+        $k = isset($heat[$cc]) ? 0.35 + 0.65 * sqrt($heat[$cc] / $max) : 0.0;
+        $out .= pdf_color(array_map(fn ($a, $b) => $a + ($b - $a) * $k, $c['land'], $c['hot'])) . " rg\n";
+        foreach ($rings as $ring) {
+            foreach ($ring as $i => [$lng, $lat]) {
+                $out .= pdf_num($px((float) $lng)) . ' ' . pdf_num($py((float) $lat)) . ($i ? ' l ' : ' m ');
+            }
+            $out .= "h B\n";
+        }
+    }
+    $doc['pages'][$doc['cur']] .= $out . "Q\n";
     $circle = function (float $cx, float $cy, float $r, array $rgb): string {
         $k = $r * 0.5523;
         $n = fn (float $v) => pdf_num($v);
@@ -484,16 +541,13 @@ function report_pdf_map(array &$doc, float &$y, float $left, float $width, array
             . $n($cx - $r) . ' ' . $n($cy - $k) . ' ' . $n($cx - $k) . ' ' . $n($cy - $r) . ' ' . $n($cx) . ' ' . $n($cy - $r) . ' c '
             . $n($cx + $k) . ' ' . $n($cy - $r) . ' ' . $n($cx + $r) . ' ' . $n($cy - $k) . ' ' . $n($cx + $r) . ' ' . $n($cy) . " c f\n";
     };
-    $doc['pages'][$doc['cur']] .= $out;
-    $max = max(1, ...array_map(fn ($p) => (int) $p['n'], $points));
     usort($points, fn ($a, $b) => $b['n'] <=> $a['n']);     // największe pod spodem
+    $scale = $mw / 770;
     foreach ($points as $p) {
-        $lat = max($s0 + 2, min($n0 - 2, (float) $p['lat']));
-        $lng = max($w0 + 2, min($e0 - 2, (float) $p['lng']));
-        $r = round(2.5 + 8.5 * sqrt($p['n'] / $max), 1);
-        $cx = (float) $px($lng);
-        $cy = (float) $py($lat);
-        $doc['pages'][$doc['cur']] .= $circle($cx, $cy, $r + 0.9, [255, 255, 255]) . $circle($cx, $cy, $r, [220, 53, 47]);
+        $r = round((2.5 + 8.5 * sqrt($p['n'] / $max)) * max(0.9, $scale), 1);
+        $cx = $px((float) $p['lng']);
+        $cy = $py((float) $p['lat']);
+        $doc['pages'][$doc['cur']] .= $circle($cx, $cy, $r + 0.9, [255, 255, 255]) . $circle($cx, $cy, $r, $c['dot']);
         if ($r >= 6.5) {
             $label = (string) $p['n'];
             $size = $r >= 9 ? 7.0 : 6.0;

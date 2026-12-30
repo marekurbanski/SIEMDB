@@ -756,10 +756,10 @@ body.dark-mode .rep-tip { background: #343a40; color: #f8f9fa; border-color: rgb
 @media (max-width: 575px) { .rep-item-row { grid-template-columns: 1fr; gap: 0; } }
 
 /* Raport incydentów: mapa ataków */
-.rep-map { height: 420px; border-radius: .25rem; background: #1b2530; margin-bottom: .75rem; z-index: 0; }
-.rep-map .leaflet-tile-pane { filter: grayscale(1) invert(1) brightness(1.9) contrast(.8) sepia(.25) hue-rotate(175deg); }
+.rep-map { height: 460px; border-radius: .25rem; background: #16202b; margin-bottom: .75rem; z-index: 0; }
+.rep-map.leaflet-container { background: #16202b; }
 .rep-pulse-wrap { background: none; border: 0; }
-.rep-pulse { position: relative; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: rgba(229, 57, 53, .85); border: 2px solid #fff; box-shadow: 0 0 6px rgba(0, 0, 0, .5); }
+.rep-pulse { position: relative; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: rgba(255, 77, 66, .92); border: 2px solid #fff; box-shadow: 0 0 6px rgba(0, 0, 0, .5); }
 .rep-pulse b { color: #fff; font-size: 11px; font-weight: 700; line-height: 1; position: relative; z-index: 1; }
 .rep-pulse::before, .rep-pulse::after { content: ""; position: absolute; inset: -2px; border-radius: 50%; border: 2px solid rgba(255, 82, 82, .9); animation: rep-pulse 2.4s ease-out infinite; animation-delay: inherit; }
 .rep-pulse::after { animation-name: rep-pulse-late; }

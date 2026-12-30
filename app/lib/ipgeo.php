@@ -201,7 +201,7 @@ function ipgeo_report_section(array $sources, int $limit): array
     $points = [];
     foreach ($by as $code => $c) {
         if (isset($list[$code])) {
-            $points[] = ['lat' => $list[$code][0], 'lng' => $list[$code][1], 'name' => $c['name'], 'n' => $c['n'], 'ips' => $c['ips'], 'hits' => $c['hits']];
+            $points[] = ['cc' => $code, 'lat' => $list[$code][0], 'lng' => $list[$code][1], 'name' => $c['name'], 'n' => $c['n'], 'ips' => $c['ips'], 'hits' => $c['hits']];
         }
     }
     $unknown = count($public) - count($cc);

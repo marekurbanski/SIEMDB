@@ -20,7 +20,7 @@ The **Reports** menu gathers portal data into one document for a chosen period.
 
 The report skips incidents without an attacker address. Repeats of the same attack are one entry with a count, e.g. "(×5)".
 
-The **Attack map** section shows a pulsing dot on a world map for every country the attacks came from; the more incidents, the bigger the dot, and pointing at it shows the number of addresses and hits. Below the map there is a table of countries (it also goes into PDF and CSV). The country comes from the public registry of IP address allocations, which the portal downloads by itself once a week – attacker addresses are not sent anywhere. It is the country where the allocation is registered, so a cloud server may be elsewhere. The map itself (OpenStreetMap background) needs internet access from the browser.
+The **Attack map** section shows a pulsing dot on a world map for every country the attacks came from; the more incidents, the bigger the dot, and pointing at it shows the number of addresses and hits. Below the map there is a table of countries (it also goes into PDF and CSV). The country comes from the public registry of IP address allocations, which the portal downloads by itself once a week – attacker addresses are not sent anywhere. It is the country where the allocation is registered, so a cloud server may be elsewhere. Countries with attacks are tinted and state borders are lighter; the portal keeps the country outlines locally. In the PDF the report starts with a cover page (title, period, who generated it and when, summary), and the map sits below the timeline chart.
 
 ## Your own report
 

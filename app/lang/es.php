@@ -7003,5 +7003,6 @@ falsa alarma',
         'Rejestr krajów adresów IP jeszcze się nie pobrał. Portal pobiera go sam w ciągu godziny od aktualizacji, potem raz w tygodniu.' => 'El registro de países de direcciones IP aún no se ha descargado. El portal lo descarga solo en la hora siguiente a la actualización y después una vez por semana.',
         'W tym okresie żaden incydent nie miał publicznego adresu atakującego.' => 'En este periodo ningún incidente tuvo una dirección pública de atacante.',
         'incydenty' => 'incidentes',
+        'Wygenerował' => 'Generado por',
     ],
 ];

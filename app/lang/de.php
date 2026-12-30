@@ -7003,5 +7003,6 @@ Fehlalarm',
         'Rejestr krajów adresów IP jeszcze się nie pobrał. Portal pobiera go sam w ciągu godziny od aktualizacji, potem raz w tygodniu.' => 'Das Register der Länder von IP-Adressen wurde noch nicht heruntergeladen. Das Portal lädt es innerhalb einer Stunde nach dem Update selbst herunter, danach einmal pro Woche.',
         'W tym okresie żaden incydent nie miał publicznego adresu atakującego.' => 'In diesem Zeitraum hatte kein Vorfall eine öffentliche Angreiferadresse.',
         'incydenty' => 'Vorfälle',
+        'Wygenerował' => 'Erstellt von',
     ],
 ];

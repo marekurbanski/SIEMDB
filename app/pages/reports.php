@@ -230,6 +230,6 @@ ob_start();
 if (array_filter($report['sections'], fn ($s) => !empty($s['map']))) {
     layout_add_style('https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css');
     layout_add_script('https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js');
-    layout_add_script('assets/reports-map.js?v=20261230');
+    layout_add_script('assets/reports-map.js?v=20261230b');
 }
 render_layout($types[$type]['label'], (string) ob_get_clean(), 'reports_' . $type);

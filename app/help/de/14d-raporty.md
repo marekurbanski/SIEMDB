@@ -20,7 +20,7 @@ Das Menü **Berichte** fasst Daten des Portals für einen gewählten Zeitraum in
 
 Der Bericht lässt Vorfälle ohne Angreiferadresse weg. Wiederholungen desselben Angriffs sind ein Eintrag mit Anzahl, z. B. „(×5)“.
 
-Der Abschnitt **Angriffskarte** zeigt auf einer Weltkarte einen pulsierenden Punkt für jedes Land, aus dem Angriffe kamen; je mehr Vorfälle, desto größer der Punkt, beim Zeigen erscheinen die Zahl der Adressen und Treffer. Unter der Karte steht eine Ländertabelle (sie geht auch in PDF und CSV). Das Land stammt aus dem öffentlichen Register der IP-Adresszuteilungen, das das Portal einmal pro Woche selbst herunterlädt – Angreiferadressen werden dabei nirgendwohin gesendet. Es ist das Land der Registrierung, ein Cloud-Server kann also woanders stehen. Die Karte selbst (OpenStreetMap-Hintergrund) braucht Internetzugang des Browsers.
+Der Abschnitt **Angriffskarte** zeigt auf einer Weltkarte einen pulsierenden Punkt für jedes Land, aus dem Angriffe kamen; je mehr Vorfälle, desto größer der Punkt, beim Zeigen erscheinen die Zahl der Adressen und Treffer. Unter der Karte steht eine Ländertabelle (sie geht auch in PDF und CSV). Das Land stammt aus dem öffentlichen Register der IP-Adresszuteilungen, das das Portal einmal pro Woche selbst herunterlädt – Angreiferadressen werden dabei nirgendwohin gesendet. Es ist das Land der Registrierung, ein Cloud-Server kann also woanders stehen. Länder mit Angriffen sind eingefärbt, die Staatsgrenzen heller; die Länderumrisse hat das Portal lokal. Im PDF beginnt der Bericht mit einer Titelseite (Titel, Zeitraum, wer ihn wann erstellt hat, Zusammenfassung), die Karte steht unter dem Verlaufsdiagramm.
 
 ## Eigener Bericht
 
